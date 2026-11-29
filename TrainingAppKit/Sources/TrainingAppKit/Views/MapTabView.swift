@@ -44,9 +44,9 @@ struct MapTabView: View {
         ZStack {
             mapLayer.ignoresSafeArea()
             if isSelectingArea { areaFrame }
-            // Left out, not hidden, while there is no map: the empty state has its own buttons, and a hidden one would still be tapped
-            // and read out by VoiceOver.
-            if (opened != nil || errorText != nil) && !isSelectingArea { controls }
+            // Left out, not hidden, while the empty state shows: it has its own buttons, and a hidden one would still be tapped and
+            // read out by VoiceOver.
+            if (opened != nil || errorText != nil || WorldOverview.source != nil) && !isSelectingArea { controls }
         }
         .safeAreaInset(edge: .bottom) { if isSelectingArea { selectionPanel } }
         .sheet(item: $sheet) { sheet in
@@ -73,7 +73,9 @@ struct MapTabView: View {
         }
         .onChange(of: location.coordinate) { _, found in
             guard centresOnFirstFix, let found,
-                let view = MapTabPlan.viewOnFirstFix(found: found, mapBounds: opened?.bounds, zoom: zoom)
+                let view = opened == nil
+                    ? MapTabPlan.viewOnFirstFixWithoutMap(found: found, zoom: zoom)
+                    : MapTabPlan.viewOnFirstFix(found: found, mapBounds: opened?.bounds, zoom: zoom)
             else { return }
             centresOnFirstFix = false
             center = view.center
@@ -85,10 +87,11 @@ struct MapTabView: View {
     private var mapLayer: some View {
         GeometryReader { proxy in
             Color.clear.onChange(of: proxy.size, initial: true) { _, size in viewSize = size }
-            if let opened {
+            if errorText == nil, let source = WorldOverview.display(over: opened?.source) {
                 ZStack {
-                    MapView(source: opened.source, center: $center, zoom: $zoom, bearing: $bearing)
-                        .id(opened.id)
+                    // The map the athlete added with the world overview under it; the overview alone while there is no map.
+                    MapView(source: source, center: $center, zoom: $zoom, bearing: $bearing)
+                        .id(opened?.id ?? "world-overview")
                         .accessibilityLabel("Map")
                         .accessibilityHint("Pan and pinch to look around.")
                     if let coordinate = location.coordinate {
@@ -226,7 +229,7 @@ struct MapTabView: View {
         if let coordinate = location.coordinate {
             centresOnFirstFix = false
             center = coordinate
-            zoom = max(zoom, MapTabPlan.positionZoom)
+            zoom = max(zoom, opened == nil ? WorldOverview.positionZoom : MapTabPlan.positionZoom)
         } else if location.denied {
             isShowingLocationOff = true
         } else {
