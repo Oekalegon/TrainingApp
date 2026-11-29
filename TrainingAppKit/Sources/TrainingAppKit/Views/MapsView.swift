@@ -1,7 +1,7 @@
-import SwiftUI
-import UniformTypeIdentifiers
 import MapDownload
 import MapLibrary
+import SwiftUI
+import UniformTypeIdentifiers
 
 /// Athlete ▸ Maps (MVP4-101): the maps on the phone, one of which is shown. A map is a `.gmk` file or a folder of blocks made with
 /// GeoMapKit (the kit's demo app builds them on the Mac); add one from Files. The map with the check mark is the one routes are drawn on.
@@ -59,6 +59,7 @@ struct MapsView: View {
             titleVisibility: .visible, presenting: pendingDelete
         ) { map in
             Button("Delete \(map.name)", role: .destructive) {
+                errors = []
                 do { try library.delete(map, deletingFilesIn: MapDownloadModel.builtMapsDirectory) } catch { errors = [.unreadable(map.name, error.localizedDescription)] }
             }
         } message: { map in
@@ -83,8 +84,11 @@ struct MapsView: View {
 
     /// What deleting a map does: a copy and a map built on the phone are deleted with their files, a linked folder or file only loses its link.
     static func deleteMessage(_ map: MapItem) -> String {
-        if map.kind == .file { return "The copy in the app is deleted." }
-        return "A map built on this phone is deleted with its files. A map you linked only loses its link; the original stays where it is."
+        switch map.kind {
+        case .file: "The copy in the app is deleted."
+        case .blocks: "If this map was built on this phone, it is deleted with its files. If you linked a folder, only the link is removed and the original stays where it is."
+        case .linkedFile: "Only the link is removed. The file stays where it is."
+        }
     }
 
     /// "42 MB", "Folder of blocks" or "Linked file".

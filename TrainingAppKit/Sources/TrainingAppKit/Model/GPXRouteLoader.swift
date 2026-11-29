@@ -27,6 +27,10 @@ enum GPXRouteLoader {
         throw LoadError.noRoute
     }
 
+    /// Reads the route of a GPX file the athlete picked.
+    ///
+    /// A file from the file picker lives outside the app, so it is read with the security-scoped access the picker gives, and the access
+    /// ends when the file has been read.
     static func route(contentsOf url: URL) throws -> Route {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }

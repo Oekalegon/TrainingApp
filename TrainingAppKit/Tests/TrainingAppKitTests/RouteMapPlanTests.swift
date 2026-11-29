@@ -1,5 +1,7 @@
+import CoreLocation
 import Foundation
 import GeoCore
+import MapLibrary
 import Testing
 @testable import TrainingAppKit
 
@@ -25,5 +27,53 @@ struct RouteMapPlanTests {
     func fallbackName() {
         #expect(PlaceName.fallback(Coordinate(latitude: 52.0, longitude: 5.0)) == "52.00° N 5.00° E")
         #expect(PlaceName.fallback(Coordinate(latitude: -33.9, longitude: -70.7)) == "33.90° S 70.70° W")
+    }
+}
+
+@Suite("Map tab plan and location access (MVP4-101)")
+struct MapTabPlanTests {
+    private let size = CGSize(width: 400, height: 800)
+    private let map = BoundingBox(south: 47.0, west: 9.4, north: 47.3, east: 9.7)
+    private let here = Coordinate(latitude: 47.1, longitude: 9.5)
+    private let away = Coordinate(latitude: 52.0, longitude: 5.0)
+
+    @Test("on opening, the map looks at the athlete when they are on it, else at the whole map, else stays")
+    func opening() {
+        #expect(MapTabPlan.viewOnOpening(position: here, mapBounds: map, viewSize: size)?.center == here)
+        #expect(MapTabPlan.viewOnOpening(position: here, mapBounds: map, viewSize: size)?.zoom == MapTabPlan.positionZoom)
+        let whole = MapTabPlan.viewOnOpening(position: away, mapBounds: map, viewSize: size)
+        #expect(whole?.center == WebMercator.center(of: map))
+        #expect((whole?.zoom ?? 99) < MapTabPlan.positionZoom)
+        #expect(MapTabPlan.viewOnOpening(position: nil, mapBounds: map, viewSize: size)?.center == WebMercator.center(of: map))
+        #expect(MapTabPlan.viewOnOpening(position: here, mapBounds: nil, viewSize: size)?.center == here)
+        #expect(MapTabPlan.viewOnOpening(position: nil, mapBounds: nil, viewSize: size) == nil)
+    }
+
+    @Test("the first position moves the map only when it is on the map, and never zooms out")
+    func firstFix() {
+        #expect(MapTabPlan.viewOnFirstFix(found: here, mapBounds: map, zoom: 3)?.zoom == MapTabPlan.positionZoom)
+        #expect(MapTabPlan.viewOnFirstFix(found: here, mapBounds: map, zoom: 17)?.zoom == 17)
+        #expect(MapTabPlan.viewOnFirstFix(found: away, mapBounds: map, zoom: 3) == nil)
+        #expect(MapTabPlan.viewOnFirstFix(found: away, mapBounds: nil, zoom: 3)?.center == away)
+    }
+
+    @Test("the system's authorization values become the three choices")
+    func access() {
+        #expect(LocationAccess(.notDetermined) == .undecided)
+        #expect(LocationAccess(.denied) == .denied)
+        #expect(LocationAccess(.restricted) == .denied)
+        #if os(iOS)
+        #expect(LocationAccess(.authorizedWhenInUse) == .allowed)
+        #endif
+        #expect(LocationAccess(.authorizedAlways) == .allowed)
+    }
+
+    @Test("what deleting says depends on the kind of map")
+    func deleteMessages() {
+        func item(_ kind: MapItem.Kind) -> MapItem { MapItem(id: "a", name: "a", kind: kind, bytes: nil, date: .now) }
+        #expect(MapsView.deleteMessage(item(.file)).contains("copy"))
+        #expect(MapsView.deleteMessage(item(.blocks)).contains("built on this phone"))
+        #expect(MapsView.deleteMessage(item(.linkedFile)).contains("link"))
+        #expect(!MapsView.deleteMessage(item(.linkedFile)).contains("built"))
     }
 }

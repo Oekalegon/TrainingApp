@@ -26,7 +26,7 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
 
     /// Asks for permission the first time, and then follows the position.
     func start() {
-        if manager.authorizationStatus == .notDetermined {
+        if LocationAccess(manager.authorizationStatus) == .undecided {
             manager.requestWhenInUseAuthorization()
         } else {
             followIfAllowed()
@@ -35,13 +35,13 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
 
     /// Follows the position when it is allowed; never asks.
     private func followIfAllowed() {
-        switch manager.authorizationStatus {
-        case .denied, .restricted:
+        switch LocationAccess(manager.authorizationStatus) {
+        case .denied:
             denied = true
             isFollowing = false
-        case .notDetermined:
+        case .undecided:
             break
-        default:
+        case .allowed:
             denied = false
             isFollowing = true
             manager.startUpdatingLocation()

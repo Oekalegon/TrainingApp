@@ -1,7 +1,7 @@
+import MapLibrary
 import SwiftUI
 import Tracks
 import UniformTypeIdentifiers
-import MapLibrary
 
 /// Picks a GPX file and shows its route on the selected map (MVP4-101), opened from Athlete ▸ Maps: a way to see a course on the map
 /// before planned workouts and Health routes feed `RouteMapView`.
@@ -17,7 +17,8 @@ struct GPXRouteMapScreen: View {
     var body: some View {
         Group {
             if let viewModel {
-                RouteMapView(viewModel: viewModel)
+                // One view per route: choosing another file is a new map, never the old one redrawn.
+                RouteMapView(viewModel: viewModel).id(ObjectIdentifier(viewModel))
             } else {
                 ContentUnavailableView {
                     Label("No Route", systemImage: "point.topleft.down.to.point.bottomright.curvepath")

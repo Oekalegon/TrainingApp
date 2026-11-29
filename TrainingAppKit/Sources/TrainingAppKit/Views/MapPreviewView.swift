@@ -1,7 +1,7 @@
 import GeoCore
+import MapLibrary
 import MapUI
 import SwiftUI
-import MapLibrary
 
 /// The selected map on its own, to look at what has been added (MVP4-101), opened from Athlete ▸ Maps.
 struct MapPreviewView: View {
@@ -16,6 +16,8 @@ struct MapPreviewView: View {
             Group {
                 if let opened {
                     MapView(source: opened.source, center: $center, zoom: $zoom, bearing: .constant(0))
+                        .accessibilityLabel("Map")
+                        .accessibilityHint("Pan and pinch to look around.")
                 } else if let errorText {
                     ContentUnavailableView("Map Not Available", systemImage: "exclamationmark.triangle", description: Text(errorText))
                 } else {
@@ -33,6 +35,7 @@ struct MapPreviewView: View {
 
     private func open(viewSize: CGSize) {
         guard let item = library.selectedMap else {
+            opened = nil
             errorText = MapLibraryError.noMap.localizedDescription
             return
         }
@@ -45,6 +48,7 @@ struct MapPreviewView: View {
             }
             opened = map
         } catch {
+            opened = nil
             errorText = error.localizedDescription
         }
     }

@@ -1,7 +1,7 @@
 import Foundation
-import Regions
 import MapDownload
 import MapLibrary
+import Regions
 
 extension MapDownloadModel {
     /// The folder for everything the app downloads or builds for maps, in the app's own storage.

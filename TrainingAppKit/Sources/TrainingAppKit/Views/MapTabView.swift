@@ -1,8 +1,8 @@
 import GeoCore
-import MapUI
-import SwiftUI
 import MapDownload
 import MapLibrary
+import MapUI
+import SwiftUI
 
 /// The Map tab (MVP4-101): the athlete's selected map across the whole screen, under the status bar and the tab bar, with the athlete's
 /// position highlighted and a button that centres on it. Without a map it says so and offers to add one.
@@ -22,6 +22,8 @@ struct MapTabView: View {
     /// sheet on a view at a time.
     @State private var sheet: Sheet?
     @State private var isShowingLocationOff = false
+    /// Whether a download is being prepared (the place is being named), so a second tap doesn't start a second one.
+    @State private var isPreparingDownload = false
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Sheet: Identifiable {
@@ -36,13 +38,12 @@ struct MapTabView: View {
         }
     }
 
-    /// How far to zoom in on the athlete's position: a neighbourhood.
-    private static let positionZoom = 14.0
-
     var body: some View {
         ZStack {
             mapLayer.ignoresSafeArea()
-            controls
+            // Left out, not hidden, while there is no map: the empty state has its own buttons, and a hidden one would still be tapped
+            // and read out by VoiceOver.
+            if opened != nil || errorText != nil { controls }
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -67,10 +68,12 @@ struct MapTabView: View {
             if phase == .active { location.start() } else { location.stop() }
         }
         .onChange(of: location.coordinate) { _, found in
-            guard centresOnFirstFix, let found, covers(found) else { return }
+            guard centresOnFirstFix, let found,
+                let view = MapTabPlan.viewOnFirstFix(found: found, mapBounds: opened?.bounds, zoom: zoom)
+            else { return }
             centresOnFirstFix = false
-            center = found
-            zoom = max(zoom, Self.positionZoom)
+            center = view.center
+            zoom = view.zoom
         }
     }
 
@@ -82,6 +85,8 @@ struct MapTabView: View {
                 ZStack {
                     MapView(source: opened.source, center: $center, zoom: $zoom, bearing: $bearing)
                         .id(opened.id)
+                        .accessibilityLabel("Map")
+                        .accessibilityHint("Pan and pinch to look around.")
                     if let coordinate = location.coordinate {
                         UserLocationDotView(
                             coordinate: coordinate, accuracy: location.accuracy, center: center, zoom: zoom, bearing: bearing,
@@ -102,7 +107,9 @@ struct MapTabView: View {
                 } description: {
                     Text("Add a map to see where you are and where your routes go.")
                 } actions: {
-                    if location.coordinate != nil { Button("Download a Map for Here") { downloadMapHere() } }
+                    if location.coordinate != nil {
+                        Button("Download a Map for Here") { downloadMapHere() }.disabled(isPreparingDownload)
+                    }
                     Button("Add a Map") { sheet = .maps }
                 }
             }
@@ -123,9 +130,13 @@ struct MapTabView: View {
             }
             .accessibilityLabel("Maps")
             Button { downloadMapHere() } label: {
-                Image(systemName: "arrow.down.circle").frame(width: 24, height: 24)
+                if isPreparingDownload {
+                    ProgressView().frame(width: 24, height: 24)
+                } else {
+                    Image(systemName: "arrow.down.circle").frame(width: 24, height: 24)
+                }
             }
-            .disabled(location.coordinate == nil)
+            .disabled(location.coordinate == nil || isPreparingDownload)
             .accessibilityLabel("Download a map for here")
         }
         .buttonStyle(.glass)
@@ -134,18 +145,14 @@ struct MapTabView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .padding(.horizontal, 12)
         .padding(.top, 8)
-        .opacity(opened == nil && errorText == nil ? 0 : 1)
-    }
-
-    /// Whether the selected map covers a position (a map that doesn't say what it covers is tried).
-    private func covers(_ coordinate: Coordinate) -> Bool {
-        opened?.bounds?.contains(coordinate) ?? true
     }
 
     /// Opens the download of the map round the athlete's position.
     private func downloadMapHere() {
-        guard let coordinate = location.coordinate else { return }
+        guard !isPreparingDownload, let coordinate = location.coordinate else { return }
+        isPreparingDownload = true
         Task {
+            defer { isPreparingDownload = false }
             let name = await PlaceName.name(near: coordinate)
             guard let area = MapArea.around(coordinate, name: name) else { return }
             sheet = .download(MapDownloadRequest(area: area, model: MapDownloadModel.live(library: library)))
@@ -157,7 +164,7 @@ struct MapTabView: View {
         if let coordinate = location.coordinate {
             centresOnFirstFix = false
             center = coordinate
-            zoom = max(zoom, Self.positionZoom)
+            zoom = max(zoom, MapTabPlan.positionZoom)
         } else if location.denied {
             isShowingLocationOff = true
         } else {
@@ -177,12 +184,9 @@ struct MapTabView: View {
             let map = try library.open(item)
             opened = map
             errorText = nil
-            if let found = location.coordinate, map.bounds?.contains(found) ?? true {
-                center = found
-                zoom = Self.positionZoom
-            } else if let bounds = map.bounds {
-                center = WebMercator.center(of: bounds)
-                zoom = WebMercator.zoom(fitting: bounds, width: viewSize.width, height: viewSize.height)
+            if let view = MapTabPlan.viewOnOpening(position: location.coordinate, mapBounds: map.bounds, viewSize: viewSize) {
+                center = view.center
+                zoom = view.zoom
             }
         } catch {
             opened = nil

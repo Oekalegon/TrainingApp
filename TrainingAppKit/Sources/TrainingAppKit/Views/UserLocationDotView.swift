@@ -14,6 +14,7 @@ struct UserLocationDotView: View {
     let bearing: Double
     let size: CGSize
     @State private var pulses = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let point = MapViewport(center: center, zoom: zoom, width: size.width, height: size.height, bearing: bearing).screenPoint(for: coordinate)
@@ -24,7 +25,10 @@ struct UserLocationDotView: View {
                 Circle().fill(Color.blue.opacity(0.12)).overlay(Circle().stroke(Color.blue.opacity(0.3), lineWidth: 1))
                     .frame(width: accuracyRadius * 2, height: accuracyRadius * 2)
             }
-            Circle().fill(Color.blue.opacity(0.25)).frame(width: pulses ? 44 : 22, height: pulses ? 44 : 22).opacity(pulses ? 0 : 1)
+            // The pulse is left out with Reduce Motion: the ring and the dot mark the position without it.
+            if !reduceMotion {
+                Circle().fill(Color.blue.opacity(0.25)).frame(width: pulses ? 44 : 22, height: pulses ? 44 : 22).opacity(pulses ? 0 : 1)
+            }
             Circle().fill(.blue).frame(width: 16, height: 16)
                 .overlay(Circle().stroke(.white, lineWidth: 3))
                 .shadow(color: .black.opacity(0.3), radius: 2)
@@ -33,6 +37,6 @@ struct UserLocationDotView: View {
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Your location")
-        .onAppear { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulses = true } }
+        .onAppear { if !reduceMotion { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulses = true } } }
     }
 }

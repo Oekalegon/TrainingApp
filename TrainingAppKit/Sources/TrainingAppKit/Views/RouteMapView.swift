@@ -1,19 +1,21 @@
 import GeoCore
+import MapDownload
+import MapLibrary
 import MapUI
 import SwiftUI
-import MapLibrary
-import MapDownload
 
 /// A route drawn over the athlete's selected map (MVP4-101). Where there is no map to show it says why, in words, and not an empty
 /// frame: no map yet, the route is outside the map, or the map can't be opened.
 public struct RouteMapView: View {
-    @State private var viewModel: RouteMapViewModel
+    /// Not `@State`: the model is `@Observable` and owned by the caller, and a `@State` copy would keep the first model when the caller
+    /// passes another one (a second GPX file) into the same view.
+    private let viewModel: RouteMapViewModel
     /// The download that is shown in a sheet while it is set.
     @State private var download: MapDownloadRequest?
     @State private var viewSize = CGSize(width: 400, height: 600)
 
     public init(viewModel: RouteMapViewModel) {
-        _viewModel = State(initialValue: viewModel)
+        self.viewModel = viewModel
     }
 
     public var body: some View {
@@ -78,5 +80,6 @@ private struct RouteMapReadyView: View {
     var body: some View {
         MapView(source: ready.map.source, center: $center, zoom: $zoom, bearing: .constant(0), overlays: [ready.overlay])
             .accessibilityLabel("Map of the route")
+            .accessibilityHint("Pan and pinch to look around.")
     }
 }
