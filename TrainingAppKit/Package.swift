@@ -14,7 +14,7 @@ let package = Package(
         .package(path: "../TrainingWatchKit"),
         // The map (MVP4-101): own vector renderer, GPX and routes. Public; a branch like TrainingKit, so a fix in the kit
         // reaches the app at the next resolve.
-        .package(url: "https://github.com/Oekalegon/GeoMapKit.git", branch: "feature/map-library-downloads")
+        .package(url: "https://github.com/Oekalegon/GeoMapKit.git", branch: "develop")
     ],
     targets: [
         .target(

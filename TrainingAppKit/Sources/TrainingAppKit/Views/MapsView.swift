@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import MapDownload
 import MapLibrary
 
 /// Athlete ▸ Maps (MVP4-101): the maps on the phone, one of which is shown. A map is a `.gmk` file or a folder of blocks made with
@@ -26,7 +27,7 @@ struct MapsView: View {
             } footer: {
                 Text((library.maps.isEmpty
                     ? "Add a .gmk map file, or a folder of map blocks, from Files. Maps are made with GeoMapKit."
-                    : "Routes are drawn on the map with the check mark. A big map or a folder stays where it is: deleting it here doesn't delete the original.")
+                    : "Routes are drawn on the map with the check mark. A map you linked stays where it is: deleting it here doesn't delete the original. A map built on this phone is deleted with its files.")
                     + " Map data © OpenStreetMap contributors, available under the Open Database Licence.")
             }
             if library.selectedMap != nil {
@@ -58,10 +59,10 @@ struct MapsView: View {
             titleVisibility: .visible, presenting: pendingDelete
         ) { map in
             Button("Delete \(map.name)", role: .destructive) {
-                do { try library.delete(map) } catch { errors = [.unreadable(map.name, error.localizedDescription)] }
+                do { try library.delete(map, deletingFilesIn: MapDownloadModel.builtMapsDirectory) } catch { errors = [.unreadable(map.name, error.localizedDescription)] }
             }
         } message: { map in
-            Text(map.kind == .file ? "The copy in the app is deleted." : "The link is removed. The original stays where it is.")
+            Text(Self.deleteMessage(map))
         }
         .onAppear { library.reload() }
     }
@@ -78,6 +79,12 @@ struct MapsView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// What deleting a map does: a copy and a map built on the phone are deleted with their files, a linked folder or file only loses its link.
+    static func deleteMessage(_ map: MapItem) -> String {
+        if map.kind == .file { return "The copy in the app is deleted." }
+        return "A map built on this phone is deleted with its files. A map you linked only loses its link; the original stays where it is."
     }
 
     /// "42 MB", "Folder of blocks" or "Linked file".

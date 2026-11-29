@@ -4,6 +4,12 @@ import MapDownload
 import MapLibrary
 
 extension MapDownloadModel {
+    /// The folder for everything the app downloads or builds for maps, in the app's own storage.
+    private static var mapsRoot: URL { URL.applicationSupportDirectory.appendingPathComponent("Maps", isDirectory: true) }
+
+    /// Where the maps built on the phone are kept, a folder for each. Deleting such a map deletes its folder (`MapLibrary.delete(_:deletingFilesIn:)`).
+    static var builtMapsDirectory: URL { mapsRoot.appendingPathComponent("Built", isDirectory: true) }
+
     /// The address of the ready-made maps' `index.json`: `nil` until a server exists, so maps are built on the phone.
     static let hostedIndexURL: URL? = nil
 
@@ -14,8 +20,8 @@ extension MapDownloadModel {
     /// region files from a folder of the Mac (GeoMapKit's own cache, for example), and never deletes them.
     @MainActor
     static func live(library: MapLibrary) -> MapDownloadModel {
-        let root = URL.applicationSupportDirectory.appendingPathComponent("Maps", isDirectory: true)
-        let built = root.appendingPathComponent("Built", isDirectory: true)
+        let root = Self.mapsRoot
+        let built = Self.builtMapsDirectory
         var sources = root.appendingPathComponent("Sources", isDirectory: true)
         var removesSources = true
         var staleAfter: TimeInterval = 30 * 24 * 3600
@@ -33,7 +39,7 @@ extension MapDownloadModel {
         if removesSources { excludeFromBackup(sources) }
         let downloader = URLSessionDownloader(userAgent: "TrainingApp")
         return MapDownloadModel(
-            library: library, hosted: URLSessionHostedMapCatalog(indexURL: Self.hostedIndexURL),
+            library: library, hosted: URLSessionHostedMapCatalog(indexURL: Self.hostedIndexURL, userAgent: "TrainingApp"),
             phone: GeofabrikPhoneBuilder(
                 cacheDirectory: sources, userAgent: "TrainingApp", downloader: downloader, removesSources: removesSources, staleAfter: staleAfter),
             downloader: downloader, builtDirectory: built)
