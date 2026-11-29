@@ -24,6 +24,8 @@ struct MapTabView: View {
     @State private var isShowingLocationOff = false
     /// Whether a download is being prepared (the place is being named), so a second tap doesn't start a second one.
     @State private var isPreparingDownload = false
+    /// Whether the athlete is framing an area to download: a frame over the map and a panel say what is inside it.
+    @State private var isSelectingArea = false
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Sheet: Identifiable {
@@ -41,10 +43,12 @@ struct MapTabView: View {
     var body: some View {
         ZStack {
             mapLayer.ignoresSafeArea()
+            if isSelectingArea { areaFrame }
             // Left out, not hidden, while there is no map: the empty state has its own buttons, and a hidden one would still be tapped
             // and read out by VoiceOver.
-            if opened != nil || errorText != nil { controls }
+            if (opened != nil || errorText != nil) && !isSelectingArea { controls }
         }
+        .safeAreaInset(edge: .bottom) { if isSelectingArea { selectionPanel } }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .maps:
@@ -117,6 +121,60 @@ struct MapTabView: View {
         .background(.background)
     }
 
+    /// What is inside the frame now, from the map's position and zoom.
+    private var selection: AreaSelection? {
+        AreaSelection(center: center, zoom: zoom, bearing: bearing, viewSize: viewSize, frame: AreaSelection.frame(in: viewSize))
+    }
+
+    /// The frame the athlete moves the map under: the map outside it is dimmed, and touches pass through to the map.
+    private var areaFrame: some View {
+        let frame = AreaSelection.frame(in: viewSize)
+        return ZStack {
+            Rectangle().fill(.black.opacity(0.35))
+                .mask(Rectangle().overlay(Rectangle().path(in: frame).fill(.black).blendMode(.destinationOut)).compositingGroup())
+            RoundedRectangle(cornerRadius: 6).stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [8, 5])).frame(width: frame.width, height: frame.height)
+                .position(x: frame.midX, y: frame.midY)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Says how big the selection is and offers to download it or leave.
+    private var selectionPanel: some View {
+        VStack(spacing: 10) {
+            if let selection {
+                Text(selection.sizeText).font(.headline)
+                Text(selection.fitsPhone
+                    ? "Move and zoom the map to frame the area you want."
+                    : "Too big to build on the phone: zoom in, up to \(Int(MapArea.maximumSideKilometres)) km across.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            HStack {
+                Button("Cancel", role: .cancel) { isSelectingArea = false }.buttonStyle(.bordered)
+                Button("Download This Area", systemImage: "arrow.down.circle") { downloadSelection() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(selection?.fitsPhone != true || isPreparingDownload)
+            }
+            .controlSize(.large)
+        }
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial)
+    }
+
+    /// Opens the download of the framed area, named after the place in its middle.
+    private func downloadSelection() {
+        guard !isPreparingDownload, let selection else { return }
+        isPreparingDownload = true
+        Task {
+            defer { isPreparingDownload = false }
+            let name = await PlaceName.name(near: selection.center)
+            isSelectingArea = false
+            sheet = .download(MapDownloadRequest(area: selection.area(named: name), model: MapDownloadModel.live(library: library)))
+        }
+    }
+
     /// The buttons over the map, in the safe area so the status bar and the tab bar don't cover them.
     private var controls: some View {
         VStack(spacing: 12) {
@@ -129,6 +187,10 @@ struct MapTabView: View {
                 Image(systemName: "map").frame(width: 24, height: 24)
             }
             .accessibilityLabel("Maps")
+            Button { isSelectingArea = true } label: {
+                Image(systemName: "rectangle.dashed").frame(width: 24, height: 24)
+            }
+            .accessibilityLabel("Select an area to download")
             Button { downloadMapHere() } label: {
                 if isPreparingDownload {
                     ProgressView().frame(width: 24, height: 24)
