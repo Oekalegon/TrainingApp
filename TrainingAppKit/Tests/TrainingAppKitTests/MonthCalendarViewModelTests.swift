@@ -1,0 +1,245 @@
+import CoreData
+import Foundation
+import Testing
+import TrainingCore
+@testable import TrainingAppKit
+
+@MainActor
+@Suite("MonthCalendarViewModel (MAC-101)")
+struct MonthCalendarViewModelTests {
+    /// Tuesday 14 November 2023, 22:13 UTC.
+    private let today = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private func day(_ offset: Int) -> Date {
+        today.addingTimeInterval(Double(offset) * 86400)
+    }
+
+    private let steady = StructuredWorkout(
+        name: "Steady", sport: .running,
+        blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(3600), target: .heartRateZone(2))])]
+    )
+
+    private func makeViewModel(
+        plans: [PlannedActivity], activities: [Activity] = []
+    ) async throws -> (InMemoryStore, MonthCalendarViewModel) {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, trainingPlanStore: store
+        )
+        try await store.upsert([steady])
+        try await store.upsert(plans)
+        try await store.upsert(activities)
+        let model = TrainingModel(stores: stores, athlete: .fixture())
+        let viewModel = MonthCalendarViewModel(model: model, today: today)
+        await viewModel.load(asOf: today)
+        return (store, viewModel)
+    }
+
+    private func plan(_ offset: Int, completedBy activityID: UUID? = nil) -> PlannedActivity {
+        PlannedActivity(workoutID: steady.id, date: day(offset), completedActivityID: activityID)
+    }
+
+    private func entries(_ viewModel: MonthCalendarViewModel) -> [MonthCalendarViewModel.Entry] {
+        viewModel.weeks(asOf: today).flatMap(\.days).flatMap(\.entries)
+    }
+
+    @Test("The grid is whole weeks from the athlete's first weekday, around the month")
+    func grid() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        let weeks = viewModel.weeks(asOf: today)
+
+        #expect(weeks.count == 5)
+        #expect(weeks.allSatisfy { $0.days.count == 7 })
+        #expect(viewModel.calendar.component(.weekday, from: weeks[0].days[0].date) == 2)
+        #expect(weeks.flatMap(\.days).filter(\.isInMonth).count == 30)
+        #expect(weeks.flatMap(\.days).filter(\.isToday).count == 1)
+        #expect(viewModel.weekdaySymbols.count == 7)
+    }
+
+    @Test("A plan is planned, missed, or done and not yet uploaded")
+    func statuses() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-3), plan(-1, completedBy: UUID()), plan(0), plan(2)])
+
+        #expect(entries(viewModel).map(\.status) == [.missed, .doneNotUploaded, .planned, .planned])
+        #expect(entries(viewModel).map(\.isMovable) == [true, false, true, true])
+    }
+
+    @Test("A plan whose workout is here shows once, as that workout")
+    func completed() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-1), duration: 1800, distanceMeters: 5000)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-1, completedBy: activity.id)], activities: [activity])
+
+        let entry = try #require(entries(viewModel).first)
+        #expect(entries(viewModel).count == 1)
+        #expect(entry.status == .completed)
+        #expect(entry.id == activity.id)
+        #expect(entry.title == "Steady")
+        #expect(entry.duration == 1800)
+        #expect(!entry.isMovable)
+    }
+
+    @Test("A week with a plan not yet uploaded is incomplete, and counts it in neither total")
+    func totals() async throws {
+        // Monday was done and not uploaded, today and Wednesday are planned; the Saturday before is missed.
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-3), plan(-1, completedBy: UUID()), plan(0), plan(1)])
+        let week = try #require(viewModel.weeks(asOf: today).first { $0.days.contains(where: \.isToday) })
+
+        #expect(week.isIncomplete)
+        #expect(week.notUploadedCount == 1)
+        #expect(week.planned.count == 2)
+        #expect(week.planned.duration == 7200)
+        #expect(week.completed.count == 0)
+        #expect(viewModel.weeks(asOf: today).filter(\.isIncomplete).count == 1)
+    }
+
+    @Test("Moving a plan keeps its time of day and stores it")
+    func move() async throws {
+        let planned = plan(0)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        let target = viewModel.calendar.startOfDay(for: day(3))
+
+        #expect(await viewModel.move(planID: planned.id, to: target, asOf: today))
+
+        let stored = try #require(try await store.plan(id: planned.id))
+        #expect(viewModel.calendar.isDate(stored.date, inSameDayAs: target))
+        #expect(viewModel.calendar.component(.hour, from: stored.date) == 22)
+        #expect(viewModel.plan(id: planned.id)?.date == stored.date)
+    }
+
+    @Test("A missed plan can be moved to today; nothing moves into the past or onto its own day")
+    func moveRules() async throws {
+        let missed = plan(-3)
+        let (_, viewModel) = try await makeViewModel(plans: [missed])
+
+        #expect(viewModel.dropAction(planID: missed.id, to: today, wantsCopy: false, asOf: today) == .move)
+        #expect(viewModel.dropAction(planID: missed.id, to: day(-1), wantsCopy: false, asOf: today) == nil)
+        #expect(viewModel.dropAction(planID: missed.id, to: day(-3), wantsCopy: true, asOf: today) == nil)
+        #expect(viewModel.dropAction(planID: UUID(), to: day(1), wantsCopy: false, asOf: today) == nil)
+    }
+
+    @Test("A plan the iPhone linked since the last load isn't moved")
+    func moveAfterRemoteLink() async throws {
+        var planned = plan(0)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        planned.completedActivityID = UUID()
+        try await store.upsert([planned])
+
+        #expect(await viewModel.move(planID: planned.id, to: day(2), asOf: today) == false)
+
+        #expect(try await store.plan(id: planned.id)?.date == planned.date)
+        #expect(entries(viewModel).map(\.status) == [.doneNotUploaded])
+    }
+
+    @Test("Copying adds a plan with the same workout and leaves the first one")
+    func copy() async throws {
+        var planned = plan(0)
+        planned.expectedLoadOverride = 80
+        planned.cycleID = UUID()
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+
+        #expect(viewModel.dropAction(planID: planned.id, to: day(3), wantsCopy: true, asOf: today) == .copy)
+        #expect(await viewModel.drop(planID: planned.id, on: day(3), wantsCopy: true, asOf: today))
+
+        #expect(entries(viewModel).count == 2)
+        #expect(try await store.plan(id: planned.id)?.date == planned.date)
+        let copy = try #require(viewModel.model.plans.first { $0.id != planned.id })
+        #expect(copy.workoutID == planned.workoutID)
+        #expect(copy.expectedLoadOverride == 80)
+        #expect(copy.cycleID == nil)
+        #expect(copy.completedActivityID == nil)
+        #expect(copy.planID == viewModel.model.activeTrainingPlan?.id)
+        #expect(viewModel.calendar.isDate(copy.date, inSameDayAs: day(3)))
+    }
+
+    @Test("Without the copy key a drop moves, and adds nothing")
+    func dropMoves() async throws {
+        let planned = plan(0)
+        let (_, viewModel) = try await makeViewModel(plans: [planned])
+
+        #expect(await viewModel.drop(planID: planned.id, on: day(2), wantsCopy: false, asOf: today))
+
+        #expect(viewModel.model.plans.map(\.id) == [planned.id])
+    }
+
+    @Test("A done plan is copied, with or without the copy key")
+    func dropDone() async throws {
+        let done = plan(-1, completedBy: UUID())
+        let (store, viewModel) = try await makeViewModel(plans: [done])
+
+        #expect(viewModel.dropAction(planID: done.id, to: day(2), wantsCopy: false, asOf: today) == .copy)
+        #expect(await viewModel.drop(planID: done.id, on: day(2), wantsCopy: false, asOf: today))
+
+        #expect(try await store.plan(id: done.id)?.date == done.date)
+        #expect(entries(viewModel).map(\.status) == [.doneNotUploaded, .planned])
+    }
+
+    @Test("Showing another month loads it")
+    func months() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(45)])
+        #expect(entries(viewModel).isEmpty)
+
+        // 45 days on is 29 December.
+        await viewModel.showMonth(offset: 1, asOf: today)
+        #expect(viewModel.calendar.component(.month, from: viewModel.month) == 12)
+        #expect(entries(viewModel).count == 1)
+
+        await viewModel.showToday(asOf: today)
+        #expect(viewModel.calendar.component(.month, from: viewModel.month) == 11)
+    }
+
+    @Test("Figures are written with a mark for forecasts")
+    func figures() {
+        #expect(MonthCalendarFormat.figures(duration: 2700, distanceMeters: 8000, isEstimated: true, distanceSystem: .metric) == "~45 min · 8 km")
+        #expect(MonthCalendarFormat.figures(duration: 0, distanceMeters: nil, isEstimated: true) == "–")
+    }
+
+    @Test("Only a finished, successful import brings changes")
+    func cloudImport() {
+        #expect(CloudImport.bringsChanges(type: .import, endDate: today, succeeded: true))
+        #expect(!CloudImport.bringsChanges(type: .import, endDate: nil, succeeded: true))
+        #expect(!CloudImport.bringsChanges(type: .import, endDate: today, succeeded: false))
+        #expect(!CloudImport.bringsChanges(type: .export, endDate: today, succeeded: true))
+    }
+
+    @Test("A download shows while any import is running")
+    func downloadStatus() {
+        let status = CloudDownloadStatus(center: NotificationCenter())
+        let first = UUID()
+        let second = UUID()
+        #expect(!status.isDownloading)
+
+        status.record(CloudImport.Progress(id: first, hasEnded: false))
+        status.record(CloudImport.Progress(id: second, hasEnded: false))
+        status.record(CloudImport.Progress(id: second, hasEnded: true))
+        #expect(status.isDownloading)
+
+        status.record(CloudImport.Progress(id: first, hasEnded: true))
+        #expect(!status.isDownloading)
+    }
+
+    @Test("A session opens once, and tries again after a failure")
+    func session() async throws {
+        struct Broken: Error {}
+        var attempts = 0
+        let session = PlanningSession {
+            attempts += 1
+            if attempts == 1 { throw Broken() }
+            let store = InMemoryStore()
+            return TrainingModel(
+                stores: StoreSet(
+                    activityStore: store, planStore: store, workoutStore: store,
+                    cycleStore: store, raceStore: store, athleteStore: store
+                ),
+                athlete: .fixture()
+            )
+        }
+
+        await session.open(asOf: today)
+        guard case .failed = session.state else { Issue.record("Not failed"); return }
+        await session.open(asOf: today)
+        await session.open(asOf: today)
+        guard case .ready = session.state else { Issue.record("Not ready"); return }
+        #expect(attempts == 2)
+    }
+}

@@ -16,7 +16,7 @@ struct HealthDistanceBanner: View {
         PermissionBanner(
             symbolName: "figure.run",
             title: "Allow distance and speed for pace",
-            message: "TrainingApp can show each step's distance and pace, and a pace chart for your workouts, once Health allows distance and speed. Your workouts are read again once.",
+            message: "Training can show each step's distance and pace, and a pace chart for your workouts, once Health allows distance and speed. Your workouts are read again once.",
             actionTitle: isUpdating ? "Updating…" : "Allow Distance",
             onAction: onAllow,
             isActionEnabled: !isUpdating,

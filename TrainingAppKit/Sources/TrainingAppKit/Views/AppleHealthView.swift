@@ -24,7 +24,7 @@ struct AppleHealthView: View {
                 }
                 .disabled(isRefreshing)
             } footer: {
-                Text("TrainingApp reads your workouts, heart rate, resting heart rate, sex and date of birth from Apple Health to work out your training load and fitness. It never writes to Health. New workouts are imported automatically.")
+                Text("Training reads your workouts, heart rate, resting heart rate, sex and date of birth from Apple Health to work out your training load and fitness. It never writes to Health. New workouts are imported automatically.")
             }
         }
         .navigationTitle(AthleteRoute.appleHealth.title)

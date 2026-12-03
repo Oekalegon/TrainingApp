@@ -4,6 +4,7 @@ import TrainingWatchKit
 import TrainingHealthKit
 import TrainingPersistence
 import HealthKit
+import SwiftData
 
 /// Builds and owns the single `TrainingModel` this app runs on, plus the HealthKit-backed
 /// ``ActivityRefreshing`` pull-to-refresh calls into.
@@ -26,6 +27,8 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     public let watchCueSync: WatchCueSync?
     /// The athlete's run screens for the watch (WATCH-109, WATCH-134), sent with the zones and the plan.
     public let watchScreenSync: WatchScreenSetSync?
+    /// Pairs with the Mac app and sends it the completed workouts (MAC-102, MAC-103).
+    public let macUpload: MacUploadViewModel
     private let importer: any ActivityImporting
     private let healthStore: HKHealthStore
     private let athleteReader: HealthKitAthleteReader
@@ -41,7 +44,8 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     private init(
         model: TrainingModel,
         importer: any ActivityImporting,
-        healthStore: HKHealthStore
+        healthStore: HKHealthStore,
+        store: SwiftDataStore
     ) {
         self.model = model
         // One channel carries both the zones and the plan to the Watch app (WATCH-102, WATCH-103).
@@ -52,6 +56,11 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         self.watchScreenSync = watchChannel.map { WatchScreenSetSync(sender: $0, planSync: planSync) }
         self.watchZoneSync = watchChannel.map { WatchZoneSync(sender: $0) }
         self.watchCueSync = watchChannel.map { WatchCueSync(sender: $0) }
+        self.macUpload = MacUploadViewModel(
+            secrets: KeychainLinkSecrets(account: "phone"),
+            connector: AdvertisingLinkConnector(),
+            sender: LinkSender(store: store, profile: { try await store.athleteProfile() })
+        )
         self.importer = importer
         self.healthStore = healthStore
         self.athleteReader = HealthKitAthleteReader(healthStore: healthStore)
@@ -98,25 +107,57 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     ///
     /// - Throws: Whatever `TrainingPersistenceContainer.make()` or the store throws.
     public static func make() async throws -> TrainingAppEnvironment {
-        let container = try await Task.detached(priority: .userInitiated) {
-            try TrainingPersistenceContainer.make()
-        }.value
-        let store = SwiftDataStore(modelContainer: container)
-        let stores = StoreSet(
-            activityStore: store, planStore: store, workoutStore: store,
-            cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store,
-            goalStore: store, templateStore: store, trainingPlanStore: store
-        )
-        let athlete = try await store.athleteProfile() ?? Self.placeholderAthlete()
-        let model = TrainingModel(stores: stores, athlete: athlete)
+        let (model, store) = try await openModel()
         let healthStore = HKHealthStore()
         // `store` is passed as `activityStore` so a re-imported workout's existing `id` is looked
         // up and reused rather than duplicated — see `HealthKitActivityImporter`'s own doc comment
         // for the bug this avoids.
         let importer = HealthKitActivityImporter(healthStore: healthStore, activityStore: store)
         return TrainingAppEnvironment(
-            model: model, importer: importer, healthStore: healthStore
+            model: model, importer: importer, healthStore: healthStore, store: store
         )
+    }
+
+    /// Opens the app's stores and builds the model on them: what this environment and the Mac's
+    /// ``PlanningSession`` share.
+    ///
+    /// - Parameters:
+    ///   - cloudKitDatabase: What the synced store uses; `.none` for tests.
+    ///   - isStoredInMemoryOnly: `true` for a throwaway model (tests, sample data).
+    /// - Throws: Whatever `TrainingPersistenceContainer.make()` or the store throws.
+    static func openModel(
+        cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic,
+        isStoredInMemoryOnly: Bool = false
+    ) async throws -> (TrainingModel, SwiftDataStore) {
+        let store = try await openStore(cloudKitDatabase: cloudKitDatabase, isStoredInMemoryOnly: isStoredInMemoryOnly)
+        return (try await model(on: store), store)
+    }
+
+    /// Opens the app's stores. See ``openModel(cloudKitDatabase:isStoredInMemoryOnly:)``.
+    static func openStore(
+        cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic,
+        isStoredInMemoryOnly: Bool = false
+    ) async throws -> SwiftDataStore {
+        let container = try await Task.detached(priority: .userInitiated) {
+            try TrainingPersistenceContainer.make(
+                cloudKitDatabase: cloudKitDatabase, isStoredInMemoryOnly: isStoredInMemoryOnly
+            )
+        }.value
+        return SwiftDataStore(modelContainer: container)
+    }
+
+    /// A model on `store`.
+    ///
+    /// - Parameter athlete: The profile to run on instead of the stored one: the Mac's, received from the
+    ///   iPhone (MAC-103).
+    static func model(on store: SwiftDataStore, athlete: AthleteProfile? = nil) async throws -> TrainingModel {
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store,
+            goalStore: store, templateStore: store, trainingPlanStore: store
+        )
+        let stored = athlete == nil ? try await store.athleteProfile() : athlete
+        return TrainingModel(stores: stores, athlete: stored ?? placeholderAthlete())
     }
 
     /// See ``ActivityRefreshing/refreshActivities(asOf:)``.

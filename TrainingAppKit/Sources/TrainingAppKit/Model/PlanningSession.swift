@@ -1,0 +1,87 @@
+import Foundation
+import Observation
+import TrainingCore
+
+/// What the Mac planning app runs on (MAC-100, `docs/design/mac-app.md`): the model on the app's
+/// stores, opened once and shared by the calendar window and the plan windows, and the direct link the
+/// iPhone sends completed workouts over (MAC-102).
+///
+/// No HealthKit and no Watch: a Mac can't read Health. Planning data arrives through iCloud. The
+/// session never saves the athlete profile: until the iPhone's profile arrives (MAC-103) it is a
+/// blank placeholder, and saving it would overwrite the athlete's synced preferences.
+@Observable
+@MainActor
+public final class PlanningSession {
+    /// Where opening the stores stands.
+    public enum State {
+        case opening
+        case ready(MonthCalendarViewModel)
+        case failed(String)
+    }
+
+    /// Makes the link, given what to do when something came in over it.
+    typealias MakeLink = @MainActor (
+        @escaping @MainActor (LinkReceiver.Summary) async -> Void
+    ) async throws -> MacLinkViewModel
+
+    public private(set) var state = State.opening
+    /// The direct link with the iPhone; `nil` until the stores are open, and for tests and sample data.
+    public private(set) var link: MacLinkViewModel?
+    /// Made with the session, so it hears the imports that opening the stores starts.
+    let download = CloudDownloadStatus()
+    private let makeModel: @MainActor () async throws -> TrainingModel
+    private let makeLink: MakeLink?
+    private var isOpening = false
+
+    /// A session on the app's own stores, synced through iCloud, with the link to the iPhone.
+    public convenience init() {
+        let stores = MacStores()
+        self.init(makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) })
+    }
+
+    /// A session on a model of the caller's making (tests, sample data).
+    public convenience init(makeModel: @escaping @MainActor () async throws -> TrainingModel) {
+        self.init(makeModel: makeModel, makeLink: nil)
+    }
+
+    init(makeModel: @escaping @MainActor () async throws -> TrainingModel, makeLink: MakeLink?) {
+        self.makeModel = makeModel
+        self.makeLink = makeLink
+    }
+
+    /// Opens the stores. Does nothing once open, or while another call is opening them; after a failure
+    /// it tries again.
+    public func open(asOf today: Date = .now) async {
+        if case .ready = state { return }
+        guard !isOpening else { return }
+        isOpening = true
+        defer { isOpening = false }
+        state = .opening
+        do {
+            let viewModel = MonthCalendarViewModel(model: try await makeModel(), today: today)
+            await viewModel.load(asOf: today)
+            state = .ready(viewModel)
+        } catch {
+            state = .failed(error.localizedDescription)
+            return
+        }
+        // After the calendar: the Keychain and the network mustn't hold it up.
+        if let makeLink, link == nil {
+            link = try? await makeLink { [weak self] summary in await self?.received(summary) }
+            await link?.start()
+        }
+    }
+
+    /// Something came in from the iPhone. A new athlete profile needs a new model (only the model itself
+    /// may change its athlete, and that would save it); otherwise a reload shows the workouts.
+    func received(_ summary: LinkReceiver.Summary, asOf today: Date = .now) async {
+        guard case .ready(let viewModel) = state else { return }
+        guard summary.profileChanged, let model = try? await makeModel() else {
+            await viewModel.load(asOf: today)
+            return
+        }
+        let next = MonthCalendarViewModel(model: model, today: today)
+        await next.show(monthOf: viewModel, asOf: today)
+        state = .ready(next)
+    }
+}

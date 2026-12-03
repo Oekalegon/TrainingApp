@@ -135,8 +135,8 @@ struct WatchPlanStoreTests {
         store.update(plan([], sentAt: at(day: 20, hour: 8)))
         #expect(store.staleNote(asOf: at(day: 20, hour: 20)) == nil)
         #expect(store.staleNote(asOf: at(day: 21, hour: 8)) == nil)
-        #expect(store.staleNote(asOf: at(day: 21, hour: 9)) == "Plan from yesterday: open TrainingApp to update")
-        #expect(store.staleNote(asOf: at(day: 23, hour: 9)) == "Plan from 3 days ago: open TrainingApp to update")
+        #expect(store.staleNote(asOf: at(day: 21, hour: 9)) == "Plan from yesterday: open Training to update")
+        #expect(store.staleNote(asOf: at(day: 23, hour: 9)) == "Plan from 3 days ago: open Training to update")
     }
 
     @Test("today's workouts come from the plan, for the day given")

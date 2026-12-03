@@ -53,6 +53,8 @@ struct AthleteView: View {
     var watchScreens: WatchScreenSetSync?
     /// The maps on the phone (MVP4-101); `nil` hides the Maps row.
     var mapLibrary: MapLibrary?
+    /// The link with the Mac app (MAC-102); `nil` hides the Mac row.
+    var macUpload: MacUploadViewModel?
     /// Reads what HealthKit recorded for recent workouts, for the Developer screen (MVP2-146 spike).
     var workoutInspector: (any WorkoutInspecting)?
     /// Whether the overlap-review sheet (MVP1-67), opened by tapping ``OverlapWarningBanner``, is
@@ -163,7 +165,9 @@ struct AthleteView: View {
         case .paceZones:
             PaceZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .connectedServices:
-            ConnectedServicesView(showsAppleWatch: watchSync != nil)
+            ConnectedServicesView(showsAppleWatch: watchSync != nil, showsMac: macUpload != nil)
+        case .mac:
+            if let macUpload { MacConnectionView(viewModel: macUpload) }
         case .appleHealth:
             AppleHealthView(
                 isRefreshing: isRefreshing, hasNoActivities: hasNoActivities,

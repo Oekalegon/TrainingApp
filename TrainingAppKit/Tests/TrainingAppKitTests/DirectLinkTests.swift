@@ -1,0 +1,368 @@
+import Foundation
+import Network
+import Synchronization
+import Testing
+import TrainingCore
+@testable import TrainingAppKit
+
+/// One end of a connection within the test: what one end sends, the other receives.
+private struct MemoryLinkChannel: LinkChannel {
+    let incoming: Pipe
+    let outgoing: Pipe
+
+    static func pair() -> (phone: MemoryLinkChannel, mac: MemoryLinkChannel) {
+        let up = Pipe(), down = Pipe()
+        return (MemoryLinkChannel(incoming: down, outgoing: up), MemoryLinkChannel(incoming: up, outgoing: down))
+    }
+
+    final class Pipe: Sendable {
+        private let stream: AsyncStream<Data>
+        private let continuation: AsyncStream<Data>.Continuation
+
+        init() {
+            (stream, continuation) = AsyncStream.makeStream()
+        }
+
+        func send(_ data: Data) { continuation.yield(data) }
+        func close() { continuation.finish() }
+
+        func next() async -> Data? {
+            var iterator = stream.makeAsyncIterator()
+            return await iterator.next()
+        }
+    }
+
+    func send(_ data: Data) async throws { outgoing.send(data) }
+
+    func receive() async throws -> Data {
+        guard let data = await incoming.next() else { throw LinkError.connectionLost }
+        return data
+    }
+
+    func close() { outgoing.close() }
+}
+
+/// Connects to a receiver in the same process.
+private struct MemoryConnector: LinkConnecting {
+    let receiver: LinkReceiver
+    var failure: LinkError?
+
+    func connect(key: Data) async throws -> any LinkChannel {
+        if let failure { throw failure }
+        let (phone, mac) = MemoryLinkChannel.pair()
+        Task {
+            try? await receiver.serve(mac)
+            mac.close()
+        }
+        return phone
+    }
+}
+
+private final class MemorySecrets: LinkSecretStoring {
+    private let data = Mutex<Data?>(nil)
+    func read() throws -> Data? { data.withLock { $0 } }
+    func write(_ new: Data?) throws { data.withLock { $0 = new } }
+}
+
+private struct NoSearch: LinkSearching {
+    func stop() {}
+}
+
+/// Stands in for the Mac finding an iPhone.
+private final class FoundChannels: Sendable {
+    private let handler = Mutex<(@Sendable (any LinkChannel) async -> Void)?>(nil)
+    func set(_ new: @escaping @Sendable (any LinkChannel) async -> Void) { handler.withLock { $0 = new } }
+    func connect(_ channel: any LinkChannel) async { await handler.withLock { $0 }?(channel) }
+}
+
+@MainActor
+@Suite("The direct link between iPhone and Mac (MAC-102, MAC-103)")
+struct DirectLinkTests {
+    private let today = Date(timeIntervalSince1970: 1_700_000_000)
+    private let athlete = AthleteProfile.fixture()
+
+    private func activity(daysAgo: Double, distance: Double = 5000, bpm: Double = 140) -> Activity {
+        let start = today.addingTimeInterval(-daysAgo * 86_400)
+        return Activity(
+            source: .healthKit(UUID()), sport: .running, start: start, duration: 1800, distanceMeters: distance,
+            heartRate: [HeartRateSample(time: start, bpm: bpm)]
+        )
+    }
+
+    private func inbox() -> LinkInbox {
+        LinkInbox(directory: FileManager.default.temporaryDirectory.appending(path: "link-\(UUID().uuidString)"))
+    }
+
+    private func sender(_ phone: InMemoryStore, profile: AthleteProfile? = nil) -> LinkSender {
+        LinkSender(store: phone, profile: { profile }, asOf: today)
+    }
+
+    @discardableResult
+    private func upload(_ sender: LinkSender, to receiver: LinkReceiver) async throws -> LinkSender.Pending {
+        let (phone, mac) = MemoryLinkChannel.pair()
+        let served = Task { try await receiver.serve(mac) }
+        let sent = try await sender.upload(phone)
+        try await served.value
+        return sent
+    }
+
+    private func check(_ sender: LinkSender, against receiver: LinkReceiver) async throws -> LinkSender.Pending {
+        let (phone, mac) = MemoryLinkChannel.pair()
+        let served = Task { try await receiver.serve(mac) }
+        let pending = try await sender.check(phone)
+        try await served.value
+        return pending
+    }
+
+    private func all(_ store: InMemoryStore) async throws -> [Activity] {
+        try await store.activities(in: Date.distantPast...Date.distantFuture).sorted { $0.start < $1.start }
+    }
+
+    @Test("A code reads back as typed, however it is typed, and gives the same key")
+    func pairingCode() throws {
+        let code = LinkPairingCode.generate()
+        #expect(code.formatted.count == 14)
+        let typed = try #require(LinkPairingCode(typed: " " + code.formatted.lowercased() + " "))
+        #expect(typed == code)
+        #expect(typed.key() == code.key())
+        #expect(code.key().count == 32)
+        #expect(LinkPairingCode(typed: "oil0-0000-0000")?.value == "011000000000")
+        #expect(LinkPairingCode(typed: "ABCD") == nil)
+        #expect(LinkPairingCode(typed: "UUUU-UUUU-UUUU") == nil)
+    }
+
+    @Test("The first upload sends everything and the profile; the next one nothing")
+    func firstUpload() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        let activities = (0..<25).map { activity(daysAgo: Double($0) * 20) }
+        try await phone.upsert(activities)
+        let receiver = LinkReceiver(inbox: inbox(), store: mac)
+        let sender = sender(phone, profile: athlete)
+
+        let sent = try await upload(sender, to: receiver)
+
+        #expect(sent.activityIDs.count == 25)
+        #expect(sent.sendsProfile)
+        #expect(try await all(mac) == all(phone))
+        #expect(await receiver.inbox.profile() == athlete)
+        #expect(try await check(sender, against: receiver).isEmpty)
+    }
+
+    @Test("Changed and removed workouts follow; an old workout's samples alone aren't compared")
+    func changes() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        var recent = activity(daysAgo: 3), old = activity(daysAgo: 400)
+        let gone = activity(daysAgo: 5)
+        try await phone.upsert([recent, old, gone])
+        let receiver = LinkReceiver(inbox: inbox(), store: mac)
+        let sender = sender(phone)
+        try await upload(sender, to: receiver)
+
+        recent.heartRate = [HeartRateSample(time: recent.start, bpm: 150)]
+        old.heartRate = [HeartRateSample(time: old.start, bpm: 150)]
+        try await phone.upsert([recent, old])
+        try await phone.deleteActivity(id: gone.id)
+        let pending = try await check(sender, against: receiver)
+        #expect(pending.activityIDs == [recent.id])
+        #expect(pending.removedIDs == [gone.id])
+
+        old.distanceMeters = 6000
+        try await phone.upsert([old])
+        try await upload(sender, to: receiver)
+        #expect(try await all(mac) == all(phone))
+    }
+
+    @Test("An iPhone without any workout removes nothing from the Mac")
+    func emptyPhone() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        try await phone.upsert([activity(daysAgo: 1)])
+        let receiver = LinkReceiver(inbox: inbox(), store: mac)
+        try await upload(sender(phone), to: receiver)
+
+        let pending = try await check(sender(InMemoryStore()), against: receiver)
+
+        #expect(pending.removedIDs.isEmpty)
+    }
+
+    @Test("A workout the Mac lost is sent again")
+    func lostOnMac() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        let one = activity(daysAgo: 1)
+        try await phone.upsert([one])
+        let receiver = LinkReceiver(inbox: inbox(), store: mac)
+        try await upload(sender(phone), to: receiver)
+        try await mac.deleteActivity(id: one.id)
+
+        #expect(try await check(sender(phone), against: receiver).activityIDs == [one.id])
+    }
+
+    private func uploadModel(
+        phone: InMemoryStore, connector: MemoryConnector, secrets: MemorySecrets = MemorySecrets()
+    ) -> MacUploadViewModel {
+        MacUploadViewModel(
+            secrets: secrets, connector: connector, sender: sender(phone),
+            defaults: UserDefaults(suiteName: "link-\(UUID().uuidString)")!
+        )
+    }
+
+    @Test("Pairing asks before the first upload; Not now holds until the app is opened again")
+    func asking() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        try await phone.upsert([activity(daysAgo: 1)])
+        let model = uploadModel(phone: phone, connector: MemoryConnector(receiver: LinkReceiver(inbox: inbox(), store: mac)))
+
+        #expect(await model.pair(code: LinkPairingCode.generate().formatted))
+        #expect(model.isPaired)
+        #expect(model.question?.workouts == 1)
+        #expect(try await all(mac).isEmpty)
+
+        model.decline()
+        await model.check(asOf: today)
+        #expect(model.question == nil)
+
+        model.appWasClosed()
+        await model.check(asOf: today)
+        #expect(model.question != nil)
+
+        await model.upload(asOf: today)
+        #expect(model.question == nil)
+        #expect(model.status == .upToDate(today))
+        #expect(try await all(mac).count == 1)
+    }
+
+    @Test("Uploading without asking sends at once")
+    func automatic() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        try await phone.upsert([activity(daysAgo: 1)])
+        let model = uploadModel(phone: phone, connector: MemoryConnector(receiver: LinkReceiver(inbox: inbox(), store: mac)))
+        model.uploadsWithoutAsking = true
+
+        await model.pair(code: LinkPairingCode.generate().formatted)
+
+        #expect(model.question == nil)
+        #expect(try await all(mac).count == 1)
+    }
+
+    @Test("A refused code doesn't pair; a Mac that isn't there is passed over silently")
+    func failures() async throws {
+        let receiver = LinkReceiver(inbox: inbox(), store: InMemoryStore())
+        let refused = uploadModel(phone: InMemoryStore(), connector: MemoryConnector(receiver: receiver, failure: .refused))
+        #expect(await refused.pair(code: LinkPairingCode.generate().formatted) == false)
+        #expect(!refused.isPaired)
+        #expect(refused.status == .failed(LinkError.refused.localizedDescription))
+        #expect(await refused.pair(code: "nonsense") == false)
+
+        let secrets = MemorySecrets()
+        try secrets.write(Data(repeating: 1, count: 32))
+        let away = uploadModel(
+            phone: InMemoryStore(), connector: MemoryConnector(receiver: receiver, failure: .notFound), secrets: secrets
+        )
+        await away.check(asOf: today)
+        #expect(away.status == .idle)
+        away.forget()
+        #expect(!away.isPaired)
+        #expect(try secrets.read() == nil)
+    }
+
+    @Test("Over a real connection the right key transfers, and another key is turned away")
+    func network() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        try await phone.upsert((0..<15).map { activity(daysAgo: Double($0)) })
+        let receiver = LinkReceiver(inbox: inbox(), store: mac)
+        let key = LinkPairingCode.generate().key()
+        // The iPhone listens and sends; the Mac connects and receives.
+        let (arrivals, arrival) = AsyncStream<any LinkChannel>.makeStream()
+        let refusals = Mutex(0)
+        let listener = try LinkListener(
+            key: key, onFailedHandshake: { refusals.withLock { $0 += 1 } }, onChannel: { arrival.yield($0) }
+        )
+        let endpoint = try await endpoint(of: listener)
+        defer { listener.stop() }
+
+        await #expect(throws: LinkError.self) {
+            _ = try await NetworkLinkChannel.connect(
+                to: endpoint, key: LinkPairingCode.generate().key(), connectTimeout: .seconds(3)
+            )
+        }
+
+        let macSide = Task {
+            let channel = try await NetworkLinkChannel.connect(to: endpoint, key: key)
+            try await receiver.serve(channel)
+            channel.close()
+        }
+        var iterator = arrivals.makeAsyncIterator()
+        let channel = try #require(await iterator.next())
+        try await sender(phone, profile: athlete).upload(channel)
+        try await macSide.value
+        channel.close()
+
+        #expect(try await all(mac) == all(phone))
+        #expect(await receiver.inbox.profile() == athlete)
+        #expect(refusals.withLock { $0 } == 1)
+    }
+
+    private func endpoint(of listener: LinkListener) async throws -> NWEndpoint {
+        let port = try await listener.startAndWaitForPort()
+        return .hostPort(host: "127.0.0.1", port: try #require(NWEndpoint.Port(rawValue: port)))
+    }
+
+    @Test("The Mac shows a code until an iPhone is reached; unpairing makes a new one")
+    func macPairing() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        try await phone.upsert([activity(daysAgo: 1)])
+        let found = FoundChannels()
+        let changes = Mutex<[LinkReceiver.Summary]>([])
+        let link = MacLinkViewModel(
+            secrets: MemorySecrets(), receiver: LinkReceiver(inbox: inbox(), store: mac),
+            makeSearch: { _, _, onChannel in
+                found.set(onChannel)
+                return NoSearch()
+            }
+        ) { summary in changes.withLock { $0.append(summary) } }
+        await link.start()
+        let code = try #require(link.code)
+        #expect(!link.isPaired)
+
+        let (phoneSide, macSide) = MemoryLinkChannel.pair()
+        let served = Task { await found.connect(macSide) }
+        try await sender(phone).upload(phoneSide)
+        await served.value
+
+        #expect(link.isPaired)
+        #expect(link.code == nil)
+        #expect(link.lastUpload != nil)
+        #expect(changes.withLock { $0 } == [LinkReceiver.Summary(received: 1)])
+
+        await link.unpair()
+        #expect(!link.isPaired)
+        #expect(link.code != nil)
+        #expect(link.code != code)
+    }
+
+    @Test("A profile from the iPhone gives the Mac a new model on the same month")
+    func session() async throws {
+        let stores: @MainActor () async throws -> TrainingModel = {
+            let store = InMemoryStore()
+            return TrainingModel(
+                stores: StoreSet(
+                    activityStore: store, planStore: store, workoutStore: store,
+                    cycleStore: store, raceStore: store, athleteStore: store, trainingPlanStore: store
+                ),
+                athlete: .fixture()
+            )
+        }
+        let session = PlanningSession(makeModel: stores)
+        await session.open(asOf: today)
+        guard case .ready(let first) = session.state else { return #expect(Bool(false)) }
+        await first.showMonth(offset: 2, asOf: today)
+
+        await session.received(LinkReceiver.Summary(received: 1), asOf: today)
+        guard case .ready(let same) = session.state else { return #expect(Bool(false)) }
+        #expect(same === first)
+
+        await session.received(LinkReceiver.Summary(profileChanged: true), asOf: today)
+        guard case .ready(let next) = session.state else { return #expect(Bool(false)) }
+        #expect(next !== first)
+        #expect(next.month == first.month)
+    }
+}

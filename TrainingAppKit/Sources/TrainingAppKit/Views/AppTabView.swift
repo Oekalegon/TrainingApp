@@ -46,6 +46,7 @@ public struct AppTabView: View {
     private let watchCues: WatchCueSync?
     private let watchScreens: WatchScreenSetSync?
     private let mapLibrary: MapLibrary?
+    private let macUpload: MacUploadViewModel?
     private let workoutInspector: (any WorkoutInspecting)?
 
     /// - Parameters:
@@ -63,9 +64,12 @@ public struct AppTabView: View {
     ///     (MVP2-147); `nil` never warns.
     ///   - workoutInspector: Reads what HealthKit recorded for recent workouts, for the Developer
     ///     screen (MVP2-146 spike); `nil` hides it.
+    ///   - macUpload: The link with the Mac app (MAC-102): checked when the app is opened and when new
+    ///     workouts arrived, asking before it uploads them (MAC-103); `nil` hides it.
     public init(
         model: TrainingModel, refresher: any ActivityRefreshing, watchSync: WatchScheduleSync? = nil,
-        watchZoneSync: WatchZoneSync? = nil, watchCues: WatchCueSync? = nil, watchScreens: WatchScreenSetSync? = nil, mapLibrary: MapLibrary? = nil, iCloud: (any ICloudAccountChecking)? = nil, workoutInspector: (any WorkoutInspecting)? = nil
+        watchZoneSync: WatchZoneSync? = nil, watchCues: WatchCueSync? = nil, watchScreens: WatchScreenSetSync? = nil, mapLibrary: MapLibrary? = nil, iCloud: (any ICloudAccountChecking)? = nil, workoutInspector: (any WorkoutInspecting)? = nil,
+        macUpload: MacUploadViewModel? = nil
     ) {
         let viewModel = MicroCycleViewModel(model: model, refresher: refresher, watchSync: watchSync, iCloud: iCloud)
         _viewModel = State(initialValue: viewModel)
@@ -78,6 +82,7 @@ public struct AppTabView: View {
         self.watchScreens = watchScreens
         self.mapLibrary = mapLibrary
         self.workoutInspector = workoutInspector
+        self.macUpload = macUpload
     }
 
     /// The search results, laid over a tab while its search field is in use (MVP2-145).
@@ -144,6 +149,7 @@ public struct AppTabView: View {
                     watchCues: watchCues,
                     watchScreens: watchScreens,
                     mapLibrary: mapLibrary,
+                    macUpload: macUpload,
                     workoutInspector: workoutInspector
                 )
             }
@@ -158,7 +164,9 @@ public struct AppTabView: View {
             watchZoneSync?.sync(settings: settings)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background { macUpload?.appWasClosed() }
             guard phase == .active else { return }
+            Task { await macUpload?.check() }
             watchSync?.requestSync()
             watchCues?.sync()
             watchScreens?.sync()
@@ -181,11 +189,27 @@ public struct AppTabView: View {
                 )
             }
         ))
+        // A plan made or moved on another device arrived through iCloud (MAC-100): reload, and have the
+        // Watch follow.
+        .onCloudImport {
+            Task {
+                await viewModel.load()
+                watchSync?.requestSync()
+            }
+        }
         // A workout imported in the background (MVP2-121) already synced the Watch; the caches are
         // this view model's own.
         .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidImportWorkouts)) { _ in
-            Task { await viewModel.activitiesImportedElsewhere() }
+            Task {
+                await viewModel.activitiesImportedElsewhere()
+                await macUpload?.check()
+            }
         }
+        // An import in the app has ended: it may have brought workouts the Mac doesn't have.
+        .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
+            if !isRefreshing { Task { await macUpload?.check() } }
+        }
+        .modifier(MacUploadPresentation(viewModel: macUpload))
     }
 }
 

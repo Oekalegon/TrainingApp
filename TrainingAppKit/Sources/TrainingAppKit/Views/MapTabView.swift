@@ -39,7 +39,7 @@ struct MapTabView: View {
         .alert("Location Is Off", isPresented: $isShowingLocationOff) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Allow TrainingApp to use your location in Settings to see where you are on the map.")
+            Text("Allow Training to use your location in Settings to see where you are on the map.")
         }
         .task(id: library.allMapsKey) { open() }
         .onAppear { location.start() }

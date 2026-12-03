@@ -1,0 +1,219 @@
+# The Mac planning app (MAC-100 to MAC-108, MVP4-106)
+
+**Status:** proposed 2026-12-03; the choices under "Decided" were made on that day. Building started the same day (see "Built").
+
+## Need
+
+A Mac app to plan training on a large screen, with all the planning data and the workout history beside it. The Mac also builds and
+holds the maps for the places the athlete trains (building them on the phone was too slow, MVP4-105).
+
+## What may go where
+
+- App Review guideline 5.1.3(ii) says apps may not store personal health information in iCloud (read 2026-12-03, page last
+  updated 2026-10-16). So completed workouts, their routes and the athlete's health values never go through iCloud. TrainingKit
+  already keeps them in its local-only store (MVP2-131).
+- A Mac can't read Health (`HKHealthStore.isHealthDataAvailable()` is `false` on macOS 27.2). Everything from Health comes from
+  the iPhone.
+- Nothing was found that forbids sending health data directly between the athlete's own devices. It needs clear disclosure in the
+  app and the privacy policy, and nothing goes to third parties. The Developer Program License Agreement was not read for this.
+  The guidelines also apply to the Mac App Store and TestFlight.
+
+## Two routes
+
+| Data | Route |
+| --- | --- |
+| Planned workouts, structured workouts, templates, plans, cycles, races, goals, preferences | iCloud (the synced store, as now), both ways |
+| Completed workouts, with deletions and joins | Direct, iPhone to Mac |
+| Athlete profile | Direct, iPhone to Mac |
+| Routes of completed workouts | Direct, iPhone to Mac |
+| Courses of planned workouts | Direct, Mac to iPhone |
+| Map blocks | Direct, Mac to iPhone |
+| Fitness, fatigue and form | Not sent: each device computes them from its own workouts |
+
+On the Mac, everything that came over the direct route goes into the local-only store.
+
+## Done before it is uploaded
+
+A planned workout linked to a completed one carries that activity's id (`completedActivityID`), and the field already syncs through
+iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac knows a plan was done before the workout arrives.
+
+- The Mac shows such a plan as **done, not yet uploaded**, with its planned steps: never as planned or missed.
+- After the upload, the actual figures appear beside the plan.
+- Until then the planned load is not counted as actual without saying so: a week with such a plan is marked incomplete in the
+  weekly totals, and so is the load and form graph from that day on.
+- Nothing is added to the synced record. Actual distance, duration, pace, heart rate, load and route stay out of iCloud. That the
+  bare id may sync is our own reading of guideline 5.1.3(ii), which says nothing about it; if that changes, the link moves to the
+  direct route and the done state waits for an upload.
+- A workout without a plan appears on the Mac only after an upload.
+
+## Decided
+
+**The app**
+
+- A native macOS target in this repository, sharing TrainingAppKit, with screens made for the Mac.
+- The first version is planning with the history beside it.
+- Completed workouts are view-only on the Mac at first. Changing them (and linking them to plans) stays on the iPhone.
+
+**The calendar**
+
+- The main view is a monthly calendar, with weekly totals and the load and form graph.
+- Planned workouts move by drag and drop. With **Option** held the drop plans the workout again instead, and only then does the
+  cursor show a "+". A plan that is done can't be moved, so dragging it always copies.
+- A completed workout **that is linked to a planned workout** can be dragged to a future date. That adds a new planned workout with
+  the steps of the one it was planned from. A completed workout without a plan can't be copied this way.
+- If that workout has a route, the Mac asks whether to copy it too, as the new plan's course.
+- A click on a workout shows a summary popover; a double-click opens a window with the details and the editor.
+
+**Planning tools**, in this order, after the calendar: the workout builder; races and goals; season and cycles; the plan generator.
+
+**Courses** stay out of iCloud. A copied course is stored on the Mac and reaches the iPhone at the next transfer. Until then the
+iPhone shows the planned workout (which synced through iCloud) without it.
+
+**Getting plans to the Watch.** As now: the iPhone puts the coming days on the Watch when the app is next opened. A plan made on
+the Mac is not on the Watch before that.
+
+**Transfer**
+
+- Pairing is done once: the Mac shows a code, it is entered on the iPhone, and the connection is encrypted from then on.
+- When the iPhone app is opened, can reach the Mac and has new workouts, a sheet asks whether to upload them: **Upload** or
+  **Not now** (which asks again at the next opening). A setting uploads without asking.
+- The first transfer after pairing sends the whole history.
+- Maps come after workouts.
+
+## Proposed, not yet discussed
+
+- The sheet is only for what goes **to** the Mac. Courses and map blocks coming from the Mac are fetched whenever the iPhone
+  connects, also when there are no new workouts. Big map blocks are asked about first (see "Maps").
+- The athlete profile is view-only on the Mac, like the completed workouts.
+- One direct link carries workouts, courses and map blocks, so there is one pairing.
+
+## What has to be made
+
+1. **TrainingKit**
+   - Open the stores from a Mac app, with the same CloudKit container.
+   - Reload when iCloud brings in changes: no observer for remote changes was found in TrainingKit or the app, so a plan made on
+     one device may only show on the other after a restart or refresh.
+   - Export and import of the local-only records (workouts, deletions, joins, profile), keeping the activity ids, so that plan
+     links made on the iPhone resolve on the Mac (MVP2-134).
+   - Import `HKWorkoutRoute` (needs the read permission `HKSeriesType.workoutRoute()`, and a one-time pass over the workouts
+     already imported), store the route locally and set `Activity.geographicBounds`.
+   - A course for a planned workout, in the local-only store. Planned workouts have no course today.
+2. **The direct link** (built, in TrainingAppKit: see "The direct link"): still to carry routes, courses and map blocks.
+3. **The Mac target:** project and signing in `project.yml`, TrainingAppKit building for macOS beyond what its tests need (its
+   iOS-only code gets Mac counterparts or stays out), the screens above, and a build in CI.
+4. **The iPhone side:** pairing, the upload sheet and its setting, receiving courses and map blocks.
+
+## The direct link (MAC-102, MAC-103)
+
+Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it needed nothing new from TrainingKit.
+
+**Finding and pairing**
+
+- The iPhone advertises `_training-link._tcp` with Bonjour, under a new random name each time, and listens: only once paired (or
+  while pairing), while it looks for the Mac, for at most 20 seconds. The Mac looks for it while Training is open and connects to
+  each name once. The iPhone still leads the session.
+- The iPhone is the one that advertises because a Mac may be set to announce nothing (`NoMulticastAdvertisements` in
+  `/Library/Preferences/com.apple.mDNSResponder.plist`, common in security hardening). The first version had the Mac advertise,
+  and on such a Mac the iPhone never found it (found 2026-12-03). The Mac so needs no incoming-connections entitlement.
+- The Mac shows a code of 12 characters (Crockford base 32, 60 bits). A six-digit code could be found by trying every one against
+  recorded traffic. Both ends derive a key from it by hashing it 100,000 times.
+- Every connection is TLS 1.2 with that pre-shared key (`TLS_PSK_WITH_AES_128_GCM_SHA256`): a device without the key gets no
+  connection. This suite has no forward secrecy: someone who recorded the traffic and later got the key could read it.
+- Each end keeps its pairing in its Keychain, on that device only. The Mac shows the code until an iPhone has connected with it.
+  "Forget iPhone" on the Mac makes a new code; "Forget This Mac" on the iPhone drops the key. Workouts already received stay.
+- One iPhone is expected. A second one given the same code would be accepted, and would replace the first one's workouts.
+
+**Transfer**
+
+- The iPhone opens a session; the Mac answers with the workouts it has (id and digest) and its copy of the athlete profile. The
+  iPhone sends removals, then the profile, then new and changed workouts, newest first, ten to a message. The Mac records each
+  message as it stores it, so a broken transfer goes on where it stopped.
+- The Mac mirrors the workouts the iPhone shows. A deleted workout, and the pieces of a joined one, leave the Mac; separating a
+  join brings the pieces back. So joins and deletion records need not be sent. An iPhone with no workouts at all removes nothing.
+- Workouts of the last 90 days are compared in full. Older ones are compared by sport, venue, start, duration, distance, linked
+  plan and whether it is a calendar import, so that opening the app doesn't read years of samples: a change to an old workout's
+  samples alone is not noticed.
+- The Mac stores workouts in the local-only store and marks its saved fitness figures stale. It keeps the profile and the record
+  of what arrived in files of its own, outside backups: saving the profile through the store would also write the synced
+  preferences.
+
+**On the iPhone** (Athlete ▸ Connected Services ▸ Mac): pairing, "Upload Without Asking", "Upload Now" and "Forget This Mac".
+The check for the Mac runs when the app is opened and after an import. If the Mac lacks something, a sheet asks **Upload** or
+**Not Now**. A Mac that isn't there is passed over silently.
+
+**On the Mac:** an iPhone button above the calendar shows the code or the pairing; a bar shows an upload coming in. A new profile
+gives the calendar a new model, with the athlete's zones, week start and time zone.
+
+## Maps (MVP4-106)
+
+With the routes on the Mac, the Mac can work out which map blocks the athlete needs and build the missing ones ahead (as
+`geomapkit build-region --tiles` does, from Geofabrik). The iPhone fetches the blocks it lacks, and they join the one map
+(MVP4-104).
+
+A north-western Europe set on the Mac (709 blocks of zoom 8, areas of very roughly 100 km, 21 GB) has a median block of 9 MB and a
+largest of 1 GB; the blocks round Utrecht are about 50 to 500 MB. So the iPhone shows the sizes before the first download of a
+block and asks before a big one. A zoomed-out view over many single blocks reads their base cells (the set's coarse levels are not
+sent in the first version).
+
+## Built
+
+2026-12-03, MAC-100 and part of MAC-101:
+
+- The `TrainingMac` target (`project.yml`, `macOS/`), sandboxed, with the iPhone app's bundle id and CloudKit container; CI builds
+  it without signing.
+- `PlanningSession` opens the same two stores as the iPhone app (`TrainingAppEnvironment.openModel`), without HealthKit or the
+  Watch. It never saves the athlete profile, which is a blank placeholder on the Mac until MAC-103.
+- Reloading after an iCloud import (`CloudImport`), on the Mac and the iPhone; the Mac also reloads when it comes to the front.
+- `MonthCalendarView` and `MonthCalendarViewModel`: whole weeks from the athlete's first weekday; planned, missed, "done, not
+  yet uploaded" and completed workouts; races by name; weekly totals of what is planned and done (missed ones count in neither,
+  a week with a plan not uploaded says "Incomplete"); workouts dragged to today or later, keeping their time of day (moved, or copied
+  with Option held; done plans are always copied, without their link and without a course until MAC-108); a
+  popover on click; a window with the steps on double-click or "Open".
+- A debug build started with `-sampleData` runs on made-up plans in memory.
+
+**Seen working (2026-12-03, signed, run from Xcode):** the planned workouts arrived through iCloud. The first download took about
+12 minutes: the zone's history holds well over 100,000 deletions of activity and fitness-metric records from before MVP2-131,
+which the Mac reads and skips. Without heart-rate zones (no profile
+on the Mac) the planned runs show a duration and no distance.
+
+A plain drag moving and Option-drag copying were seen working.
+
+**Not verified:** the download notice has not been seen in the running app (what is behind it is tested); a later change
+arriving from the iPhone, and a change made on the Mac reaching the iPhone, have not been tried. A build run from Xcode uses
+CloudKit's development environment, so it shows an iPhone's data only if that iPhone's app was installed the same way.
+
+**Not yet:** the load and form graph (needs the history, MAC-103); editing in the window (MAC-104); the athlete's synced
+preferences (week start, time zone, pace history): without a local profile TrainingKit's `athleteProfile()` returns nothing, so
+the Mac uses defaults until TrainingKit can read the preferences alone or the profile arrives.
+
+**Found 2026-12-03:** copies made on the Mac were uploaded but didn't show on the running iPhone. The iPhone app's entitlements
+had the macOS push key (`com.apple.developer.aps-environment`) instead of `aps-environment`, so the signed app had no push
+entitlement and iCloud couldn't tell it about changes. Fixed; the copies showed after installing the fixed build. A change arriving
+while the app stays open has not been confirmed.
+
+All three apps are called **Training** where the athlete sees them; targets, schemes and bundle ids keep their names.
+
+2026-12-03, MAC-102 and the transfer of MAC-103: see "The direct link". Tested: the protocol between two stores, a transfer over
+a real encrypted connection on one computer (a wrong key is turned away), and Bonjour discovery on one computer (a one-off check). **Seen working:** a real iPhone paired with a real Mac (2026-12-03), with the iPhone advertising, and the uploaded
+workouts showed in the Mac calendar. **Not measured:** how long the first upload of a whole history takes, and the comparison on
+later openings.
+
+## Build order
+
+1. Mac target with the calendar on the synced planning data (MAC-100, MAC-101).
+2. Direct link, workout transfer and the history in the calendar (MAC-102, MAC-103). This completes the first version.
+3. Workout builder, races and goals, season and cycles, plan generator (MAC-104 to MAC-107).
+4. Routes and courses (MAC-108), then maps (MVP4-106). Whether these go before or between the planning tools is open.
+
+## Limits
+
+- The direct route works only with the Mac app running and both devices on the same network. Nothing is transferred in the
+  background in the first version.
+- The Mac's history is as old as the last transfer.
+
+## To decide
+
+- When routes, courses and maps are built relative to the planning tools.
+- Block size: whether zoom 8 is small enough for the iPhone, or the Mac should cut smaller blocks round the routes.
+- Whether routes and courses on the iPhone must be kept out of the iCloud device backup (check how the local-only store is
+  treated now).

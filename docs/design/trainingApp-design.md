@@ -485,7 +485,7 @@ calendar week of the year.
   imported (so never for an existing install), a full-screen cover (`OnboardingView`, a sheet on
   macOS) explains the two things the app can use and lets the athlete act on each:
   - **Apple Health**: what is read (workouts, heart rate, resting heart rate, sex, date of birth), that
-    nothing is written, and that workouts never leave the device. "Connect Apple Health" asks for
+    nothing is written, and that workouts never go to iCloud and leave the device only for the athlete's own Mac, if paired (MAC-102). "Connect Apple Health" asks for
     access and imports (`MicroCycleViewModel.connectHealthData`). HealthKit says only whether an import
     completed, not whether access was granted, so the card reads "Connected" after an import, or else
     "Nothing was imported" with where to turn access on in Settings, and offers "Try Again".
@@ -731,7 +731,7 @@ The screens:
   and that was removed because a build took far too long to be usable (35 minutes for 20 km round Andorra la Vella, measured on a
   Mac). A map built before stays until it is deleted, with its files (`BuiltMaps`); region files a failed or cancelled build kept are
   deleted when the Map tab first opens. GeoMapKit still has `MapDownload`; the app no longer depends on it. The Mac making the maps
-  for the places the athlete trains is MVP4-106.
+  for the places the athlete trains is MVP4-106, part of the proposed Mac planning app (`docs/design/mac-app.md`).
 - **The world overview** (MVP4-103): the Map tab shows a small map of the whole world (`WorldOverview`, a 1.5 MB file kept in the app,
   made from Natural Earth, public domain, with GeoMapKit's `geomapkit world-overview`) when the athlete has no map, and under their
   maps (GeoMapKit's `LayeredSource`: the overview alone at zoom 7 and below; above it the detailed maps, with the overview wherever
@@ -820,6 +820,10 @@ The screens:
     pull-to-refresh import) and, while nothing has ever been imported, "Connect Apple Health" (the
     empty state's action). HealthKit doesn't reveal whether read access was granted, only whether the
     prompt was shown, so the screen can't say which data types are allowed.
+  - **Mac** (`MacConnectionView`, MAC-102, MAC-103): pairing with the Mac app by its code; once paired,
+    "Upload Without Asking", "Upload Now" and "Forget This Mac". Opening the app, or an import, looks
+    for the Mac and puts up a sheet (`MacUploadSheet`, **Upload** or **Not Now**) when it lacks workouts.
+    See [`mac-app.md`](mac-app.md), "The direct link".
   - **Apple Watch** (`AppleWatchView`, MVP2-125), hidden where WorkoutKit isn't available. One row, not
     one per paired watch: iOS gives an app no list of paired watches or their names, and WorkoutKit
     asks for one permission and schedules to whichever watch is active. It holds one row,

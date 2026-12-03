@@ -51,7 +51,7 @@ public final class WatchPlanStore {
         let age = now.timeIntervalSince(plan.sentAt)
         guard age > Self.freshFor else { return nil }
         let days = Int(age / 86400)
-        return days >= 2 ? "Plan from \(days) days ago: open TrainingApp to update"
-            : "Plan from yesterday: open TrainingApp to update"
+        return days >= 2 ? "Plan from \(days) days ago: open Training to update"
+            : "Plan from yesterday: open Training to update"
     }
 }
