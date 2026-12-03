@@ -33,6 +33,18 @@ enum MapTabPlan {
         covers(mapBounds, found) ? (found, max(zoom, positionZoom)) : nil
     }
 
+    /// Where to look when the first position is found and there is no map, only the world overview: at the position, as far in as the
+    /// overview draws, or closer if the athlete has zoomed in already.
+    static func viewOnFirstFixWithoutMap(found: Coordinate, zoom: Double) -> (center: Coordinate, zoom: Double) {
+        (found, max(zoom, WorldOverview.positionZoom))
+    }
+
+    /// Whether an area can be framed for a download: only over a map that is drawn, so not while the selected map can't be opened
+    /// (an error takes the map's place), and not without a map and without the world overview.
+    static func offersAreaSelection(hasOpenMap: Bool, hasError: Bool, hasOverview: Bool) -> Bool {
+        !hasError && (hasOpenMap || hasOverview)
+    }
+
     /// Whether a map covers a position (a map that doesn't say what it covers is tried).
     static func covers(_ mapBounds: BoundingBox?, _ position: Coordinate) -> Bool {
         mapBounds?.contains(position) ?? true
