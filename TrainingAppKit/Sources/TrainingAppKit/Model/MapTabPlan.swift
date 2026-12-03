@@ -39,6 +39,12 @@ enum MapTabPlan {
         (found, max(zoom, WorldOverview.positionZoom))
     }
 
+    /// Whether an area can be framed for a download: only over a map that is drawn, so not while the selected map can't be opened
+    /// (an error takes the map's place), and not without a map and without the world overview.
+    static func offersAreaSelection(hasOpenMap: Bool, hasError: Bool, hasOverview: Bool) -> Bool {
+        !hasError && (hasOpenMap || hasOverview)
+    }
+
     /// Whether a map covers a position (a map that doesn't say what it covers is tried).
     static func covers(_ mapBounds: BoundingBox?, _ position: Coordinate) -> Bool {
         mapBounds?.contains(position) ?? true

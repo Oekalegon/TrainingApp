@@ -18,7 +18,8 @@ struct WorldOverviewTests {
     @Test("With no map the overview is shown alone, and with a map it goes under it")
     func display() throws {
         let overview = try #require(WorldOverview.source)
-        #expect(WorldOverview.display(over: nil)?.storageZoom == overview.storageZoom)
+        let alone = try #require(WorldOverview.display(over: nil))
+        #expect(!(alone is LayeredSource) && alone.attribution == overview.attribution)
         let layered = try #require(WorldOverview.display(over: overview))
         #expect(layered is LayeredSource)
     }

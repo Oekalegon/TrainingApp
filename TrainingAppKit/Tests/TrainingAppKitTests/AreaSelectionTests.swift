@@ -36,10 +36,26 @@ struct AreaSelectionTests {
     @Test("what fits the phone follows the kit's limit, and the size is told in kilometres")
     func fits() throws {
         let frame = AreaSelection.frame(in: size)
-        let small = try #require(AreaSelection(center: centre, zoom: 12, bearing: 0, viewSize: size, frame: frame))
+        let small = try #require(AreaSelection(center: centre, zoom: 13, bearing: 0, viewSize: size, frame: frame))
         let big = try #require(AreaSelection(center: centre, zoom: 6, bearing: 0, viewSize: size, frame: frame))
         #expect(small.fitsPhone && !big.fitsPhone)
-        #expect(small.sizeText.hasSuffix("km") && small.sizeText.contains("×"))
+        #expect(small.sizeText().hasSuffix("km") && small.sizeText().contains("×"))
+        #expect(small.sizeText(locale: Locale(identifier: "en_US")).contains("."))
+        #expect(small.sizeText(locale: Locale(identifier: "nl_NL")).contains(","))
+    }
+
+    @Test("more room at the bottom makes the frame end higher")
+    func bottomRoom() {
+        #expect(AreaSelection.frame(in: size, bottomRoom: 400).maxY == 400)
+        #expect(AreaSelection.frame(in: size, bottomRoom: 900).height == 0)
+    }
+
+    @Test("an area is framed only over a map that is drawn")
+    func offered() {
+        #expect(MapTabPlan.offersAreaSelection(hasOpenMap: true, hasError: false, hasOverview: false))
+        #expect(MapTabPlan.offersAreaSelection(hasOpenMap: false, hasError: false, hasOverview: true))
+        #expect(!MapTabPlan.offersAreaSelection(hasOpenMap: false, hasError: true, hasOverview: true))
+        #expect(!MapTabPlan.offersAreaSelection(hasOpenMap: false, hasError: false, hasOverview: false))
     }
 
     @Test("a frame without size, or one over the antimeridian, is no selection")

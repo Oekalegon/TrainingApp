@@ -5,7 +5,8 @@ import MapUI
 import SwiftUI
 
 /// The Map tab (MVP4-101): the athlete's selected map across the whole screen, under the status bar and the tab bar, with the athlete's
-/// position highlighted and a button that centres on it. Without a map it says so and offers to add one.
+/// position highlighted and a button that centres on it. The world overview is under the map, and is shown alone without one
+/// (MVP4-103). The athlete can frame an area to download a map for (MVP4-102).
 struct MapTabView: View {
     let library: MapLibrary
     @State private var location = LocationModel()
@@ -22,10 +23,11 @@ struct MapTabView: View {
     /// sheet on a view at a time.
     @State private var sheet: Sheet?
     @State private var isShowingLocationOff = false
-    /// Whether a download is being prepared (the place is being named), so a second tap doesn't start a second one.
-    @State private var isPreparingDownload = false
-    /// Whether the athlete is framing an area to download: a frame over the map and a panel say what is inside it.
-    @State private var isSelectingArea = false
+    /// Whether the athlete is framing an area to download, and the naming of an area before its download opens.
+    @State private var picker = MapAreaPicker()
+    /// The height at the bottom of the map that the selection panel and the tab bar cover.
+    @State private var bottomRoom = AreaSelection.defaultBottomRoom
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Sheet: Identifiable {
@@ -43,12 +45,12 @@ struct MapTabView: View {
     var body: some View {
         ZStack {
             mapLayer.ignoresSafeArea()
-            if isSelectingArea { areaFrame }
+            if picker.isSelecting { areaFrame }
             // Left out, not hidden, while the empty state shows: it has its own buttons, and a hidden one would still be tapped and
             // read out by VoiceOver.
-            if (opened != nil || errorText != nil || WorldOverview.source != nil) && !isSelectingArea { controls }
+            if (opened != nil || errorText != nil || WorldOverview.source != nil) && !picker.isSelecting { controls }
         }
-        .safeAreaInset(edge: .bottom) { if isSelectingArea { selectionPanel } }
+        .safeAreaInset(edge: .bottom) { if picker.isSelecting { selectionPanel } }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .maps:
@@ -68,6 +70,8 @@ struct MapTabView: View {
         .task(id: library.selectedMapID) { open() }
         .onAppear { location.start() }
         .onDisappear { location.stop() }
+        // A map that fails to open takes the map's place, so there is nothing left to frame.
+        .onChange(of: errorText) { _, error in if error != nil { picker.cancel() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { location.start() } else { location.stop() }
         }
@@ -115,7 +119,7 @@ struct MapTabView: View {
                     Text("Add a map to see where you are and where your routes go.")
                 } actions: {
                     if location.coordinate != nil {
-                        Button("Download a Map for Here") { downloadMapHere() }.disabled(isPreparingDownload)
+                        Button("Download a Map for Here") { downloadMapHere() }.disabled(picker.isNaming)
                     }
                     Button("Add a Map") { sheet = .maps }
                 }
@@ -124,14 +128,17 @@ struct MapTabView: View {
         .background(.background)
     }
 
+    /// The frame on the map view, above the selection panel.
+    private var selectionFrame: CGRect { AreaSelection.frame(in: viewSize, bottomRoom: bottomRoom) }
+
     /// What is inside the frame now, from the map's position and zoom.
     private var selection: AreaSelection? {
-        AreaSelection(center: center, zoom: zoom, bearing: bearing, viewSize: viewSize, frame: AreaSelection.frame(in: viewSize))
+        AreaSelection(center: center, zoom: zoom, bearing: bearing, viewSize: viewSize, frame: selectionFrame)
     }
 
     /// The frame the athlete moves the map under: the map outside it is dimmed, and touches pass through to the map.
     private var areaFrame: some View {
-        let frame = AreaSelection.frame(in: viewSize)
+        let frame = selectionFrame
         return ZStack {
             Rectangle().fill(.black.opacity(0.35))
                 .mask(Rectangle().overlay(Rectangle().path(in: frame).fill(.black).blendMode(.destinationOut)).compositingGroup())
@@ -143,39 +150,57 @@ struct MapTabView: View {
         .accessibilityHidden(true)
     }
 
-    /// Says how big the selection is and offers to download it or leave.
+    /// Says how big the selection is and offers to download it or leave. It carries the map's credit, which it covers on the map.
     private var selectionPanel: some View {
-        VStack(spacing: 10) {
+        let selection = selection
+        // Side by side, the buttons' titles break into a tall column at the accessibility text sizes.
+        let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(spacing: 10) {
             if let selection {
-                Text(selection.sizeText).font(.headline)
+                Text(selection.sizeText()).font(.headline)
                 Text(selection.fitsPhone
                     ? "Move and zoom the map to frame the area you want."
-                    : "Too big to build on the phone: zoom in, up to \(Int(MapArea.maximumSideKilometres)) km across.")
+                    : "Too big to build on the phone: zoom in until the area is at most \(Int(MapArea.maximumSideKilometres)) km across.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            } else {
+                Text("Move or zoom the map to select an area.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-            HStack {
-                Button("Cancel", role: .cancel) { isSelectingArea = false }.buttonStyle(.bordered)
-                Button("Download This Area", systemImage: "arrow.down.circle") { downloadSelection() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(selection?.fitsPhone != true || isPreparingDownload)
+            buttons {
+                Button("Cancel", role: .cancel) { picker.cancel() }.buttonStyle(.bordered)
+                Button { downloadSelection() } label: {
+                    if picker.isNaming {
+                        ProgressView().accessibilityLabel("Preparing the download")
+                    } else {
+                        Label("Download This Area", systemImage: "arrow.down.circle")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selection?.fitsPhone != true || picker.isNaming)
             }
             .controlSize(.large)
+            if let credit = WorldOverview.display(over: opened?.source)?.attribution {
+                Text(credit).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
         }
         .padding()
         .frame(maxWidth: .infinity)
         .background(.regularMaterial)
+        // The map spans the screen, so its coordinates are the global ones: the frame ends a little above the panel.
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
+            bottomRoom = max(viewSize.height - top + 12, 0)
+        }
     }
 
     /// Opens the download of the framed area, named after the place in its middle.
     private func downloadSelection() {
-        guard !isPreparingDownload, let selection else { return }
-        isPreparingDownload = true
-        Task {
-            defer { isPreparingDownload = false }
-            let name = await PlaceName.name(near: selection.center)
-            isSelectingArea = false
-            sheet = .download(MapDownloadRequest(area: selection.area(named: name), model: MapDownloadModel.live(library: library)))
-        }
+        guard let selection else { return }
+        picker.prepare(near: selection.center, area: { selection.area(named: $0) }, open: openDownload)
+    }
+
+    private func openDownload(_ area: MapArea) {
+        sheet = .download(MapDownloadRequest(area: area, model: MapDownloadModel.live(library: library)))
     }
 
     /// The buttons over the map, in the safe area so the status bar and the tab bar don't cover them.
@@ -190,18 +215,20 @@ struct MapTabView: View {
                 Image(systemName: "map").frame(width: 24, height: 24)
             }
             .accessibilityLabel("Maps")
-            Button { isSelectingArea = true } label: {
-                Image(systemName: "rectangle.dashed").frame(width: 24, height: 24)
+            if MapTabPlan.offersAreaSelection(hasOpenMap: opened != nil, hasError: errorText != nil, hasOverview: WorldOverview.source != nil) {
+                Button { startSelecting() } label: {
+                    Image(systemName: "rectangle.dashed").frame(width: 24, height: 24)
+                }
+                .accessibilityLabel("Select an area to download")
             }
-            .accessibilityLabel("Select an area to download")
             Button { downloadMapHere() } label: {
-                if isPreparingDownload {
+                if picker.isNaming {
                     ProgressView().frame(width: 24, height: 24)
                 } else {
                     Image(systemName: "arrow.down.circle").frame(width: 24, height: 24)
                 }
             }
-            .disabled(location.coordinate == nil || isPreparingDownload)
+            .disabled(location.coordinate == nil || picker.isNaming)
             .accessibilityLabel("Download a map for here")
         }
         .buttonStyle(.glass)
@@ -214,14 +241,14 @@ struct MapTabView: View {
 
     /// Opens the download of the map round the athlete's position.
     private func downloadMapHere() {
-        guard !isPreparingDownload, let coordinate = location.coordinate else { return }
-        isPreparingDownload = true
-        Task {
-            defer { isPreparingDownload = false }
-            let name = await PlaceName.name(near: coordinate)
-            guard let area = MapArea.around(coordinate, name: name) else { return }
-            sheet = .download(MapDownloadRequest(area: area, model: MapDownloadModel.live(library: library)))
-        }
+        guard let coordinate = location.coordinate else { return }
+        picker.prepare(near: coordinate, area: { MapArea.around(coordinate, name: $0) }, open: openDownload)
+    }
+
+    private func startSelecting() {
+        // A first position that arrives now must not move the map under the frame.
+        centresOnFirstFix = false
+        picker.startSelecting()
     }
 
     private func centreOnMe() {
