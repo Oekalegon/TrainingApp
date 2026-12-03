@@ -22,10 +22,14 @@ public final class MacLinkViewModel {
     /// When the last upload ended well.
     public private(set) var lastUpload: Date?
     public private(set) var errorMessage: String?
+    /// Whether looking for the iPhone has stopped and ``start()`` would try again.
+    public var canRetry: Bool { search == nil && errorMessage != nil }
+    private var isBlocked = false
+    private let now: @MainActor () -> Date
 
     /// Starts looking for the iPhone with a pairing's key.
     typealias MakeSearch = @MainActor (
-        _ key: Data, _ onFailure: @escaping @Sendable (Error) -> Void,
+        _ key: Data, _ onProblem: @escaping @Sendable (LinkSearchProblem?) -> Void,
         _ onChannel: @escaping @Sendable (any LinkChannel) async -> Void
     ) -> any LinkSearching
 
@@ -41,12 +45,14 @@ public final class MacLinkViewModel {
     ///   - onChange: A session changed what the Mac has; called once when it ends.
     init(
         secrets: any LinkSecretStoring, receiver: LinkReceiver,
-        makeSearch: @escaping MakeSearch = { BonjourLinkSearch(key: $0, onFailure: $1, onChannel: $2) },
-        onChange: @escaping @MainActor (LinkReceiver.Summary) async -> Void = { _ in }
+        makeSearch: @escaping MakeSearch = { BonjourLinkSearch(key: $0, onProblem: $1, onChannel: $2) },
+        onChange: @escaping @MainActor (LinkReceiver.Summary) async -> Void = { _ in },
+        now: @escaping @MainActor () -> Date = { .now }
     ) {
         self.secrets = secrets
         self.receiver = receiver
         self.makeSearch = makeSearch
+        self.now = now
         self.onChange = onChange
     }
 
@@ -95,8 +101,8 @@ public final class MacLinkViewModel {
         code = pairing.isConfirmed ? nil : typed.formatted
         search = makeSearch(
             key,
-            { [weak self] error in
-                Task { await self?.searchFailed(error) }
+            { [weak self] problem in
+                Task { await self?.searchChanged(problem) }
             },
             { [weak self] channel in
                 await self?.serve(channel, code: pairing.code)
@@ -104,10 +110,19 @@ public final class MacLinkViewModel {
         )
     }
 
-    private func searchFailed(_ error: Error) {
-        search?.stop()
-        search = nil
-        errorMessage = "The iPhone can't be looked for: \(error.localizedDescription)"
+    func searchChanged(_ problem: LinkSearchProblem?) {
+        switch problem {
+        case .blocked:
+            isBlocked = true
+            errorMessage = LinkError.noPermission.localizedDescription
+        case .stopped(let reason):
+            search?.stop()
+            search = nil
+            errorMessage = "The iPhone can't be looked for: \(reason)"
+        case nil:
+            if isBlocked { errorMessage = nil }
+            isBlocked = false
+        }
     }
 
     /// One connection of the paired iPhone. One at a time: a second one is closed at once.
@@ -128,7 +143,7 @@ public final class MacLinkViewModel {
                 total.set(summary)
                 await self?.show(summary)
             }
-            if total.value.changedSomething { lastUpload = .now }
+            if total.value.changedSomething { lastUpload = now() }
             errorMessage = nil
         } catch {
             errorMessage = "The upload broke off: \(error.localizedDescription) The iPhone sends the rest next time."

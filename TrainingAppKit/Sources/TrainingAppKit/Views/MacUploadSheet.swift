@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// Asks before completed workouts go to the Mac (MAC-103), and shows the upload.
 struct MacUploadSheet: View {
@@ -26,16 +29,12 @@ struct MacUploadSheet: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(viewModel.isBusy)
-            Button(isUploading ? "Hide" : "Not Now") { viewModel.decline() }
+            Button(viewModel.isUploading ? "Hide" : "Not Now") { viewModel.decline() }
         }
         .padding(24)
         .presentationDetents([.medium])
     }
 
-    private var isUploading: Bool {
-        if case .uploading = viewModel.status { return true }
-        return false
-    }
 }
 
 extension MacUploadViewModel.Question {
@@ -49,7 +48,8 @@ extension MacUploadViewModel.Question {
     }
 }
 
-/// Puts ``MacUploadSheet`` up while the link has a question.
+/// Puts ``MacUploadSheet`` up while the link has a question, and keeps the screen on during an upload: a
+/// locked iPhone suspends the app, which ends the transfer.
 struct MacUploadPresentation: ViewModifier {
     let viewModel: MacUploadViewModel?
 
@@ -61,5 +61,10 @@ struct MacUploadPresentation: ViewModifier {
         )) { question in
             if let viewModel { MacUploadSheet(viewModel: viewModel, question: question) }
         }
+        #if os(iOS)
+        .onChange(of: viewModel?.isUploading ?? false) { _, isUploading in
+            UIApplication.shared.isIdleTimerDisabled = isUploading
+        }
+        #endif
     }
 }

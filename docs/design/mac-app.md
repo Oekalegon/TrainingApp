@@ -1,6 +1,7 @@
 # The Mac planning app (MAC-100 to MAC-108, MVP4-106)
 
-**Status:** proposed 2026-12-03; the choices under "Decided" were made on that day. Building started the same day (see "Built").
+**Status:** proposed 2026-12-03; the choices under "Decided" were made on that day. Being built: the calendar and the direct link
+work (see "Built").
 
 ## Need
 
@@ -128,6 +129,7 @@ Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it nee
 - The iPhone opens a session; the Mac answers with the workouts it has (id and digest) and its copy of the athlete profile. The
   iPhone sends removals, then the profile, then new and changed workouts, newest first, ten to a message. The Mac records each
   message as it stores it, so a broken transfer goes on where it stopped.
+- Removing more than 20 workouts is asked about even with "Upload Without Asking" on.
 - The Mac mirrors the workouts the iPhone shows. A deleted workout, and the pieces of a joined one, leave the Mac; separating a
   join brings the pieces back. So joins and deletion records need not be sent. An iPhone with no workouts at all removes nothing.
 - Workouts of the last 90 days are compared in full. Older ones are compared by sport, venue, start, duration, distance, linked
@@ -138,7 +140,8 @@ Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it nee
   preferences.
 
 **On the iPhone** (Athlete ▸ Connected Services ▸ Mac): pairing, "Upload Without Asking", "Upload Now" and "Forget This Mac".
-The check for the Mac runs when the app is opened and after an import. If the Mac lacks something, a sheet asks **Upload** or
+The check for the Mac runs when the app is opened and after an import, only while the app is on screen. The screen stays on
+during an upload. If the Mac lacks something, a sheet asks **Upload** or
 **Not Now**. A Mac that isn't there is passed over silently.
 
 **On the Mac:** an iPhone button above the calendar shows the code or the pairing; a bar shows an upload coming in. A new profile
@@ -162,7 +165,7 @@ sent in the first version).
 - The `TrainingMac` target (`project.yml`, `macOS/`), sandboxed, with the iPhone app's bundle id and CloudKit container; CI builds
   it without signing.
 - `PlanningSession` opens the same two stores as the iPhone app (`TrainingAppEnvironment.openModel`), without HealthKit or the
-  Watch. It never saves the athlete profile, which is a blank placeholder on the Mac until MAC-103.
+  Watch. It never saves the athlete profile: it runs on a blank placeholder until the iPhone's profile arrives over the link.
 - Reloading after an iCloud import (`CloudImport`), on the Mac and the iPhone; the Mac also reloads when it comes to the front.
 - `MonthCalendarView` and `MonthCalendarViewModel`: whole weeks from the athlete's first weekday; planned, missed, "done, not
   yet uploaded" and completed workouts; races by name; weekly totals of what is planned and done (missed ones count in neither,
@@ -176,20 +179,20 @@ sent in the first version).
 which the Mac reads and skips. Without heart-rate zones (no profile
 on the Mac) the planned runs show a duration and no distance.
 
-A plain drag moving and Option-drag copying were seen working.
+A plain drag moving and Option-drag copying were seen working. Moving and copying are also in each workout's context menu (to
+today, a day or a week later), for the keyboard and VoiceOver.
 
-**Not verified:** the download notice has not been seen in the running app (what is behind it is tested); a later change
-arriving from the iPhone, and a change made on the Mac reaching the iPhone, have not been tried. A build run from Xcode uses
-CloudKit's development environment, so it shows an iPhone's data only if that iPhone's app was installed the same way.
+**Not verified:** the download notice has not been seen in the running app (what is behind it is tested). A build run from Xcode
+uses CloudKit's development environment, so it shows an iPhone's data only if that iPhone's app was installed the same way.
 
-**Not yet:** the load and form graph (needs the history, MAC-103); editing in the window (MAC-104); the athlete's synced
-preferences (week start, time zone, pace history): without a local profile TrainingKit's `athleteProfile()` returns nothing, so
-the Mac uses defaults until TrainingKit can read the preferences alone or the profile arrives.
+**Not yet:** the load and form graph (the history is there now, MAC-101); editing in the window (MAC-104); the athlete's synced
+preferences before the first upload: without a local profile TrainingKit's `athleteProfile()` returns nothing, so until the
+iPhone's profile arrives the Mac uses defaults.
 
 **Found 2026-12-03:** copies made on the Mac were uploaded but didn't show on the running iPhone. The iPhone app's entitlements
 had the macOS push key (`com.apple.developer.aps-environment`) instead of `aps-environment`, so the signed app had no push
-entitlement and iCloud couldn't tell it about changes. Fixed; the copies showed after installing the fixed build. A change arriving
-while the app stays open has not been confirmed.
+entitlement and iCloud couldn't tell it about changes. Fixed; the copies showed after installing the fixed build. Changes then
+arrived in the running app (seen 2026-12-03).
 
 All three apps are called **Training** where the athlete sees them; targets, schemes and bundle ids keep their names.
 

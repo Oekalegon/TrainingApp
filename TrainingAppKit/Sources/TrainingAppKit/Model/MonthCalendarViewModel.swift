@@ -89,7 +89,17 @@ public final class MonthCalendarViewModel {
         case copy
     }
 
+    /// A planned workout read for its own window, whatever month the calendar shows.
+    public struct PlanDetails: Equatable, Sendable {
+        public let plan: PlannedActivity
+        /// `nil` when the plan's workout is no longer in the library.
+        public let workout: StructuredWorkout?
+    }
+
     public let model: TrainingModel
+    /// Completed workouts that plans in the grid point at and that were done outside it: they are here, so
+    /// their plans aren't "not yet uploaded".
+    private var doneOutsideGrid: Set<UUID> = []
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.
@@ -127,6 +137,9 @@ public final class MonthCalendarViewModel {
             loaded = month
             do {
                 try await model.load(in: gridRange(), asOf: today)
+                let shown = Set(model.activities.map(\.id))
+                let elsewhere = model.plans.compactMap(\.completedActivityID).filter { !shown.contains($0) }
+                doneOutsideGrid = Set(try await model.stores.activityStore.activities(ids: elsewhere).keys)
                 errorMessage = nil
             } catch {
                 errorMessage = "The calendar couldn't be read: \(error.localizedDescription)"
@@ -170,7 +183,7 @@ public final class MonthCalendarViewModel {
 
         func entry(for plan: PlannedActivity) -> Entry? {
             // A plan whose workout is here is shown by that workout, on the day it was done.
-            if let id = plan.completedActivityID, activities[id] != nil { return nil }
+            if let id = plan.completedActivityID, activities[id] != nil || doneOutsideGrid.contains(id) { return nil }
             let status: Status = plan.completedActivityID != nil ? .doneNotUploaded
                 : calendar.startOfDay(for: plan.date) < todayStart ? .missed : .planned
             let workout = workouts[plan.workoutID]
@@ -243,6 +256,15 @@ public final class MonthCalendarViewModel {
     public func workout(ofPlan id: UUID) -> StructuredWorkout? {
         guard let plan = plan(id: id) else { return nil }
         return model.workouts.first { $0.id == plan.workoutID }
+    }
+
+    /// The plan with `id` and its workout, read from the stores: also when the calendar shows another month.
+    ///
+    /// - Returns: `nil` when there is no such plan, or the stores can't be read.
+    public func details(ofPlan id: UUID) async -> PlanDetails? {
+        guard let plan = try? await model.stores.planStore.plan(id: id) else { return nil }
+        let workouts = (try? await model.stores.workoutStore.workouts()) ?? []
+        return PlanDetails(plan: plan, workout: workouts.first { $0.id == plan.workoutID })
     }
 
     // MARK: - Moving and copying

@@ -15,20 +15,51 @@ public struct PlanWindowView: View {
 
     public var body: some View {
         PlanningSessionContent(session: session) { viewModel in
-            if let planID, let plan = viewModel.plan(id: planID) {
-                content(plan, viewModel: viewModel)
-            } else {
-                ContentUnavailableView(
-                    "Workout Not Shown", systemImage: "calendar",
-                    description: Text("Show its month in the calendar to see it here.")
-                )
-            }
+            PlanDetailsLoader(viewModel: viewModel, planID: planID)
+                .id(ObjectIdentifier(viewModel))
         }
         .frame(minWidth: 380, minHeight: 420)
     }
+}
 
-    private func content(_ plan: PlannedActivity, viewModel: MonthCalendarViewModel) -> some View {
-        let workout = viewModel.workout(ofPlan: plan.id)
+/// Reads the plan from the stores, and again when the calendar's plans change, so the window doesn't
+/// depend on the month shown.
+private struct PlanDetailsLoader: View {
+    let viewModel: MonthCalendarViewModel
+    let planID: UUID?
+    @State private var details: MonthCalendarViewModel.PlanDetails?
+    @State private var hasRead = false
+    @State private var imports = 0
+
+    var body: some View {
+        Group {
+            if let details {
+                content(details)
+            } else if hasRead {
+                ContentUnavailableView(
+                    "Workout Not Found", systemImage: "calendar",
+                    description: Text("This planned workout is no longer there.")
+                )
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: ReadKey(shown: planID.flatMap(viewModel.plan(id:)), imports: imports)) {
+            if let planID { details = await viewModel.details(ofPlan: planID) }
+            hasRead = true
+        }
+        .onCloudImport { imports += 1 }
+    }
+
+    /// What makes the plan worth reading again.
+    private struct ReadKey: Equatable {
+        let shown: PlannedActivity?
+        let imports: Int
+    }
+
+    private func content(_ details: MonthCalendarViewModel.PlanDetails) -> some View {
+        let plan = details.plan
+        let workout = details.workout
         let calendar = viewModel.calendar
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {

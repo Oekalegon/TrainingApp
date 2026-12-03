@@ -7,8 +7,9 @@ import TrainingCore
 /// iPhone sends completed workouts over (MAC-102).
 ///
 /// No HealthKit and no Watch: a Mac can't read Health. Planning data arrives through iCloud. The
-/// session never saves the athlete profile: until the iPhone's profile arrives (MAC-103) it is a
-/// blank placeholder, and saving it would overwrite the athlete's synced preferences.
+/// session never saves the athlete profile: it runs on a blank placeholder until the iPhone's profile
+/// arrives (MAC-103), which the link keeps in a file of its own, because saving it through the store
+/// would overwrite the athlete's synced preferences.
 @Observable
 @MainActor
 public final class PlanningSession {

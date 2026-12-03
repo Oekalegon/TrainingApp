@@ -202,12 +202,13 @@ public struct AppTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidImportWorkouts)) { _ in
             Task {
                 await viewModel.activitiesImportedElsewhere()
-                await macUpload?.check()
+                // Also posted while the app is in the background, where nothing can be asked.
+                if scenePhase == .active { await macUpload?.check() }
             }
         }
         // An import in the app has ended: it may have brought workouts the Mac doesn't have.
         .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
-            if !isRefreshing { Task { await macUpload?.check() } }
+            if !isRefreshing, scenePhase == .active { Task { await macUpload?.check() } }
         }
         .modifier(MacUploadPresentation(viewModel: macUpload))
     }

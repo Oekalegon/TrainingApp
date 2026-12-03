@@ -44,6 +44,29 @@ struct MonthCalendarViewModelTests {
         viewModel.weeks(asOf: today).flatMap(\.days).flatMap(\.entries)
     }
 
+    @Test("A plan done on a day outside the grid isn't called not uploaded")
+    func doneOutsideGrid() async throws {
+        // Planned today, done two months ago: the workout is here, just not in these weeks.
+        let activity = Activity(source: .manual, sport: .running, start: day(-60), duration: 1800)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(0, completedBy: activity.id)], activities: [activity])
+
+        #expect(entries(viewModel).isEmpty)
+        #expect(viewModel.weeks(asOf: today).allSatisfy { !$0.isIncomplete })
+    }
+
+    @Test("A plan's details are read whatever month is shown")
+    func details() async throws {
+        let planned = plan(1)
+        let (_, viewModel) = try await makeViewModel(plans: [planned])
+        await viewModel.showMonth(offset: 6, asOf: today)
+
+        #expect(viewModel.plan(id: planned.id) == nil)
+        let details = await viewModel.details(ofPlan: planned.id)
+        #expect(details?.plan.id == planned.id)
+        #expect(details?.workout?.name == "Steady")
+        #expect(await viewModel.details(ofPlan: UUID()) == nil)
+    }
+
     @Test("The grid is whole weeks from the athlete's first weekday, around the month")
     func grid() async throws {
         let (_, viewModel) = try await makeViewModel(plans: [])

@@ -46,8 +46,10 @@ private struct MemoryLinkChannel: LinkChannel {
 private struct MemoryConnector: LinkConnecting {
     let receiver: LinkReceiver
     var failure: LinkError?
+    var beforeConnecting: @Sendable () async -> Void = {}
 
     func connect(key: Data) async throws -> any LinkChannel {
+        await beforeConnecting()
         if let failure { throw failure }
         let (phone, mac) = MemoryLinkChannel.pair()
         Task {
@@ -62,6 +64,25 @@ private final class MemorySecrets: LinkSecretStoring {
     private let data = Mutex<Data?>(nil)
     func read() throws -> Data? { data.withLock { $0 } }
     func write(_ new: Data?) throws { data.withLock { $0 = new } }
+}
+
+/// Holds the first caller back until opened.
+private actor Gate {
+    private(set) var arrivals = 0
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func pass() async {
+        arrivals += 1
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
 }
 
 private struct NoSearch: LinkSearching {
@@ -241,6 +262,64 @@ struct DirectLinkTests {
 
         #expect(model.question == nil)
         #expect(try await all(mac).count == 1)
+    }
+
+    @Test("Many removals are asked about, also when uploading without asking")
+    func manyRemovals() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        let many = (0..<30).map { activity(daysAgo: Double($0)) }
+        try await phone.upsert(many)
+        let model = uploadModel(phone: phone, connector: MemoryConnector(receiver: LinkReceiver(inbox: inbox(), store: mac)))
+        model.uploadsWithoutAsking = true
+        await model.pair(code: LinkPairingCode.generate().formatted, asOf: today)
+        #expect(try await all(mac).count == 30)
+
+        for removed in many.prefix(25) { try await phone.deleteActivity(id: removed.id) }
+        await model.check(asOf: today)
+
+        #expect(model.question?.removals == 25)
+        #expect(try await all(mac).count == 30)
+        await model.upload(asOf: today)
+        #expect(try await all(mac).count == 5)
+    }
+
+    @Test("A check asked for while another runs follows it")
+    func checkWhileBusy() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        let gate = Gate()
+        var connector = MemoryConnector(receiver: LinkReceiver(inbox: inbox(), store: mac))
+        connector.beforeConnecting = { await gate.pass() }
+        let secrets = MemorySecrets()
+        try secrets.write(Data(repeating: 1, count: 32))
+        let model = uploadModel(phone: phone, connector: connector, secrets: secrets)
+
+        let first = Task { await model.check(asOf: today) }
+        while await gate.arrivals == 0 { await Task.yield() }
+        await model.check(asOf: today)
+        await gate.open()
+        await first.value
+
+        #expect(await gate.arrivals == 2)
+    }
+
+    @Test("A Mac that may not use the local network says so until it may; a stopped search can be retried")
+    func searchProblems() async throws {
+        let link = MacLinkViewModel(
+            secrets: MemorySecrets(), receiver: LinkReceiver(inbox: inbox(), store: InMemoryStore()),
+            makeSearch: { _, _, _ in NoSearch() }
+        )
+        await link.start()
+
+        link.searchChanged(.blocked)
+        #expect(link.errorMessage == LinkError.noPermission.localizedDescription)
+        #expect(!link.canRetry)
+        link.searchChanged(nil)
+        #expect(link.errorMessage == nil)
+
+        link.searchChanged(.stopped("gone"))
+        #expect(link.canRetry)
+        await link.start()
+        #expect(link.errorMessage == nil)
     }
 
     @Test("A refused code doesn't pair; a Mac that isn't there is passed over silently")

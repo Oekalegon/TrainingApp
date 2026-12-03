@@ -136,7 +136,7 @@ private struct MonthDayCell: View {
                             .lineLimit(1)
                     }
                     ForEach(day.entries) { entry in
-                        MonthEntryView(viewModel: viewModel, entry: entry, draggedPlanID: $draggedPlanID)
+                        MonthEntryView(viewModel: viewModel, entry: entry, day: day.date, draggedPlanID: $draggedPlanID)
                     }
                 }
             }
@@ -199,6 +199,7 @@ private struct PlanDropDelegate: DropDelegate {
 private struct MonthEntryView: View {
     let viewModel: MonthCalendarViewModel
     let entry: MonthCalendarViewModel.Entry
+    let day: Date
     @Binding var draggedPlanID: UUID?
     @State private var showsSummary = false
     @Environment(\.openWindow) private var openWindow
@@ -246,9 +247,34 @@ private struct MonthEntryView: View {
         .popover(isPresented: $showsSummary) {
             PlanSummaryView(viewModel: viewModel, entry: entry, onOpen: entry.planID == nil ? nil : { open() })
         }
+        .contextMenu { moveMenu }
         .accessibilityElement(children: .combine)
+        // Planned and completed differ only in looks.
+        .accessibilityValue(entry.status.spokenValue)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { showsSummary = true }
+    }
+
+    /// Moving and copying without a drag, for the keyboard and VoiceOver.
+    @ViewBuilder private var moveMenu: some View {
+        if let planID = entry.planID {
+            Button("Open") { open() }
+            Divider()
+            moveButton("Move to Today", planID: planID, to: .now, copies: false)
+            moveButton("Move a Day Later", planID: planID, to: later(1), copies: false)
+            moveButton("Move a Week Later", planID: planID, to: later(7), copies: false)
+            moveButton("Plan Again a Week Later", planID: planID, to: later(7), copies: true)
+        }
+    }
+
+    private func later(_ days: Int) -> Date {
+        viewModel.calendar.date(byAdding: .day, value: days, to: day) ?? day
+    }
+
+    private func moveButton(_ title: LocalizedStringKey, planID: UUID, to target: Date, copies: Bool) -> some View {
+        Button(title) { Task { await viewModel.drop(planID: planID, on: target, wantsCopy: copies) } }
+            // A done plan can't be moved: only the copy is offered.
+            .disabled(viewModel.dropAction(planID: planID, to: target, wantsCopy: copies) != (copies ? .copy : .move))
     }
 
     private func open() {
@@ -308,6 +334,15 @@ extension MonthCalendarViewModel.Status {
         case .planned, .completed: nil
         case .missed: "Missed"
         case .doneNotUploaded: "Done, not yet uploaded"
+        }
+    }
+
+    /// What VoiceOver adds for the statuses that have no ``note``.
+    var spokenValue: String {
+        switch self {
+        case .planned: "Planned"
+        case .completed: "Completed"
+        case .missed, .doneNotUploaded: ""
         }
     }
 

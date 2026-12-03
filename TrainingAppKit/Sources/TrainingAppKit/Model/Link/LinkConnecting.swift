@@ -57,7 +57,11 @@ struct AdvertisingLinkConnector: LinkConnecting {
             arrivals.finish()
         }
         listener.start()
-        for await channel in channels {
+        var iterator = channels.makeAsyncIterator()
+        if let channel = await iterator.next() {
+            // Another Mac that got in at the same moment is let go.
+            arrivals.finish()
+            while let extra = await iterator.next() { extra.close() }
             return channel
         }
         try Task.checkCancellation()

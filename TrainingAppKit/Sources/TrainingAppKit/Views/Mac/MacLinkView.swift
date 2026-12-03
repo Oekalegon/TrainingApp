@@ -29,7 +29,9 @@ struct MacLinkView: View {
             }
             if let message = link.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle")
-                Button("Try Again") { Task { await link.start() } }
+                if link.canRetry {
+                    Button("Try Again") { Task { await link.start() } }
+                }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
