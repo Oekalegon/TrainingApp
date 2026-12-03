@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: org.oekalegon
   deploymentTarget:
     iOS: "26.0"
+    macOS: "26.0"
 
 configFiles:
   Debug: Config/Local.xcconfig
@@ -26,9 +27,15 @@ targets:
     info:
       path: Generated/Info.plist
       properties:
+        # The name the athlete sees; the targets keep their own names (also on the Watch and the Mac).
+        CFBundleDisplayName: Training
         # Lets CloudKit silent push notifications wake the app to sync while backgrounded.
         UIBackgroundModes:
           - remote-notification
+        # The direct link with the Mac app (MAC-102).
+        NSLocalNetworkUsageDescription: "Training sends your completed workouts straight to Training on your Mac over your network, where the Mac finds this iPhone."
+        NSBonjourServices:
+          - _training-link._tcp
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.oekalegon.trainingapp
@@ -36,9 +43,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "The map shows where you are and can be centred on you."
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "TrainingApp reads your workouts and heart-rate data to compute your training load and fitness trend."
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Training reads your workouts and heart-rate data to compute your training load and fitness trend."
         # Some HealthKit APIs require this present even for read-only access (see TrainingKit's HealthKitHarness).
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "TrainingApp does not write any data to Health; this key is required by some HealthKit APIs even when only read access is requested."
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Training does not write any data to Health; this key is required by some HealthKit APIs even when only read access is requested."
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         SWIFT_VERSION: "6.2"
@@ -47,6 +54,39 @@ targets:
       - package: TrainingAppKit
       - target: TrainingWatch
         embed: true
+    scheme:
+      testTargets: []
+      gatherCoverageData: false
+
+  # The Mac planning app (MAC-100, docs/design/mac-app.md). The same bundle id as the iPhone app, and
+  # the same CloudKit container, which carries the planning data between them.
+  TrainingMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: macOS/Sources
+    dependencies:
+      - package: TrainingAppKit
+    info:
+      path: Generated/MacInfo.plist
+      properties:
+        CFBundleDisplayName: Training
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
+        # The direct link with the iPhone app (MAC-102).
+        NSLocalNetworkUsageDescription: "Training receives your completed workouts from Training on your iPhone over your network."
+        NSBonjourServices:
+          - _training-link._tcp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.oekalegon.trainingapp
+        # The product names the app in the menu bar and Finder; the module keeps the target's name.
+        PRODUCT_NAME: Training
+        PRODUCT_MODULE_NAME: TrainingMac
+        CODE_SIGN_ENTITLEMENTS: macOS/Resources/TrainingMac.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_VERSION: "6.2"
     scheme:
       testTargets: []
       gatherCoverageData: false
@@ -63,11 +103,12 @@ targets:
     info:
       path: Generated/WatchInfo.plist
       properties:
+        CFBundleDisplayName: Training
         WKApplication: true
         WKCompanionAppBundleIdentifier: org.oekalegon.trainingapp
-        NSHealthShareUsageDescription: "TrainingApp reads your heart rate and running measurements, such as cadence and power, during a run to show them."
-        NSHealthUpdateUsageDescription: "TrainingApp saves your runs, with their heart rate and running measurements, to Health."
-        NSLocationWhenInUseUsageDescription: "TrainingApp records the route of your run."
+        NSHealthShareUsageDescription: "Training reads your heart rate and running measurements, such as cadence and power, during a run to show them."
+        NSHealthUpdateUsageDescription: "Training saves your runs, with their heart rate and running measurements, to Health."
+        NSLocationWhenInUseUsageDescription: "Training records the route of your run."
         WKBackgroundModes:
           - workout-processing
     settings:

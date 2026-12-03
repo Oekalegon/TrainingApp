@@ -1,0 +1,380 @@
+import Foundation
+import Observation
+import TrainingCore
+
+/// The Mac's monthly calendar (MAC-101, `docs/design/mac-app.md`): the weeks of one month, what is on
+/// each day, the weekly totals, and moving a planned workout to another day.
+@Observable
+@MainActor
+public final class MonthCalendarViewModel {
+    /// How a day's entry stands.
+    public enum Status: Equatable, Sendable {
+        /// Planned for today or later.
+        case planned
+        /// Its day passed without a completed workout.
+        case missed
+        /// Linked to a completed workout this device doesn't have: the link syncs through iCloud, the
+        /// workout only arrives with an upload from the iPhone.
+        case doneNotUploaded
+        /// A completed workout this device has, with or without a plan.
+        case completed
+    }
+
+    /// One workout on a day.
+    public struct Entry: Identifiable, Equatable, Sendable {
+        /// The plan's id, or the activity's for a completed workout.
+        public let id: UUID
+        /// The planned workout behind the entry; `nil` for a completed workout without a plan.
+        public let planID: UUID?
+        public let status: Status
+        public let title: String
+        public let symbolName: String
+        /// Seconds, planned or done; `nil` when the plan's workout is gone.
+        public let duration: TimeInterval?
+        public let distanceMeters: Double?
+        /// Whether ``duration`` or ``distanceMeters`` is a forecast, written with a "~".
+        public let isEstimated: Bool
+        /// Only a plan that isn't linked to a completed workout can be moved.
+        public var isMovable: Bool { status == .planned || status == .missed }
+        /// Anything with a plan behind it can be dragged: to move it, or to plan it again.
+        public var isDraggable: Bool { planID != nil }
+    }
+
+    /// One day of the grid.
+    public struct Day: Identifiable, Equatable, Sendable {
+        /// The day's start in the athlete's time zone.
+        public let date: Date
+        /// `false` for the days of the neighbouring months that fill the first and last week.
+        public let isInMonth: Bool
+        public let isToday: Bool
+        public let entries: [Entry]
+        public let raceNames: [String]
+        public var id: Date { date }
+    }
+
+    /// The totals of a number of entries.
+    public struct Totals: Equatable, Sendable {
+        public var count = 0
+        public var duration: TimeInterval = 0
+        public var distanceMeters: Double = 0
+        public var isEstimated = false
+
+        mutating func add(_ entry: Entry) {
+            count += 1
+            duration += entry.duration ?? 0
+            distanceMeters += entry.distanceMeters ?? 0
+            isEstimated = isEstimated || entry.isEstimated
+        }
+    }
+
+    /// One week of the grid with its totals.
+    public struct Week: Identifiable, Equatable, Sendable {
+        public let days: [Day]
+        /// What is still to do. Missed workouts don't count.
+        public let planned: Totals
+        /// What was done, from the completed workouts this device has.
+        public let completed: Totals
+        /// Plans done whose workout hasn't been uploaded; they count in neither total.
+        public let notUploadedCount: Int
+        /// Whether ``completed`` is known to lack something.
+        public var isIncomplete: Bool { notUploadedCount > 0 }
+        public var id: Date { days[0].date }
+    }
+
+    /// What dropping a dragged workout on a day does.
+    public enum DropAction: Equatable, Sendable {
+        /// The plan gets another day.
+        case move
+        /// A new plan with the same workout is added; the dragged one stays.
+        case copy
+    }
+
+    /// A planned workout read for its own window, whatever month the calendar shows.
+    public struct PlanDetails: Equatable, Sendable {
+        public let plan: PlannedActivity
+        /// `nil` when the plan's workout is no longer in the library.
+        public let workout: StructuredWorkout?
+    }
+
+    public let model: TrainingModel
+    /// Completed workouts that plans in the grid point at and that were done outside it: they are here, so
+    /// their plans aren't "not yet uploaded".
+    private var doneOutsideGrid: Set<UUID> = []
+    /// The first day of the month shown.
+    public private(set) var month: Date
+    /// Why the last load or move failed.
+    public var errorMessage: String?
+    private var isChanging = false
+
+    public init(model: TrainingModel, today: Date = .now) {
+        self.model = model
+        let calendar = MicroCycleViewModel.calendar(for: model.athlete)
+        self.month = Self.monthStart(containing: today, calendar: calendar)
+    }
+
+    /// The athlete's calendar.
+    public var calendar: Calendar { MicroCycleViewModel.calendar(for: model.athlete) }
+
+    /// "December 2026".
+    public var title: String {
+        month.formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).month(.wide).year())
+    }
+
+    /// The column headings, from the athlete's first day of the week.
+    public var weekdaySymbols: [String] {
+        let symbols = calendar.shortStandaloneWeekdaySymbols
+        let first = calendar.firstWeekday - 1
+        return Array(symbols[first...] + symbols[..<first])
+    }
+
+    // MARK: - Loading and navigating
+
+    /// Fetches the shown month from the stores. Also how changes from iCloud are picked up.
+    public func load(asOf today: Date = .now) async {
+        // The month can change while a load is under way: go on until the loaded one is the shown one.
+        var loaded: Date?
+        while loaded != month {
+            loaded = month
+            do {
+                try await model.load(in: gridRange(), asOf: today)
+                let shown = Set(model.activities.map(\.id))
+                let elsewhere = model.plans.compactMap(\.completedActivityID).filter { !shown.contains($0) }
+                doneOutsideGrid = Set(try await model.stores.activityStore.activities(ids: elsewhere).keys)
+                errorMessage = nil
+            } catch {
+                errorMessage = "The calendar couldn't be read: \(error.localizedDescription)"
+                return
+            }
+        }
+    }
+
+    /// Shows the month `offset` months from the shown one.
+    public func showMonth(offset: Int, asOf today: Date = .now) async {
+        guard let next = calendar.date(byAdding: .month, value: offset, to: month) else { return }
+        month = next
+        await load(asOf: today)
+    }
+
+    /// Shows the month containing `today`.
+    public func showToday(asOf today: Date = .now) async {
+        month = Self.monthStart(containing: today, calendar: calendar)
+        await load(asOf: today)
+    }
+
+    /// Shows the month `other` shows: for a view model that takes its place.
+    func show(monthOf other: MonthCalendarViewModel, asOf today: Date = .now) async {
+        month = Self.monthStart(containing: other.month.addingTimeInterval(15 * 86_400), calendar: calendar)
+        await load(asOf: today)
+    }
+
+    // MARK: - The grid
+
+    /// The shown month in whole weeks.
+    public func weeks(asOf today: Date = .now) -> [Week] {
+        let calendar = self.calendar
+        let statistics = StatisticsCalculator(estimator: TRIMPPlanEstimator())
+        let workouts = Dictionary(model.workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let activities = Dictionary(model.activities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let plansByActivity = Dictionary(
+            model.plans.compactMap { plan in plan.completedActivityID.map { ($0, plan) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let todayStart = calendar.startOfDay(for: today)
+
+        func entry(for plan: PlannedActivity) -> Entry? {
+            // A plan whose workout is here is shown by that workout, on the day it was done.
+            if let id = plan.completedActivityID, activities[id] != nil || doneOutsideGrid.contains(id) { return nil }
+            let status: Status = plan.completedActivityID != nil ? .doneNotUploaded
+                : calendar.startOfDay(for: plan.date) < todayStart ? .missed : .planned
+            let workout = workouts[plan.workoutID]
+            let summary = MicroCycleViewModel.PlannedCardSummary.make(
+                plan: plan, workout: workout, athlete: model.athlete, calculator: statistics
+            )
+            return Entry(
+                id: plan.id, planID: plan.id, status: status, title: summary.name ?? "Workout",
+                symbolName: summary.sport.symbolName(venue: summary.venue),
+                duration: summary.duration, distanceMeters: summary.distanceMeters,
+                isEstimated: summary.isDurationEstimated || summary.isDistanceEstimated
+            )
+        }
+
+        func entry(for activity: Activity) -> Entry {
+            let plan = plansByActivity[activity.id]
+            return Entry(
+                id: activity.id, planID: plan?.id, status: .completed,
+                title: plan.flatMap { workouts[$0.workoutID]?.name } ?? activity.sport.displayName,
+                symbolName: activity.sport.symbolName(venue: activity.venue),
+                duration: activity.duration, distanceMeters: activity.distanceMeters, isEstimated: false
+            )
+        }
+
+        let range = gridRange()
+        var weeks: [Week] = []
+        var date = range.lowerBound
+        while date < range.upperBound {
+            var days: [Day] = []
+            var planned = Totals()
+            var completed = Totals()
+            var notUploaded = 0
+            for _ in 0..<7 {
+                let done = model.activities
+                    .filter { calendar.isDate($0.start, inSameDayAs: date) }
+                    .sorted { $0.start < $1.start }
+                    .map { entry(for: $0) }
+                let pending = model.plans
+                    .filter { calendar.isDate($0.date, inSameDayAs: date) }
+                    .sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+                    .compactMap { entry(for: $0) }
+                let entries = done + pending
+                for entry in entries {
+                    switch entry.status {
+                    case .planned: planned.add(entry)
+                    case .completed: completed.add(entry)
+                    case .doneNotUploaded: notUploaded += 1
+                    case .missed: break
+                    }
+                }
+                days.append(Day(
+                    date: date, isInMonth: calendar.isDate(date, equalTo: month, toGranularity: .month),
+                    isToday: date == todayStart, entries: entries,
+                    raceNames: model.races.filter { calendar.isDate($0.date, inSameDayAs: date) }.map(\.name).sorted()
+                ))
+                guard let next = calendar.date(byAdding: .day, value: 1, to: date) else { return weeks }
+                date = next
+            }
+            weeks.append(Week(days: days, planned: planned, completed: completed, notUploadedCount: notUploaded))
+        }
+        return weeks
+    }
+
+    /// The plan with `id` among the loaded ones.
+    public func plan(id: UUID) -> PlannedActivity? {
+        model.plans.first { $0.id == id }
+    }
+
+    /// The workout the plan with `id` schedules.
+    public func workout(ofPlan id: UUID) -> StructuredWorkout? {
+        guard let plan = plan(id: id) else { return nil }
+        return model.workouts.first { $0.id == plan.workoutID }
+    }
+
+    /// The plan with `id` and its workout, read from the stores: also when the calendar shows another month.
+    ///
+    /// - Returns: `nil` when there is no such plan, or the stores can't be read.
+    public func details(ofPlan id: UUID) async -> PlanDetails? {
+        guard let plan = try? await model.stores.planStore.plan(id: id) else { return nil }
+        let workouts = (try? await model.stores.workoutStore.workouts()) ?? []
+        return PlanDetails(plan: plan, workout: workouts.first { $0.id == plan.workoutID })
+    }
+
+    // MARK: - Moving and copying
+
+    /// What dropping the plan with `planID` on `day` would do, or `nil` if it can't be dropped there.
+    /// The day must be another one than the plan's, today or later. A plan is moved, or copied when the
+    /// athlete asks for that; a plan linked to a completed workout is history and can only be copied.
+    ///
+    /// - Parameter wantsCopy: Whether the athlete holds the copy key (Option).
+    public func dropAction(planID: UUID, to day: Date, wantsCopy: Bool, asOf today: Date = .now) -> DropAction? {
+        guard let plan = plan(id: planID) else { return nil }
+        let calendar = self.calendar
+        guard !calendar.isDate(plan.date, inSameDayAs: day),
+              calendar.startOfDay(for: day) >= calendar.startOfDay(for: today)
+        else { return nil }
+        return wantsCopy || plan.completedActivityID != nil ? .copy : .move
+    }
+
+    /// Does what ``dropAction(planID:to:wantsCopy:asOf:)`` says.
+    @discardableResult
+    public func drop(planID: UUID, on day: Date, wantsCopy: Bool, asOf today: Date = .now) async -> Bool {
+        switch dropAction(planID: planID, to: day, wantsCopy: wantsCopy, asOf: today) {
+        case .move: await move(planID: planID, to: day, asOf: today)
+        case .copy: await copy(planID: planID, to: day, asOf: today)
+        case nil: false
+        }
+    }
+
+    /// Moves the plan with `id` to `day`, keeping its time of day. The iPhone gets the change through
+    /// iCloud, and puts it on the Watch when it is next opened.
+    ///
+    /// - Returns: Whether the plan was moved.
+    @discardableResult
+    public func move(planID: UUID, to day: Date, asOf today: Date = .now) async -> Bool {
+        guard dropAction(planID: planID, to: day, wantsCopy: false, asOf: today) == .move else { return false }
+        return await change("moved", asOf: today) {
+            // The stored plan, not the loaded copy: the iPhone may have linked it since the last load.
+            guard var plan = try await model.stores.planStore.plan(id: planID), plan.completedActivityID == nil else {
+                return false
+            }
+            plan.date = Self.date(on: day, atTimeOf: plan.date, calendar: calendar)
+            try await model.add(plan, asOf: today)
+            return true
+        }
+    }
+
+    /// Plans the workout of the plan with `id` again on `day`, at the same time of day: a new plan in the
+    /// active training plan, with the same workout and load target, linked to nothing. Its micro-cycle
+    /// follows from its date.
+    ///
+    /// - Returns: Whether the plan was added.
+    @discardableResult
+    public func copy(planID: UUID, to day: Date, asOf today: Date = .now) async -> Bool {
+        guard dropAction(planID: planID, to: day, wantsCopy: true, asOf: today) == .copy else { return false }
+        return await change("copied", asOf: today) {
+            guard let source = try await model.stores.planStore.plan(id: planID) else { return false }
+            try await model.add(
+                PlannedActivity(
+                    workoutID: source.workoutID,
+                    date: Self.date(on: day, atTimeOf: source.date, calendar: calendar),
+                    expectedLoadOverride: source.expectedLoadOverride
+                ),
+                asOf: today
+            )
+            return true
+        }
+    }
+
+    /// Runs one change to the plans at a time. `body` returns `false` when the stored plan no longer
+    /// allows it, and the month is then reloaded.
+    private func change(_ done: String, asOf today: Date, _ body: () async throws -> Bool) async -> Bool {
+        guard !isChanging else { return false }
+        isChanging = true
+        defer { isChanging = false }
+        do {
+            guard try await body() else {
+                await load(asOf: today)
+                return false
+            }
+            errorMessage = nil
+            return true
+        } catch {
+            errorMessage = "The workout couldn't be \(done): \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    // MARK: - Dates
+
+    /// From the start of the first shown week to the last second of the last one.
+    func gridRange() -> ClosedRange<Date> {
+        let calendar = self.calendar
+        // Normalised again: the athlete's time zone may have changed since `month` was set.
+        let start = Self.monthStart(containing: month.addingTimeInterval(15 * 86_400), calendar: calendar)
+        let first = MicroCycleViewModel.weekStart(containing: start, calendar: calendar)
+        let nextMonth = calendar.date(byAdding: .month, value: 1, to: start) ?? start
+        let lastDay = calendar.date(byAdding: .day, value: -1, to: nextMonth) ?? start
+        let lastWeek = MicroCycleViewModel.weekStart(containing: lastDay, calendar: calendar)
+        let end = calendar.date(byAdding: .day, value: 7, to: lastWeek) ?? nextMonth
+        return first...end.addingTimeInterval(-1)
+    }
+
+    private static func monthStart(containing date: Date, calendar: Calendar) -> Date {
+        calendar.dateInterval(of: .month, for: date)?.start ?? date
+    }
+
+    private static func date(on day: Date, atTimeOf time: Date, calendar: Calendar) -> Date {
+        let parts = calendar.dateComponents([.hour, .minute, .second], from: time)
+        return calendar.date(
+            bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: parts.second ?? 0, of: day
+        ) ?? calendar.startOfDay(for: day)
+    }
+}

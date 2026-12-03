@@ -35,7 +35,8 @@ struct TrainingAppApp: App {
                     watchScreens: environment.watchScreenSync,
                     mapLibrary: mapLibrary,
                     iCloud: CloudKitAccountChecker(containerIdentifier: TrainingAppEnvironment.cloudKitContainerIdentifier),
-                    workoutInspector: environment.workoutInspector
+                    workoutInspector: environment.workoutInspector,
+                    macUpload: environment.macUpload
                 )
             } else {
                 LaunchingView(onReady: { environment = $0 })

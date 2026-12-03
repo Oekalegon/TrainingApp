@@ -45,3 +45,8 @@ jobs:
       run: >
         xcodebuild -project TrainingApp.xcodeproj -scheme TrainingApp
         -destination "generic/platform=iOS Simulator" build
+
+    - name: Build the Mac app
+      run: >
+        xcodebuild -project TrainingApp.xcodeproj -scheme TrainingMac
+        -destination "generic/platform=macOS" CODE_SIGNING_ALLOWED=NO build

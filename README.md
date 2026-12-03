@@ -2,7 +2,8 @@
 
 Companion iOS app for [TrainingKit](https://github.com/Oekalegon/TrainingKit): a personal,
 single-athlete viewer of training data read from HealthKit, with plans and preferences synced
-through CloudKit (health data stays on the device). iOS 26+, iPhone only.
+through CloudKit (health data never goes through iCloud; completed workouts go to the Mac app directly over the local network). iOS 26+ on iPhone; a Mac planning app is being built
+(macOS 26+, [`docs/design/mac-app.md`](docs/design/mac-app.md)).
 
 It shows a rolling fitness trend (CTL/ATL/TSB) alongside a week-by-week view of completed and
 planned activities, with an activity detail screen and an athlete account (heart-rate zones with where
@@ -17,7 +18,8 @@ See [`docs/design/trainingApp-design.md`](docs/design/trainingApp-design.md) for
 
 | Path | Purpose |
 |---|---|
-| `iOS/` | The iOS app target: `@main` App struct, entitlements, asset catalog. Thin glue only. A macOS companion app will get its own `macOS/` sibling folder later. |
+| `iOS/` | The iOS app target: `@main` App struct, entitlements, asset catalog. Thin glue only. |
+| `macOS/` | The Mac planning app (target `TrainingMac`): `@main` App struct and entitlements; its screens are in `TrainingAppKit` (`Views/Mac`). A debug build run with the launch argument `-sampleData` uses made-up plans in memory. |
 | `watchOS/` | The Apple Watch companion app (target `TrainingWatch`, bundle ID `org.oekalegon.trainingapp.watchkitapp`): records a run with `HKWorkoutSession`. See [`docs/design/watch-app.md`](docs/design/watch-app.md). |
 | `TrainingWatchKit/` | Local Swift package shared by the iOS and watchOS apps: the athlete's heart-rate zones and upcoming planned workouts as the watch needs them, their transport over WatchConnectivity, the watch's caches, short text for a workout's steps and the zone colours. `swift test`-able on its own. |
 | `Tools/` | Developer scripts, e.g. `replay-gpx.py` for playing a GPX track into a simulator. |

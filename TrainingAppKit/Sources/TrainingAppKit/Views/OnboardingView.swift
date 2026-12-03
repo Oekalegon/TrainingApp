@@ -17,7 +17,7 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Welcome to TrainingApp")
+                    Text("Welcome to Training")
                         .font(.largeTitle.bold())
                     Text("Two things make it work best. You can do either now or later.")
                         .foregroundStyle(.secondary)
@@ -27,7 +27,7 @@ struct OnboardingView: View {
                 stepCard(
                     symbolName: "heart.text.square",
                     title: "Apple Health",
-                    text: "TrainingApp reads your workouts, heart rate, resting heart rate, sex and date of birth to work out your training load and fitness. It never writes to Health, and your workouts never leave this device.",
+                    text: "Training reads your workouts, heart rate, resting heart rate, sex and date of birth to work out your training load and fitness. It never writes to Health. Your workouts never go to iCloud, and leave this device only for your own Mac, if you pair it.",
                     status: healthStatus
                 ) {
                     if !viewModel.isHealthConnected {

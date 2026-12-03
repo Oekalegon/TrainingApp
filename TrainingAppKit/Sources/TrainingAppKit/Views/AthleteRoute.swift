@@ -10,6 +10,7 @@ enum AthleteRoute: Hashable {
     case connectedServices
     case appleHealth
     case appleWatch
+    case mac
     case synchronisation
     case watchAlerts
     case watchScreens
@@ -30,6 +31,7 @@ enum AthleteRoute: Hashable {
         case .connectedServices: "Connected Services"
         case .appleHealth: "Apple Health"
         case .appleWatch: "Apple Watch"
+        case .mac: "Mac"
         case .synchronisation: "Synchronisation"
         case .watchAlerts: "Alerts During a Run"
         case .watchScreens: "Run Screens"
@@ -48,6 +50,7 @@ enum AthleteRoute: Hashable {
         case .connectedServices: "link"
         case .appleHealth: "heart.text.square"
         case .appleWatch: "applewatch"
+        case .mac: "desktopcomputer"
         case .synchronisation: "arrow.triangle.2.circlepath"
         case .watchAlerts: "speaker.wave.2"
         case .watchScreens: "rectangle.stack"

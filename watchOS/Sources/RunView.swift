@@ -179,7 +179,7 @@ private struct TodayWorkouts: View {
                     .foregroundStyle(.secondary)
                     .accessibilityAddTraits(.isHeader)
                 if planStore.plan == nil {
-                    Text("No plan yet: open TrainingApp on your iPhone")
+                    Text("No plan yet: open Training on your iPhone")
                         .font(.footnote).foregroundStyle(.secondary)
                 } else {
                     if workouts.isEmpty {

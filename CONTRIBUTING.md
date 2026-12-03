@@ -19,7 +19,8 @@ Pull requests are validated automatically:
 
 See `.github/workflows/enforce-merge-policy.yml` for the enforcement logic and
 `.github/workflows/swift.yml` for CI (build + test `TrainingAppKit`, plus a full `xcodebuild` of
-the `TrainingApp` app target for the iOS Simulator, on every push/PR to `main` and `develop`).
+the `TrainingApp` app target for the iOS Simulator and of the `TrainingMac` target (unsigned), on every push/PR to
+`main` and `develop`).
 
 ## Xcode project
 
