@@ -19,51 +19,49 @@ struct RouteMapViewModelTests {
         if case .noMap = model.state {} else { Issue.record("no map") }
     }
 
-    @Test("a route on the selected map is ready, centred on the route, and keeps its overlay when loaded again")
+    @Test("a route on a map is ready, centred on the route, and keeps its overlay when loaded again")
     func ready() throws {
         let (library, _) = try MapTestSupport.library()
         library.add([try MapTestSupport.storeFile(in: try MapTestSupport.folder())])
         let model = RouteMapViewModel(route: try MapTestSupport.route(), library: library)
         model.load(viewSize: size)
         guard case .ready(let first) = model.state else { Issue.record("ready"); return }
-        #expect(first.map.id == "vaduz.gmk")
+        #expect(first.maps.maps.map(\.id) == ["vaduz.gmk"])
         #expect(abs(first.center.longitude - model.route.boundingBox.west - (model.route.boundingBox.east - model.route.boundingBox.west) / 2) < 1e-9)
         #expect(first.zoom > 10 && first.zoom <= 17)
         // A new size changes where to look and how far to zoom; the map and the drawn overlay stay.
         model.load(viewSize: CGSize(width: 200, height: 200))
         guard case .ready(let second) = model.state else { Issue.record("ready again"); return }
-        #expect(second.map === first.map && second.overlay === first.overlay)
+        #expect(second.maps === first.maps && second.overlay === first.overlay)
         #expect(second.zoom < first.zoom)
     }
 
-    @Test("a route off the map says which map it is not on")
+    @Test("a route off all the maps is said to be outside them")
     func outside() throws {
         let (library, _) = try MapTestSupport.library()
         library.add([try MapTestSupport.storeFile(in: try MapTestSupport.folder())])
         let amsterdam = try MapTestSupport.route(from: Coordinate(latitude: 52.37, longitude: 4.89))
         let model = RouteMapViewModel(route: amsterdam, library: library)
         model.load(viewSize: size)
-        guard case .outsideMap(let name) = model.state else { Issue.record("outside"); return }
-        #expect(name == "vaduz")
+        guard case .outsideMaps = model.state else { Issue.record("outside"); return }
     }
 
-    @Test("another selected map opens that map, and a map that can't be opened is reported")
-    func switchAndFail() throws {
+    @Test("all maps are opened, a map added later is taken in, and with none that opens it is reported")
+    func allAndFail() throws {
         let (library, _) = try MapTestSupport.library()
         let source = try MapTestSupport.folder()
-        library.add([try MapTestSupport.storeFile(named: "a.gmk", in: source), try MapTestSupport.storeFile(named: "b.gmk", in: source)])
+        library.add([try MapTestSupport.storeFile(named: "a.gmk", in: source)])
         let model = RouteMapViewModel(route: try MapTestSupport.route(), library: library)
         model.load(viewSize: size)
-        library.selectedMapID = "b.gmk"
+        library.add([try MapTestSupport.storeFile(named: "b.gmk", in: source)])
         model.load(viewSize: size)
         guard case .ready(let ready) = model.state else { Issue.record("ready"); return }
-        #expect(ready.map.id == "b.gmk")
-        // The file is damaged after it was added.
-        try Data("damaged".utf8).write(to: library.mapsDirectory.appendingPathComponent("b.gmk"))
-        library.selectedMapID = "a.gmk"
-        try Data("damaged".utf8).write(to: library.mapsDirectory.appendingPathComponent("a.gmk"))
+        #expect(Set(ready.maps.maps.map(\.id)) == ["a.gmk", "b.gmk"])
+        // The files are damaged after they were added.
+        for name in ["a.gmk", "b.gmk"] { try Data("damaged".utf8).write(to: library.mapsDirectory.appendingPathComponent(name)) }
+        library.reload()
         model.load(viewSize: size)
         guard case .failed(let text) = model.state else { Issue.record("failed"); return }
-        #expect(text.contains("a"))
+        #expect(!text.isEmpty)
     }
 }
