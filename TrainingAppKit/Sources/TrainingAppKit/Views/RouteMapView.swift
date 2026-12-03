@@ -17,7 +17,7 @@ public struct RouteMapView: View {
         GeometryReader { geometry in
             content
                 .frame(width: geometry.size.width, height: geometry.size.height)
-                .task(id: geometry.size) { viewModel.load(viewSize: geometry.size) }
+                .task(id: LoadKey(size: geometry.size, maps: viewModel.library.allMapsKey)) { viewModel.load(viewSize: geometry.size) }
         }
     }
 
@@ -37,6 +37,12 @@ public struct RouteMapView: View {
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 .id(ready.maps.key)
         }
+    }
+
+    /// What the map is loaded for: another size, or another set of maps, loads it again.
+    private struct LoadKey: Equatable {
+        let size: CGSize
+        let maps: String
     }
 
     private func message(_ title: LocalizedStringKey, systemImage: String, text: String) -> some View {
