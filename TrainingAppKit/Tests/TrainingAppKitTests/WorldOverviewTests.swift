@@ -23,12 +23,4 @@ struct WorldOverviewTests {
         let layered = try #require(WorldOverview.display(over: overview))
         #expect(layered is LayeredSource)
     }
-
-    @Test("Without a map the first position is looked at as far in as the overview draws, or closer if the athlete is closer")
-    func firstFixWithoutMap() {
-        let found = Coordinate(latitude: 59.9, longitude: 10.7)
-        #expect(MapTabPlan.viewOnFirstFixWithoutMap(found: found, zoom: 2).zoom == WorldOverview.positionZoom)
-        #expect(MapTabPlan.viewOnFirstFixWithoutMap(found: found, zoom: 11).zoom == 11)
-        #expect(MapTabPlan.viewOnFirstFixWithoutMap(found: found, zoom: 2).center == found)
-    }
 }

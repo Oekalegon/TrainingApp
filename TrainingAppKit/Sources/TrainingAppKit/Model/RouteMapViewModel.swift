@@ -1,20 +1,22 @@
+import FeatureStore
 import Foundation
 import GeoCore
-import MapDownload
 import MapLibrary
 import Observation
 import TrackOverlays
 import Tracks
 
-/// What a map of one route shows (MVP4-101): the athlete's selected map with the route drawn over it, or the reason there is no
-/// map to show. The route comes from outside (the workout's route from Health, a planned workout's course, later); this only
-/// decides what to show.
+/// What a map of one route shows (MVP4-101): the athlete's maps as one (MVP4-104) with the route drawn over them, or the reason
+/// there is no map to show. The route comes from outside (the workout's route from Health, a planned workout's course, later);
+/// this only decides what to show.
 @MainActor
 @Observable
 public final class RouteMapViewModel {
     /// Everything a map view needs to draw.
     public struct Ready {
-        public let map: OpenedMap
+        public let maps: OpenedMaps
+        /// The maps with the world overview under them.
+        public let source: any CellSource
         public let center: Coordinate
         public let zoom: Double
         /// One overlay for the model's life, so the map keeps its drawn image when the view is built again.
@@ -25,10 +27,10 @@ public final class RouteMapViewModel {
         case idle
         /// The library has no map: say how to add one.
         case noMap
-        /// The route is outside the selected map.
-        case outsideMap(mapName: String)
+        /// The route is outside all the maps.
+        case outsideMaps
         case ready(Ready)
-        /// The selected map could not be opened.
+        /// No map could be opened.
         case failed(String)
     }
 
@@ -41,33 +43,28 @@ public final class RouteMapViewModel {
         self.library = library
     }
 
-    /// The area to download a map for: the route with a margin, named after the route.
-    public var downloadArea: MapArea { MapArea.covering(route.boundingBox, name: route.name ?? "Route") }
-
-    /// Opens the selected map and works out what to show; call again when the view's size or the selected map changes.
+    /// Opens the maps and works out what to show; call again when the view's size or the library's maps change.
     ///
     /// - Parameter viewSize: The map view's size in points, so the route fits it.
     public func load(viewSize: CGSize) {
-        guard let item = library.selectedMap else {
+        guard !library.maps.isEmpty else {
             state = .noMap
             return
         }
-        do {
-            // A map that is already open for this item is kept: opening it again would drop the drawn image.
-            let map: OpenedMap
-            if case .ready(let ready) = state, ready.map.id == item.id { map = ready.map } else { map = try library.open(item) }
-            switch RouteMapPlan.make(routeBounds: route.boundingBox, mapBounds: map.bounds, viewSize: viewSize) {
-            case .outsideMap:
-                state = .outsideMap(mapName: item.name)
-            case .show(let center, let zoom):
-                if case .ready(let ready) = state, ready.map.id == map.id {
-                    state = .ready(Ready(map: map, center: center, zoom: zoom, overlay: ready.overlay))
-                } else {
-                    state = .ready(Ready(map: map, center: center, zoom: zoom, overlay: RouteOverlay(route: route)))
-                }
-            }
-        } catch {
-            state = .failed(error.localizedDescription)
+        // Maps that are already open are kept: opening them again would drop the drawn image.
+        var previous: Ready?
+        if case .ready(let ready) = state, ready.maps.key == library.allMapsKey { previous = ready }
+        let maps = previous?.maps ?? library.openAll()
+        guard let combined = maps.source, let source = previous?.source ?? WorldOverview.display(over: combined) else {
+            state = .failed(maps.failures.first?.message ?? MapLibraryError.noMap.localizedDescription)
+            return
+        }
+        switch RouteMapPlan.make(routeBounds: route.boundingBox, mapBounds: maps.bounds, viewSize: viewSize) {
+        case .outsideMaps:
+            state = .outsideMaps
+        case .show(let center, let zoom):
+            state = .ready(Ready(
+                maps: maps, source: source, center: center, zoom: zoom, overlay: previous?.overlay ?? RouteOverlay(route: route)))
         }
     }
 }

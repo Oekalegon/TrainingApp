@@ -3,53 +3,46 @@ import MapLibrary
 import MapUI
 import SwiftUI
 
-/// The selected map on its own, to look at what has been added (MVP4-101), opened from Athlete ▸ Maps.
+/// Where one of the athlete's maps is (MVP4-101, MVP4-104): all maps as one, looking at the area of the one chosen in
+/// Athlete ▸ Maps.
 struct MapPreviewView: View {
     let library: MapLibrary
-    @State private var opened: OpenedMap?
-    @State private var errorText: String?
+    let map: MapItem
+    @State private var maps: OpenedMaps?
     @State private var center = Coordinate(latitude: 0, longitude: 0)
     @State private var zoom = 3.0
 
     var body: some View {
         GeometryReader { geometry in
             Group {
-                if let opened {
-                    MapView(source: opened.source, center: $center, zoom: $zoom, bearing: .constant(0))
-                        .accessibilityLabel("Map")
-                        .accessibilityHint("Pan and pinch to look around.")
-                } else if let errorText {
-                    ContentUnavailableView("Map Not Available", systemImage: "exclamationmark.triangle", description: Text(errorText))
+                if let maps {
+                    if let failure = maps.failures.first(where: { $0.id == map.id }) {
+                        ContentUnavailableView("Map Not Available", systemImage: "exclamationmark.triangle", description: Text(failure.message))
+                    } else if let source = WorldOverview.display(over: maps.source) {
+                        MapView(source: source, center: $center, zoom: $zoom, bearing: .constant(0))
+                            .accessibilityLabel("Map")
+                            .accessibilityHint("Pan and pinch to look around.")
+                    }
                 } else {
                     ProgressView()
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .task(id: library.selectedMapID) { open(viewSize: geometry.size) }
+            .task { open(viewSize: geometry.size) }
         }
-        .navigationTitle(library.selectedMap?.name ?? "Map")
+        .navigationTitle(map.name)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }
 
     private func open(viewSize: CGSize) {
-        guard let item = library.selectedMap else {
-            opened = nil
-            errorText = MapLibraryError.noMap.localizedDescription
-            return
+        guard maps == nil else { return }
+        let all = library.openAll()
+        if let bounds = all.maps.first(where: { $0.id == map.id })?.bounds {
+            center = WebMercator.center(of: bounds)
+            zoom = WebMercator.zoom(fitting: bounds, width: viewSize.width, height: viewSize.height)
         }
-        do {
-            let map = try library.open(item)
-            errorText = nil
-            if let bounds = map.bounds {
-                center = WebMercator.center(of: bounds)
-                zoom = WebMercator.zoom(fitting: bounds, width: viewSize.width, height: viewSize.height)
-            }
-            opened = map
-        } catch {
-            opened = nil
-            errorText = error.localizedDescription
-        }
+        maps = all
     }
 }
