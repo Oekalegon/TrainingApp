@@ -190,7 +190,7 @@ today, a day or a week later), for the keyboard and VoiceOver.
 **Not verified:** the download notice has not been seen in the running app (what is behind it is tested). A build run from Xcode
 uses CloudKit's development environment, so it shows an iPhone's data only if that iPhone's app was installed the same way.
 
-**Seen working:** the graph on made-up data (2026-12-03, unsigned build). Not yet on an uploaded history.
+**Seen working:** the graph on made-up data and on an uploaded history (2026-12-03).
 
 **Not yet:** editing in the window (MAC-104); the athlete's synced
 preferences before the first upload: without a local profile TrainingKit's `athleteProfile()` returns nothing, so until the
