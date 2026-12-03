@@ -15,7 +15,7 @@ public struct PlanningWindowView: View {
             MonthCalendarView(viewModel: $0, download: session.download, link: session.link)
                 .id(ObjectIdentifier($0))
         }
-        .frame(minWidth: 900, minHeight: 600)
+        .frame(minWidth: 900, minHeight: 750)
     }
 }
 

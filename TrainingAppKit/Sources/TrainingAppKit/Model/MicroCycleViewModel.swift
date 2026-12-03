@@ -402,10 +402,15 @@ public final class MicroCycleViewModel {
     /// the work is one date comparison per loaded race, and a day lookup only for the few races that
     /// fall in `range`, and an uncached read can never show a race that was just edited or deleted.
     public func chartRaces(in range: ClosedRange<Date>) -> [Race] {
+        Self.chartRaces(model.races, in: range, calendar: calendar)
+    }
+
+    /// ``chartRaces(in:)`` for any list of races: the Mac's graph marks them the same way.
+    static func chartRaces(_ races: [Race], in range: ClosedRange<Date>, calendar: Calendar) -> [Race] {
         let order = RacePriority.allCases
         func rank(_ race: Race) -> Int { order.firstIndex(of: race.priority) ?? 0 }
         var byDay: [Date: Race] = [:]
-        for race in model.races where range.contains(race.date) {
+        for race in races where range.contains(race.date) {
             let day = calendar.startOfDay(for: race.date)
             if let existing = byDay[day], (rank(existing), existing.name) <= (rank(race), race.name) { continue }
             byDay[day] = race
@@ -473,36 +478,9 @@ public final class MicroCycleViewModel {
     }
 
     private func computeDailyLoadSplit(in range: ClosedRange<Date>, asOf today: Date) -> DailyLoadSplit {
-        let athlete = model.athlete
-        let todayStart = calendar.startOfDay(for: today)
-
-        let activitiesByDay = Dictionary(grouping: model.activities.filter { range.contains(calendar.startOfDay(for: $0.start)) }) {
-            calendar.startOfDay(for: $0.start)
-        }
-        let actual = activitiesByDay.map { day, activities in
-            DailyLoad(day: day, load: activities.reduce(0) { $0 + statisticsCalculator.summary(for: $1, athlete: athlete).load.value })
-        }
-
-        let workoutsByID = Dictionary(uniqueKeysWithValues: model.workouts.map { ($0.id, $0) })
-        let plansByDay = Dictionary(grouping: model.plans.filter { plan in
-            let day = calendar.startOfDay(for: plan.date)
-            return range.contains(day) && day >= todayStart
-        }) {
-            calendar.startOfDay(for: $0.date)
-        }
-        let planned = plansByDay.map { day, plans -> DailyLoad in
-            let load = plans.reduce(0.0) { total, plan in
-                guard let workout = workoutsByID[plan.workoutID] else { return total }
-                let estimate = plan.expectedLoadOverride
-                    ?? statisticsCalculator.estimator.estimatedLoad(for: workout, athlete: athlete).value
-                return total + estimate
-            }
-            return DailyLoad(day: day, load: load)
-        }
-
-        return DailyLoadSplit(
-            actual: actual.filter { $0.load > 0 }.sorted { $0.day < $1.day },
-            planned: planned.filter { $0.load > 0 }.sorted { $0.day < $1.day }
+        DailyLoadSplit.make(
+            activities: model.activities, plans: model.plans, workouts: model.workouts, athlete: model.athlete,
+            in: range, calendar: calendar, calculator: statisticsCalculator, asOf: today
         )
     }
 

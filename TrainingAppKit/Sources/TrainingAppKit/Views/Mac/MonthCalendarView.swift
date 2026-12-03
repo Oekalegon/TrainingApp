@@ -11,6 +11,7 @@ struct MonthCalendarView: View {
     /// The direct link with the iPhone (MAC-102); `nil` hides its button.
     var link: MacLinkViewModel?
     @State private var showsLink = false
+    @AppStorage("showsFitnessGraph") private var showsGraph = true
     /// Whether the download has lasted long enough to mention: most take a moment.
     @State private var showsDownload = false
     @Environment(\.scenePhase) private var scenePhase
@@ -68,6 +69,9 @@ struct MonthCalendarView: View {
                 .frame(maxHeight: .infinity)
                 Divider()
             }
+            if showsGraph, let graph = viewModel.graph {
+                FitnessGraphPanel(graph: graph, note: viewModel.graphNote)
+            }
         }
         .navigationTitle(viewModel.title)
         .toolbar {
@@ -84,6 +88,10 @@ struct MonthCalendarView: View {
                 .keyboardShortcut(.rightArrow)
                 Button("Reload", systemImage: "arrow.clockwise") { reload() }
                     .keyboardShortcut("r")
+            }
+            ToolbarItem {
+                Toggle("Load and Form", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
+                    .keyboardShortcut("g")
             }
             if let link {
                 ToolbarItem {

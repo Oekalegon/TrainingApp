@@ -36,12 +36,80 @@ struct MonthCalendarViewModelTests {
         return (store, viewModel)
     }
 
-    private func plan(_ offset: Int, completedBy activityID: UUID? = nil) -> PlannedActivity {
-        PlannedActivity(workoutID: steady.id, date: day(offset), completedActivityID: activityID)
+    private func plan(_ offset: Int, completedBy activityID: UUID? = nil, load: Double? = nil) -> PlannedActivity {
+        PlannedActivity(workoutID: steady.id, date: day(offset), expectedLoadOverride: load, completedActivityID: activityID)
     }
 
     private func entries(_ viewModel: MonthCalendarViewModel) -> [MonthCalendarViewModel.Entry] {
         viewModel.weeks(asOf: today).flatMap(\.days).flatMap(\.entries)
+    }
+
+    @Test("The graph covers the grid, with performed load behind and planned load ahead")
+    func graph() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-2), duration: 1800, perceivedExertion: 5)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-3, load: 50), plan(2, load: 70)], activities: [activity])
+        let graph = try #require(viewModel.graph)
+        let range = viewModel.gridRange()
+
+        #expect(graph.days == range)
+        // Figures from the first workout or plan to the end of the grid.
+        #expect(graph.metrics.last?.day == viewModel.calendar.startOfDay(for: range.upperBound))
+        #expect(graph.metrics.allSatisfy { range.contains($0.day) })
+        #expect(graph.loads.actual.count == 1)
+        // The missed plan is no bar; the one to come is.
+        #expect(graph.loads.planned.map(\.day) == [viewModel.calendar.startOfDay(for: day(2))])
+        #expect(graph.current(asOf: today)?.day == viewModel.calendar.startOfDay(for: today))
+        #expect(graph.currentWeek?.contains(today) == true)
+        #expect(graph.incompleteFrom == nil)
+        #expect(graph.incompleteRange == nil)
+        #expect(graph.hasHistory)
+        #expect(viewModel.graphNote == nil)
+    }
+
+    @Test("The graph is incomplete from the earliest plan done and not uploaded")
+    func graphIncomplete() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-5), duration: 1800)
+        let (_, viewModel) = try await makeViewModel(
+            plans: [plan(-1, completedBy: UUID()), plan(-3, completedBy: UUID())], activities: [activity]
+        )
+        let graph = try #require(viewModel.graph)
+        let from = viewModel.calendar.startOfDay(for: day(-3))
+
+        #expect(graph.incompleteFrom == from)
+        #expect(graph.notUploadedCount == 2)
+        #expect(graph.incompleteRange?.lowerBound == from)
+        #expect(viewModel.graphNote?.contains("2 workouts not uploaded") == true)
+    }
+
+    @Test("A workout not uploaded before the shown month still marks the whole grid")
+    func graphIncompleteEarlier() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-5), duration: 1800)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-60, completedBy: UUID())], activities: [activity])
+        let graph = try #require(viewModel.graph)
+
+        #expect(entries(viewModel).count == 1)
+        #expect(graph.incompleteRange?.lowerBound == graph.days.lowerBound)
+        #expect(viewModel.graphNote?.contains("1 workout not uploaded") == true)
+    }
+
+    @Test("A month ahead has no current figures or week, and without workouts the graph says so")
+    func graphAhead() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        #expect(viewModel.graph?.hasHistory == false)
+        #expect(viewModel.graphNote?.contains("upload") == true)
+
+        await viewModel.showMonth(offset: 3, asOf: today)
+        #expect(viewModel.graph?.current(asOf: today) == nil)
+        #expect(viewModel.graph?.currentWeek == nil)
+    }
+
+    @Test("Moving a plan moves its load in the graph")
+    func graphFollowsMoves() async throws {
+        let planned = plan(1, load: 60)
+        let (_, viewModel) = try await makeViewModel(plans: [planned])
+
+        #expect(await viewModel.move(planID: planned.id, to: day(3), asOf: today))
+        #expect(viewModel.graph?.loads.planned.map(\.day) == [viewModel.calendar.startOfDay(for: day(3))])
     }
 
     @Test("A plan done on a day outside the grid isn't called not uploaded")

@@ -3,8 +3,8 @@ import Foundation
 import TrainingCore
 
 extension PlanningSession {
-    /// A session on made-up plans in memory, for trying the Mac app without iCloud: a few weeks of
-    /// runs, one missed and one done but not yet uploaded.
+    /// A session on made-up data in memory, for trying the Mac app without iCloud: two months of runs,
+    /// and plans around today, one of them missed and one done but not yet uploaded.
     public static func sample(today: Date = .now) -> PlanningSession {
         PlanningSession {
             let (model, _) = try await TrainingAppEnvironment.openModel(cloudKitDatabase: .none, isStoredInMemoryOnly: true)
@@ -34,14 +34,31 @@ extension PlanningSession {
             try await model.add(intervals, asOf: today)
             try await model.add(long, asOf: today)
             let calendar = Calendar.current
+            func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
+            func run(_ offset: Int, minutes: Double, effort: Int) -> Activity {
+                Activity(
+                    source: .manual, sport: .running, start: day(offset), duration: minutes * 60,
+                    distanceMeters: minutes * 180, perceivedExertion: effort
+                )
+            }
+            // Two months of runs behind the plans, so the graph has a history.
+            let history = stride(from: -64, through: -11, by: 2).map { run($0, minutes: $0 % 7 == 0 ? 80 : 40, effort: 4) }
+            // Done and uploaded.
+            let done = [-8: run(-8, minutes: 45, effort: 3), -6: run(-6, minutes: 50, effort: 7)]
+            try await model.stores.activityStore.upsert(history + Array(done.values))
+            try await model.stores.fitnessMetricsCacheStore?.markDirty(from: .distantPast)
+            // `true` for a plan done: without a run above, it isn't uploaded yet.
             let schedule: [(Int, StructuredWorkout, Bool)] = [
-                (-8, easy, true), (-6, intervals, false), (-2, long, true), (0, easy, false), (2, intervals, false),
-                (5, long, false), (7, easy, false), (9, intervals, false), (12, long, false)
+                (-8, easy, true), (-6, intervals, true), (-4, easy, false), (-2, long, true), (0, easy, false),
+                (2, intervals, false), (5, long, false), (7, easy, false), (9, intervals, false), (12, long, false)
             ]
             for (offset, workout, isDone) in schedule {
-                guard let date = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
                 try await model.add(
-                    PlannedActivity(workoutID: workout.id, date: date, completedActivityID: isDone ? UUID() : nil),
+                    PlannedActivity(
+                        workoutID: workout.id, date: day(offset),
+                        expectedLoadOverride: workout.id == easy.id ? 50 : 110,
+                        completedActivityID: isDone ? done[offset]?.id ?? UUID() : nil
+                    ),
                     asOf: today
                 )
             }

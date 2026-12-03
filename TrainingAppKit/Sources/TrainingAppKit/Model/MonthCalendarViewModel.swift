@@ -97,9 +97,11 @@ public final class MonthCalendarViewModel {
     }
 
     public let model: TrainingModel
-    /// Completed workouts that plans in the grid point at and that were done outside it: they are here, so
-    /// their plans aren't "not yet uploaded".
-    private var doneOutsideGrid: Set<UUID> = []
+    /// The completed workouts this device has that plans point at, wherever in time they were done: their
+    /// plans aren't "not yet uploaded".
+    var uploaded: Set<UUID> = []
+    /// What the load and form graph under the calendar shows; `nil` before the first load.
+    var graph: FitnessGraph?
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.
@@ -136,10 +138,11 @@ public final class MonthCalendarViewModel {
         while loaded != month {
             loaded = month
             do {
-                try await model.load(in: gridRange(), asOf: today)
-                let shown = Set(model.activities.map(\.id))
-                let elsewhere = model.plans.compactMap(\.completedActivityID).filter { !shown.contains($0) }
-                doneOutsideGrid = Set(try await model.stores.activityStore.activities(ids: elsewhere).keys)
+                let range = gridRange()
+                try await model.load(in: range, asOf: today)
+                let history = try await linkedHistory(before: range)
+                uploaded = history.uploaded
+                graph = await makeGraph(in: range, history: history, asOf: today)
                 errorMessage = nil
             } catch {
                 errorMessage = "The calendar couldn't be read: \(error.localizedDescription)"
@@ -183,7 +186,7 @@ public final class MonthCalendarViewModel {
 
         func entry(for plan: PlannedActivity) -> Entry? {
             // A plan whose workout is here is shown by that workout, on the day it was done.
-            if let id = plan.completedActivityID, activities[id] != nil || doneOutsideGrid.contains(id) { return nil }
+            if let id = plan.completedActivityID, activities[id] != nil || uploaded.contains(id) { return nil }
             let status: Status = plan.completedActivityID != nil ? .doneNotUploaded
                 : calendar.startOfDay(for: plan.date) < todayStart ? .missed : .planned
             let workout = workouts[plan.workoutID]
@@ -345,6 +348,7 @@ public final class MonthCalendarViewModel {
                 return false
             }
             errorMessage = nil
+            await refreshGraph(asOf: today)
             return true
         } catch {
             errorMessage = "The workout couldn't be \(done): \(error.localizedDescription)"
