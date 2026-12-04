@@ -37,8 +37,8 @@ extension MonthCalendarViewModel {
     /// iPhone, by moving it, by an undo). An editor that agrees with the stored plan is kept.
     func openEditor(for entry: Entry) async {
         guard canEdit(entry), let planID = entry.planID else { return }
-        let estimator = await model.refinedEstimator()
-        // In its turn: never in the middle of a save.
+        // In its turn: never in the middle of a save, and in the order asked for, so that the editor is the
+        // last selected plan's however long each takes.
         await enqueue { [self] in
             // The stored plan, not the loaded copy: the iPhone may have changed it since the last load.
             guard let stored = try? await snapshot(planID: planID), stored.plan.completedActivityID == nil else {
@@ -46,6 +46,7 @@ extension MonthCalendarViewModel {
                 return
             }
             guard planEdit?.base != stored else { return }
+            let estimator = await model.refinedEstimator()
             planEdit = PlanEdit(
                 base: stored,
                 editor: PlannedWorkoutSheetViewModel(model: model, editing: stored.plan, estimator: estimator, scheduler: nil)

@@ -61,7 +61,7 @@ extension MonthCalendarViewModel {
                 return false
             }
             errorMessage = nil
-            register(change, asOf: today)
+            register(change)
             await refreshGraph(asOf: today)
             return true
         } catch {
@@ -77,21 +77,21 @@ extension MonthCalendarViewModel {
         return PlanSnapshot(plan: plan, workout: workout)
     }
 
-    private func register(_ change: PlanChange, asOf today: Date) {
+    private func register(_ change: PlanChange) {
         guard let undoManager else { return }
         undoManager.beginUndoGrouping()
         undoManager.registerUndo(withTarget: self) { target in
-            MainActor.assumeIsolated { target.replay(change.reversed, asOf: today) }
+            MainActor.assumeIsolated { target.replay(change.reversed) }
         }
         undoManager.setActionName(change.name)
         undoManager.endUndoGrouping()
     }
 
     /// Undoes or redoes: makes `change`, in its turn.
-    private func replay(_ change: PlanChange, asOf today: Date) {
+    private func replay(_ change: PlanChange) {
         // Now, while the manager is still undoing, so that this lands on its redo stack (or the other way).
-        register(change, asOf: today)
-        enqueue { [self] in await apply(change, asOf: today) }
+        register(change)
+        enqueue { [self] in await apply(change, asOf: now()) }
     }
 
     /// Takes the plan from ``PlanChange/before`` to ``PlanChange/after``, unless it is no longer as before:

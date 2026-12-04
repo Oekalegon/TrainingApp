@@ -33,7 +33,8 @@ public final class PlannedWorkoutSheetViewModel {
     /// only this plan, and a sync already running may have read the store before it.
     @ObservationIgnored
     public var onPlansChanged: (@MainActor () -> Void)?
-    /// The plan being edited, as it was when the sheet opened; `nil` when creating a new one.
+    /// The plan being edited, as it was when the sheet opened or as last saved from it; `nil` when creating a
+    /// new one.
     private var editingPlan: PlannedActivity?
     /// The workout ``editingPlan`` schedules — `nil` when creating, or if that workout is no
     /// longer in the library (in which case editing is still allowed, just without a workout name,

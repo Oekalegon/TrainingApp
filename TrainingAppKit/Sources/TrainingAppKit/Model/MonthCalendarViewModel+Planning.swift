@@ -61,7 +61,12 @@ extension MonthCalendarViewModel {
     private func createPlan(
         on day: Date, asOf today: Date, _ choose: @escaping @MainActor (PlannedWorkoutSheetViewModel) -> Bool
     ) async -> Bool {
-        guard canPlan(on: day, asOf: today), !isCreating else { return false }
+        guard !isCreating else { return false }
+        // Possible when the choice was left open over midnight.
+        guard canPlan(on: day, asOf: today) else {
+            errorMessage = "That day has passed: pick today or a later day."
+            return false
+        }
         isCreating = true
         defer { isCreating = false }
         let estimator = await model.refinedEstimator()

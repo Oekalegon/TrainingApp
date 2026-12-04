@@ -49,6 +49,7 @@ struct MonthCalendarViewModelTests {
         // No run loop closes the groups here.
         manager.groupsByEvent = false
         viewModel.undoManager = manager
+        viewModel.now = { [today] in today }
         undoManagers.append(manager)
         return manager
     }
@@ -562,6 +563,20 @@ struct MonthCalendarViewModelTests {
         #expect(await viewModel.plan(templateID: UUID(), on: day(1), asOf: today) == false)
 
         #expect(try await store.plans(in: day(-30)...day(60)).isEmpty)
+        #expect(viewModel.errorMessage?.contains("passed") == true)
+    }
+
+    @Test("Editors asked for one after another end with the last one's")
+    func editorOrder() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(1), plan(2)])
+        let all = entries(viewModel)
+
+        let first = Task { await viewModel.openEditor(for: all[0]) }
+        let second = Task { await viewModel.openEditor(for: all[1]) }
+        await first.value
+        await second.value
+
+        #expect(viewModel.planEdit?.planID == all[1].planID)
     }
 
     @Test("One workout's library entry is the same as in the whole list")

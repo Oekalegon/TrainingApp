@@ -108,6 +108,8 @@ public final class MonthCalendarViewModel {
     var planningDay: Date?
     /// Whether a new plan is being stored: another one isn't started meanwhile.
     var isCreating = false
+    /// The time an undo or redo is made at, which can be long after the change it takes back.
+    @ObservationIgnored var now: @MainActor () -> Date = { .now }
     /// Where changes to the plans are registered to be undone: the window's.
     @ObservationIgnored weak var undoManager: UndoManager?
     /// Ends when the last change asked for has: changes run one after another.

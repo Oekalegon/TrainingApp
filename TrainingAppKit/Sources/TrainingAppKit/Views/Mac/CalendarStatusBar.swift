@@ -12,6 +12,7 @@ struct CalendarStatusBar: View {
     let errorMessage: String?
 
     private static let height: CGFloat = 28
+    private static let downloadText = "Downloading from iCloud… The first time can take many minutes."
 
     var body: some View {
         HStack(spacing: 16) {
@@ -21,10 +22,10 @@ struct CalendarStatusBar: View {
             if isDownloading {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Downloading from iCloud… The first time can take many minutes.")
+                    Text(Self.downloadText)
                 }
                 .accessibilityElement(children: .combine)
-                .help("Downloading from iCloud… The first time can take many minutes.")
+                .help(Self.downloadText)
             }
             if let errorMessage {
                 Label {
