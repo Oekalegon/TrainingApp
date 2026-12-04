@@ -3,6 +3,9 @@ import SwiftUI
 
 /// The width of a panel that can be dragged wider or narrower.
 enum PanelWidth {
+    /// The narrowest and widest the workout library gets.
+    static let library: ClosedRange<CGFloat> = 190...460
+
     /// `width` kept within `limits`, and within the `available` room when that is less than the upper limit.
     /// The lower limit wins over too little room.
     static func clamped(_ width: CGFloat, to limits: ClosedRange<CGFloat>, available: CGFloat = .infinity) -> CGFloat {

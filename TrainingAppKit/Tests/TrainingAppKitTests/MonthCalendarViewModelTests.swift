@@ -222,7 +222,7 @@ struct MonthCalendarViewModelTests {
         #expect(missing.load == nil)
     }
 
-    @Test("A completed workout's figures are written the same for the sheet and the popover")
+    @Test("A completed workout's figures are written the same for the sheet and the inspector")
     func detailTexts() {
         let activity = Activity(source: .manual, sport: .running, start: day(-1), duration: 1800, perceivedExertion: 5)
         let detail = ActivityDetailViewModel(activity: activity, athlete: .fixture())
@@ -482,6 +482,59 @@ struct MonthCalendarViewModelTests {
         #expect(viewModel.planDraft != nil)
         #expect(viewModel.errorMessage?.contains("passed") == true)
         #expect(entries(viewModel).isEmpty)
+    }
+
+    @Test("Asking to edit a plan again keeps its editor")
+    func editAgain() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(1)])
+        let entry = try #require(entries(viewModel).first)
+        await viewModel.startEditing(entry)
+        let editor = try #require(viewModel.editor(for: entry))
+
+        await viewModel.startEditing(entry)
+
+        #expect(viewModel.editor(for: entry) === editor)
+    }
+
+    @Test("A selected plan saved onto a day the calendar doesn't show takes it to that month")
+    func saveEditElsewhere() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(1)])
+        let entry = try #require(entries(viewModel).first)
+        viewModel.select(entry)
+        await viewModel.startEditing(entry)
+        try #require(viewModel.editor(for: entry)).date = day(75)
+
+        #expect(await viewModel.saveEdit(asOf: today))
+
+        #expect(viewModel.calendar.component(.month, from: viewModel.month) == 1)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today))?.planID == entry.planID)
+    }
+
+    @Test("A view model that takes another's place says that an unsaved workout was dropped")
+    func replacedWithDraft() async throws {
+        let (_, old) = try await makeViewModel(plans: [])
+        let (_, clean) = try await makeViewModel(plans: [])
+        await clean.show(monthOf: old, asOf: today)
+        #expect(clean.errorMessage == nil)
+
+        await old.startPlanning(on: day(2), asOf: today)
+        let (_, next) = try await makeViewModel(plans: [])
+        await next.show(monthOf: old, asOf: today)
+
+        #expect(next.errorMessage?.contains("unsaved") == true)
+    }
+
+    @Test("One workout's library entry is the same as in the whole list")
+    func libraryEntry() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(2)])
+        await viewModel.reloadLibrary()
+        let id = BuiltInWorkoutTemplates.easyRun.id
+
+        let one = viewModel.library.entry(templateID: id, asOf: today)
+
+        #expect(one != nil)
+        #expect(one == viewModel.library.entries(asOf: today).first { $0.id == id })
+        #expect(viewModel.library.entry(templateID: UUID(), asOf: today) == nil)
     }
 
     @Test("The library lists the workouts by sport, and a search narrows them")

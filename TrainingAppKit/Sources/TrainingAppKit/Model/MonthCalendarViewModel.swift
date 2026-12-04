@@ -106,6 +106,9 @@ public final class MonthCalendarViewModel {
     var planEdit: PlanEdit?
     /// The new plan being made, `nil` when none is.
     var planDraft: PlannedWorkoutSheetViewModel?
+    /// Whether ``planDraft`` is being saved, from before the first read until it is stored: nothing may
+    /// move it to another day or replace it meanwhile.
+    var isSavingDraft = false
     /// The workouts that can be planned, for the library beside the calendar. Nothing planned from it goes
     /// to the Watch.
     let library: WorkoutLibraryViewModel
@@ -188,10 +191,14 @@ public final class MonthCalendarViewModel {
         await load(asOf: today)
     }
 
-    /// Shows the month `other` shows: for a view model that takes its place.
+    /// Shows the month `other` shows: for a view model that takes its place. An unsaved workout of
+    /// `other` can't come along, as its editor works on the old model, so this says it was dropped.
     func show(monthOf other: MonthCalendarViewModel, asOf today: Date = .now) async {
         month = Self.monthStart(containing: other.month.addingTimeInterval(15 * 86_400), calendar: calendar)
         await load(asOf: today)
+        if errorMessage == nil, other.planDraft != nil || other.planEdit != nil {
+            errorMessage = "The athlete profile arrived from the iPhone, so the unsaved workout was dropped."
+        }
     }
 
     // MARK: - The grid

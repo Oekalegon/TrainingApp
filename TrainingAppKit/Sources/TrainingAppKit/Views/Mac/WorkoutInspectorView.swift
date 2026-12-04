@@ -230,6 +230,8 @@ private struct PlanFormView: View {
                 PlannedWorkoutFormFields(viewModel: editor)
             }
             .formStyle(.grouped)
+            // What is changed while saving would be lost.
+            .disabled(editor.isSaving)
             // The date picker shows the athlete's days, as the calendar does.
             .environment(\.timeZone, viewModel.calendar.timeZone)
             Divider()

@@ -15,10 +15,6 @@ struct MonthCalendarView: View {
     @AppStorage("showsFitnessGraph") private var showsGraph = true
     @AppStorage("showsWorkoutInspector") private var showsInspector = true
     @AppStorage("showsWorkoutLibrary") private var showsLibrary = true
-    /// The width the library was dragged to; a narrower window shows it narrower.
-    @AppStorage("workoutLibraryWidth") private var libraryWidth = 230.0
-    /// The width of the library and the calendar together.
-    @State private var contentWidth = CGFloat.infinity
     /// Whether the download has lasted long enough to mention: most take a moment.
     @State private var showsDownload = false
     @Environment(\.scenePhase) private var scenePhase
@@ -27,37 +23,26 @@ struct MonthCalendarView: View {
     @State private var drag: CalendarDrag?
 
     private static let totalsWidth: CGFloat = 150
-    private static let libraryWidths: ClosedRange<CGFloat> = 190...460
     private static let calendarMinWidth: CGFloat = 560
     private static let inspectorMinWidth: CGFloat = 340
 
     /// What the calendar and whatever is shown beside it need at least.
     private var minWidth: CGFloat {
-        Self.calendarMinWidth + (showsLibrary ? Self.libraryWidths.lowerBound : 0)
+        Self.calendarMinWidth + (showsLibrary ? PanelWidth.library.lowerBound : 0)
             + (showsInspector ? Self.inspectorMinWidth : 0)
-    }
-
-    /// The library never takes what the calendar needs.
-    private func shownLibraryWidth(_ width: CGFloat) -> CGFloat {
-        PanelWidth.clamped(width, to: Self.libraryWidths, available: contentWidth - Self.calendarMinWidth)
     }
 
     var body: some View {
         // Computed once, and not again for every size the window passes through while resized.
         let weeks = viewModel.weeks()
-        HStack(spacing: 0) {
-            if showsLibrary {
-                WorkoutLibraryPanel(viewModel: viewModel, drag: $drag)
-                    .frame(width: shownLibraryWidth(libraryWidth))
-                PanelResizeHandle(width: shownLibraryWidth(libraryWidth)) { libraryWidth = shownLibraryWidth($0) }
-            }
+        ResizableLeadingPanel(isShown: showsLibrary, contentMinWidth: Self.calendarMinWidth) {
+            WorkoutLibraryPanel(viewModel: viewModel, drag: $drag)
+        } content: {
             // The graphs grow with the window.
             GeometryReader { window in
                 calendar(weeks, graphsHeight: min(max(window.size.height * 0.46, 380), 600))
             }
-            .frame(minWidth: Self.calendarMinWidth)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
         // With the graphs shown the window needs more height to keep the weeks readable.
         .frame(minHeight: showsGraph ? 850 : 600)
         .onExitCommand { viewModel.deselect() }

@@ -27,15 +27,18 @@ extension MonthCalendarViewModel {
         return planEdit.editor
     }
 
-    /// Starts editing the plan of `entry`, in place of any other unsaved change.
+    /// Starts editing the plan of `entry`, in place of any other unsaved change. A plan already being
+    /// edited keeps its editor.
     public func startEditing(_ entry: Entry) async {
-        guard canEdit(entry), let planID = entry.planID else { return }
+        guard canEdit(entry), let planID = entry.planID, planEdit?.original.id != planID else { return }
         let estimator = await model.refinedEstimator()
         // The stored plan, not the loaded copy: the iPhone may have changed it since the last load.
         guard let plan = try? await model.stores.planStore.plan(id: planID), plan.completedActivityID == nil else {
             errorMessage = "The workout couldn't be edited: it is no longer planned."
             return
         }
+        // Asked twice while the plan was read: the first made the editor.
+        guard planEdit?.original.id != planID else { return }
         planEdit = PlanEdit(
             original: plan,
             editor: PlannedWorkoutSheetViewModel(model: model, editing: plan, estimator: estimator, scheduler: nil)
@@ -47,7 +50,8 @@ extension MonthCalendarViewModel {
     }
 
     /// Saves the change being edited. A plan that changed since the editing began, here or on another
-    /// device, is left as it is, and the change is dropped.
+    /// device, is left as it is, and the change is dropped. A selected plan moved out of the shown weeks
+    /// takes the calendar to its month.
     ///
     /// - Returns: Whether it was saved.
     @discardableResult
@@ -60,16 +64,25 @@ extension MonthCalendarViewModel {
                 return false
             }
             guard await edit.editor.save(asOf: today) else { throw SaveRefused() }
-            planEdit = nil
+            endEditing(edit)
             return true
         }
         if isOutdated {
-            planEdit = nil
+            endEditing(edit)
             errorMessage = "The workout changed while you were editing it, so your changes weren't saved."
         } else if !saved, let message = edit.editor.saveError {
             errorMessage = message
         }
+        let date = edit.editor.date
+        if saved, selectedEntryID == edit.original.id, !gridRange().contains(date) {
+            await showMonth(containing: date, asOf: today)
+        }
         return saved
+    }
+
+    /// Ends `edit`, unless another one was started while it was being saved.
+    private func endEditing(_ edit: PlanEdit) {
+        if planEdit?.editor === edit.editor { planEdit = nil }
     }
 
     /// "Steady on Sat, Sep 20": what deleting the plan of `entry` removes.

@@ -27,7 +27,7 @@ extension MonthCalendarViewModel {
     /// `day` instead, keeping what was chosen for it.
     public func startPlanning(on day: Date, asOf today: Date = .now) async {
         // Not while the draft is being saved: it would be dropped with whatever was changed in it.
-        guard canPlan(on: day, asOf: today), planDraft?.isSaving != true else { return }
+        guard canPlan(on: day, asOf: today), !isSavingDraft else { return }
         if planDraft == nil {
             let estimator = await model.refinedEstimator()
             // Asked twice while the estimator was made: the first made the draft.
@@ -56,14 +56,12 @@ extension MonthCalendarViewModel {
             errorMessage = "That day has passed: pick today or a later day."
             return false
         }
-        let day = calendar.startOfDay(for: date)
-        let wholeDay = day...(calendar.date(byAdding: .day, value: 1, to: day) ?? day).addingTimeInterval(-1)
-        var added: UUID?
+        guard !isSavingDraft else { return false }
+        isSavingDraft = true
+        defer { isSavingDraft = false }
         let saved = await change("added", asOf: today) {
-            let before = Set(try await model.stores.activePlannedActivities(in: wholeDay).map(\.id))
             guard await draft.save(asOf: today) else { throw SaveRefused() }
-            planDraft = nil
-            added = try await model.stores.activePlannedActivities(in: wholeDay).first { !before.contains($0.id) }?.id
+            if planDraft === draft { planDraft = nil }
             return true
         }
         guard saved else {
@@ -73,7 +71,7 @@ extension MonthCalendarViewModel {
         if !gridRange().contains(date) {
             await showMonth(containing: date, asOf: today)
         }
-        if let added { select(planID: added) }
+        if let added = draft.savedPlanID { select(planID: added) }
         return true
     }
 }

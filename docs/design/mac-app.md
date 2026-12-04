@@ -186,7 +186,8 @@ sent in the first version).
   toolbar (Command-N: today, or the first day of a month ahead). The inspector shows the iPhone's fields for a new plan
   (best workouts for the day or a template, name, venue, date, parameters), and the calendar outlines its day. The unsaved
   plan returns whenever nothing is selected; planning on another day moves it there. Saved, it is selected, and the calendar
-  goes to its month if needed (MAC-104).
+  goes to its month if needed (MAC-104). A new athlete profile from the iPhone starts the calendar afresh, and an
+  unsaved new plan or change is then dropped, which the calendar says.
 - The workout library (`WorkoutLibraryPanel`, toolbar button or Option-Command-L to hide) lists the built-in workouts and
   the athlete's own by sport, with a search field; the line right of it drags it wider or narrower (190 to 460 points,
   remembered, and never taking what the calendar needs). One dragged onto today or a later day starts a plan with it there, to
