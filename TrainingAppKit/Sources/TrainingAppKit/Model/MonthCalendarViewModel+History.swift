@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// The changes to the plans made on the Mac calendar (MAC-104): run one after another, and each registered
+/// The changes made on the Mac calendar (MAC-104, MAC-105 for races and goals): run one after another, and each registered
 /// with the window's `UndoManager`, since nothing in the inspector waits to be saved.
 extension MonthCalendarViewModel {
     /// A stored plan and its workout.
@@ -78,12 +78,17 @@ extension MonthCalendarViewModel {
     }
 
     private func register(_ change: PlanChange) {
+        register(name: change.name) { $0.replay(change.reversed) }
+    }
+
+    /// Registers a change to be undone: `undo` takes it back, and registers its own opposite.
+    func register(name: String, undo: @escaping @MainActor @Sendable (MonthCalendarViewModel) -> Void) {
         guard let undoManager else { return }
         undoManager.beginUndoGrouping()
         undoManager.registerUndo(withTarget: self) { target in
-            MainActor.assumeIsolated { target.replay(change.reversed) }
+            MainActor.assumeIsolated { undo(target) }
         }
-        undoManager.setActionName(change.name)
+        undoManager.setActionName(name)
         undoManager.endUndoGrouping()
     }
 

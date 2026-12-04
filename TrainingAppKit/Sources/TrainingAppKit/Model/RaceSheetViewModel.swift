@@ -33,11 +33,7 @@ public final class RaceSheetViewModel {
 
     /// The race distance in meters: the preset's, or the typed custom one; `nil` while the custom text is not a positive number.
     public var distanceMeters: Double? {
-        if let meters = distancePreset.meters { return meters }
-        let trimmed = customDistanceText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        guard trimmed.wholeMatch(of: /[0-9]*\.?[0-9]+|[0-9]+\./) != nil, let number = Double(trimmed), number > 0 else { return nil }
-        let meters = number * (distanceSystem == .metric ? 1000 : 1609.344)
-        return meters.isFinite && meters <= RaceDistancePreset.maximumMeters ? meters : nil
+        distancePreset.meters ?? RaceDistancePreset.meters(fromCustomText: customDistanceText, system: distanceSystem)
     }
 
     /// Whether ``save()`` has something to save: a non-blank name and a valid distance.
@@ -108,6 +104,19 @@ public enum RaceDistancePreset: String, CaseIterable, Identifiable, Sendable {
 
     /// The most a race can be, in meters (a 1000 km ultra), so a typo does not make a nonsense race.
     public static let maximumMeters = 1_000_000.0
+
+    /// The preset of `meters`, or ``custom`` when it is none of the usual distances.
+    static func matching(meters: Double) -> RaceDistancePreset {
+        allCases.first { preset in preset.meters.map { abs($0 - meters) < 0.5 } ?? false } ?? .custom
+    }
+
+    /// A custom distance typed in kilometres or miles, in meters; `nil` while it is not a positive number up to
+    /// ``maximumMeters``.
+    static func meters(fromCustomText text: String, system: DistanceSystem) -> Double? {
+        guard let number = RaceGoalText.number(text), number > 0 else { return nil }
+        let meters = number * RaceGoalText.metersPerUnit(system)
+        return meters <= maximumMeters ? meters : nil
+    }
 
     /// The distance in meters; `nil` for ``custom``.
     public var meters: Double? {

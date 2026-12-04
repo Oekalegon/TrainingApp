@@ -62,6 +62,25 @@ extension PlanningSession {
                     asOf: today
                 )
             }
+            try await model.add(
+                Race(name: "Park 10K", date: calendar.startOfDay(for: day(6)), priority: .secondary, distanceMeters: 10_000),
+                asOf: today
+            )
+            try await model.add(
+                Race(
+                    name: "Spring Marathon", date: calendar.startOfDay(for: day(100)), priority: .primary,
+                    distanceMeters: Race.marathonDistanceMeters, specificPhaseTarget: .pace(secondsPerKilometer: 300)
+                ),
+                asOf: today
+            )
+            try await model.add(
+                Race(name: "Autumn Half", date: calendar.startOfDay(for: day(-60)), priority: .tertiary, distanceMeters: 21_097.5),
+                asOf: today
+            )
+            try await model.add(Goal(name: "Sub-20 5K", target: .time(sport: .running, distanceMeters: 5000, seconds: 1199)))
+            try await model.add(
+                Goal(name: "1500 km this year", target: .volume(sport: .running, measure: .distanceMeters, amount: 1_500_000, per: .year))
+            )
             return model
         }
     }

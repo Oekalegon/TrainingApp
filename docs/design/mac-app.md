@@ -70,6 +70,16 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 - The inspector saves each change as it is made, with no Edit, Save or Cancel, and a dropped workout is planned at once; Delete
   is in the workout's context menu and on the Delete key; undo and redo cover all of it (decided 2026-12-04).
 
+**Races and goals** (MAC-105, decided 2026-12-04)
+
+- The panel left of the calendar switches between **Workouts** and **Races & Goals**. A race is also selectable on its calendar
+  day, and dragged to today or later to move it.
+- A new race or goal is stored at once and then changed in the inspector, like a dropped workout. A race starts as a 10K of
+  secondary (B) priority, so it counts in the load graph straight away; a goal starts in the athlete's own words.
+- A race has the iPhone's fields (name, date, distance, priority), its race-day target (pace, heart rate or effort) and an
+  expected load.
+- Goals are made, changed and deleted, with notes. Nothing shows progress towards them yet.
+
 **Planning tools**, in this order, after the calendar: the workout builder; races and goals; season and cycles; the plan generator.
 
 **Courses** stay out of iCloud. A copied course is stored on the Mac and reaches the iPhone at the next transfer. Until then the
@@ -235,6 +245,22 @@ the library. **Delete…** is in the context menu of the athlete's own workouts 
 made from a deleted workout keep it. Deleting a workout that no plan uses also clears the undo history, so that an earlier
 deleted plan can't come back without it. What differs from the iPhone: steps and repeats are reordered by dragging them straight
 away, Control-click gives Move Up, Move Down and Delete, and a number being typed is taken over when Save is clicked.
+
+**Races and goals** (MAC-105, 2026-12-04). The Races & Goals side of the left panel lists the races to come with the time left
+(nearest first), the past ones folded away (latest first) and the goals by name, each with a "+". A click on a race shows its
+month and the race in the inspector. A day shows each race with its A, B or C mark, the most important first. **New Race** is in
+a day's context menu (today or later), in the toolbar's "+" menu (with **New Goal**) and above the list; the cursor goes to the
+name. The inspector saves each change when it is finished, as for a plan. What can't be read (an unfinished target, a past date
+for a race) is left as it was and listed under "Not Saved Yet", and the rest is saved. A past race can be changed and deleted;
+its date can only become today or later. Delete is in the context menus and on the Delete key, without a question, and making,
+changing, moving and deleting are undone and redone. A race or goal changed elsewhere is not overwritten. "Predicted from
+Fitness" is offered only to a race that already has it, since nothing predicts yet. Deleting or moving a race leaves a training
+plan built towards it as it is. The iPhone can still only add races, and shows no goals.
+
+**Seen working** (a copy of the debug build on made-up data, 2026-12-04): the lists, opening a race and a goal, a new race and
+its name saved, Command-N, and deleting a goal and undoing it. The athlete then confirmed that it works (2026-12-04).
+**Not tried here:** dragging a race, the context menus, the target and load fields, and races and goals through iCloud. Goals need their CloudKit schema deployed to production before a release build
+syncs them (MVP2-139).
 
 **Not yet:** the athlete's synced
 preferences before the first upload: without a local profile TrainingKit's `athleteProfile()` returns nothing, so until the

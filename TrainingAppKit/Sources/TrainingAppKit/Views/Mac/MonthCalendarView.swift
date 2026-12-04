@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
+import TrainingCore
 import UniformTypeIdentifiers
 
 /// The month as a grid of weeks with their totals (MAC-101), with the workout library on the left. A workout
@@ -40,7 +41,7 @@ struct MonthCalendarView: View {
         // Computed once, and not again for every size the window passes through while resized.
         let weeks = viewModel.weeks()
         ResizableLeadingPanel(isShown: showsLibrary, contentMinWidth: Self.calendarMinWidth) {
-            WorkoutLibraryPanel(viewModel: viewModel, drag: $drag)
+            LibraryPanel(viewModel: viewModel, drag: $drag)
         } content: {
             // The graphs grow with the window.
             GeometryReader { window in
@@ -60,11 +61,15 @@ struct MonthCalendarView: View {
         }
         .frame(minWidth: minWidth)
         // A library that is put away keeps no selection nobody can see.
-        .onChange(of: showsLibrary) { if !showsLibrary && viewModel.selectedTemplateID != nil { viewModel.deselect() } }
+        .onChange(of: showsLibrary) {
+            if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil) { viewModel.deselect() }
+        }
         // Selecting a workout is asking to see it.
         .onChange(of: viewModel.inspectorRequests) {
             showsInspector = true
-            if viewModel.selectedEntryID != nil { isCalendarFocused = true }
+            // A race or goal just made has the cursor in its name instead.
+            let isShownRecord = viewModel.selectedRaceID != nil || viewModel.selectedGoalID != nil
+            if viewModel.selectedEntryID != nil || (isShownRecord && viewModel.newItemID == nil) { isCalendarFocused = true }
         }
         // Changes to the plans are undone with the window's Command-Z, like any other.
         .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) { viewModel.undoManager = undoManager }
@@ -83,12 +88,19 @@ struct MonthCalendarView: View {
         } message: { entry in
             Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
         }
+        // Command-N: a shortcut on an item of a toolbar menu only works while the menu is open.
+        .background {
+            Button("Plan Workout") { plan(on: viewModel.defaultPlanningDay()) }
+                .keyboardShortcut("n")
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
         .navigationTitle(viewModel.title)
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Toggle("Workout Library", systemImage: "books.vertical", isOn: $showsLibrary)
+                Toggle("Library", systemImage: "books.vertical", isOn: $showsLibrary)
                     .keyboardShortcut("l", modifiers: [.command, .option])
-                    .help("Show the workout library")
+                    .help("Show the workouts, races and goals")
             }
             ToolbarItemGroup {
                 Button("Previous Month", systemImage: "chevron.left") {
@@ -105,9 +117,12 @@ struct MonthCalendarView: View {
                     .keyboardShortcut("r")
             }
             ToolbarItem {
-                Button("Plan Workout", systemImage: "plus") { plan(on: viewModel.defaultPlanningDay()) }
-                    .keyboardShortcut("n")
-                    .help("Plan a workout")
+                Menu("New", systemImage: "plus") {
+                    Button("Plan Workout (⌘N)") { plan(on: viewModel.defaultPlanningDay()) }
+                    Button("New Race") { Task { await viewModel.newRace(on: viewModel.defaultPlanningDay()) } }
+                    Button("New Goal") { Task { await viewModel.newGoal() } }
+                }
+                .help("Plan a workout, or add a race or goal")
             }
             ToolbarItem {
                 Toggle("Load and Form", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
@@ -148,6 +163,12 @@ struct MonthCalendarView: View {
         } else if let template = viewModel.selectedTemplate() {
             TemplateInspectorView(viewModel: viewModel, entry: template)
                 .id(template.id)
+        } else if let race = viewModel.selectedRace {
+            RaceInspectorView(viewModel: viewModel, race: race)
+                .id(race.id)
+        } else if let goal = viewModel.selectedGoal {
+            GoalInspectorView(viewModel: viewModel, goal: goal)
+                .id(goal.id)
         } else if let day = viewModel.planningDay {
             WorkoutChooserView(viewModel: viewModel, day: day)
         } else {
@@ -226,7 +247,10 @@ private struct MonthDayCell: View {
                     .background(day.isToday ? Color.accentColor : .clear, in: Capsule())
                     .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
                     .accessibilityActions {
-                        if viewModel.canPlan(on: day.date) { Button("Plan Workout") { plan() } }
+                        if viewModel.canPlan(on: day.date) {
+                            Button("Plan Workout") { plan() }
+                            Button("New Race") { newRace() }
+                        }
                     }
                 Spacer()
                 if isHovered, viewModel.canPlan(on: day.date) {
@@ -240,10 +264,8 @@ private struct MonthDayCell: View {
             .frame(height: 18)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(day.raceNames, id: \.self) { name in
-                        Label(name, systemImage: "flag.checkered")
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
+                    ForEach(day.races) { race in
+                        MonthRaceView(viewModel: viewModel, race: race, day: day.date, drag: $drag)
                     }
                     ForEach(day.entries) { entry in
                         MonthEntryView(viewModel: viewModel, entry: entry, day: day.date, drag: $drag)
@@ -268,6 +290,8 @@ private struct MonthDayCell: View {
         .contextMenu {
             Button("Plan Workout…") { plan() }
                 .disabled(!viewModel.canPlan(on: day.date))
+            Button("New Race") { newRace() }
+                .disabled(!viewModel.canPlan(on: day.date))
         }
         .onDrop(of: [.plainText], delegate: PlanDropDelegate(
             viewModel: viewModel, day: day.date, drag: drag, isTargeted: $isTargeted
@@ -276,6 +300,10 @@ private struct MonthDayCell: View {
 
     private func plan() {
         viewModel.startPlanning(on: day.date)
+    }
+
+    private func newRace() {
+        Task { await viewModel.newRace(on: day.date) }
     }
 }
 
@@ -321,6 +349,62 @@ private struct PlanDropDelegate: DropDelegate {
             Task { @MainActor in await viewModel.drop(dropped, on: day, wantsCopy: copies) }
         }
         return true
+    }
+}
+
+/// A race on a day: its priority and name. Selected, and dragged to move it, like a workout.
+private struct MonthRaceView: View {
+    let viewModel: MonthCalendarViewModel
+    let race: Race
+    let day: Date
+    @Binding var drag: CalendarDrag?
+
+    private var isSelected: Bool { viewModel.selectedRaceID == race.id }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
+            Image(systemName: "flag.checkered").accessibilityHidden(true)
+            Text(race.name).lineLimit(1)
+        }
+        .font(.caption.weight(.semibold))
+        .padding(4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 2)
+            }
+        }
+        .onTapGesture { select() }
+        .onDrag {
+            let dragged = CalendarDrag.race(race.id)
+            drag = dragged
+            return NSItemProvider(object: dragged.text as NSString)
+        }
+        .contextMenu {
+            Button("Show Details") { select() }
+            Divider()
+            moveButton("Move a Day Later", days: 1)
+            moveButton("Move a Week Later", days: 7)
+            Divider()
+            Button("Delete", role: .destructive) { Task { await viewModel.delete(raceID: race.id) } }
+        }
+        .help(race.name)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(race.priority.displayName) race: \(race.name)")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { select() }
+    }
+
+    private func select() {
+        viewModel.select(raceID: race.id)
+    }
+
+    private func moveButton(_ title: LocalizedStringKey, days: Int) -> some View {
+        let target = viewModel.calendar.date(byAdding: .day, value: days, to: day) ?? day
+        return Button(title) { Task { await viewModel.move(raceID: race.id, to: target) } }
+            .disabled(!viewModel.canMove(raceID: race.id, to: target))
     }
 }
 

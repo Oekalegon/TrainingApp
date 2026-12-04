@@ -48,7 +48,8 @@ public final class MonthCalendarViewModel {
         public let isInMonth: Bool
         public let isToday: Bool
         public let entries: [Entry]
-        public let raceNames: [String]
+        /// The day's races, the most important first.
+        public let races: [Race]
         public var id: Date { date }
     }
 
@@ -125,6 +126,17 @@ public final class MonthCalendarViewModel {
     var templateEditor: WorkoutTemplateEditorViewModel?
     /// The workout of the athlete's own whose deletion awaits confirmation.
     var templateToDelete: WorkoutLibraryViewModel.Entry?
+    /// Every race, in date order, and every goal, by name (MAC-105).
+    var allRaces: [Race] = []
+    var allGoals: [Goal] = []
+    /// The race or goal selected for the inspector; never together with another selection.
+    var selectedRaceID: UUID?
+    var selectedGoalID: UUID?
+    /// The editors of the race and goal shown in the inspector.
+    var raceEdit: RaceEdit?
+    var goalEdit: GoalEdit?
+    /// The race or goal just made, whose name the inspector puts the cursor in.
+    var newItemID: UUID?
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.
@@ -168,6 +180,7 @@ public final class MonthCalendarViewModel {
                 try await model.load(in: range, asOf: today)
                 let history = try await linkedHistory(before: range)
                 uploaded = history.uploaded
+                try await reloadRacesAndGoals()
                 graph = await makeGraph(in: range, history: history, asOf: today)
                 revision += 1
                 errorMessage = nil
@@ -275,7 +288,8 @@ public final class MonthCalendarViewModel {
                 days.append(Day(
                     date: date, isInMonth: calendar.isDate(date, equalTo: month, toGranularity: .month),
                     isToday: date == todayStart, entries: entries,
-                    raceNames: model.races.filter { calendar.isDate($0.date, inSameDayAs: date) }.map(\.name).sorted()
+                    races: model.races.filter { calendar.isDate($0.date, inSameDayAs: date) }
+                        .sorted { ($0.priority.rank, $0.name, $0.id.uuidString) < ($1.priority.rank, $1.name, $1.id.uuidString) }
                 ))
                 guard let next = calendar.date(byAdding: .day, value: 1, to: date) else { return weeks }
                 date = next
@@ -288,16 +302,14 @@ public final class MonthCalendarViewModel {
     // MARK: - Selecting
 
     public func select(_ entry: Entry) {
+        deselect()
         selectedEntryID = entry.id
-        selectedTemplateID = nil
-        planningDay = nil
         requestInspector()
     }
 
     func select(planID: UUID) {
+        deselect()
         selectedEntryID = planID
-        selectedTemplateID = nil
-        planningDay = nil
         requestInspector()
     }
 
@@ -308,6 +320,9 @@ public final class MonthCalendarViewModel {
     public func deselect() {
         selectedEntryID = nil
         selectedTemplateID = nil
+        selectedRaceID = nil
+        selectedGoalID = nil
+        newItemID = nil
         planningDay = nil
     }
 

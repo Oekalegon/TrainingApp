@@ -43,6 +43,8 @@ extension MonthCalendarViewModel {
         case .plan(let id): dropAction(planID: id, to: day, wantsCopy: wantsCopy, asOf: today)
         case .template(let id):
             canPlan(on: day, asOf: today) && library.templates.contains { $0.id == id } ? .copy : nil
+        // A race is only ever moved.
+        case .race(let id): canMove(raceID: id, to: day, asOf: today) ? .move : nil
         }
     }
 
@@ -51,6 +53,7 @@ extension MonthCalendarViewModel {
         switch drag {
         case .plan(let id): await drop(planID: id, on: day, wantsCopy: wantsCopy, asOf: today)
         case .template(let id): await plan(templateID: id, on: day, asOf: today)
+        case .race(let id): await move(raceID: id, to: day, asOf: today)
         }
     }
 }
