@@ -3,7 +3,7 @@ import Observation
 import TrainingCore
 
 /// What the Mac planning app runs on (MAC-100, `docs/design/mac-app.md`): the model on the app's
-/// stores, opened once and shared by the calendar window and the plan windows, and the direct link the
+/// stores, opened once and used by the calendar window, and the direct link the
 /// iPhone sends completed workouts over (MAC-102).
 ///
 /// No HealthKit and no Watch: a Mac can't read Health. Planning data arrives through iCloud. The

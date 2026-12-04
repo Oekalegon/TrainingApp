@@ -148,6 +148,8 @@ struct FitnessChartView: View {
                 AxisValueLabel()
             }
         }
+        // A form far outside the zones, as in the first weeks of a history, stops at the edge.
+        .chartPlotStyle { $0.clipped() }
         .chartLegend(.hidden)
         .chartOverlay { proxy in
             GeometryReader { geometry in

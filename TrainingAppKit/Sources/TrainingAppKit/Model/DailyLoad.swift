@@ -33,4 +33,43 @@ struct DailyLoad: Hashable {
 struct DailyLoadSplit: Hashable {
     let actual: [DailyLoad]
     let planned: [DailyLoad]
+
+    /// The split of the days in `range`. Performed loads come from the completed workouts; planned ones
+    /// only from `today` on, so a plan that was never performed doesn't linger as a bar. The iPhone's
+    /// load charts and the Mac's graph both use this.
+    static func make(
+        activities: [Activity], plans: [PlannedActivity], workouts: [StructuredWorkout], athlete: AthleteProfile,
+        in range: ClosedRange<Date>, calendar: Calendar, calculator: StatisticsCalculator, asOf today: Date
+    ) -> DailyLoadSplit {
+        let todayStart = calendar.startOfDay(for: today)
+
+        let activitiesByDay = Dictionary(grouping: activities.filter { range.contains(calendar.startOfDay(for: $0.start)) }) {
+            calendar.startOfDay(for: $0.start)
+        }
+        let actual = activitiesByDay.map { day, activities in
+            DailyLoad(day: day, load: activities.reduce(0) { $0 + calculator.summary(for: $1, athlete: athlete).load.value })
+        }
+
+        let workoutsByID = Dictionary(workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let plansByDay = Dictionary(grouping: plans.filter { plan in
+            let day = calendar.startOfDay(for: plan.date)
+            return range.contains(day) && day >= todayStart
+        }) {
+            calendar.startOfDay(for: $0.date)
+        }
+        let planned = plansByDay.map { day, plans -> DailyLoad in
+            let load = plans.reduce(0.0) { total, plan in
+                guard let workout = workoutsByID[plan.workoutID] else { return total }
+                let estimate = plan.expectedLoadOverride
+                    ?? calculator.estimator.estimatedLoad(for: workout, athlete: athlete).value
+                return total + estimate
+            }
+            return DailyLoad(day: day, load: load)
+        }
+
+        return DailyLoadSplit(
+            actual: actual.filter { $0.load > 0 }.sorted { $0.day < $1.day },
+            planned: planned.filter { $0.load > 0 }.sorted { $0.day < $1.day }
+        )
+    }
 }

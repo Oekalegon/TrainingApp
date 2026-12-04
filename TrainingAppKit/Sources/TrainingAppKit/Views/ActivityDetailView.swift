@@ -172,17 +172,17 @@ struct ActivityDetailView: View {
             }
             Section {
                 LabeledContent("Start", value: viewModel.activity.start.formatted(dateFormat))
-                LabeledContent("Duration", value: durationText)
+                LabeledContent("Duration", value: viewModel.durationText)
                 if let distanceMeters = viewModel.summary.distanceMeters {
-                    LabeledContent("Distance", value: distanceText(distanceMeters))
+                    LabeledContent("Distance", value: viewModel.distanceText(distanceMeters))
                 }
             }
 
             Section("Load") {
                 if viewModel.summary.load.confidence > 0 {
                     LabeledContent("Training Load (TRIMP)") {
-                        Text(loadText)
-                            .accessibilityLabel(EstimateMarker.spokenForm(of: loadText))
+                        Text(viewModel.loadText)
+                            .accessibilityLabel(EstimateMarker.spokenForm(of: viewModel.loadText))
                     }
                     // Says what the "~" stands for (MVP2-8): the load comes from how hard the
                     // athlete said it felt, not from heart rate.
@@ -212,9 +212,8 @@ struct ActivityDetailView: View {
                     // bare `1...5`, so `zone.color` below never needs a fallback for an
                     // out-of-range raw value -- there isn't one to guard against.
                     ForEach(HeartRateZone.allCases, id: \.self) { zone in
-                        let seconds = viewModel.summary.timeInZone.seconds[zone.rawValue] ?? 0
                         LabeledContent {
-                            Text(zoneText(seconds: seconds, zone: zone.rawValue))
+                            Text(viewModel.zoneText(zone: zone.rawValue))
                         } label: {
                             HStack(spacing: 8) {
                                 Circle()
@@ -237,7 +236,7 @@ struct ActivityDetailView: View {
                     // `TimeInZone.polarizedSplit`'s own zone grouping. A footer under the same
                     // section, not a second `Section`, since it's a rollup of the rows above it
                     // rather than new information.
-                    Text("\(lowPercentText) low, \(moderateToHighPercentText) moderate-to-high")
+                    Text(viewModel.polarizedText)
                 }
             }
 
@@ -393,42 +392,10 @@ struct ActivityDetailView: View {
         case .duration(let seconds):
             Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
         case .distance(let meters):
-            distanceText(meters)
+            viewModel.distanceText(meters)
         case nil:
             ""
         }
-    }
-
-    private var durationText: String {
-        Duration.seconds(viewModel.summary.movingTime).formatted(.units(allowed: [.hours, .minutes, .seconds]))
-    }
-
-    private func distanceText(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated))
-    }
-
-    private var loadText: String {
-        let text = viewModel.summary.load.value.formatted(.number.precision(.fractionLength(0)))
-        return EstimateMarker.text(text, isEstimated: viewModel.isLoadEstimated)
-    }
-
-    private func zoneText(seconds: TimeInterval, zone: Int) -> String {
-        let duration = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes]))
-        let fraction = viewModel.summary.timeInZone.fraction(of: zone)
-        let percent = fraction.formatted(.percent.precision(.fractionLength(0)))
-        return "\(duration) (\(percent))"
-    }
-
-    private var polarizedSplit: PolarizedIntensitySplit {
-        viewModel.summary.timeInZone.polarizedSplit
-    }
-
-    private var lowPercentText: String {
-        polarizedSplit.lowFraction.formatted(.percent.precision(.fractionLength(0)))
-    }
-
-    private var moderateToHighPercentText: String {
-        polarizedSplit.moderateToHighFraction.formatted(.percent.precision(.fractionLength(0)))
     }
 }
 

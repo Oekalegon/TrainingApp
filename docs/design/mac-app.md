@@ -57,13 +57,14 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 
 **The calendar**
 
-- The main view is a monthly calendar, with weekly totals and the load and form graph.
+- The main view is a monthly calendar, with weekly totals and the load and form graphs above it.
 - Planned workouts move by drag and drop. With **Option** held the drop plans the workout again instead, and only then does the
   cursor show a "+". A plan that is done can't be moved, so dragging it always copies.
 - A completed workout **that is linked to a planned workout** can be dragged to a future date. That adds a new planned workout with
   the steps of the one it was planned from. A completed workout without a plan can't be copied this way.
 - If that workout has a route, the Mac asks whether to copy it too, as the new plan's course.
-- A click on a workout shows a summary popover; a double-click opens a window with the details and the editor.
+- A click on a workout shows a popover with everything about it; there is no window per workout (decided 2026-12-03). Where
+  editing goes is decided with the workout builder (MAC-104).
 
 **Planning tools**, in this order, after the calendar: the workout builder; races and goals; season and cycles; the plan generator.
 
@@ -160,7 +161,7 @@ sent in the first version).
 
 ## Built
 
-2026-12-03, MAC-100 and part of MAC-101:
+2026-12-03, MAC-100 and MAC-101:
 
 - The `TrainingMac` target (`project.yml`, `macOS/`), sandboxed, with the iPhone app's bundle id and CloudKit container; CI builds
   it without signing.
@@ -171,8 +172,19 @@ sent in the first version).
   yet uploaded" and completed workouts; races by name; weekly totals of what is planned and done (missed ones count in neither,
   a week with a plan not uploaded says "Incomplete"); workouts dragged to today or later, keeping their time of day (moved, or copied
   with Option held; done plans are always copied, without their link and without a course until MAC-108); a
-  popover on click; a window with the steps on double-click or "Open".
-- A debug build started with `-sampleData` runs on made-up plans in memory.
+  popover on click with all the details: for a plan its day, expected figures, load and steps; for a completed workout
+  its figures, load, heart-rate and pace charts, time in zones, and the planned steps with what was done in each.
+- The graphs above the calendar (`FitnessGraphPanel`, toolbar button or Command-G to hide), over the weeks of the calendar
+  and two before and after, on the same days and growing with the window: form against its zones (in the text colour,
+  white in dark mode); monotony as a red line over three zones, varied up to 1.5, even up to 2 and monotonous above, of which only the last is
+  coloured (2 is TrainingKit's
+  limit, 1.5 the app's own mark), with gaps where a week of rest or equal days has no figure and an axis that stops at 6;
+  and daily load as bars (planned wide, performed narrow) against an axis of its own, with fitness and fatigue as lines
+  against another. Races marked, this week shaded, projected days dashed, and today's figures above (for a month long past, its last day's, with the date). The iPhone's charts
+  and these split the load with the same function. From the day of the earliest plan done and not uploaded, all are shaded
+  and a line of text says so; such plans are looked for up to half a year before the graph, by when a missing workout
+  hardly counts.
+- A debug build started with `-sampleData` runs on made-up workouts and plans in memory.
 
 **Seen working (2026-12-03, signed, run from Xcode):** the planned workouts arrived through iCloud. The first download took about
 12 minutes: the zone's history holds well over 100,000 deletions of activity and fitness-metric records from before MVP2-131,
@@ -185,7 +197,9 @@ today, a day or a week later), for the keyboard and VoiceOver.
 **Not verified:** the download notice has not been seen in the running app (what is behind it is tested). A build run from Xcode
 uses CloudKit's development environment, so it shows an iPhone's data only if that iPhone's app was installed the same way.
 
-**Not yet:** the load and form graph (the history is there now, MAC-101); editing in the window (MAC-104); the athlete's synced
+**Seen working:** the graph on made-up data and on an uploaded history (2026-12-03).
+
+**Not yet:** editing in the window (MAC-104); the athlete's synced
 preferences before the first upload: without a local profile TrainingKit's `athleteProfile()` returns nothing, so until the
 iPhone's profile arrives the Mac uses defaults.
 

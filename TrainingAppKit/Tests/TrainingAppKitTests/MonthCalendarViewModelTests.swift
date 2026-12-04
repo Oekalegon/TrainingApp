@@ -36,12 +36,146 @@ struct MonthCalendarViewModelTests {
         return (store, viewModel)
     }
 
-    private func plan(_ offset: Int, completedBy activityID: UUID? = nil) -> PlannedActivity {
-        PlannedActivity(workoutID: steady.id, date: day(offset), completedActivityID: activityID)
+    private func plan(_ offset: Int, completedBy activityID: UUID? = nil, load: Double? = nil) -> PlannedActivity {
+        PlannedActivity(workoutID: steady.id, date: day(offset), expectedLoadOverride: load, completedActivityID: activityID)
     }
 
     private func entries(_ viewModel: MonthCalendarViewModel) -> [MonthCalendarViewModel.Entry] {
         viewModel.weeks(asOf: today).flatMap(\.days).flatMap(\.entries)
+    }
+
+    @Test("The graph covers the grid and two weeks either side, with performed load behind and planned load ahead")
+    func graph() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-2), duration: 1800, perceivedExertion: 5)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-3, load: 50), plan(2, load: 70)], activities: [activity])
+        let graph = try #require(viewModel.graph)
+        let range = viewModel.graphRange()
+
+        #expect(graph.days == range)
+        let grid = viewModel.gridRange()
+        #expect(viewModel.calendar.dateComponents([.day], from: range.lowerBound, to: grid.lowerBound).day == 14)
+        #expect(viewModel.calendar.dateComponents([.day], from: grid.upperBound, to: range.upperBound).day == 14)
+        // Figures from the first workout or plan to the end of the graph.
+        #expect(graph.metrics.last?.day == viewModel.calendar.startOfDay(for: range.upperBound))
+        #expect(graph.metrics.allSatisfy { range.contains($0.day) })
+        // One mark per week from the first day: five rows and two weeks either side.
+        #expect(graph.weekStarts.count == 9)
+        #expect(graph.weekStarts.first == range.lowerBound)
+        // Each axis holds its own figures.
+        #expect(graph.loadTop > 70)
+        #expect(graph.metrics.allSatisfy { $0.ctl <= graph.trainingTop && $0.atl <= graph.trainingTop })
+        #expect(graph.trainingTop < graph.loadTop)
+        #expect(graph.metrics.allSatisfy { graph.formDomain.contains($0.tsb) })
+        #expect(graph.loads.actual.count == 1)
+        // The missed plan is no bar; the one to come is.
+        #expect(graph.loads.planned.map(\.day) == [viewModel.calendar.startOfDay(for: day(2))])
+        #expect(graph.current?.day == viewModel.calendar.startOfDay(for: today))
+        #expect(graph.currentWeek?.contains(today) == true)
+        #expect(graph.incompleteFrom == nil)
+        #expect(graph.incompleteRange == nil)
+        #expect(graph.hasHistory)
+        #expect(viewModel.graphNote == nil)
+        #expect(viewModel.graphFiguresDate == nil)
+    }
+
+    @Test("Monotony has zones up to TrainingKit's limit, and its line breaks where a week has none")
+    func monotony() async throws {
+        #expect(MonotonyZone(monotony: 1) == .varied)
+        #expect(MonotonyZone(monotony: 1.8) == .even)
+        #expect(MonotonyZone(monotony: 2.4) == .monotonous)
+        #expect(MonotonyZone.monotonousFrom == PlanGuardrails().maxMonotony)
+
+        let activity = Activity(source: .manual, sport: .running, start: day(-20), duration: 1800, perceivedExertion: 5)
+        let (_, viewModel) = try await makeViewModel(plans: [], activities: [activity])
+        let graph = try #require(viewModel.graph)
+        let points = graph.monotonyPoints
+
+        // Weeks of rest alone have no figure; the week with the run has one.
+        #expect(!points.isEmpty)
+        #expect(points.count < graph.metrics.count)
+        #expect(points.allSatisfy { $0.monotony.isFinite })
+        #expect(points.allSatisfy { !$0.isProjected })
+        #expect(graph.monotonyTop >= 3 && graph.monotonyTop <= 6)
+    }
+
+    @Test("Workouts and plans in the weeks around the grid are in the graph, not in the calendar")
+    func graphMargin() async throws {
+        // The grid runs from 30 October to 3 December 2023; today is 14 November.
+        let before = Activity(source: .manual, sport: .running, start: day(-20), duration: 1800, perceivedExertion: 5)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(25, load: 70)], activities: [before])
+
+        #expect(entries(viewModel).isEmpty)
+        #expect(viewModel.graph?.loads.actual.map(\.day) == [viewModel.calendar.startOfDay(for: day(-20))])
+        #expect(viewModel.graph?.loads.planned.map(\.day) == [viewModel.calendar.startOfDay(for: day(25))])
+    }
+
+    @Test("The graph is incomplete from the earliest plan done and not uploaded")
+    func graphIncomplete() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-5), duration: 1800)
+        let (_, viewModel) = try await makeViewModel(
+            plans: [plan(-1, completedBy: UUID()), plan(-3, completedBy: UUID())], activities: [activity]
+        )
+        let graph = try #require(viewModel.graph)
+        let from = viewModel.calendar.startOfDay(for: day(-3))
+
+        #expect(graph.incompleteFrom == from)
+        #expect(graph.notUploadedCount == 2)
+        #expect(graph.incompleteRange?.lowerBound == from)
+        #expect(viewModel.graphNote?.contains("2 workouts not uploaded") == true)
+    }
+
+    @Test("A workout not uploaded before the shown month still marks the whole graph")
+    func graphIncompleteEarlier() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-5), duration: 1800)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-60, completedBy: UUID())], activities: [activity])
+        let graph = try #require(viewModel.graph)
+
+        #expect(entries(viewModel).count == 1)
+        #expect(graph.incompleteRange?.lowerBound == graph.days.lowerBound)
+        #expect(viewModel.graphNote?.contains("1 workout not uploaded") == true)
+    }
+
+    @Test("A month ahead has no current figures or week, and without workouts the graph says so")
+    func graphAhead() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        #expect(viewModel.graph?.hasHistory == false)
+        #expect(viewModel.graphNote?.contains("upload") == true)
+
+        await viewModel.showMonth(offset: 3, asOf: today)
+        #expect(viewModel.graph?.current == nil)
+        #expect(viewModel.graph?.currentWeek == nil)
+    }
+
+    @Test("A month long past says which day its figures are of")
+    func graphPast() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-100), duration: 1800, perceivedExertion: 5)
+        let (_, viewModel) = try await makeViewModel(plans: [], activities: [activity])
+
+        await viewModel.showMonth(offset: -3, asOf: today)
+
+        let graph = try #require(viewModel.graph)
+        #expect(graph.current?.day == viewModel.calendar.startOfDay(for: graph.days.upperBound))
+        #expect(viewModel.graphFiguresDate?.contains("2023") == true)
+    }
+
+    @Test("A monotony point alone in its run is drawn as a dot")
+    func loneMonotonyPoints() {
+        func point(_ offset: Int, run: Int) -> FitnessGraph.MonotonyPoint {
+            FitnessGraph.MonotonyPoint(day: day(offset), monotony: 1, isProjected: false, run: run)
+        }
+        let points = [point(0, run: 1), point(1, run: 1), point(3, run: 2), point(5, run: 3), point(6, run: 3)]
+
+        #expect(FitnessGraph.lonePoints(in: points) == [point(3, run: 2)])
+        #expect(FitnessGraph.lonePoints(in: []).isEmpty)
+    }
+
+    @Test("Moving a plan moves its load in the graph")
+    func graphFollowsMoves() async throws {
+        let planned = plan(1, load: 60)
+        let (_, viewModel) = try await makeViewModel(plans: [planned])
+
+        #expect(await viewModel.move(planID: planned.id, to: day(3), asOf: today))
+        #expect(viewModel.graph?.loads.planned.map(\.day) == [viewModel.calendar.startOfDay(for: day(3))])
     }
 
     @Test("A plan done on a day outside the grid isn't called not uploaded")
@@ -54,17 +188,78 @@ struct MonthCalendarViewModelTests {
         #expect(viewModel.weeks(asOf: today).allSatisfy { !$0.isIncomplete })
     }
 
-    @Test("A plan's details are read whatever month is shown")
-    func details() async throws {
-        let planned = plan(1)
-        let (_, viewModel) = try await makeViewModel(plans: [planned])
-        await viewModel.showMonth(offset: 6, asOf: today)
+    @Test("The popover on a plan shows its expected load and steps")
+    func plannedDetails() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(1, load: 70)])
+        let entry = try #require(entries(viewModel).first)
+        let details = try #require(await viewModel.details(of: entry))
 
-        #expect(viewModel.plan(id: planned.id) == nil)
-        let details = await viewModel.details(ofPlan: planned.id)
-        #expect(details?.plan.id == planned.id)
-        #expect(details?.workout?.name == "Steady")
-        #expect(await viewModel.details(ofPlan: UUID()) == nil)
+        guard case .planned(let planned) = details.content else { Issue.record("not a plan"); return }
+        #expect(planned.load == 70)
+        #expect(!planned.isLoadEstimated)
+        #expect(!planned.steps.isEmpty)
+        #expect(!planned.isWorkoutMissing)
+        #expect(viewModel.calendar.isDate(details.date, inSameDayAs: day(1)))
+    }
+
+    @Test("The popover on a plan done and not uploaded, or without its workout, says what it has")
+    func partialDetails() async throws {
+        let done = plan(-1, completedBy: UUID())
+        let orphan = PlannedActivity(workoutID: UUID(), date: day(1))
+        let (_, viewModel) = try await makeViewModel(plans: [done, orphan])
+        let all = entries(viewModel)
+
+        let doneEntry = try #require(all.first { $0.id == done.id })
+        let doneDetails = try #require(await viewModel.details(of: doneEntry))
+        guard case .planned(let uploadedLater) = doneDetails.content else { Issue.record("not a plan"); return }
+        #expect(!uploadedLater.steps.isEmpty)
+
+        let orphanEntry = try #require(all.first { $0.id == orphan.id })
+        let orphanDetails = try #require(await viewModel.details(of: orphanEntry))
+        guard case .planned(let missing) = orphanDetails.content else { Issue.record("not a plan"); return }
+        #expect(missing.isWorkoutMissing)
+        #expect(missing.steps.isEmpty)
+        #expect(missing.load == nil)
+    }
+
+    @Test("A completed workout's figures are written the same for the sheet and the popover")
+    func detailTexts() {
+        let activity = Activity(source: .manual, sport: .running, start: day(-1), duration: 1800, perceivedExertion: 5)
+        let detail = ActivityDetailViewModel(activity: activity, athlete: .fixture())
+
+        #expect(detail.loadText.hasPrefix("~"))
+        #expect(detail.zoneText(zone: 2).contains("("))
+        #expect(detail.polarizedText.contains("moderate-to-high"))
+    }
+
+    @Test("The popover on a completed workout shows its figures and the plan it completes")
+    func completedDetails() async throws {
+        let activity = Activity(
+            source: .manual, sport: .running, start: day(-1), duration: 1800, distanceMeters: 5000, perceivedExertion: 5
+        )
+        let alone = Activity(source: .manual, sport: .running, start: day(-2), duration: 900)
+        let (_, viewModel) = try await makeViewModel(
+            plans: [plan(-1, completedBy: activity.id)], activities: [activity, alone]
+        )
+        for entry in entries(viewModel) {
+            let details = try #require(await viewModel.details(of: entry))
+            guard case .completed(let completed) = details.content else { Issue.record("not completed"); continue }
+            #expect(completed.activity.activity.id == entry.id)
+            #expect(completed.plannedName == (entry.id == activity.id ? "Steady" : nil))
+            #expect(completed.steps.isEmpty == (entry.id != activity.id))
+            #expect(!completed.stepsAreRecorded)
+        }
+        #expect(entries(viewModel).count == 2)
+    }
+
+    @Test("The popover has nothing for a plan that is gone")
+    func goneDetails() async throws {
+        let planned = plan(1)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        let entry = try #require(entries(viewModel).first)
+        try await store.deletePlan(id: planned.id)
+
+        #expect(await viewModel.details(of: entry) == nil)
     }
 
     @Test("The grid is whole weeks from the athlete's first weekday, around the month")

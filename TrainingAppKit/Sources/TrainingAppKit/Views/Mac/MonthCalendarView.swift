@@ -4,13 +4,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The month as a grid of weeks with their totals (MAC-101). A workout dragged to another day is moved,
-/// or planned again with Option held; a click shows a summary, a double-click opens the plan in a window.
+/// or planned again with Option held; a click shows everything about it in a popover.
 struct MonthCalendarView: View {
     let viewModel: MonthCalendarViewModel
     let download: CloudDownloadStatus
     /// The direct link with the iPhone (MAC-102); `nil` hides its button.
     var link: MacLinkViewModel?
     @State private var showsLink = false
+    @AppStorage("showsFitnessGraph") private var showsGraph = true
     /// Whether the download has lasted long enough to mention: most take a moment.
     @State private var showsDownload = false
     @Environment(\.scenePhase) private var scenePhase
@@ -21,8 +22,59 @@ struct MonthCalendarView: View {
     private static let totalsWidth: CGFloat = 150
 
     var body: some View {
-        // Computed once: the grid and nothing else reads it.
+        // Computed once, and not again for every size the window passes through while resized.
         let weeks = viewModel.weeks()
+        // The graphs grow with the window.
+        GeometryReader { window in
+            calendar(weeks, graphsHeight: min(max(window.size.height * 0.46, 380), 600))
+        }
+        // With the graphs shown the window needs more height to keep the weeks readable.
+        .frame(minHeight: showsGraph ? 850 : 600)
+        .navigationTitle(viewModel.title)
+        .toolbar {
+            ToolbarItemGroup {
+                Button("Previous Month", systemImage: "chevron.left") {
+                    Task { await viewModel.showMonth(offset: -1) }
+                }
+                .keyboardShortcut(.leftArrow)
+                Button("Today") { Task { await viewModel.showToday() } }
+                    .keyboardShortcut("t")
+                Button("Next Month", systemImage: "chevron.right") {
+                    Task { await viewModel.showMonth(offset: 1) }
+                }
+                .keyboardShortcut(.rightArrow)
+                Button("Reload", systemImage: "arrow.clockwise") { reload() }
+                    .keyboardShortcut("r")
+            }
+            ToolbarItem {
+                Toggle("Load and Form", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
+                    .keyboardShortcut("g")
+            }
+            if let link {
+                ToolbarItem {
+                    Button("iPhone", systemImage: "iphone") { showsLink = true }
+                        .popover(isPresented: $showsLink) { MacLinkView(link: link) }
+                }
+            }
+        }
+        .task(id: download.isDownloading) {
+            guard download.isDownloading else {
+                showsDownload = false
+                return
+            }
+            // Cancelled, and the notice never shown, when the download ends first.
+            guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            showsDownload = true
+        }
+        .onCloudImport { reload() }
+        // Also when the app comes back to the front, for a change no import event announced.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reload() }
+        }
+    }
+
+    /// The notices, the graphs and the grid.
+    private func calendar(_ weeks: [MonthCalendarViewModel.Week], graphsHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
             if showsDownload {
                 HStack(spacing: 8) {
@@ -46,6 +98,13 @@ struct MonthCalendarView: View {
                     .padding(8)
                     .background(.yellow.opacity(0.2))
             }
+            if showsGraph, let graph = viewModel.graph {
+                FitnessGraphPanel(
+                    graph: graph, figuresDate: viewModel.graphFiguresDate, note: viewModel.graphNote,
+                    chartsHeight: graphsHeight
+                )
+                Divider()
+            }
             HStack(spacing: 0) {
                 ForEach(viewModel.weekdaySymbols, id: \.self) { symbol in
                     Text(symbol).frame(maxWidth: .infinity)
@@ -68,43 +127,6 @@ struct MonthCalendarView: View {
                 .frame(maxHeight: .infinity)
                 Divider()
             }
-        }
-        .navigationTitle(viewModel.title)
-        .toolbar {
-            ToolbarItemGroup {
-                Button("Previous Month", systemImage: "chevron.left") {
-                    Task { await viewModel.showMonth(offset: -1) }
-                }
-                .keyboardShortcut(.leftArrow)
-                Button("Today") { Task { await viewModel.showToday() } }
-                    .keyboardShortcut("t")
-                Button("Next Month", systemImage: "chevron.right") {
-                    Task { await viewModel.showMonth(offset: 1) }
-                }
-                .keyboardShortcut(.rightArrow)
-                Button("Reload", systemImage: "arrow.clockwise") { reload() }
-                    .keyboardShortcut("r")
-            }
-            if let link {
-                ToolbarItem {
-                    Button("iPhone", systemImage: "iphone") { showsLink = true }
-                        .popover(isPresented: $showsLink) { MacLinkView(link: link) }
-                }
-            }
-        }
-        .task(id: download.isDownloading) {
-            guard download.isDownloading else {
-                showsDownload = false
-                return
-            }
-            // Cancelled, and the notice never shown, when the download ends first.
-            guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
-            showsDownload = true
-        }
-        .onCloudImport { reload() }
-        // Also when the app comes back to the front, for a change no import event announced.
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { reload() }
         }
     }
 
@@ -201,8 +223,7 @@ private struct MonthEntryView: View {
     let entry: MonthCalendarViewModel.Entry
     let day: Date
     @Binding var draggedPlanID: UUID?
-    @State private var showsSummary = false
-    @Environment(\.openWindow) private var openWindow
+    @State private var showsDetails = false
 
     var body: some View {
         if entry.isDraggable, let planID = entry.planID {
@@ -242,23 +263,22 @@ private struct MonthEntryView: View {
                 .opacity(entry.status == .completed ? 0 : 0.5)
         }
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { open() }
-        .onTapGesture { showsSummary = true }
-        .popover(isPresented: $showsSummary) {
-            PlanSummaryView(viewModel: viewModel, entry: entry, onOpen: entry.planID == nil ? nil : { open() })
+        .onTapGesture { showsDetails = true }
+        .popover(isPresented: $showsDetails) {
+            WorkoutPopoverView(viewModel: viewModel, entry: entry)
         }
-        .contextMenu { moveMenu }
+        .contextMenu { menu }
         .accessibilityElement(children: .combine)
         // Planned and completed differ only in looks.
         .accessibilityValue(entry.status.spokenValue)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { showsSummary = true }
+        .accessibilityAction { showsDetails = true }
     }
 
-    /// Moving and copying without a drag, for the keyboard and VoiceOver.
-    @ViewBuilder private var moveMenu: some View {
+    /// The details, and moving and copying without a drag, for the keyboard and VoiceOver.
+    @ViewBuilder private var menu: some View {
+        Button("Show Details") { showsDetails = true }
         if let planID = entry.planID {
-            Button("Open") { open() }
             Divider()
             moveButton("Move to Today", planID: planID, to: .now, copies: false)
             moveButton("Move a Day Later", planID: planID, to: later(1), copies: false)
@@ -275,12 +295,6 @@ private struct MonthEntryView: View {
         Button(title) { Task { await viewModel.drop(planID: planID, on: target, wantsCopy: copies) } }
             // A done plan can't be moved: only the copy is offered.
             .disabled(viewModel.dropAction(planID: planID, to: target, wantsCopy: copies) != (copies ? .copy : .move))
-    }
-
-    private func open() {
-        guard let planID = entry.planID else { return }
-        showsSummary = false
-        openWindow(value: planID)
     }
 }
 
