@@ -14,22 +14,33 @@ extension MicroCycleViewModel {
             .map(planOption)
         guard linked != nil || !candidates.isEmpty else { return nil }
         let workout = linked.flatMap { plan in model.workouts.first { $0.id == plan.workoutID } }
-        // The recorded steps laid over the plan's (MVP2-146), when there are some and they fit.
-        let recorded = workout.flatMap { ActivityStepAligner.align(activity.steps, with: $0) }
+        let steps = Self.linkedSteps(of: activity, workout: workout)
+        return PlanLinkContext(
+            linkedPlan: linked.map(planOption),
+            linkedPlanSteps: steps.blocks,
+            linkedPlanStepsAreRecorded: steps.areRecorded,
+            linkedPlanAfter: steps.after,
+            isAmbiguous: model.planMatchAmbiguities.contains { $0.activityID == activity.id },
+            candidates: candidates
+        )
+    }
+
+    /// The steps of the `workout` that `activity` completed, with the recorded steps laid over them
+    /// (MVP2-146) when there are some and they fit, and the stretch after the last step. The iPhone's
+    /// sheet and the Mac's popover both use this.
+    static func linkedSteps(
+        of activity: Activity, workout: StructuredWorkout?
+    ) -> (blocks: [WorkoutBlockCard], areRecorded: Bool, after: WorkoutAfterPlanCard?) {
+        guard let workout else { return ([], false, nil) }
+        guard let recorded = ActivityStepAligner.align(activity.steps, with: workout) else {
+            return (WorkoutBlockCard.cards(for: workout.blocks), false, nil)
+        }
         // Each recorded step's position, so a tap on its card can highlight its span on the charts.
         var recordedIDs: [ActivityStep: Int] = [:]
         for (index, step) in activity.orderedSteps.enumerated() where recordedIDs[step] == nil { recordedIDs[step] = index }
-        let planSteps = recorded.map {
-            WorkoutBlockCard.cards(for: workout?.blocks ?? [], actuals: $0, recordedIDs: recordedIDs)
-        }
-            ?? WorkoutBlockCard.cards(for: workout?.blocks ?? [])
-        return PlanLinkContext(
-            linkedPlan: linked.map(planOption),
-            linkedPlanSteps: planSteps,
-            linkedPlanStepsAreRecorded: recorded != nil,
-            linkedPlanAfter: recorded == nil ? nil : ActivityAfterPlan.make(for: activity).map { WorkoutAfterPlanCard.make($0) },
-            isAmbiguous: model.planMatchAmbiguities.contains { $0.activityID == activity.id },
-            candidates: candidates
+        return (
+            WorkoutBlockCard.cards(for: workout.blocks, actuals: recorded, recordedIDs: recordedIDs), true,
+            ActivityAfterPlan.make(for: activity).map { WorkoutAfterPlanCard.make($0) }
         )
     }
 

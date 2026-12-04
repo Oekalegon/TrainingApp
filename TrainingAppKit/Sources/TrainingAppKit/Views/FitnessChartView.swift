@@ -12,8 +12,7 @@ struct FitnessChartView: View {
     /// Date range of the week currently visible in the day list (`MicroCycleViewModel.displayedPeriodRange`),
     /// shaded behind the trend line so the 3-week chart stays visually anchored to whichever week
     /// the athlete has scrolled to.
-    /// `nil` shades nothing.
-    let displayedPeriodRange: ClosedRange<Date>?
+    let displayedPeriodRange: ClosedRange<Date>
     /// The races in the chart's window (one per day, see `MicroCycleViewModel.chartRaces(for:)`), each
     /// marked with a solid vertical rule and an outlined A/B/C circle at the top of the plot
     /// (MVP2-104).
@@ -21,10 +20,6 @@ struct FitnessChartView: View {
     /// Days after this are projected/estimated rather than actual history (see
     /// `FitnessMetrics.isProjected`), so the Form lines render dashed past this point.
     let today: Date = .now
-    /// Days whose figures lack workouts that weren't uploaded (MAC-101), shaded.
-    var incompleteRange: ClosedRange<Date>? = nil
-    /// The x-axis; `nil` takes the days of ``metrics``.
-    var days: ClosedRange<Date>? = nil
 
     /// Dash pattern for the projected/future portion of both Form lines.
     private static let futureLineStyle = StrokeStyle(dash: [5, 4])
@@ -40,7 +35,7 @@ struct FitnessChartView: View {
     }
 
     private var dayDomain: ClosedRange<Date> {
-        days ?? ChartDayDomain.range(for: metrics)
+        ChartDayDomain.range(for: metrics)
     }
 
     // Split out of `body` (each as its own `@ChartContentBuilder` property) rather than inlined
@@ -61,13 +56,11 @@ struct FitnessChartView: View {
 
     @ChartContentBuilder
     private var periodHighlightMark: some ChartContent {
-        if let displayedPeriodRange {
-            RectangleMark(
-                xStart: .value("Week start", displayedPeriodRange.lowerBound),
-                xEnd: .value("Week end", displayedPeriodRange.upperBound)
-            )
-            .foregroundStyle(Color.primary.opacity(0.1))
-        }
+        RectangleMark(
+            xStart: .value("Week start", displayedPeriodRange.lowerBound),
+            xEnd: .value("Week end", displayedPeriodRange.upperBound)
+        )
+        .foregroundStyle(Color.primary.opacity(0.1))
     }
 
     /// The thin grey line follows the exact TSB values (linear interpolation, one segment per
@@ -120,7 +113,6 @@ struct FitnessChartView: View {
         Chart {
             zoneBandMarks
             periodHighlightMark
-            IncompleteMarks(range: incompleteRange)
             rawLineMarks
             smoothedLineMarks
         }

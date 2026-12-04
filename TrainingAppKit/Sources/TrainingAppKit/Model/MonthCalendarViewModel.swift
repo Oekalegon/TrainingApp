@@ -89,13 +89,6 @@ public final class MonthCalendarViewModel {
         case copy
     }
 
-    /// A planned workout read for its own window, whatever month the calendar shows.
-    public struct PlanDetails: Equatable, Sendable {
-        public let plan: PlannedActivity
-        /// `nil` when the plan's workout is no longer in the library.
-        public let workout: StructuredWorkout?
-    }
-
     public let model: TrainingModel
     /// The completed workouts this device has that plans point at, wherever in time they were done: their
     /// plans aren't "not yet uploaded".
@@ -138,7 +131,8 @@ public final class MonthCalendarViewModel {
         while loaded != month {
             loaded = month
             do {
-                let range = gridRange()
+                // The graph's days, which take in the grid's.
+                let range = graphRange()
                 try await model.load(in: range, asOf: today)
                 let history = try await linkedHistory(before: range)
                 uploaded = history.uploaded
@@ -261,15 +255,6 @@ public final class MonthCalendarViewModel {
         return model.workouts.first { $0.id == plan.workoutID }
     }
 
-    /// The plan with `id` and its workout, read from the stores: also when the calendar shows another month.
-    ///
-    /// - Returns: `nil` when there is no such plan, or the stores can't be read.
-    public func details(ofPlan id: UUID) async -> PlanDetails? {
-        guard let plan = try? await model.stores.planStore.plan(id: id) else { return nil }
-        let workouts = (try? await model.stores.workoutStore.workouts()) ?? []
-        return PlanDetails(plan: plan, workout: workouts.first { $0.id == plan.workoutID })
-    }
-
     // MARK: - Moving and copying
 
     /// What dropping the plan with `planID` on `day` would do, or `nil` if it can't be dropped there.
@@ -369,6 +354,18 @@ public final class MonthCalendarViewModel {
         let lastWeek = MicroCycleViewModel.weekStart(containing: lastDay, calendar: calendar)
         let end = calendar.date(byAdding: .day, value: 7, to: lastWeek) ?? nextMonth
         return first...end.addingTimeInterval(-1)
+    }
+
+    /// The days of the load and form graph: the grid with two weeks before and after it, to see what led up
+    /// to the month and what it leads to.
+    func graphRange() -> ClosedRange<Date> {
+        let calendar = self.calendar
+        let grid = gridRange()
+        let start = calendar.date(byAdding: .day, value: -14, to: grid.lowerBound) ?? grid.lowerBound
+        // From the day after the grid, so that a clock change doesn't shift the end into another day.
+        let afterGrid = grid.upperBound.addingTimeInterval(1)
+        let end = calendar.date(byAdding: .day, value: 14, to: afterGrid) ?? afterGrid
+        return start...end.addingTimeInterval(-1)
     }
 
     private static func monthStart(containing date: Date, calendar: Calendar) -> Date {

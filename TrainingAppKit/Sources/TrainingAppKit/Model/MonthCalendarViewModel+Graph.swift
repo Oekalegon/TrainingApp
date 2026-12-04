@@ -2,7 +2,7 @@ import Foundation
 import TrainingCore
 
 extension MonthCalendarViewModel {
-    /// What is known about the workouts behind the linked plans up to the end of the grid.
+    /// What is known about the workouts behind the linked plans up to the end of the graph.
     struct LinkedHistory {
         /// Ids of completed workouts this device has.
         let uploaded: Set<UUID>
@@ -11,7 +11,7 @@ extension MonthCalendarViewModel {
         let hasWorkouts: Bool
     }
 
-    /// How far before the grid a workout that wasn't uploaded still marks the graph: by then its part in
+    /// How far before the graph a workout that wasn't uploaded still marks the graph: by then its part in
     /// fitness (a 42-day average) has faded to about a hundredth.
     private static let lookBack: TimeInterval = 182 * 86_400
 
@@ -49,13 +49,16 @@ extension MonthCalendarViewModel {
             currentWeek: range.contains(today) ? week...weekEnd : nil,
             incompleteFrom: history.notUploaded.map { calendar.startOfDay(for: $0.date) }.min(),
             notUploadedCount: history.notUploaded.count,
-            hasHistory: history.hasWorkouts
+            hasHistory: history.hasWorkouts,
+            weekStarts: stride(from: 0, to: 70, by: 7)
+                .compactMap { calendar.date(byAdding: .day, value: $0, to: range.lowerBound) }
+                .filter(range.contains)
         )
     }
 
     /// Brings the graph up to date after a change to the plans, which the model has already taken in.
     func refreshGraph(asOf today: Date) async {
-        let range = gridRange()
+        let range = graphRange()
         guard let history = try? await linkedHistory(before: range) else { return }
         uploaded = history.uploaded
         graph = await makeGraph(in: range, history: history, asOf: today)

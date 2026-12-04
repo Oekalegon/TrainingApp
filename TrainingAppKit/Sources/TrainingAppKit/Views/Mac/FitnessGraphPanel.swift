@@ -3,112 +3,301 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// The graph under the Mac's calendar (MAC-101): daily load with fitness and fatigue beside form, over
-/// the days of the grid. Dashed lines are projected from the plans.
+/// The graphs above the Mac's calendar (MAC-101), over its weeks and two on either side: form against its
+/// zones, monotony against its own, and daily load with fitness and fatigue, each on an axis of its own.
+/// The three share their days. Dashed lines are projected from the plans.
 struct FitnessGraphPanel: View {
     let graph: FitnessGraph
     let note: String?
 
+    /// The height of the three charts together.
+    let chartsHeight: CGFloat
+
+    private static let formShare = 0.34
+    private static let monotonyShare = 0.24
+    private static let trainingShare = 0.42
+    /// Every y-axis label gets this width, on both sides of every chart, so their days line up.
+    private static let axisWidth: CGFloat = 34
+    private static let loadTickSteps: [Double] = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        // Also without figures, for a month to come: they are the charts' key.
+        let current = graph.current(asOf: .now)
+        let split = FitnessMetricsSplit.pastAndFuture(graph.metrics, today: .now)
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 16) {
-                // Also without figures, for a month to come: they are the chart's key.
-                let current = graph.current(asOf: .now)
-                figure(.fitness, current?.ctl)
-                figure(.fatigue, current?.atl)
-                figure(.form, current?.tsb)
+                figure(.form, current?.tsb, color: .primary, detail: current?.tsbZone().label)
+                monotonyFigure(current?.monotony)
+                figure(.load, current?.load, color: .secondary)
+                figure(.fitness, current?.ctl, color: TrainingMetricKind.fitness.color)
+                figure(.fatigue, current?.atl, color: TrainingMetricKind.fatigue.color)
                 Spacer()
                 if let note {
                     Label(note, systemImage: "arrow.up.circle.badge.clock")
                 }
             }
             .font(.caption.weight(.semibold))
-            .padding(.horizontal)
-            HStack(spacing: 0) {
-                LoadTrendChartView(graph: graph)
-                FitnessChartView(
-                    metrics: graph.metrics, displayedPeriodRange: graph.currentWeek, races: graph.races,
-                    incompleteRange: graph.incompleteRange, days: graph.days
-                )
+            title("Form")
+            formChart(split)
+                .frame(height: chartsHeight * Self.formShare)
+            title("Monotony")
+            monotonyChart
+                .frame(height: chartsHeight * Self.monotonyShare)
+            HStack {
+                title("Daily load (TRIMP)")
+                Spacer()
+                title("Fitness and fatigue")
             }
+            trainingChart(split)
+                .frame(height: chartsHeight * Self.trainingShare)
         }
+        .padding(.horizontal)
         .padding(.vertical, 8)
     }
 
-    /// Today's figure; its icon in the colour of its line is the chart's key.
-    private func figure(_ kind: TrainingMetricKind, _ value: Double?) -> some View {
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+    }
+
+    /// Today's figure; its icon in the colour of its marks is the chart's key.
+    private func figure(_ kind: TrainingMetricKind, _ value: Double?, color: Color, detail: String? = nil) -> some View {
         Label {
-            Text(value.map { "\(kind.name) \(Int($0.rounded()))" } ?? kind.name)
+            Text([kind.name, value.map { "\(Int($0.rounded()))" }, detail.map { "(\($0))" }]
+                .compactMap { $0 }.joined(separator: " "))
         } icon: {
-            Image(systemName: kind.icon)
-                .foregroundStyle(kind == .form ? AnyShapeStyle(.primary) : AnyShapeStyle(kind.color))
+            Image(systemName: kind.icon).foregroundStyle(color)
         }
     }
-}
 
-/// Each day's load as bars (planned wide and muted, performed narrow), with fitness and fatigue as lines:
-/// all in the same unit.
-private struct LoadTrendChartView: View {
-    let graph: FitnessGraph
+    private func monotonyFigure(_ value: Double?) -> some View {
+        let known = value.flatMap { $0.isFinite ? $0 : nil }
+        return Label {
+            Text(known.map { "Monotony \($0.formatted(.number.precision(.fractionLength(1)))) (\(MonotonyZone(monotony: $0).label))" }
+                ?? "Monotony")
+        } icon: {
+            Image(systemName: "waveform.path").foregroundStyle(Color.red)
+        }
+    }
 
-    var body: some View {
-        let split = FitnessMetricsSplit.pastAndFuture(graph.metrics, today: .now)
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Load, Fitness and Fatigue")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal)
-            Chart {
-                if let week = graph.currentWeek {
-                    RectangleMark(xStart: .value("Week start", week.lowerBound), xEnd: .value("Week end", week.upperBound))
-                        .foregroundStyle(Color.primary.opacity(0.1))
-                }
-                IncompleteMarks(range: graph.incompleteRange)
-                // Bars sit in the middle of their day, the lines' points at the day itself.
-                ForEach(graph.loads.planned, id: \.day) { point in
-                    BarMark(x: .value("Day", point.day), y: .value("Planned load", point.load), width: 8, stacking: .unstacked)
-                        .foregroundStyle(Color.secondary.opacity(0.45))
-                }
-                ForEach(graph.loads.actual, id: \.day) { point in
-                    BarMark(x: .value("Day", point.day), y: .value("Performed load", point.load), width: 4, stacking: .unstacked)
-                        .foregroundStyle(Color.primary)
-                }
-                lines(.fitness, split.past, dashed: false) { $0.ctl }
-                lines(.fitness, split.future, dashed: true) { $0.ctl }
-                lines(.fatigue, split.past, dashed: false) { $0.atl }
-                lines(.fatigue, split.future, dashed: true) { $0.atl }
+    /// Load as bars against the left axis, fitness and fatigue as lines against the right one. Swift Charts
+    /// has one y-scale per chart, so the bars are drawn scaled to the lines' and the left axis says what
+    /// they stand for.
+    private func trainingChart(_ split: (past: [FitnessMetrics], future: [FitnessMetrics])) -> some View {
+        let top = graph.trainingTop
+        let loadTop = graph.loadTop
+        let factor = top / loadTop
+        let loadTicks = ActivityChartData.niceTicks(in: 0...loadTop, steps: Self.loadTickSteps, maximumCount: 4)
+        return Chart {
+            background
+            // The planned bar wide and muted, the performed one narrow inside it.
+            ForEach(graph.loads.planned, id: \.day) { point in
+                BarMark(
+                    x: .value("Day", point.day), y: .value("Planned load", point.load * factor),
+                    width: 8, stacking: .unstacked
+                )
+                .foregroundStyle(Color.secondary.opacity(0.45))
+                .accessibilityValue("\(Int(point.load.rounded()))")
             }
-            .chartXScale(domain: graph.days)
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                    AxisGridLine()
-                    AxisTick()
-                    AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+            ForEach(graph.loads.actual, id: \.day) { point in
+                BarMark(
+                    x: .value("Day", point.day), y: .value("Performed load", point.load * factor),
+                    width: 4, stacking: .unstacked
+                )
+                .foregroundStyle(Color.primary.opacity(0.8))
+                .accessibilityValue("\(Int(point.load.rounded()))")
+            }
+            lines(.fitness, split.past, dashed: false) { $0.ctl }
+            lines(.fitness, split.future, dashed: true) { $0.ctl }
+            lines(.fatigue, split.past, dashed: false) { $0.atl }
+            lines(.fatigue, split.future, dashed: true) { $0.atl }
+        }
+        .chartXScale(domain: xDomain)
+        .chartYScale(domain: 0...top)
+        // The last chart: it writes the days all three share.
+        .chartXAxis {
+            AxisMarks(values: graph.weekStarts) { _ in
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: loadTicks.map { $0 * factor }) { value in
+                AxisTick()
+                AxisValueLabel {
+                    axisText(value.as(Double.self).map { $0 / factor }, alignment: .trailing)
                 }
             }
-            .chartOverlay { proxy in
-                GeometryReader { geometry in
-                    if let plotFrame = proxy.plotFrame {
-                        RaceChartMarkers(races: graph.races, proxy: proxy, plotArea: geometry[plotFrame])
+            AxisMarks(position: .trailing) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    axisText(value.as(Double.self), alignment: .leading)
+                }
+            }
+        }
+        .chartPlotStyle { $0.clipped() }
+        .chartLegend(.hidden)
+    }
+
+    private func formChart(_ split: (past: [FitnessMetrics], future: [FitnessMetrics])) -> some View {
+        let domain = graph.formDomain
+        return Chart {
+            ForEach(TSBZoneBand.all, id: \.label) { band in
+                // The outermost zones reach to the edge, however far form goes.
+                RectangleMark(
+                    yStart: .value("Lower", band.lowerBound == TSBZoneBand.domain.lowerBound ? domain.lowerBound : band.lowerBound),
+                    yEnd: .value("Upper", band.upperBound == TSBZoneBand.domain.upperBound ? domain.upperBound : band.upperBound)
+                )
+                .foregroundStyle(band.color.opacity(0.12))
+            }
+            background
+            // The primary colour: white in dark mode, and still to be seen in light mode.
+            lines(.form, split.past, dashed: false, color: .primary) { $0.tsb }
+            lines(.form, split.future, dashed: true, color: .primary) { $0.tsb }
+        }
+        .chartXScale(domain: xDomain)
+        .chartYScale(domain: domain)
+        .chartXAxis {
+            AxisMarks(values: graph.weekStarts) { _ in
+                AxisGridLine()
+            }
+        }
+        .chartYAxis {
+            // Nothing on the left, but as wide as the load's axis above.
+            AxisMarks(position: .leading, values: [0]) { _ in
+                AxisValueLabel {
+                    axisText(nil, alignment: .trailing)
+                }
+            }
+            AxisMarks(position: .trailing, values: TSBZoneBand.boundaries) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    axisText(value.as(Double.self), alignment: .leading)
+                }
+            }
+        }
+        .chartPlotStyle { $0.clipped() }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let plotFrame = proxy.plotFrame {
+                    let plotArea = geometry[plotFrame]
+                    RaceChartMarkers(races: graph.races, proxy: proxy, plotArea: plotArea)
+                    ForEach(TSBZoneBand.all, id: \.label) { band in
+                        if let y = proxy.position(forY: (band.lowerBound + band.upperBound) / 2) {
+                            zoneLabel(band.label, at: y, in: plotArea)
+                        }
                     }
                 }
             }
-            .chartLegend(.hidden)
-            .frame(height: 172)
-            .padding(.horizontal)
         }
+        .chartLegend(.hidden)
+    }
+
+    private var monotonyChart: some View {
+        let top = graph.monotonyTop
+        let points = graph.monotonyPoints(asOf: .now)
+        return Chart {
+            ForEach(MonotonyZone.allCases, id: \.self) { zone in
+                RectangleMark(
+                    yStart: .value("Lower", zone.range(upTo: top).lowerBound),
+                    yEnd: .value("Upper", zone.range(upTo: top).upperBound)
+                )
+                // Only the zone to stay out of is coloured.
+                .foregroundStyle(zone == .monotonous ? Color.red.opacity(0.18) : .clear)
+            }
+            background
+            ForEach(points, id: \.self) { point in
+                LineMark(
+                    x: .value("Day", point.day), y: .value("Monotony", point.monotony),
+                    series: .value("Series", point.run)
+                )
+                .foregroundStyle(Color.red)
+                .lineStyle(StrokeStyle(lineWidth: 2, dash: point.isProjected ? [5, 4] : []))
+            }
+            // A day between two without a figure would draw no line.
+            ForEach(points.filter { point in points.count { $0.run == point.run } == 1 }, id: \.self) { point in
+                PointMark(x: .value("Day", point.day), y: .value("Monotony", point.monotony))
+                    .foregroundStyle(Color.red)
+                    .symbolSize(12)
+            }
+        }
+        .chartXScale(domain: xDomain)
+        .chartYScale(domain: 0...top)
+        .chartXAxis {
+            AxisMarks(values: graph.weekStarts) { _ in
+                AxisGridLine()
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0]) { _ in
+                AxisValueLabel {
+                    axisText(nil, alignment: .trailing)
+                }
+            }
+            AxisMarks(position: .trailing, values: [0, MonotonyZone.evenFrom, MonotonyZone.monotonousFrom]) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    Text(value.as(Double.self).map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "")
+                        .frame(width: Self.axisWidth, alignment: .leading)
+                }
+            }
+        }
+        .chartPlotStyle { $0.clipped() }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let plotFrame = proxy.plotFrame {
+                    ForEach(MonotonyZone.allCases, id: \.self) { zone in
+                        let range = zone.range(upTo: top)
+                        if let y = proxy.position(forY: (range.lowerBound + range.upperBound) / 2) {
+                            zoneLabel(zone.label, at: y, in: geometry[plotFrame])
+                        }
+                    }
+                }
+            }
+        }
+        .chartLegend(.hidden)
+    }
+
+    private func zoneLabel(_ label: String, at y: CGFloat, in plotArea: CGRect) -> some View {
+        Text(label)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .frame(width: 80, alignment: .trailing)
+            .position(x: plotArea.maxX - 43, y: plotArea.minY + y)
+    }
+
+    /// This week and the incomplete days, the same on every chart.
+    @ChartContentBuilder private var background: some ChartContent {
+        if let week = graph.currentWeek {
+            RectangleMark(xStart: .value("Week start", week.lowerBound), xEnd: .value("Week end", week.upperBound))
+                .foregroundStyle(Color.primary.opacity(0.1))
+        }
+        IncompleteMarks(range: graph.incompleteRange)
+    }
+
+    /// Half a day more on either side, for the bars of the first and last day.
+    private var xDomain: ClosedRange<Date> {
+        graph.days.lowerBound.addingTimeInterval(-43_200)...graph.days.upperBound.addingTimeInterval(43_200)
+    }
+
+    private func axisText(_ value: Double?, alignment: Alignment) -> some View {
+        Text(value.map { "\(Int($0.rounded()))" } ?? "")
+            .frame(width: Self.axisWidth, alignment: alignment)
     }
 
     /// A line per series key: Swift Charts joins marks of one series, and would lose the dashes.
     private func lines(
-        _ kind: TrainingMetricKind, _ points: [FitnessMetrics], dashed: Bool, value: @escaping (FitnessMetrics) -> Double
+        _ kind: TrainingMetricKind, _ points: [FitnessMetrics], dashed: Bool, color: Color? = nil,
+        value: @escaping (FitnessMetrics) -> Double
     ) -> some ChartContent {
         ForEach(points, id: \.day) { point in
             LineMark(
                 x: .value("Day", point.day), y: .value(kind.name, value(point)),
                 series: .value("Series", dashed ? "\(kind.name) (projected)" : kind.name)
             )
-            .foregroundStyle(kind.color)
+            .foregroundStyle(color ?? kind.color)
             .lineStyle(StrokeStyle(lineWidth: 2, dash: dashed ? [5, 4] : []))
         }
     }
