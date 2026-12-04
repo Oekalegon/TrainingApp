@@ -3,8 +3,9 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The month as a grid of weeks with their totals (MAC-101). A workout dragged to another day is moved,
-/// or planned again with Option held; a click shows everything about it in a popover.
+/// The month as a grid of weeks with their totals (MAC-101), with the workout library on the left. A workout
+/// dragged to another day is moved, or planned again with Option held; one dragged from the library is
+/// planned there (MAC-104); a click selects a workout, and the inspector shows everything about it.
 struct MonthCalendarView: View {
     let viewModel: MonthCalendarViewModel
     let download: CloudDownloadStatus
@@ -12,26 +13,55 @@ struct MonthCalendarView: View {
     var link: MacLinkViewModel?
     @State private var showsLink = false
     @AppStorage("showsFitnessGraph") private var showsGraph = true
+    @AppStorage("showsWorkoutInspector") private var showsInspector = true
+    @AppStorage("showsWorkoutLibrary") private var showsLibrary = true
     /// Whether the download has lasted long enough to mention: most take a moment.
     @State private var showsDownload = false
     @Environment(\.scenePhase) private var scenePhase
-    /// The plan being dragged: the days need it while the pointer is over them, before the drop hands
-    /// anything over, to show whether it will move or copy.
-    @State private var draggedPlanID: UUID?
+    /// What is being dragged: the days need it while the pointer is over them, before the drop hands
+    /// anything over, to show what the drop will do.
+    @State private var drag: CalendarDrag?
 
     private static let totalsWidth: CGFloat = 150
+    private static let calendarMinWidth: CGFloat = 560
+    private static let inspectorMinWidth: CGFloat = 340
+
+    /// What the calendar and whatever is shown beside it need at least.
+    private var minWidth: CGFloat {
+        Self.calendarMinWidth + (showsLibrary ? PanelWidth.library.lowerBound : 0)
+            + (showsInspector ? Self.inspectorMinWidth : 0)
+    }
 
     var body: some View {
         // Computed once, and not again for every size the window passes through while resized.
         let weeks = viewModel.weeks()
-        // The graphs grow with the window.
-        GeometryReader { window in
-            calendar(weeks, graphsHeight: min(max(window.size.height * 0.46, 380), 600))
+        ResizableLeadingPanel(isShown: showsLibrary, contentMinWidth: Self.calendarMinWidth) {
+            WorkoutLibraryPanel(viewModel: viewModel, drag: $drag)
+        } content: {
+            // The graphs grow with the window.
+            GeometryReader { window in
+                calendar(weeks, graphsHeight: min(max(window.size.height * 0.46, 380), 600))
+            }
         }
         // With the graphs shown the window needs more height to keep the weeks readable.
         .frame(minHeight: showsGraph ? 850 : 600)
+        .onExitCommand { viewModel.deselect() }
+        .inspector(isPresented: $showsInspector) {
+            inspector(viewModel.selectedEntry(in: weeks))
+                .inspectorColumnWidth(min: Self.inspectorMinWidth, ideal: 420, max: 640)
+        }
+        .frame(minWidth: minWidth)
+        // A library that is put away keeps no selection nobody can see.
+        .onChange(of: showsLibrary) { if !showsLibrary && viewModel.selectedTemplateID != nil { viewModel.deselect() } }
+        // Selecting a workout is asking to see it.
+        .onChange(of: viewModel.inspectorRequests) { showsInspector = true }
         .navigationTitle(viewModel.title)
         .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Toggle("Workout Library", systemImage: "books.vertical", isOn: $showsLibrary)
+                    .keyboardShortcut("l", modifiers: [.command, .option])
+                    .help("Show the workout library")
+            }
             ToolbarItemGroup {
                 Button("Previous Month", systemImage: "chevron.left") {
                     Task { await viewModel.showMonth(offset: -1) }
@@ -47,8 +77,17 @@ struct MonthCalendarView: View {
                     .keyboardShortcut("r")
             }
             ToolbarItem {
+                Button("Plan Workout", systemImage: "plus") { plan(on: viewModel.defaultPlanningDay()) }
+                    .keyboardShortcut("n")
+                    .help("Plan a workout")
+            }
+            ToolbarItem {
                 Toggle("Load and Form", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
                     .keyboardShortcut("g")
+            }
+            ToolbarItem {
+                Toggle("Inspector", systemImage: "sidebar.trailing", isOn: $showsInspector)
+                    .keyboardShortcut("i", modifiers: [.command, .option])
             }
             if let link {
                 ToolbarItem {
@@ -71,6 +110,31 @@ struct MonthCalendarView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reload() }
         }
+    }
+
+    @ViewBuilder private func inspector(_ entry: MonthCalendarViewModel.Entry?) -> some View {
+        if let entry {
+            // A new view for another workout: nothing of the last one's details or picked step stays.
+            WorkoutInspectorView(viewModel: viewModel, entry: entry)
+                .id(entry.id)
+        } else if let template = viewModel.selectedTemplate() {
+            TemplateInspectorView(viewModel: viewModel, entry: template)
+                .id(template.id)
+        } else if let draft = viewModel.planDraft {
+            NewPlanView(viewModel: viewModel, draft: draft)
+        } else {
+            ContentUnavailableView {
+                Label("No Workout Selected", systemImage: "figure.run")
+            } description: {
+                Text("Click a workout in the calendar to see it here.")
+            } actions: {
+                Button("Plan Workout") { plan(on: viewModel.defaultPlanningDay()) }
+            }
+        }
+    }
+
+    private func plan(on day: Date) {
+        Task { await viewModel.startPlanning(on: day) }
     }
 
     /// The notices, the graphs and the grid.
@@ -118,7 +182,7 @@ struct MonthCalendarView: View {
             ForEach(weeks) { week in
                 HStack(spacing: 0) {
                     ForEach(week.days) { day in
-                        MonthDayCell(viewModel: viewModel, day: day, draggedPlanID: $draggedPlanID)
+                        MonthDayCell(viewModel: viewModel, day: day, drag: $drag)
                         Divider()
                     }
                     WeekTotalsView(week: week)
@@ -135,21 +199,36 @@ struct MonthCalendarView: View {
     }
 }
 
-/// One day: its date, its races and its workouts, and a place to drop a planned workout.
+/// One day: its date, its races and its workouts, and a place to drop a workout.
 private struct MonthDayCell: View {
     let viewModel: MonthCalendarViewModel
     let day: MonthCalendarViewModel.Day
-    @Binding var draggedPlanID: UUID?
+    @Binding var drag: CalendarDrag?
     @State private var isTargeted = false
+    @State private var isHovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(day.date, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone).day())
-                .font(.callout.weight(day.isToday ? .bold : .regular))
-                .foregroundStyle(day.isToday ? AnyShapeStyle(.white) : AnyShapeStyle(day.isInMonth ? .primary : .tertiary))
-                .padding(.horizontal, 6)
-                .background(day.isToday ? Color.accentColor : .clear, in: Capsule())
-                .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
+            HStack {
+                Text(day.date, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone).day())
+                    .font(.callout.weight(day.isToday ? .bold : .regular))
+                    .foregroundStyle(day.isToday ? AnyShapeStyle(.white) : AnyShapeStyle(day.isInMonth ? .primary : .tertiary))
+                    .padding(.horizontal, 6)
+                    .background(day.isToday ? Color.accentColor : .clear, in: Capsule())
+                    .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
+                    .accessibilityActions {
+                        if viewModel.canPlan(on: day.date) { Button("Plan Workout") { plan() } }
+                    }
+                Spacer()
+                if isHovered, viewModel.canPlan(on: day.date) {
+                    Button("Plan Workout", systemImage: "plus") { plan() }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Plan a workout on this day")
+                }
+            }
+            // As high with the button as without.
+            .frame(height: 18)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(day.raceNames, id: \.self) { name in
@@ -158,7 +237,7 @@ private struct MonthDayCell: View {
                             .lineLimit(1)
                     }
                     ForEach(day.entries) { entry in
-                        MonthEntryView(viewModel: viewModel, entry: entry, day: day.date, draggedPlanID: $draggedPlanID)
+                        MonthEntryView(viewModel: viewModel, entry: entry, day: day.date, drag: $drag)
                     }
                 }
             }
@@ -167,29 +246,52 @@ private struct MonthDayCell: View {
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(isTargeted ? Color.accentColor.opacity(0.15) : day.isInMonth ? .clear : Color.secondary.opacity(0.06))
+        // The day the new plan is for.
+        .overlay {
+            if viewModel.isDraftDay(day.date) {
+                Rectangle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                    .allowsHitTesting(false)
+            }
+        }
         .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .onTapGesture { viewModel.deselect() }
+        .contextMenu {
+            Button("Plan Workout…") { plan() }
+                .disabled(!viewModel.canPlan(on: day.date))
+        }
         .onDrop(of: [.plainText], delegate: PlanDropDelegate(
-            viewModel: viewModel, day: day.date, draggedPlanID: draggedPlanID, isTargeted: $isTargeted
+            viewModel: viewModel, day: day.date, drag: drag, isTargeted: $isTargeted
         ))
+    }
+
+    private func plan() {
+        Task { await viewModel.startPlanning(on: day.date) }
     }
 }
 
 /// A day as a drop target. A `DropDelegate` rather than `dropDestination`, which always shows the copy
-/// cursor: a plain drag moves, and shows no "+"; Option copies, and shows it.
+/// cursor: a plain drag of a plan moves, and shows no "+"; Option copies, and shows it, as does planning a
+/// workout from the library.
 private struct PlanDropDelegate: DropDelegate {
     let viewModel: MonthCalendarViewModel
     let day: Date
-    let draggedPlanID: UUID?
+    let drag: CalendarDrag?
     @Binding var isTargeted: Bool
 
     private var wantsCopy: Bool { NSEvent.modifierFlags.contains(.option) }
 
-    private var action: MonthCalendarViewModel.DropAction? {
-        draggedPlanID.flatMap { viewModel.dropAction(planID: $0, to: day, wantsCopy: wantsCopy) }
+    private var operation: DropOperation {
+        guard let drag else { return .forbidden }
+        return switch viewModel.dropAction(drag, to: day, wantsCopy: wantsCopy) {
+        case .move: .move
+        case .copy: .copy
+        case nil: .forbidden
+        }
     }
 
     func dropEntered(info: DropInfo) {
-        isTargeted = action != nil
+        isTargeted = operation != .forbidden
     }
 
     func dropExited(info: DropInfo) {
@@ -197,21 +299,17 @@ private struct PlanDropDelegate: DropDelegate {
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        switch action {
-        case .move: DropProposal(operation: .move)
-        case .copy: DropProposal(operation: .copy)
-        case nil: DropProposal(operation: .forbidden)
-        }
+        DropProposal(operation: operation)
     }
 
     func performDrop(info: DropInfo) -> Bool {
         isTargeted = false
-        // Read now: the key can be let go before the dragged id has arrived.
+        // Read now: the key can be let go before the dragged text has arrived.
         let copies = wantsCopy
-        guard action != nil, let provider = info.itemProviders(for: [.plainText]).first else { return false }
+        guard operation != .forbidden, let provider = info.itemProviders(for: [.plainText]).first else { return false }
         _ = provider.loadObject(ofClass: String.self) { text, _ in
-            guard let id = text.flatMap(UUID.init(uuidString:)) else { return }
-            Task { @MainActor in await viewModel.drop(planID: id, on: day, wantsCopy: copies) }
+            guard let dropped = text.flatMap(CalendarDrag.init(text:)) else { return }
+            Task { @MainActor in await viewModel.drop(dropped, on: day, wantsCopy: copies) }
         }
         return true
     }
@@ -222,14 +320,16 @@ private struct MonthEntryView: View {
     let viewModel: MonthCalendarViewModel
     let entry: MonthCalendarViewModel.Entry
     let day: Date
-    @Binding var draggedPlanID: UUID?
-    @State private var showsDetails = false
+    @Binding var drag: CalendarDrag?
+
+    private var isSelected: Bool { viewModel.isSelected(entry) }
 
     var body: some View {
         if entry.isDraggable, let planID = entry.planID {
             chip.onDrag {
-                draggedPlanID = planID
-                return NSItemProvider(object: planID.uuidString as NSString)
+                let dragged = CalendarDrag.plan(planID)
+                drag = dragged
+                return NSItemProvider(object: dragged.text as NSString)
             }
         } else {
             chip
@@ -263,21 +363,23 @@ private struct MonthEntryView: View {
                 .opacity(entry.status == .completed ? 0 : 0.5)
         }
         .contentShape(Rectangle())
-        .onTapGesture { showsDetails = true }
-        .popover(isPresented: $showsDetails) {
-            WorkoutPopoverView(viewModel: viewModel, entry: entry)
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 2)
+            }
         }
+        .onTapGesture { select() }
         .contextMenu { menu }
         .accessibilityElement(children: .combine)
         // Planned and completed differ only in looks.
         .accessibilityValue(entry.status.spokenValue)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { showsDetails = true }
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { select() }
     }
 
     /// The details, and moving and copying without a drag, for the keyboard and VoiceOver.
     @ViewBuilder private var menu: some View {
-        Button("Show Details") { showsDetails = true }
+        Button("Show Details") { select() }
         if let planID = entry.planID {
             Divider()
             moveButton("Move to Today", planID: planID, to: .now, copies: false)
@@ -285,6 +387,10 @@ private struct MonthEntryView: View {
             moveButton("Move a Week Later", planID: planID, to: later(7), copies: false)
             moveButton("Plan Again a Week Later", planID: planID, to: later(7), copies: true)
         }
+    }
+
+    private func select() {
+        viewModel.select(entry)
     }
 
     private func later(_ days: Int) -> Date {

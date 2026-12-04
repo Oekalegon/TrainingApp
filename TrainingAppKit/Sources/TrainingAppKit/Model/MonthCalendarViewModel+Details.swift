@@ -2,7 +2,7 @@ import Foundation
 import TrainingCore
 
 extension MonthCalendarViewModel {
-    /// Everything the popover on a calendar entry shows.
+    /// Everything the inspector shows about a calendar entry.
     struct EntryDetails {
         /// A completed workout: its figures, charts and, when it was planned, the plan's steps.
         struct Completed {
@@ -35,7 +35,7 @@ extension MonthCalendarViewModel {
         let content: Content
     }
 
-    /// Reads what `entry`'s popover shows.
+    /// Reads what the inspector shows about `entry`.
     ///
     /// - Returns: `nil` when the workout or plan is no longer there, or the stores can't be read.
     func details(of entry: Entry) async -> EntryDetails? {

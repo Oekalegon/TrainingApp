@@ -158,6 +158,10 @@ struct PlannedWorkoutFormFields: View {
         .sheet(isPresented: Binding(get: { suggestions != nil }, set: { if !$0 { suggestions = nil } })) {
             if let suggestions {
                 WorkoutSuggestionsView(viewModel: suggestions) { viewModel.choose($0) }
+                    #if os(macOS)
+                    // A sheet on the Mac takes its content's size, and a list has none of its own.
+                    .frame(width: 520, height: 600)
+                    #endif
             }
         }
 

@@ -18,6 +18,10 @@ struct WorkoutSuggestionsView: View {
         viewModel.day.formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
 
+    private var title: String {
+        viewModel.replacedName.map { "Replace \($0)" } ?? "Choose a Workout"
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -62,11 +66,25 @@ struct WorkoutSuggestionsView: View {
                 }
             }
             .searchable(text: $viewModel.searchText, prompt: "Search workouts")
-            .navigationTitle(viewModel.replacedName.map { "Replace \($0)" } ?? "Choose a Workout")
             #if os(iOS)
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .navigationSubtitle(dayText)
+            #else
+            // Written in the sheet: a navigation title here would take over the window's, and stay after the
+            // sheet closes.
+            .safeAreaInset(edge: .top) {
+                VStack(spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(dayText).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }

@@ -95,8 +95,27 @@ public final class MonthCalendarViewModel {
     var uploaded: Set<UUID> = []
     /// What the graphs above the calendar show; `nil` before the first load.
     var graph: FitnessGraph?
-    /// Counts the reads of the stores, so that an open popover reads its workout again after one.
+    /// Counts the reads of the stores, so that the inspector reads its workout again after one.
     var revision = 0
+    /// The ``Entry/id`` of the workout selected in the calendar, whose details the inspector shows.
+    public private(set) var selectedEntryID: UUID?
+    /// Counts the requests to see something in the inspector, so that selecting the selected workout again
+    /// still brings it up.
+    public private(set) var inspectorRequests = 0
+    /// The unsaved change to a plan, `nil` when nothing is being edited.
+    var planEdit: PlanEdit?
+    /// The new plan being made, `nil` when none is.
+    var planDraft: PlannedWorkoutSheetViewModel?
+    /// Whether ``planDraft`` is being saved, from before the first read until it is stored: nothing may
+    /// move it to another day or replace it meanwhile.
+    var isSavingDraft = false
+    /// The workouts that can be planned, for the library beside the calendar. Nothing planned from it goes
+    /// to the Watch.
+    let library: WorkoutLibraryViewModel
+    /// The estimator the library's expected loads come from, refined with it.
+    let libraryEstimate: LibraryEstimate
+    /// The library's workout selected for the inspector; never together with ``selectedEntryID``.
+    var selectedTemplateID: UUID?
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.
@@ -105,6 +124,9 @@ public final class MonthCalendarViewModel {
 
     public init(model: TrainingModel, today: Date = .now) {
         self.model = model
+        let estimate = LibraryEstimate()
+        self.libraryEstimate = estimate
+        self.library = WorkoutLibraryViewModel(model: model, estimator: { estimate.estimator }, scheduler: { nil })
         let calendar = MicroCycleViewModel.calendar(for: model.athlete)
         self.month = Self.monthStart(containing: today, calendar: calendar)
     }
@@ -163,10 +185,20 @@ public final class MonthCalendarViewModel {
         await load(asOf: today)
     }
 
-    /// Shows the month `other` shows: for a view model that takes its place.
+    /// Shows the month containing `date`.
+    func showMonth(containing date: Date, asOf today: Date) async {
+        month = Self.monthStart(containing: date, calendar: calendar)
+        await load(asOf: today)
+    }
+
+    /// Shows the month `other` shows: for a view model that takes its place. An unsaved workout of
+    /// `other` can't come along, as its editor works on the old model, so this says it was dropped.
     func show(monthOf other: MonthCalendarViewModel, asOf today: Date = .now) async {
         month = Self.monthStart(containing: other.month.addingTimeInterval(15 * 86_400), calendar: calendar)
         await load(asOf: today)
+        if errorMessage == nil, other.planDraft != nil || other.planEdit != nil {
+            errorMessage = "The athlete profile arrived from the iPhone, so the unsaved workout was dropped."
+        }
     }
 
     // MARK: - The grid
@@ -249,6 +281,41 @@ public final class MonthCalendarViewModel {
         return weeks
     }
 
+    // MARK: - Selecting
+
+    public func select(_ entry: Entry) {
+        selectedEntryID = entry.id
+        selectedTemplateID = nil
+        requestInspector()
+    }
+
+    func select(planID: UUID) {
+        selectedEntryID = planID
+        selectedTemplateID = nil
+        requestInspector()
+    }
+
+    func requestInspector() {
+        inspectorRequests += 1
+    }
+
+    public func deselect() {
+        selectedEntryID = nil
+        selectedTemplateID = nil
+    }
+
+    /// Whether `entry` is the selected one. A selected plan stays selected when its workout arrives and
+    /// the entry becomes that of the completed workout.
+    public func isSelected(_ entry: Entry) -> Bool {
+        selectedEntryID != nil && (entry.id == selectedEntryID || entry.planID == selectedEntryID)
+    }
+
+    /// The selected workout among those of `weeks`; `nil` without a selection, or when it isn't in them,
+    /// as after going to another month.
+    public func selectedEntry(in weeks: [Week]) -> Entry? {
+        weeks.lazy.flatMap(\.days).flatMap(\.entries).first(where: isSelected)
+    }
+
     /// The plan with `id` among the loaded ones.
     public func plan(id: UUID) -> PlannedActivity? {
         model.plans.first { $0.id == id }
@@ -328,7 +395,7 @@ public final class MonthCalendarViewModel {
 
     /// Runs one change to the plans at a time. `body` returns `false` when the stored plan no longer
     /// allows it, and the month is then reloaded.
-    private func change(_ done: String, asOf today: Date, _ body: () async throws -> Bool) async -> Bool {
+    func change(_ done: String, asOf today: Date, _ body: () async throws -> Bool) async -> Bool {
         guard !isChanging else { return false }
         isChanging = true
         defer { isChanging = false }

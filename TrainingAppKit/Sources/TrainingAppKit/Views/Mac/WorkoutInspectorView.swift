@@ -2,30 +2,46 @@
 import SwiftUI
 import TrainingCore
 
-/// The popover on a workout in the calendar (MAC-101): everything there is to see about it. Editing comes
-/// with the workout builder (MAC-104).
-struct WorkoutPopoverView: View {
+/// The inspector on the workout selected in the calendar (MAC-104): everything there is to see about it,
+/// and for a plan not yet done, changing and deleting it.
+struct WorkoutInspectorView: View {
     let viewModel: MonthCalendarViewModel
     let entry: MonthCalendarViewModel.Entry
     @State private var details: MonthCalendarViewModel.EntryDetails?
     @State private var hasRead = false
-    @State private var contentHeight: CGFloat = 0
     /// The recorded step picked among the cards, shown on the charts.
     @State private var highlightedStepID: Int?
-
-    private static let width: CGFloat = 440
-    private static let maximumHeight: CGFloat = 640
+    @State private var isConfirmingDelete = false
 
     var body: some View {
-        // As high as its content, scrolling beyond the maximum: a popover can't size a bare scroll view.
+        Group {
+            if let editor = viewModel.editor(for: entry) {
+                PlanFormView(
+                    viewModel: viewModel, editor: editor,
+                    onCancel: { viewModel.cancelEditing() }, onSave: { await viewModel.saveEdit() }
+                )
+            } else {
+                details(of: entry)
+            }
+        }
+        .confirmationDialog("Delete Planned Workout?", isPresented: $isConfirmingDelete) {
+            Button("Delete", role: .destructive) {
+                guard let planID = entry.planID else { return }
+                Task { await viewModel.delete(planID: planID) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("\(viewModel.deletionMessage(for: entry)) will be removed from your plan. This can't be undone.")
+        }
+    }
+
+    private func details(of entry: MonthCalendarViewModel.Entry) -> some View {
         ScrollView {
             content
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
-        .frame(width: Self.width, height: min(max(contentHeight, 80), Self.maximumHeight))
-        // Read again after a reload: the iPhone's changes can arrive while the popover is open.
+        // Read again after a reload: the iPhone's changes can arrive while the workout is shown.
         .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
             details = await viewModel.details(of: entry)
             hasRead = true
@@ -47,6 +63,13 @@ struct WorkoutPopoverView: View {
                 }
                 if let note = entry.status.note {
                     Text(note).font(.callout.weight(.semibold))
+                }
+            }
+            if viewModel.canEdit(entry) {
+                HStack {
+                    Button("Edit", systemImage: "pencil") { Task { await viewModel.startEditing(entry) } }
+                        .keyboardShortcut("e")
+                    Button("Delete…", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
                 }
             }
             switch details?.content {
@@ -170,6 +193,59 @@ struct WorkoutPopoverView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.subheadline.weight(.semibold))
             content()
+        }
+    }
+}
+/// The form that makes a new plan in the inspector.
+struct NewPlanView: View {
+    let viewModel: MonthCalendarViewModel
+    let draft: PlannedWorkoutSheetViewModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("New Planned Workout")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding([.horizontal, .top])
+                .accessibilityAddTraits(.isHeader)
+            PlanFormView(
+                viewModel: viewModel, editor: draft,
+                onCancel: { viewModel.cancelPlanning() }, onSave: { await viewModel.saveDraft() }
+            )
+        }
+    }
+}
+
+/// The form of a plan in the inspector, new or being changed: the fields of the iPhone's sheet, saved or
+/// cancelled with the buttons below them.
+private struct PlanFormView: View {
+    let viewModel: MonthCalendarViewModel
+    let editor: PlannedWorkoutSheetViewModel
+    let onCancel: () -> Void
+    let onSave: () async -> Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                PlannedWorkoutFormFields(viewModel: editor)
+            }
+            .formStyle(.grouped)
+            // What is changed while saving would be lost.
+            .disabled(editor.isSaving)
+            // The date picker shows the athlete's days, as the calendar does.
+            .environment(\.timeZone, viewModel.calendar.timeZone)
+            Divider()
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") { Task { _ = await onSave() } }
+                    .keyboardShortcut("s")
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!editor.canSave)
+            }
+            .disabled(editor.isSaving)
+            .padding()
         }
     }
 }

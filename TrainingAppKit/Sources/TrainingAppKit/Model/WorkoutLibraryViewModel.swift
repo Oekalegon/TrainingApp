@@ -135,7 +135,11 @@ public final class WorkoutLibraryViewModel {
     ///
     /// - Parameter today: Decides which plans count as upcoming for ``Entry/nextPlannedDate``.
     public func sections(asOf today: Date = .now) -> [SportSection] {
-        let entries = self.entries(asOf: today)
+        Self.sections(of: entries(asOf: today))
+    }
+
+    /// `entries` grouped by sport, sections in the order each sport first appears.
+    static func sections(of entries: [Entry]) -> [SportSection] {
         var sports: [Sport] = []
         for entry in entries where !sports.contains(entry.template.sport) {
             sports.append(entry.template.sport)
@@ -163,6 +167,18 @@ public final class WorkoutLibraryViewModel {
     ///
     /// - Parameter today: Decides which plans count as upcoming for ``Entry/nextPlannedDate``.
     public func entries(asOf today: Date = .now) -> [Entry] {
+        entries(of: templates, asOf: today)
+    }
+
+    /// The entry of the template with `templateID` alone, without working out the others; `nil` when the
+    /// library doesn't offer it.
+    ///
+    /// - Parameter today: As for ``entries(asOf:)``.
+    func entry(templateID: UUID, asOf today: Date = .now) -> Entry? {
+        entries(of: templates.filter { $0.id == templateID }, asOf: today).first
+    }
+
+    private func entries(of templates: [WorkoutTemplate], asOf today: Date) -> [Entry] {
         let athlete = model.athlete
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = athlete.timeZone

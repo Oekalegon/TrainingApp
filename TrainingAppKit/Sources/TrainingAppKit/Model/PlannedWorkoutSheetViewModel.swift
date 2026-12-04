@@ -192,6 +192,9 @@ public final class PlannedWorkoutSheetViewModel {
     /// ``guardrailFindings``.
     public private(set) var saveError: String?
     public private(set) var isSaving = false
+    /// The plan the last successful ``save(asOf:)`` of a new workout added, for a caller that goes on to
+    /// show it (MAC-104).
+    @ObservationIgnored private(set) var savedPlanID: UUID?
 
     /// ``guardrailFindings`` collapsed into one row per contiguous run of the same rule, for
     /// display. `PlanEvaluator` emits a separate finding for every day a rule stays in breach, so a
@@ -675,6 +678,7 @@ public final class PlannedWorkoutSheetViewModel {
             }
             try await model.add(workout)
             try await model.add(plan)
+            savedPlanID = plan.id
             onPlansChanged?()
             return true
         } catch {
