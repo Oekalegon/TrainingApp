@@ -232,7 +232,8 @@ list, and it saves with a **Save** button, unlike the inspector; **Cancel** (or 
 from the "+" beside the library's search field (⇧⌘N), and from a workout's context menu in the library or its inspector:
 **Edit…** for the athlete's own, **Duplicate…** for any (built-in workouts can only be copied). The saved workout is selected in
 the library. **Delete…** is in the context menu of the athlete's own workouts and asks first, since it can't be undone; plans
-made from a deleted workout keep it. What differs from the iPhone: steps and repeats are reordered by dragging them straight
+made from a deleted workout keep it. Deleting a workout that no plan uses also clears the undo history, so that an earlier
+deleted plan can't come back without it. What differs from the iPhone: steps and repeats are reordered by dragging them straight
 away, Control-click gives Move Up, Move Down and Delete, and a number being typed is taken over when Save is clicked.
 
 **Not yet:** the athlete's synced

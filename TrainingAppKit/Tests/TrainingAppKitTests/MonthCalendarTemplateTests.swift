@@ -95,6 +95,35 @@ struct MonthCalendarTemplateTests {
         #expect(viewModel.errorMessage == nil)
     }
 
+    @Test("Removing a workout altogether clears the undo history; archiving one keeps it", arguments: [false, true])
+    func deleteAndUndo(isPlanned: Bool) async throws {
+        let viewModel = await makeViewModel()
+        let id = try await makeWorkout(viewModel)
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        viewModel.undoManager = undoManager
+        #expect(await viewModel.plan(templateID: isPlanned ? id : BuiltInWorkoutTemplates.easyRun.id, on: .now))
+        #expect(undoManager.canUndo)
+
+        await viewModel.deleteTemplate(id: id)
+
+        #expect(undoManager.canUndo == isPlanned)
+    }
+
+    @Test("A move among the movable steps is offered only where it moves something")
+    func canMove() {
+        var draft = WorkoutTemplateDraft.starter()
+        let first = WorkoutTemplateDraft.Block(steps: [.standard])
+        let second = WorkoutTemplateDraft.Block(steps: [.standard], repetitions: .fixed(3))
+        draft.blocks.insert(contentsOf: [first, second], at: draft.insertionIndex)
+
+        #expect(!draft.canMoveBlock(id: first.id, by: -1))
+        #expect(draft.canMoveBlock(id: first.id, by: 1))
+        #expect(!draft.canMoveBlock(id: second.id, by: 1))
+        #expect(!draft.canMoveBlock(id: draft.blocks[0].id, by: 1))
+        #expect(!first.isGroup && second.isGroup)
+    }
+
     @Test("A deleted workout that is planned stays with its plan")
     func deletePlanned() async throws {
         let viewModel = await makeViewModel()

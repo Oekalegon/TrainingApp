@@ -42,11 +42,18 @@ extension MonthCalendarViewModel {
     }
 
     /// Deletes one of the athlete's own workouts. Plans already made from it keep it.
+    ///
+    /// When no plan used it, it is removed altogether, and the undo history is cleared with it: it can
+    /// hold a plan deleted earlier, which would come back without the workout it was made from.
     func deleteTemplate(id: UUID) async {
-        guard await library.deleteTemplate(id: id) != nil else {
+        // A change still being made may plan this very workout.
+        await lastChange?.value
+        guard let removal = await library.deleteTemplate(id: id) else {
             errorMessage = library.actionError
+            library.actionError = nil
             return
         }
+        if removal == .deleted { undoManager?.removeAllActions(withTarget: self) }
         if selectedTemplateID == id { deselect() }
         await reloadLibrary()
     }

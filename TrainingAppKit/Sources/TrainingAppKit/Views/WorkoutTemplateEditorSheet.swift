@@ -62,9 +62,6 @@ struct WorkoutTemplateEditorSheet: View {
         editor(viewModel.summary)
             // Swiping the sheet away would lose a long edit without asking.
             .interactiveDismissDisabled(viewModel.hasChanges)
-            .confirmationDialog("Discard your changes?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { dismiss() }
-            }
             .alert("Couldn't Save Workout Template", isPresented: $isShowingSaveError, presenting: viewModel.saveError) { _ in
                 Button("OK", role: .cancel) {}
             } message: { message in
@@ -72,7 +69,15 @@ struct WorkoutTemplateEditorSheet: View {
             }
     }
 
+    private var discardConfirmation: DiscardConfirmation {
+        DiscardConfirmation(isPresented: $isConfirmingDiscard) { dismiss() }
+    }
+
     private func cancel() {
+#if os(macOS)
+        // A number still being typed is a change too.
+        commitFields()
+#endif
         if viewModel.hasChanges {
             isConfirmingDiscard = true
         } else {
@@ -163,6 +168,7 @@ struct WorkoutTemplateEditorSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Save") {
                     commitFields()
+                    // Checked again by `save()`, with what was just taken over.
                     save()
                 }
                 .keyboardShortcut("s")
@@ -172,6 +178,7 @@ struct WorkoutTemplateEditorSheet: View {
             .padding(12)
         }
         .frame(width: 540, height: 680)
+        .modifier(discardConfirmation)
     }
 
     /// A text field writes its number only when it is left, which clicking a button doesn't do.
@@ -201,6 +208,7 @@ struct WorkoutTemplateEditorSheet: View {
 
                 summarySection(summary)
             }
+            .modifier(discardConfirmation)
             // The step list's spacer rows are one point high (``WorkoutStepListSpacerRow``).
             .environment(\.defaultMinListRowHeight, 1)
             .navigationTitle(viewModel.title)
@@ -342,9 +350,11 @@ struct WorkoutTemplateEditorSheet: View {
 #if os(macOS)
             .contextMenu {
                 Button("Move Up") { withAnimation(.snappy) { viewModel.moveBlock(id: block.id, by: -1) } }
+                    .disabled(!viewModel.draft.canMoveBlock(id: block.id, by: -1))
                 Button("Move Down") { withAnimation(.snappy) { viewModel.moveBlock(id: block.id, by: 1) } }
+                    .disabled(!viewModel.draft.canMoveBlock(id: block.id, by: 1))
                 Divider()
-                Button(block.steps.count > 1 || block.repetitions != .fixed(1) ? "Delete Repeat" : "Delete Step", role: .destructive) {
+                Button(block.isGroup ? "Delete Repeat" : "Delete Step", role: .destructive) {
                     expandedStepID = nil
                     expandedRepeatID = nil
                     viewModel.removeBlock(id: block.id)
@@ -403,9 +413,8 @@ struct WorkoutTemplateEditorSheet: View {
     @ViewBuilder
     private func blockCard(_ block: WorkoutTemplateDraft.Block, firstNumber: Int) -> some View {
         let draft = viewModel.draft
-        let isGroup = block.steps.count > 1 || block.repetitions != .fixed(1)
         let cards = block.steps.enumerated().map { draft.card(for: $1, number: firstNumber + $0, distanceSystem: viewModel.distanceSystem) }
-        if isGroup {
+        if block.isGroup {
             WorkoutRepeatCard(steps: cards) {
                 VStack(spacing: 0) {
                     Button { toggleRepeat(block.id) } label: {
@@ -505,6 +514,18 @@ struct WorkoutTemplateEditorSheet: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+}
+
+/// Asks before a changed workout is thrown away.
+private struct DiscardConfirmation: ViewModifier {
+    @Binding var isPresented: Bool
+    let discard: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Discard your changes?", isPresented: $isPresented, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive, action: discard)
         }
     }
 }

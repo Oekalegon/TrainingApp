@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 
 /// The month as a grid of weeks with their totals (MAC-101), with the workout library on the left. A workout
 /// dragged to another day is moved, or planned again with Option held; one dragged from the library is
-/// planned there (MAC-104); a click selects a workout, and the inspector shows everything about it.
+/// planned there (MAC-104); a click selects a workout, and the inspector shows everything about it. The
+/// athlete's own workouts are made and changed in a sheet over it.
 struct MonthCalendarView: View {
     let viewModel: MonthCalendarViewModel
     let download: CloudDownloadStatus
