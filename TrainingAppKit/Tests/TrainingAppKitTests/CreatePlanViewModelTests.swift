@@ -868,6 +868,28 @@ struct CreatePlanViewModelTests {
         #expect(summary.phases.reduce(0) { $0 + $1.microCount } == summary.microCount)
     }
 
+    @Test("the review's micro-cycle list labels the recovery micro-cycles, and only those (MAC-106)")
+    func recoveryMicrosAreLabelled() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+
+        await viewModel.generate()
+
+        let cycles = try #require(viewModel.proposal).candidate.cycles.filter { $0.level == .micro }
+        let micros = try #require(viewModel.details).micros
+        let recovery = Set(cycles.filter { $0.loadRole == .recovery }.map(\.id))
+        #expect(!recovery.isEmpty)
+        #expect(Set(micros.filter { $0.roleLabel == "Recovery" }.map(\.id)) == recovery)
+        #expect(micros.allSatisfy { $0.title.contains(" · Recovery · ") == recovery.contains($0.id) })
+    }
+
+    @Test("a micro-cycle in a recovery phase says recovery once (MAC-106)")
+    func recoveryIsNotSaidTwice() {
+        #expect(PlanPreviewDetails.Micro.roleLabel(phase: .base, loadRole: .recovery) == "Recovery")
+        #expect(PlanPreviewDetails.Micro.roleLabel(phase: .recovery, loadRole: .recovery) == nil)
+        #expect(PlanPreviewDetails.Micro.roleLabel(phase: .base, loadRole: .build) == nil)
+        #expect(PlanPreviewDetails.Micro.roleLabel(phase: .base, loadRole: nil) == nil)
+    }
+
     @Test("generate builds a proposal the review can read, and the proposal follows the choices")
     func generates() async throws {
         let (_, _, viewModel) = try await loaded([race("Target", in: 120), race("Tune-up", in: 50, .secondary)])

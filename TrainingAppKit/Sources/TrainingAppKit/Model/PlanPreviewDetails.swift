@@ -25,9 +25,19 @@ public struct PlanPreviewDetails: Equatable, Sendable {
         public let name: String
         /// The phase it belongs to, as shown to the athlete.
         public let phase: String
+        /// "Recovery" for a recovery micro-cycle (MAC-106), so it stands out from the build ones of its phase; `nil`
+        /// for any other, and when the phase already says recovery.
+        public let roleLabel: String?
         public let dates: ClosedRange<Date>
         /// Its workouts in date order.
         public let items: [Item]
+
+        /// The line the list shows: "Base · Recovery · Micro-cycle 3".
+        public var title: String { [phase, roleLabel, name].compactMap { $0 }.joined(separator: " · ") }
+
+        static func roleLabel(phase: CyclePhase, loadRole: MicroLoadRole?) -> String? {
+            loadRole == .recovery && phase.id != MicroLoadRole.recovery.rawValue ? "Recovery" : nil
+        }
     }
 
     /// One day of the projected form.
@@ -81,7 +91,8 @@ public struct PlanPreviewDetails: Equatable, Sendable {
         micros = microCycles.enumerated().map { index, cycle in
             let range = calendar.startOfDay(for: cycle.dateRange.lowerBound)...calendar.startOfDay(for: cycle.dateRange.upperBound)
             return Micro(
-                id: cycle.id, name: "Micro-cycle \(index + 1)", phase: cycle.phase.displayName, dates: cycle.dateRange,
+                id: cycle.id, name: "Micro-cycle \(index + 1)", phase: cycle.phase.displayName,
+                roleLabel: Micro.roleLabel(phase: cycle.phase, loadRole: cycle.loadRole), dates: cycle.dateRange,
                 items: planned.filter { range.contains($0.day) }
             )
         }
