@@ -188,7 +188,7 @@ struct MonthCalendarViewModelTests {
         #expect(viewModel.weeks(asOf: today).allSatisfy { !$0.isIncomplete })
     }
 
-    @Test("The popover on a plan shows its expected load and steps")
+    @Test("The inspector on a plan shows its expected load and steps")
     func plannedDetails() async throws {
         let (_, viewModel) = try await makeViewModel(plans: [plan(1, load: 70)])
         let entry = try #require(entries(viewModel).first)
@@ -202,7 +202,7 @@ struct MonthCalendarViewModelTests {
         #expect(viewModel.calendar.isDate(details.date, inSameDayAs: day(1)))
     }
 
-    @Test("The popover on a plan done and not uploaded, or without its workout, says what it has")
+    @Test("The inspector on a plan done and not uploaded, or without its workout, says what it has")
     func partialDetails() async throws {
         let done = plan(-1, completedBy: UUID())
         let orphan = PlannedActivity(workoutID: UUID(), date: day(1))
@@ -232,7 +232,7 @@ struct MonthCalendarViewModelTests {
         #expect(detail.polarizedText.contains("moderate-to-high"))
     }
 
-    @Test("The popover on a completed workout shows its figures and the plan it completes")
+    @Test("The inspector on a completed workout shows its figures and the plan it completes")
     func completedDetails() async throws {
         let activity = Activity(
             source: .manual, sport: .running, start: day(-1), duration: 1800, distanceMeters: 5000, perceivedExertion: 5
@@ -252,7 +252,7 @@ struct MonthCalendarViewModelTests {
         #expect(entries(viewModel).count == 2)
     }
 
-    @Test("The popover has nothing for a plan that is gone")
+    @Test("The inspector has nothing for a plan that is gone")
     func goneDetails() async throws {
         let planned = plan(1)
         let (store, viewModel) = try await makeViewModel(plans: [planned])
@@ -260,6 +260,315 @@ struct MonthCalendarViewModelTests {
         try await store.deletePlan(id: planned.id)
 
         #expect(await viewModel.details(of: entry) == nil)
+    }
+
+    @Test("A workout is selected until another or none is, and shows only in a month that has it")
+    func selection() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(1), plan(2)])
+        let first = try #require(entries(viewModel).first)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)) == nil)
+
+        viewModel.select(first)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)) == first)
+        #expect(entries(viewModel).filter(viewModel.isSelected).count == 1)
+
+        viewModel.select(first)
+        #expect(viewModel.inspectorRequests == 2)
+
+        await viewModel.showMonth(offset: 3, asOf: today)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)) == nil)
+        await viewModel.showToday(asOf: today)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)) == first)
+
+        viewModel.deselect()
+        #expect(entries(viewModel).filter(viewModel.isSelected).isEmpty)
+    }
+
+    @Test("A selected plan stays selected when its completed workout arrives")
+    func selectionAfterUpload() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-1), duration: 1800)
+        let done = plan(-1, completedBy: activity.id)
+        let (store, viewModel) = try await makeViewModel(plans: [done])
+        viewModel.select(try #require(entries(viewModel).first))
+
+        try await store.upsert([activity])
+        await viewModel.load(asOf: today)
+
+        let selected = try #require(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)))
+        #expect(selected.status == .completed)
+        #expect(selected.id == activity.id)
+    }
+
+    @Test("Only a plan not yet done can be edited or deleted")
+    func editable() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-2), duration: 1800)
+        let (_, viewModel) = try await makeViewModel(
+            plans: [plan(-3), plan(-1, completedBy: UUID()), plan(1)], activities: [activity]
+        )
+
+        #expect(entries(viewModel).map(\.status) == [.missed, .completed, .doneNotUploaded, .planned])
+        #expect(entries(viewModel).map(viewModel.canEdit) == [true, false, false, true])
+    }
+
+    @Test("An edit changes the plan when saved, and lasts while another workout is selected")
+    func editing() async throws {
+        let planned = plan(1)
+        let (store, viewModel) = try await makeViewModel(plans: [planned, plan(2)])
+        let all = entries(viewModel)
+        viewModel.select(all[0])
+        await viewModel.startEditing(all[0])
+        let editor = try #require(viewModel.editor(for: all[0]))
+        editor.date = day(3)
+        editor.loadOverride = 90
+
+        viewModel.select(all[1])
+        #expect(viewModel.editor(for: all[1]) == nil)
+        #expect(viewModel.editor(for: all[0]) === editor)
+        #expect(try await store.plan(id: planned.id)?.date == planned.date)
+
+        #expect(await viewModel.saveEdit(asOf: today))
+
+        let stored = try #require(try await store.plan(id: planned.id))
+        #expect(viewModel.calendar.isDate(stored.date, inSameDayAs: day(3)))
+        #expect(stored.expectedLoadOverride == 90)
+        #expect(viewModel.editor(for: all[0]) == nil)
+        #expect(viewModel.graph?.loads.planned.map(\.load).contains(90) == true)
+    }
+
+    @Test("Cancelling an edit changes nothing")
+    func cancelEditing() async throws {
+        let planned = plan(1)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        let entry = try #require(entries(viewModel).first)
+        // As stored after the first load, which puts a plan of no training plan into the active one.
+        let before = try #require(try await store.plan(id: planned.id))
+        await viewModel.startEditing(entry)
+        try #require(viewModel.editor(for: entry)).loadOverride = 90
+
+        viewModel.cancelEditing()
+
+        #expect(viewModel.editor(for: entry) == nil)
+        #expect(await viewModel.saveEdit(asOf: today) == false)
+        #expect(try await store.plan(id: planned.id) == before)
+    }
+
+    @Test("An edit isn't saved over a plan that changed in the meantime")
+    func editOutdated() async throws {
+        let original = plan(1)
+        let (store, viewModel) = try await makeViewModel(plans: [original])
+        let entry = try #require(entries(viewModel).first)
+        await viewModel.startEditing(entry)
+        try #require(viewModel.editor(for: entry)).loadOverride = 90
+        var planned = try #require(try await store.plan(id: original.id))
+        planned.completedActivityID = UUID()
+        try await store.upsert([planned])
+
+        #expect(await viewModel.saveEdit(asOf: today) == false)
+
+        #expect(try await store.plan(id: planned.id) == planned)
+        #expect(viewModel.errorMessage?.contains("weren't saved") == true)
+        #expect(entries(viewModel).map(\.status) == [.doneNotUploaded])
+    }
+
+    @Test("Deleting a plan removes it, its selection and its unsaved edit, and keeps the workout")
+    func delete() async throws {
+        let planned = plan(1, load: 60)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        let entry = try #require(entries(viewModel).first)
+        viewModel.select(entry)
+        await viewModel.startEditing(entry)
+        #expect(viewModel.deletionMessage(for: entry).hasPrefix("Steady on "))
+
+        #expect(await viewModel.delete(planID: planned.id, asOf: today))
+
+        #expect(try await store.plan(id: planned.id) == nil)
+        #expect(try await store.workouts().contains { $0.id == steady.id })
+        #expect(entries(viewModel).isEmpty)
+        #expect(viewModel.selectedEntryID == nil)
+        #expect(viewModel.planEdit == nil)
+        #expect(viewModel.graph?.loads.planned.isEmpty == true)
+    }
+
+    @Test("A plan done in the meantime isn't deleted")
+    func deleteDone() async throws {
+        var planned = plan(1)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        planned.completedActivityID = UUID()
+        try await store.upsert([planned])
+
+        #expect(await viewModel.delete(planID: planned.id, asOf: today) == false)
+        #expect(try await store.plan(id: planned.id) != nil)
+    }
+
+    @Test("Workouts are planned for today or later, by the toolbar on today or the start of a month ahead")
+    func planningDays() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+
+        #expect(!viewModel.canPlan(on: day(-1), asOf: today))
+        #expect(viewModel.canPlan(on: today, asOf: today))
+        #expect(viewModel.canPlan(on: day(1), asOf: today))
+        #expect(viewModel.defaultPlanningDay(asOf: today) == viewModel.calendar.startOfDay(for: today))
+        await viewModel.startPlanning(on: day(-1), asOf: today)
+        #expect(viewModel.planDraft == nil)
+
+        await viewModel.showMonth(offset: 1, asOf: today)
+        #expect(viewModel.defaultPlanningDay(asOf: today) == viewModel.month)
+        await viewModel.showMonth(offset: -2, asOf: today)
+        #expect(viewModel.defaultPlanningDay(asOf: today) == viewModel.calendar.startOfDay(for: today))
+    }
+
+    @Test("A new plan deselects, keeps its choices when moved to another day, and can be cancelled")
+    func draft() async throws {
+        let (store, viewModel) = try await makeViewModel(plans: [plan(1)])
+        viewModel.select(try #require(entries(viewModel).first))
+
+        await viewModel.startPlanning(on: day(2), asOf: today)
+        let draft = try #require(viewModel.planDraft)
+        draft.selectedTemplate = BuiltInWorkoutTemplates.easyRun
+        #expect(viewModel.selectedEntryID == nil)
+        #expect(viewModel.isDraftDay(day(2)))
+
+        await viewModel.startPlanning(on: day(4), asOf: today)
+        #expect(viewModel.planDraft === draft)
+        #expect(draft.selectedTemplate?.id == BuiltInWorkoutTemplates.easyRun.id)
+        #expect(viewModel.isDraftDay(day(4)))
+        #expect(!viewModel.isDraftDay(day(2)))
+
+        viewModel.cancelPlanning()
+        #expect(viewModel.planDraft == nil)
+        #expect(await viewModel.saveDraft(asOf: today) == false)
+        #expect(try await store.plans(in: day(-30)...day(60)).count == 1)
+    }
+
+    @Test("Saving a new plan adds it, selects it and puts it in the graph")
+    func saveDraft() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(2)])
+        await viewModel.startPlanning(on: day(2), asOf: today)
+        // Nothing to save without a workout picked.
+        #expect(await viewModel.saveDraft(asOf: today) == false)
+        try #require(viewModel.planDraft).selectedTemplate = BuiltInWorkoutTemplates.easyRun
+
+        #expect(await viewModel.saveDraft(asOf: today))
+
+        #expect(viewModel.planDraft == nil)
+        #expect(entries(viewModel).count == 2)
+        let selected = try #require(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)))
+        #expect(selected.status == .planned)
+        #expect(selected.title != "Steady")
+    }
+
+    @Test("A new plan for a day the calendar doesn't show takes it to that month")
+    func saveDraftElsewhere() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        await viewModel.startPlanning(on: day(1), asOf: today)
+        let draft = try #require(viewModel.planDraft)
+        draft.selectedTemplate = BuiltInWorkoutTemplates.easyRun
+        draft.date = day(75)
+
+        #expect(await viewModel.saveDraft(asOf: today))
+
+        #expect(viewModel.calendar.component(.month, from: viewModel.month) == 1)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)) != nil)
+    }
+
+    @Test("A new plan whose day has passed isn't saved")
+    func saveDraftPast() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        await viewModel.startPlanning(on: today, asOf: today)
+        try #require(viewModel.planDraft).selectedTemplate = BuiltInWorkoutTemplates.easyRun
+
+        #expect(await viewModel.saveDraft(asOf: day(1)) == false)
+
+        #expect(viewModel.planDraft != nil)
+        #expect(viewModel.errorMessage?.contains("passed") == true)
+        #expect(entries(viewModel).isEmpty)
+    }
+
+    @Test("The library lists the workouts by sport, and a search narrows them")
+    func library() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        await viewModel.reloadLibrary()
+
+        let all = viewModel.librarySections(matching: "", asOf: today)
+        #expect(all.flatMap(\.entries).count == viewModel.library.templates.count)
+        let found = viewModel.librarySections(matching: "easy run", asOf: today).flatMap(\.entries)
+        #expect(found.contains { $0.id == BuiltInWorkoutTemplates.easyRun.id })
+        #expect(found.count < all.flatMap(\.entries).count)
+        #expect(viewModel.librarySections(matching: "no such workout", asOf: today).isEmpty)
+    }
+
+    @Test("A workout of the library and one in the calendar are never selected together")
+    func librarySelection() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(1)])
+        let entry = try #require(entries(viewModel).first)
+        viewModel.select(entry)
+
+        viewModel.select(templateID: BuiltInWorkoutTemplates.easyRun.id)
+        #expect(viewModel.selectedEntryID == nil)
+        #expect(viewModel.selectedTemplate(asOf: today)?.id == BuiltInWorkoutTemplates.easyRun.id)
+
+        viewModel.select(entry)
+        #expect(viewModel.selectedTemplate(asOf: today) == nil)
+
+        viewModel.select(templateID: BuiltInWorkoutTemplates.easyRun.id)
+        viewModel.deselect()
+        #expect(viewModel.selectedTemplate(asOf: today) == nil)
+    }
+
+    @Test("A workout dropped from the library starts a plan with it on that day, to be saved")
+    func libraryDrop() async throws {
+        let (store, viewModel) = try await makeViewModel(plans: [])
+        let easy = CalendarDrag.template(BuiltInWorkoutTemplates.easyRun.id)
+        viewModel.select(templateID: BuiltInWorkoutTemplates.easyRun.id)
+
+        #expect(viewModel.dropAction(easy, to: day(-1), wantsCopy: false, asOf: today) == nil)
+        #expect(viewModel.dropAction(.template(UUID()), to: day(2), wantsCopy: false, asOf: today) == nil)
+        #expect(viewModel.dropAction(easy, to: day(2), wantsCopy: false, asOf: today) == .copy)
+
+        await viewModel.drop(easy, on: day(2), wantsCopy: false, asOf: today)
+
+        let draft = try #require(viewModel.planDraft)
+        #expect(draft.selectedTemplate?.id == BuiltInWorkoutTemplates.easyRun.id)
+        #expect(viewModel.isDraftDay(day(2)))
+        #expect(viewModel.selectedTemplateID == nil)
+        #expect(try await store.plans(in: day(-30)...day(60)).isEmpty)
+
+        #expect(await viewModel.saveDraft(asOf: today))
+        #expect(entries(viewModel).count == 1)
+    }
+
+    @Test("Dropping the same workout again moves the new plan and keeps its choices; another replaces them")
+    func libraryDropAgain() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        let easy = BuiltInWorkoutTemplates.easyRun
+        await viewModel.startPlanning(templateID: easy.id, on: day(2), asOf: today)
+        let draft = try #require(viewModel.planDraft)
+        draft.workoutName = "Morning run"
+
+        await viewModel.startPlanning(templateID: easy.id, on: day(3), asOf: today)
+        #expect(viewModel.planDraft === draft)
+        #expect(draft.workoutName == "Morning run")
+        #expect(viewModel.isDraftDay(day(3)))
+
+        let other = try #require(BuiltInWorkoutTemplates.all.first { $0.id != easy.id })
+        await viewModel.startPlanning(templateID: other.id, on: day(3), asOf: today)
+        #expect(draft.selectedTemplate?.id == other.id)
+        #expect(draft.workoutName != "Morning run")
+
+        // A past day changes nothing.
+        await viewModel.startPlanning(templateID: easy.id, on: day(-1), asOf: today)
+        #expect(draft.selectedTemplate?.id == other.id)
+        #expect(viewModel.isDraftDay(day(3)))
+    }
+
+    @Test("What is dragged travels as text, and other text is not taken")
+    func dragText() {
+        let id = UUID()
+        for drag in [CalendarDrag.plan(id), .template(id)] {
+            #expect(CalendarDrag(text: drag.text) == drag)
+        }
+        #expect(CalendarDrag(text: "hello") == nil)
+        #expect(CalendarDrag(text: "template:hello") == nil)
     }
 
     @Test("The grid is whole weeks from the athlete's first weekday, around the month")

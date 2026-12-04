@@ -27,7 +27,7 @@ extension MicroCycleViewModel {
 
     /// The steps of the `workout` that `activity` completed, with the recorded steps laid over them
     /// (MVP2-146) when there are some and they fit, and the stretch after the last step. The iPhone's
-    /// sheet and the Mac's popover both use this.
+    /// sheet and the Mac's inspector both use this.
     static func linkedSteps(
         of activity: Activity, workout: StructuredWorkout?
     ) -> (blocks: [WorkoutBlockCard], areRecorded: Bool, after: WorkoutAfterPlanCard?) {

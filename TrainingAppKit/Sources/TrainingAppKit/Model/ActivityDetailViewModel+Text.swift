@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// How a completed workout's figures are written, on the iPhone's sheet and in the Mac's popover.
+/// How a completed workout's figures are written, on the iPhone's sheet and in the Mac's inspector.
 extension ActivityDetailViewModel {
     /// The time moving.
     var durationText: String {
