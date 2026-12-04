@@ -26,34 +26,11 @@ struct WorkoutLibraryPanel: View {
                 ContentUnavailableView.search(text: query)
                     .frame(maxHeight: .infinity)
             } else {
-                list(sections)
+                LibraryList(sections: sections) { row($0) }
             }
         }
         // Again after a reload of the calendar: how often a workout is planned may have changed.
         .task(id: viewModel.revision) { await viewModel.reloadLibrary() }
-    }
-
-    /// Not a `List`: on the Mac its table takes the mouse for itself, and a row with a click action can't
-    /// be dragged out of it. A plain stack drags like the workouts in the calendar do.
-    private func list(_ sections: [WorkoutLibraryViewModel.SportSection]) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 2) {
-                ForEach(sections) { section in
-                    Text(section.sport.displayName)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.top, 8)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(section.entries) { entry in
-                        row(entry)
-                    }
-                }
-            }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 8)
-        }
-        .frame(maxHeight: .infinity)
     }
 
     private func row(_ entry: WorkoutLibraryViewModel.Entry) -> some View {
@@ -81,8 +58,8 @@ struct WorkoutLibraryPanel: View {
     /// The details, and planning without a drag, for the keyboard and VoiceOver.
     @ViewBuilder private func menu(_ entry: WorkoutLibraryViewModel.Entry) -> some View {
         Button("Show Details") { viewModel.select(templateID: entry.id) }
-        Button("Plan Workout…") {
-            Task { await viewModel.startPlanning(templateID: entry.id, on: viewModel.defaultPlanningDay()) }
+        Button("Plan Workout") {
+            Task { await viewModel.plan(templateID: entry.id, on: viewModel.defaultPlanningDay()) }
         }
     }
 }
@@ -102,8 +79,9 @@ struct TemplateInspectorView: View {
                         .foregroundStyle(.secondary)
                 }
                 Button("Plan Workout", systemImage: "calendar.badge.plus") {
-                    Task { await viewModel.startPlanning(templateID: entry.id, on: viewModel.defaultPlanningDay()) }
+                    Task { await viewModel.plan(templateID: entry.id, on: viewModel.defaultPlanningDay()) }
                 }
+                .disabled(viewModel.isCreating)
                 .help("Plan this workout, or drag it onto a day")
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                     row("Default", entry.defaultTitle)

@@ -18,6 +18,9 @@ struct MonthCalendarView: View {
     /// Whether the download has lasted long enough to mention: most take a moment.
     @State private var showsDownload = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.undoManager) private var undoManager
+    /// Whether the calendar has the keyboard, for the Delete key.
+    @FocusState private var isCalendarFocused: Bool
     /// What is being dragged: the days need it while the pointer is over them, before the drop hands
     /// anything over, to show what the drop will do.
     @State private var drag: CalendarDrag?
@@ -42,6 +45,10 @@ struct MonthCalendarView: View {
             GeometryReader { window in
                 calendar(weeks, graphsHeight: min(max(window.size.height * 0.46, 380), 600))
             }
+            .focusable()
+            .focusEffectDisabled()
+            .focused($isCalendarFocused)
+            .onDeleteCommand { Task { await viewModel.deleteSelected() } }
         }
         // With the graphs shown the window needs more height to keep the weeks readable.
         .frame(minHeight: showsGraph ? 850 : 600)
@@ -54,7 +61,13 @@ struct MonthCalendarView: View {
         // A library that is put away keeps no selection nobody can see.
         .onChange(of: showsLibrary) { if !showsLibrary && viewModel.selectedTemplateID != nil { viewModel.deselect() } }
         // Selecting a workout is asking to see it.
-        .onChange(of: viewModel.inspectorRequests) { showsInspector = true }
+        .onChange(of: viewModel.inspectorRequests) {
+            showsInspector = true
+            if viewModel.selectedEntryID != nil { isCalendarFocused = true }
+        }
+        // Changes to the plans are undone with the window's Command-Z, like any other.
+        .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) { viewModel.undoManager = undoManager }
+        .onDisappear { undoManager?.removeAllActions(withTarget: viewModel) }
         .navigationTitle(viewModel.title)
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -120,8 +133,8 @@ struct MonthCalendarView: View {
         } else if let template = viewModel.selectedTemplate() {
             TemplateInspectorView(viewModel: viewModel, entry: template)
                 .id(template.id)
-        } else if let draft = viewModel.planDraft {
-            NewPlanView(viewModel: viewModel, draft: draft)
+        } else if let day = viewModel.planningDay {
+            WorkoutChooserView(viewModel: viewModel, day: day)
         } else {
             ContentUnavailableView {
                 Label("No Workout Selected", systemImage: "figure.run")
@@ -134,34 +147,12 @@ struct MonthCalendarView: View {
     }
 
     private func plan(on day: Date) {
-        Task { await viewModel.startPlanning(on: day) }
+        viewModel.startPlanning(on: day)
     }
 
-    /// The notices, the graphs and the grid.
+    /// The graphs, the grid and the status bar.
     private func calendar(_ weeks: [MonthCalendarViewModel.Week], graphsHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
-            if showsDownload {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Downloading from iCloud… The first time can take many minutes.")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(8)
-                .background(.quaternary)
-                .accessibilityElement(children: .combine)
-            }
-            if let count = link?.receiving {
-                ReceivingView(count: count)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
-                    .background(.quaternary)
-            }
-            if let message = viewModel.errorMessage {
-                Label(message, systemImage: "exclamationmark.triangle")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
-                    .background(.yellow.opacity(0.2))
-            }
             if showsGraph, let graph = viewModel.graph {
                 FitnessGraphPanel(
                     graph: graph, figuresDate: viewModel.graphFiguresDate, note: viewModel.graphNote,
@@ -191,6 +182,9 @@ struct MonthCalendarView: View {
                 .frame(maxHeight: .infinity)
                 Divider()
             }
+            CalendarStatusBar(
+                isDownloading: showsDownload, receiving: link?.receiving, errorMessage: viewModel.errorMessage
+            )
         }
     }
 
@@ -246,9 +240,9 @@ private struct MonthDayCell: View {
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(isTargeted ? Color.accentColor.opacity(0.15) : day.isInMonth ? .clear : Color.secondary.opacity(0.06))
-        // The day the new plan is for.
+        // The day a workout is being chosen for.
         .overlay {
-            if viewModel.isDraftDay(day.date) {
+            if viewModel.isPlanningDay(day.date) {
                 Rectangle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
                     .allowsHitTesting(false)
             }
@@ -266,7 +260,7 @@ private struct MonthDayCell: View {
     }
 
     private func plan() {
-        Task { await viewModel.startPlanning(on: day.date) }
+        viewModel.startPlanning(on: day.date)
     }
 }
 
@@ -386,6 +380,10 @@ private struct MonthEntryView: View {
             moveButton("Move a Day Later", planID: planID, to: later(1), copies: false)
             moveButton("Move a Week Later", planID: planID, to: later(7), copies: false)
             moveButton("Plan Again a Week Later", planID: planID, to: later(7), copies: true)
+            if viewModel.canEdit(entry) {
+                Divider()
+                Button("Delete", role: .destructive) { Task { await viewModel.delete(planID: planID) } }
+            }
         }
     }
 

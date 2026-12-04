@@ -2,8 +2,8 @@
 import SwiftUI
 import TrainingCore
 
-/// The inspector on the workout selected in the calendar (MAC-104): everything there is to see about it,
-/// and for a plan not yet done, changing and deleting it.
+/// The inspector on the workout selected in the calendar (MAC-104): everything there is to see about it.
+/// A plan not yet done is changed right here, and each change saved as it is made.
 struct WorkoutInspectorView: View {
     let viewModel: MonthCalendarViewModel
     let entry: MonthCalendarViewModel.Entry
@@ -11,27 +11,22 @@ struct WorkoutInspectorView: View {
     @State private var hasRead = false
     /// The recorded step picked among the cards, shown on the charts.
     @State private var highlightedStepID: Int?
-    @State private var isConfirmingDelete = false
 
     var body: some View {
         Group {
-            if let editor = viewModel.editor(for: entry) {
-                PlanFormView(
-                    viewModel: viewModel, editor: editor,
-                    onCancel: { viewModel.cancelEditing() }, onSave: { await viewModel.saveEdit() }
-                )
+            if let edit = viewModel.edit(for: entry) {
+                PlanEditorView(viewModel: viewModel, entry: entry, edit: edit, details: details)
+                    // A new form for a new editor: nothing of the old one's stays.
+                    .id(ObjectIdentifier(edit))
             } else {
                 details(of: entry)
             }
         }
-        .confirmationDialog("Delete Planned Workout?", isPresented: $isConfirmingDelete) {
-            Button("Delete", role: .destructive) {
-                guard let planID = entry.planID else { return }
-                Task { await viewModel.delete(planID: planID) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("\(viewModel.deletionMessage(for: entry)) will be removed from your plan. This can't be undone.")
+        // Read again after a reload or a change: the iPhone's can arrive while the workout is shown.
+        .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
+            await viewModel.openEditor(for: entry)
+            details = await viewModel.details(of: entry)
+            hasRead = true
         }
     }
 
@@ -40,11 +35,6 @@ struct WorkoutInspectorView: View {
             content
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        // Read again after a reload: the iPhone's changes can arrive while the workout is shown.
-        .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
-            details = await viewModel.details(of: entry)
-            hasRead = true
         }
     }
 
@@ -63,13 +53,6 @@ struct WorkoutInspectorView: View {
                 }
                 if let note = entry.status.note {
                     Text(note).font(.callout.weight(.semibold))
-                }
-            }
-            if viewModel.canEdit(entry) {
-                HStack {
-                    Button("Edit", systemImage: "pencil") { Task { await viewModel.startEditing(entry) } }
-                        .keyboardShortcut("e")
-                    Button("Delete…", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
                 }
             }
             switch details?.content {
@@ -196,57 +179,43 @@ struct WorkoutInspectorView: View {
         }
     }
 }
-/// The form that makes a new plan in the inspector.
-struct NewPlanView: View {
+/// A plan not yet done in the inspector: the fields of the iPhone's sheet, saved as they are changed, and
+/// the steps they give.
+private struct PlanEditorView: View {
     let viewModel: MonthCalendarViewModel
-    let draft: PlannedWorkoutSheetViewModel
+    let entry: MonthCalendarViewModel.Entry
+    let edit: MonthCalendarViewModel.PlanEdit
+    let details: MonthCalendarViewModel.EntryDetails?
+
+    private var editor: PlannedWorkoutSheetViewModel { edit.editor }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text("New Planned Workout")
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding([.horizontal, .top])
-                .accessibilityAddTraits(.isHeader)
-            PlanFormView(
-                viewModel: viewModel, editor: draft,
-                onCancel: { viewModel.cancelPlanning() }, onSave: { await viewModel.saveDraft() }
-            )
+        Form {
+            Section {
+                Label(entry.title, systemImage: entry.symbolName).font(.headline)
+                if let note = entry.status.note {
+                    Text(note).font(.callout.weight(.semibold))
+                }
+            }
+            PlannedWorkoutFormFields(viewModel: editor)
+                .environment(\.planFieldsCommit, save)
+            if case .planned(let planned) = details?.content, !planned.steps.isEmpty {
+                Section("Steps") { WorkoutStepCardList(blocks: planned.steps) }
+            }
         }
+        .formStyle(.grouped)
+        // The date picker shows the athlete's days, as the calendar does.
+        .environment(\.timeZone, viewModel.calendar.timeZone)
+        // The fields without an end to their editing.
+        .onChange(of: editor.date) { save() }
+        .onChange(of: editor.venue) { save() }
+        .onChange(of: editor.loadOverride) { save() }
+        // A name still being typed when another workout is clicked.
+        .onDisappear { save() }
     }
-}
 
-/// The form of a plan in the inspector, new or being changed: the fields of the iPhone's sheet, saved or
-/// cancelled with the buttons below them.
-private struct PlanFormView: View {
-    let viewModel: MonthCalendarViewModel
-    let editor: PlannedWorkoutSheetViewModel
-    let onCancel: () -> Void
-    let onSave: () async -> Bool
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                PlannedWorkoutFormFields(viewModel: editor)
-            }
-            .formStyle(.grouped)
-            // What is changed while saving would be lost.
-            .disabled(editor.isSaving)
-            // The date picker shows the athlete's days, as the calendar does.
-            .environment(\.timeZone, viewModel.calendar.timeZone)
-            Divider()
-            HStack {
-                Spacer()
-                Button("Cancel", action: onCancel)
-                    .keyboardShortcut(.cancelAction)
-                Button("Save") { Task { _ = await onSave() } }
-                    .keyboardShortcut("s")
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!editor.canSave)
-            }
-            .disabled(editor.isSaving)
-            .padding()
-        }
+    private func save() {
+        Task { await viewModel.save(edit) }
     }
 }
 #endif

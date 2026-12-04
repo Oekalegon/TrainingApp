@@ -67,6 +67,8 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
   one (decided 2026-12-04, instead of a popover on click; there is no window per workout either).
 - The workout library is a panel left of the calendar, from which a workout is dragged onto a day (decided 2026-12-04). Where
   the step builder goes is open (MAC-104).
+- The inspector saves each change as it is made, with no Edit, Save or Cancel, and a dropped workout is planned at once; Delete
+  is in the workout's context menu and on the Delete key; undo and redo cover all of it (decided 2026-12-04).
 
 **Planning tools**, in this order, after the calendar: the workout builder; races and goals; season and cycles; the plan generator.
 
@@ -178,23 +180,27 @@ sent in the first version).
   details: for a plan its day, expected figures, load and steps; for a completed workout its figures, load, heart-rate and
   pace charts, time in zones, and the planned steps with what was done in each. A click beside the workouts or Escape
   deselects. A selected plan stays selected when its completed workout arrives (MAC-104).
-- A plan not yet done, or missed, can be changed and deleted in the inspector: **Edit** turns it into the fields of the
-  iPhone's sheet (name, venue, date, parameters, load, replacing the workout, guardrail warnings) with Save and Cancel; an
-  unsaved change lasts while other workouts are selected, and isn't saved over a plan that changed in the meantime.
-  **Delete** asks first and keeps the workout in the library. Nothing is sent to the Watch from the Mac (MAC-104).
+- The inspector shows a plan not yet done, or missed, as the fields of the iPhone's sheet (name, venue, date, parameters,
+  load, replacing the workout, guardrail warnings) above its steps. Each change is saved when it is finished: a slider let
+  go, a date or venue picked, Return or leaving the name or load field. A plan changed elsewhere in the meantime is not
+  overwritten, and the fields then show what is stored. **Delete** is in the workout's context menu and on the Delete key,
+  and keeps the workout in the library. Nothing is sent to the Watch from the Mac (MAC-104).
 - A workout is planned for today or later from the "+" a day shows under the pointer, a day's context menu, or the
-  toolbar (Command-N: today, or the first day of a month ahead). The inspector shows the iPhone's fields for a new plan
-  (best workouts for the day or a template, name, venue, date, parameters), and the calendar outlines its day. The unsaved
-  plan returns whenever nothing is selected; planning on another day moves it there. Saved, it is selected, and the calendar
-  goes to its month if needed (MAC-104). A new athlete profile from the iPhone starts the calendar afresh, and an
-  unsaved new plan or change is then dropped, which the calendar says.
+  toolbar (Command-N: today, or the first day of a month ahead). The inspector then offers the date, the best workouts for
+  the day and the library with a search field, and the calendar outlines the day. Picking a workout plans it at once with
+  its values and selects it, going to its month if needed (MAC-104).
 - The workout library (`WorkoutLibraryPanel`, toolbar button or Option-Command-L to hide) lists the built-in workouts and
   the athlete's own by sport, with a search field; the line right of it drags it wider or narrower (190 to 460 points,
-  remembered, and never taking what the calendar needs). One dragged onto today or a later day starts a plan with it there, to
-  adjust and save in the inspector; nothing is added before **Save**. Dropping the same workout again moves that new plan
-  and keeps its choices. A click shows the workout in the inspector (default title, expected load, use in the plan,
-  parameters, steps) with **Plan Workout**, which a workout's context menu has too. Workouts can't be made, changed or
-  deleted on the Mac yet (MAC-104).
+  remembered, and never taking what the calendar needs). One dragged onto today or a later day is planned there at once with
+  its default values, and selected. A click shows the workout in the inspector (default title, expected load, use in the
+  plan, parameters, steps) with **Plan Workout** (today, or the first day of a month ahead), which a workout's context menu
+  has too. Workouts can't be made, changed or deleted on the Mac yet (MAC-104).
+- Planning, changing, moving, copying and deleting plans are undone and redone with Command-Z and Shift-Command-Z (the
+  window's `UndoManager`, `MonthCalendarViewModel+History`). Changes run one after another. An undo never overwrites a plan
+  that changed since, here or on another device. A new athlete profile from the iPhone starts the calendar and its undo
+  history afresh (MAC-104).
+- A status bar below the calendar (`CalendarStatusBar`) says when something downloads from iCloud or comes in from the
+  iPhone, and what last went wrong. It is always there, empty otherwise, so that the calendar keeps its size.
 - The graphs above the calendar (`FitnessGraphPanel`, toolbar button or Command-G to hide), over the weeks of the calendar
   and two before and after, on the same days and growing with the window: form against its zones (in the text colour,
   white in dark mode); monotony as a red line over three zones, varied up to 1.5, even up to 2 and monotonous above, of which only the last is

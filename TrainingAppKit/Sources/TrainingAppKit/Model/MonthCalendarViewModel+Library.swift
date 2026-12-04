@@ -36,22 +36,6 @@ extension MonthCalendarViewModel {
         return library.entry(templateID: id, asOf: today)
     }
 
-    /// Plans the library's workout with `templateID` on `day`: a new plan with that workout, to adjust and
-    /// save in the inspector. One already being made moves to `day`, and takes this workout; it keeps its
-    /// choices when it is of this workout already.
-    func startPlanning(templateID: UUID, on day: Date, asOf today: Date = .now) async {
-        guard canPlan(on: day, asOf: today), !isSavingDraft,
-              library.templates.contains(where: { $0.id == templateID })
-        else { return }
-        // A draft only offers the workouts there were when it was started.
-        if let draft = planDraft, !draft.templates.contains(where: { $0.id == templateID }) {
-            planDraft = nil
-        }
-        await startPlanning(on: day, asOf: today)
-        guard let draft = planDraft, draft.selectedTemplate?.id != templateID else { return }
-        draft.selectedTemplate = draft.templates.first { $0.id == templateID }
-    }
-
     /// What dropping `drag` on `day` would do, or `nil` if it can't be dropped there. A workout of the
     /// library is planned anew, which counts as copying it.
     func dropAction(_ drag: CalendarDrag, to day: Date, wantsCopy: Bool, asOf today: Date = .now) -> DropAction? {
@@ -66,7 +50,7 @@ extension MonthCalendarViewModel {
     func drop(_ drag: CalendarDrag, on day: Date, wantsCopy: Bool, asOf today: Date = .now) async {
         switch drag {
         case .plan(let id): await drop(planID: id, on: day, wantsCopy: wantsCopy, asOf: today)
-        case .template(let id): await startPlanning(templateID: id, on: day, asOf: today)
+        case .template(let id): await plan(templateID: id, on: day, asOf: today)
         }
     }
 }

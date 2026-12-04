@@ -7,6 +7,14 @@ import TrainingCore
 @MainActor
 @Suite("MonthCalendarViewModel (MAC-101)")
 struct MonthCalendarViewModelTests {
+    private let undoManagers = UndoManagers()
+
+    /// Keeps the managers alive: the view model, like a window's content, doesn't.
+    private final class UndoManagers {
+        private var managers: [UndoManager] = []
+        func append(_ manager: UndoManager) { managers.append(manager) }
+    }
+
     /// Tuesday 14 November 2023, 22:13 UTC.
     private let today = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -34,6 +42,21 @@ struct MonthCalendarViewModelTests {
         let viewModel = MonthCalendarViewModel(model: model, today: today)
         await viewModel.load(asOf: today)
         return (store, viewModel)
+    }
+
+    private func undoManager(for viewModel: MonthCalendarViewModel) -> UndoManager {
+        let manager = UndoManager()
+        // No run loop closes the groups here.
+        manager.groupsByEvent = false
+        viewModel.undoManager = manager
+        undoManagers.append(manager)
+        return manager
+    }
+
+    /// Undoes or redoes, and waits for the change it starts.
+    private func settle(_ viewModel: MonthCalendarViewModel, _ action: () -> Void) async {
+        action()
+        await viewModel.lastChange?.value
     }
 
     private func plan(_ offset: Int, completedBy activityID: UUID? = nil, load: Double? = nil) -> PlannedActivity {
@@ -310,83 +333,91 @@ struct MonthCalendarViewModelTests {
         #expect(entries(viewModel).map(viewModel.canEdit) == [true, false, false, true])
     }
 
-    @Test("An edit changes the plan when saved, and lasts while another workout is selected")
+    @Test("A change is saved as it is made, and nothing is when nothing changed")
     func editing() async throws {
         let planned = plan(1)
-        let (store, viewModel) = try await makeViewModel(plans: [planned, plan(2)])
-        let all = entries(viewModel)
-        viewModel.select(all[0])
-        await viewModel.startEditing(all[0])
-        let editor = try #require(viewModel.editor(for: all[0]))
-        editor.date = day(3)
-        editor.loadOverride = 90
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        let entry = try #require(entries(viewModel).first)
+        viewModel.select(entry)
+        await viewModel.openEditor(for: entry)
+        let edit = try #require(viewModel.edit(for: entry))
+        let before = try #require(try await store.plan(id: planned.id))
+        #expect(await viewModel.save(edit, asOf: today))
+        #expect(try await store.plan(id: planned.id) == before)
 
-        viewModel.select(all[1])
-        #expect(viewModel.editor(for: all[1]) == nil)
-        #expect(viewModel.editor(for: all[0]) === editor)
-        #expect(try await store.plan(id: planned.id)?.date == planned.date)
-
-        #expect(await viewModel.saveEdit(asOf: today))
+        edit.editor.loadOverride = 90
+        #expect(await viewModel.save(edit, asOf: today))
+        edit.editor.date = day(3)
+        #expect(await viewModel.save(edit, asOf: today))
 
         let stored = try #require(try await store.plan(id: planned.id))
         #expect(viewModel.calendar.isDate(stored.date, inSameDayAs: day(3)))
         #expect(stored.expectedLoadOverride == 90)
-        #expect(viewModel.editor(for: all[0]) == nil)
+        #expect(!edit.editor.hasUnsavedChanges)
         #expect(viewModel.graph?.loads.planned.map(\.load).contains(90) == true)
+        // The editor that agrees with the stored plan stays.
+        await viewModel.openEditor(for: try #require(entries(viewModel).first))
+        #expect(viewModel.planEdit === edit)
     }
 
-    @Test("Cancelling an edit changes nothing")
-    func cancelEditing() async throws {
-        let planned = plan(1)
-        let (store, viewModel) = try await makeViewModel(plans: [planned])
-        let entry = try #require(entries(viewModel).first)
-        // As stored after the first load, which puts a plan of no training plan into the active one.
-        let before = try #require(try await store.plan(id: planned.id))
-        await viewModel.startEditing(entry)
-        try #require(viewModel.editor(for: entry)).loadOverride = 90
-
-        viewModel.cancelEditing()
-
-        #expect(viewModel.editor(for: entry) == nil)
-        #expect(await viewModel.saveEdit(asOf: today) == false)
-        #expect(try await store.plan(id: planned.id) == before)
-    }
-
-    @Test("An edit isn't saved over a plan that changed in the meantime")
+    @Test("A plan changed elsewhere gets a new editor, and the old one's change isn't saved over it")
     func editOutdated() async throws {
         let original = plan(1)
         let (store, viewModel) = try await makeViewModel(plans: [original])
         let entry = try #require(entries(viewModel).first)
-        await viewModel.startEditing(entry)
-        try #require(viewModel.editor(for: entry)).loadOverride = 90
-        var planned = try #require(try await store.plan(id: original.id))
-        planned.completedActivityID = UUID()
-        try await store.upsert([planned])
+        await viewModel.openEditor(for: entry)
+        let edit = try #require(viewModel.edit(for: entry))
+        var elsewhere = try #require(try await store.plan(id: original.id))
+        elsewhere.expectedLoadOverride = 40
+        try await store.upsert([elsewhere])
+        edit.editor.loadOverride = 90
 
-        #expect(await viewModel.saveEdit(asOf: today) == false)
+        #expect(await viewModel.save(edit, asOf: today) == false)
 
-        #expect(try await store.plan(id: planned.id) == planned)
-        #expect(viewModel.errorMessage?.contains("weren't saved") == true)
-        #expect(entries(viewModel).map(\.status) == [.doneNotUploaded])
+        #expect(try await store.plan(id: original.id) == elsewhere)
+        #expect(viewModel.errorMessage?.contains("wasn't saved") == true)
+        await viewModel.openEditor(for: entry)
+        #expect(viewModel.edit(for: entry)?.editor.loadOverride == 40)
     }
 
-    @Test("Deleting a plan removes it, its selection and its unsaved edit, and keeps the workout")
+    @Test("A selected plan saved onto a day the calendar doesn't show takes it to that month")
+    func saveEditElsewhere() async throws {
+        let (_, viewModel) = try await makeViewModel(plans: [plan(1)])
+        let entry = try #require(entries(viewModel).first)
+        viewModel.select(entry)
+        await viewModel.openEditor(for: entry)
+        let edit = try #require(viewModel.edit(for: entry))
+        edit.editor.date = day(75)
+
+        #expect(await viewModel.save(edit, asOf: today))
+
+        #expect(viewModel.calendar.component(.month, from: viewModel.month) == 1)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today))?.planID == entry.planID)
+    }
+
+    @Test("Deleting the selected plan removes it and keeps the workout; undo brings it back")
     func delete() async throws {
         let planned = plan(1, load: 60)
         let (store, viewModel) = try await makeViewModel(plans: [planned])
-        let entry = try #require(entries(viewModel).first)
-        viewModel.select(entry)
-        await viewModel.startEditing(entry)
-        #expect(viewModel.deletionMessage(for: entry).hasPrefix("Steady on "))
+        let undo = undoManager(for: viewModel)
+        viewModel.select(try #require(entries(viewModel).first))
+        let before = try #require(try await store.plan(id: planned.id))
 
-        #expect(await viewModel.delete(planID: planned.id, asOf: today))
+        await viewModel.deleteSelected(asOf: today)
 
         #expect(try await store.plan(id: planned.id) == nil)
         #expect(try await store.workouts().contains { $0.id == steady.id })
-        #expect(entries(viewModel).isEmpty)
         #expect(viewModel.selectedEntryID == nil)
-        #expect(viewModel.planEdit == nil)
         #expect(viewModel.graph?.loads.planned.isEmpty == true)
+        #expect(undo.undoActionName == "Delete Workout")
+
+        await settle(viewModel) { undo.undo() }
+        #expect(try await store.plan(id: planned.id) == before)
+        #expect(entries(viewModel).count == 1)
+
+        await settle(viewModel) { undo.redo() }
+        #expect(try await store.plan(id: planned.id) == nil)
+        #expect(try await store.workouts().contains { $0.id == steady.id })
     }
 
     @Test("A plan done in the meantime isn't deleted")
@@ -400,6 +431,65 @@ struct MonthCalendarViewModelTests {
         #expect(try await store.plan(id: planned.id) != nil)
     }
 
+    @Test("A move and a copy can be undone and redone")
+    func undoMove() async throws {
+        let planned = plan(1)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        let undo = undoManager(for: viewModel)
+        let before = try #require(try await store.plan(id: planned.id))
+        await viewModel.move(planID: planned.id, to: day(3), asOf: today)
+        await viewModel.copy(planID: planned.id, to: day(5), asOf: today)
+
+        await settle(viewModel) { undo.undo() }
+        #expect(try await store.plans(in: day(-30)...day(60)).count == 1)
+        #expect(try await store.workouts().contains { $0.id == steady.id })
+        await settle(viewModel) { undo.undo() }
+        #expect(try await store.plan(id: planned.id) == before)
+        await settle(viewModel) { undo.redo() }
+        await settle(viewModel) { undo.redo() }
+        #expect(try await store.plans(in: day(-30)...day(60)).count == 2)
+    }
+
+    @Test("Undoing a change of parameters brings back the workout as it was")
+    func undoParameters() async throws {
+        let (store, viewModel) = try await makeViewModel(plans: [])
+        let undo = undoManager(for: viewModel)
+        await viewModel.plan(templateID: BuiltInWorkoutTemplates.easyRun.id, on: day(2), asOf: today)
+        let entry = try #require(entries(viewModel).first)
+        let planID = try #require(entry.planID)
+        let original = try #require(viewModel.workout(ofPlan: planID))
+        await viewModel.openEditor(for: entry)
+        let edit = try #require(viewModel.edit(for: entry))
+        let parameter = try #require(edit.editor.editableParameters.first)
+        edit.editor.setParameterValue(parameter.sliderRange.upperBound, forKey: parameter.key)
+        #expect(await viewModel.save(edit, asOf: today))
+        let changed = try #require(viewModel.workout(ofPlan: planID))
+        #expect(changed.id != original.id)
+
+        await settle(viewModel) { undo.undo() }
+        #expect(viewModel.workout(ofPlan: planID) == original)
+        #expect(try await store.workouts().contains { $0.id == changed.id } == false)
+
+        await settle(viewModel) { undo.redo() }
+        #expect(viewModel.workout(ofPlan: planID) == changed)
+    }
+
+    @Test("An undo never overwrites a change made elsewhere since")
+    func undoOutdated() async throws {
+        let planned = plan(1)
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        let undo = undoManager(for: viewModel)
+        await viewModel.move(planID: planned.id, to: day(3), asOf: today)
+        var elsewhere = try #require(try await store.plan(id: planned.id))
+        elsewhere.date = day(6)
+        try await store.upsert([elsewhere])
+
+        await settle(viewModel) { undo.undo() }
+
+        #expect(try await store.plan(id: planned.id) == elsewhere)
+        #expect(viewModel.errorMessage?.contains("changed since") == true)
+    }
+
     @Test("Workouts are planned for today or later, by the toolbar on today or the start of a month ahead")
     func planningDays() async throws {
         let (_, viewModel) = try await makeViewModel(plans: [])
@@ -408,8 +498,8 @@ struct MonthCalendarViewModelTests {
         #expect(viewModel.canPlan(on: today, asOf: today))
         #expect(viewModel.canPlan(on: day(1), asOf: today))
         #expect(viewModel.defaultPlanningDay(asOf: today) == viewModel.calendar.startOfDay(for: today))
-        await viewModel.startPlanning(on: day(-1), asOf: today)
-        #expect(viewModel.planDraft == nil)
+        viewModel.startPlanning(on: day(-1), asOf: today)
+        #expect(viewModel.planningDay == nil)
 
         await viewModel.showMonth(offset: 1, asOf: today)
         #expect(viewModel.defaultPlanningDay(asOf: today) == viewModel.month)
@@ -417,111 +507,61 @@ struct MonthCalendarViewModelTests {
         #expect(viewModel.defaultPlanningDay(asOf: today) == viewModel.calendar.startOfDay(for: today))
     }
 
-    @Test("A new plan deselects, keeps its choices when moved to another day, and can be cancelled")
-    func draft() async throws {
+    @Test("Choosing a day deselects and stores nothing; selecting a workout ends the choice")
+    func choosing() async throws {
         let (store, viewModel) = try await makeViewModel(plans: [plan(1)])
-        viewModel.select(try #require(entries(viewModel).first))
+        let entry = try #require(entries(viewModel).first)
+        viewModel.select(entry)
 
-        await viewModel.startPlanning(on: day(2), asOf: today)
-        let draft = try #require(viewModel.planDraft)
-        draft.selectedTemplate = BuiltInWorkoutTemplates.easyRun
+        viewModel.startPlanning(on: day(2), asOf: today)
         #expect(viewModel.selectedEntryID == nil)
-        #expect(viewModel.isDraftDay(day(2)))
+        #expect(viewModel.isPlanningDay(day(2)))
 
-        await viewModel.startPlanning(on: day(4), asOf: today)
-        #expect(viewModel.planDraft === draft)
-        #expect(draft.selectedTemplate?.id == BuiltInWorkoutTemplates.easyRun.id)
-        #expect(viewModel.isDraftDay(day(4)))
-        #expect(!viewModel.isDraftDay(day(2)))
-
-        viewModel.cancelPlanning()
-        #expect(viewModel.planDraft == nil)
-        #expect(await viewModel.saveDraft(asOf: today) == false)
+        viewModel.select(entry)
+        #expect(viewModel.planningDay == nil)
         #expect(try await store.plans(in: day(-30)...day(60)).count == 1)
     }
 
-    @Test("Saving a new plan adds it, selects it and puts it in the graph")
-    func saveDraft() async throws {
-        let (_, viewModel) = try await makeViewModel(plans: [plan(2)])
-        await viewModel.startPlanning(on: day(2), asOf: today)
-        // Nothing to save without a workout picked.
-        #expect(await viewModel.saveDraft(asOf: today) == false)
-        try #require(viewModel.planDraft).selectedTemplate = BuiltInWorkoutTemplates.easyRun
+    @Test("A chosen workout is planned at once, selected and in the graph; undo removes it and its workout")
+    func planAtOnce() async throws {
+        let (store, viewModel) = try await makeViewModel(plans: [plan(2)])
+        let undo = undoManager(for: viewModel)
+        viewModel.startPlanning(on: day(2), asOf: today)
 
-        #expect(await viewModel.saveDraft(asOf: today))
+        #expect(await viewModel.plan(templateID: BuiltInWorkoutTemplates.easyRun.id, on: day(2), asOf: today))
 
-        #expect(viewModel.planDraft == nil)
+        #expect(viewModel.planningDay == nil)
         #expect(entries(viewModel).count == 2)
         let selected = try #require(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)))
-        #expect(selected.status == .planned)
         #expect(selected.title != "Steady")
+        #expect(try await store.workouts().count == 2)
+
+        await settle(viewModel) { undo.undo() }
+        #expect(entries(viewModel).count == 1)
+        #expect(try await store.workouts().count == 1)
+        await settle(viewModel) { undo.redo() }
+        #expect(entries(viewModel).count == 2)
+        #expect(try await store.workouts().count == 2)
     }
 
-    @Test("A new plan for a day the calendar doesn't show takes it to that month")
-    func saveDraftElsewhere() async throws {
+    @Test("A workout planned on a day the calendar doesn't show takes it to that month")
+    func planElsewhere() async throws {
         let (_, viewModel) = try await makeViewModel(plans: [])
-        await viewModel.startPlanning(on: day(1), asOf: today)
-        let draft = try #require(viewModel.planDraft)
-        draft.selectedTemplate = BuiltInWorkoutTemplates.easyRun
-        draft.date = day(75)
 
-        #expect(await viewModel.saveDraft(asOf: today))
+        #expect(await viewModel.plan(templateID: BuiltInWorkoutTemplates.easyRun.id, on: day(75), asOf: today))
 
         #expect(viewModel.calendar.component(.month, from: viewModel.month) == 1)
         #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today)) != nil)
     }
 
-    @Test("A new plan whose day has passed isn't saved")
-    func saveDraftPast() async throws {
-        let (_, viewModel) = try await makeViewModel(plans: [])
-        await viewModel.startPlanning(on: today, asOf: today)
-        try #require(viewModel.planDraft).selectedTemplate = BuiltInWorkoutTemplates.easyRun
+    @Test("Nothing is planned in the past, or with a workout the library doesn't offer")
+    func planRefused() async throws {
+        let (store, viewModel) = try await makeViewModel(plans: [])
 
-        #expect(await viewModel.saveDraft(asOf: day(1)) == false)
+        #expect(await viewModel.plan(templateID: BuiltInWorkoutTemplates.easyRun.id, on: day(-1), asOf: today) == false)
+        #expect(await viewModel.plan(templateID: UUID(), on: day(1), asOf: today) == false)
 
-        #expect(viewModel.planDraft != nil)
-        #expect(viewModel.errorMessage?.contains("passed") == true)
-        #expect(entries(viewModel).isEmpty)
-    }
-
-    @Test("Asking to edit a plan again keeps its editor")
-    func editAgain() async throws {
-        let (_, viewModel) = try await makeViewModel(plans: [plan(1)])
-        let entry = try #require(entries(viewModel).first)
-        await viewModel.startEditing(entry)
-        let editor = try #require(viewModel.editor(for: entry))
-
-        await viewModel.startEditing(entry)
-
-        #expect(viewModel.editor(for: entry) === editor)
-    }
-
-    @Test("A selected plan saved onto a day the calendar doesn't show takes it to that month")
-    func saveEditElsewhere() async throws {
-        let (_, viewModel) = try await makeViewModel(plans: [plan(1)])
-        let entry = try #require(entries(viewModel).first)
-        viewModel.select(entry)
-        await viewModel.startEditing(entry)
-        try #require(viewModel.editor(for: entry)).date = day(75)
-
-        #expect(await viewModel.saveEdit(asOf: today))
-
-        #expect(viewModel.calendar.component(.month, from: viewModel.month) == 1)
-        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today))?.planID == entry.planID)
-    }
-
-    @Test("A view model that takes another's place says that an unsaved workout was dropped")
-    func replacedWithDraft() async throws {
-        let (_, old) = try await makeViewModel(plans: [])
-        let (_, clean) = try await makeViewModel(plans: [])
-        await clean.show(monthOf: old, asOf: today)
-        #expect(clean.errorMessage == nil)
-
-        await old.startPlanning(on: day(2), asOf: today)
-        let (_, next) = try await makeViewModel(plans: [])
-        await next.show(monthOf: old, asOf: today)
-
-        #expect(next.errorMessage?.contains("unsaved") == true)
+        #expect(try await store.plans(in: day(-30)...day(60)).isEmpty)
     }
 
     @Test("One workout's library entry is the same as in the whole list")
@@ -568,7 +608,7 @@ struct MonthCalendarViewModelTests {
         #expect(viewModel.selectedTemplate(asOf: today) == nil)
     }
 
-    @Test("A workout dropped from the library starts a plan with it on that day, to be saved")
+    @Test("A workout dropped from the library is planned on that day")
     func libraryDrop() async throws {
         let (store, viewModel) = try await makeViewModel(plans: [])
         let easy = CalendarDrag.template(BuiltInWorkoutTemplates.easyRun.id)
@@ -580,38 +620,9 @@ struct MonthCalendarViewModelTests {
 
         await viewModel.drop(easy, on: day(2), wantsCopy: false, asOf: today)
 
-        let draft = try #require(viewModel.planDraft)
-        #expect(draft.selectedTemplate?.id == BuiltInWorkoutTemplates.easyRun.id)
-        #expect(viewModel.isDraftDay(day(2)))
         #expect(viewModel.selectedTemplateID == nil)
-        #expect(try await store.plans(in: day(-30)...day(60)).isEmpty)
-
-        #expect(await viewModel.saveDraft(asOf: today))
-        #expect(entries(viewModel).count == 1)
-    }
-
-    @Test("Dropping the same workout again moves the new plan and keeps its choices; another replaces them")
-    func libraryDropAgain() async throws {
-        let (_, viewModel) = try await makeViewModel(plans: [])
-        let easy = BuiltInWorkoutTemplates.easyRun
-        await viewModel.startPlanning(templateID: easy.id, on: day(2), asOf: today)
-        let draft = try #require(viewModel.planDraft)
-        draft.workoutName = "Morning run"
-
-        await viewModel.startPlanning(templateID: easy.id, on: day(3), asOf: today)
-        #expect(viewModel.planDraft === draft)
-        #expect(draft.workoutName == "Morning run")
-        #expect(viewModel.isDraftDay(day(3)))
-
-        let other = try #require(BuiltInWorkoutTemplates.all.first { $0.id != easy.id })
-        await viewModel.startPlanning(templateID: other.id, on: day(3), asOf: today)
-        #expect(draft.selectedTemplate?.id == other.id)
-        #expect(draft.workoutName != "Morning run")
-
-        // A past day changes nothing.
-        await viewModel.startPlanning(templateID: easy.id, on: day(-1), asOf: today)
-        #expect(draft.selectedTemplate?.id == other.id)
-        #expect(viewModel.isDraftDay(day(3)))
+        #expect(try await store.plans(in: day(-30)...day(60)).count == 1)
+        #expect(viewModel.selectedEntry(in: viewModel.weeks(asOf: today))?.status == .planned)
     }
 
     @Test("What is dragged travels as text, and other text is not taken")
