@@ -39,4 +39,7 @@ extension RacePriority {
         case .tertiary: "Tertiary"
         }
     }
+
+    /// 0 for primary, so that the most important sorts first.
+    var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 }

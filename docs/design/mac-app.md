@@ -252,7 +252,7 @@ month and the race in the inspector. A day shows each race with its A, B or C ma
 a day's context menu (today or later), in the toolbar's "+" menu (with **New Goal**) and above the list; the cursor goes to the
 name. The inspector saves each change when it is finished, as for a plan. What can't be read (an unfinished target, a past date
 for a race) is left as it was and listed under "Not Saved Yet", and the rest is saved. A past race can be changed and deleted;
-its date can only become today or later. Delete is in the context menus and on the Delete key, without a question, and making,
+its date can only become today or later. A second click while one is being made makes nothing. Delete is in the context menus and on the Delete key, without a question, and making,
 changing, moving and deleting are undone and redone. A race or goal changed elsewhere is not overwritten. "Predicted from
 Fitness" is offered only to a race that already has it, since nothing predicts yet. Deleting or moving a race leaves a training
 plan built towards it as it is. The iPhone can still only add races, and shows no goals.

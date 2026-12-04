@@ -2,10 +2,8 @@ import SwiftUI
 import TrainingCore
 
 /// The name/date/priority `Form` fields for adding a race (MVP2-17) — embedded by `AddEntrySheet`
-/// below its planned-workout/race type picker. There's no standalone wrapper `View` around this
-/// (unlike `PlannedWorkoutFormFields`/`PlannedWorkoutSheet`): nothing edits an existing race yet
-/// (`RaceSheetViewModel` only creates new ones), so `AddEntrySheet` is currently the only place
-/// these fields are ever shown — add a wrapper back if/when an edit-race entry point needs one.
+/// below its planned-workout/race type picker and by `AddRaceSheet`. The iPhone edits no existing race
+/// yet (`RaceSheetViewModel` only creates new ones); the Mac does, in its inspector (MAC-105).
 /// Just one `Section`, unlike `PlannedWorkoutFormFields`, since a race has no conditional sections
 /// of its own.
 struct RaceFormFields: View {

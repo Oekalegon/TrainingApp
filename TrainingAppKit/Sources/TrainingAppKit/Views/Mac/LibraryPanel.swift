@@ -25,6 +25,9 @@ struct LibraryPanel: View {
             case .racesAndGoals: RacesGoalsPanel(viewModel: viewModel)
             }
         }
+        // Here, whichever side is shown: the inspector reads the library too. Again after a reload of the
+        // calendar, since how often a workout is planned may have changed.
+        .task(id: viewModel.revision) { await viewModel.reloadLibrary() }
     }
 }
 #endif

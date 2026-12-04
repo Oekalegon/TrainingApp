@@ -407,12 +407,10 @@ public final class MicroCycleViewModel {
 
     /// ``chartRaces(in:)`` for any list of races: the Mac's graph marks them the same way.
     static func chartRaces(_ races: [Race], in range: ClosedRange<Date>, calendar: Calendar) -> [Race] {
-        let order = RacePriority.allCases
-        func rank(_ race: Race) -> Int { order.firstIndex(of: race.priority) ?? 0 }
         var byDay: [Date: Race] = [:]
         for race in races where range.contains(race.date) {
             let day = calendar.startOfDay(for: race.date)
-            if let existing = byDay[day], (rank(existing), existing.name) <= (rank(race), race.name) { continue }
+            if let existing = byDay[day], (existing.priority.rank, existing.name) <= (race.priority.rank, race.name) { continue }
             byDay[day] = race
         }
         return byDay.values.sorted { $0.date < $1.date }

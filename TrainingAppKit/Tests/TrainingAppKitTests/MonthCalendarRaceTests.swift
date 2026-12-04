@@ -127,6 +127,50 @@ struct MonthCalendarRaceTests {
         #expect(viewModel.selectedRaceID == added.id)
     }
 
+    @Test("A double click makes one race or goal")
+    func doubleClick() async throws {
+        let (_, viewModel) = try await makeViewModel()
+
+        async let first = viewModel.newRace(on: day(5), asOf: today)
+        async let second = viewModel.newRace(on: day(5), asOf: today)
+        _ = await (first, second)
+        #expect(viewModel.allRaces.count == 1)
+
+        async let third = viewModel.newGoal(asOf: today)
+        async let fourth = viewModel.newGoal(asOf: today)
+        _ = await (third, fourth)
+        #expect(viewModel.allGoals.count == 1)
+    }
+
+    @Test("A race made on a day of the neighbouring month in the grid leaves the month shown")
+    func newRaceInTheGrid() async throws {
+        let (_, viewModel) = try await makeViewModel()
+        let shown = viewModel.month
+        // 1 December 2023, in November's last week.
+        let next = try #require(viewModel.calendar.date(byAdding: .month, value: 1, to: shown))
+
+        #expect(await viewModel.newRace(on: next, asOf: today))
+
+        #expect(viewModel.month == shown)
+    }
+
+    @Test("A goal changed elsewhere isn't overwritten")
+    func goalChangedElsewhere() async throws {
+        let original = Goal(name: "G", target: .freeText)
+        let (store, viewModel) = try await makeViewModel(goals: [original])
+        await viewModel.openGoalEditor(id: original.id)
+        let edit = try #require(viewModel.goalEdit(id: original.id))
+        var theirs = original
+        theirs.notes = "Written on another device"
+        try await store.upsert([theirs])
+
+        edit.draft.name = "Mine"
+        #expect(await viewModel.save(edit, asOf: today) == false)
+
+        #expect(try await store.goal(id: original.id) == theirs)
+        #expect(viewModel.errorMessage?.contains("changed elsewhere") == true)
+    }
+
     @Test("No race is made on a day that has passed")
     func newRaceInThePast() async throws {
         let (_, viewModel) = try await makeViewModel()

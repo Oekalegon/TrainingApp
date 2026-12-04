@@ -18,8 +18,7 @@ struct WorkoutLibraryPanel: View {
                     .textFieldStyle(.roundedBorder)
                 Button("New Workout", systemImage: "plus") { viewModel.newTemplate() }
                     .labelStyle(.iconOnly)
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-                    .help("Make a workout of your own")
+                    .help("Make a workout of your own (⇧⌘N)")
             }
             .padding(8)
             if let loadError = viewModel.library.loadError {
@@ -35,8 +34,6 @@ struct WorkoutLibraryPanel: View {
                 LibraryList(sections: sections) { row($0) }
             }
         }
-        // Again after a reload of the calendar: how often a workout is planned may have changed.
-        .task(id: viewModel.revision) { await viewModel.reloadLibrary() }
     }
 
     private func row(_ entry: WorkoutLibraryViewModel.Entry) -> some View {

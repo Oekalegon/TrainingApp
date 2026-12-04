@@ -88,12 +88,17 @@ struct MonthCalendarView: View {
         } message: { entry in
             Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
         }
-        // Command-N: a shortcut on an item of a toolbar menu only works while the menu is open.
+        // The shortcuts of Command-N and Shift-Command-N: one on an item of a toolbar menu only works while
+        // the menu is open, and one in the library panel only while its workouts are shown.
         .background {
-            Button("Plan Workout") { plan(on: viewModel.defaultPlanningDay()) }
-                .keyboardShortcut("n")
-                .opacity(0)
-                .accessibilityHidden(true)
+            Group {
+                Button("Plan Workout") { plan(on: viewModel.defaultPlanningDay()) }
+                    .keyboardShortcut("n")
+                Button("New Workout") { viewModel.newTemplate() }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+            .opacity(0)
+            .accessibilityHidden(true)
         }
         .navigationTitle(viewModel.title)
         .toolbar {
@@ -118,7 +123,9 @@ struct MonthCalendarView: View {
             }
             ToolbarItem {
                 Menu("New", systemImage: "plus") {
-                    Button("Plan Workout (⌘N)") { plan(on: viewModel.defaultPlanningDay()) }
+                    Button("Plan Workout") { plan(on: viewModel.defaultPlanningDay()) }
+                        // Shown beside the item; the button behind the calendar answers while the menu is closed.
+                        .keyboardShortcut("n")
                     Button("New Race") { Task { await viewModel.newRace(on: viewModel.defaultPlanningDay()) } }
                     Button("New Goal") { Task { await viewModel.newGoal() } }
                 }

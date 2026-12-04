@@ -119,7 +119,9 @@ extension MonthCalendarViewModel {
 
     // MARK: - Making
 
-    /// Stores a new race on `day`, a 10K of secondary priority to be changed in the inspector, and selects it.
+    /// Stores a new race on `day`, a 10K of secondary priority to be changed in the inspector, and selects it,
+    /// going to its month when the calendar doesn't show its day. One new item at a time, so that a double
+    /// click makes one.
     ///
     /// - Returns: Whether it was added.
     @discardableResult
@@ -128,9 +130,12 @@ extension MonthCalendarViewModel {
             errorMessage = "That day has passed: pick today or a later day."
             return false
         }
+        guard !isCreating else { return false }
+        isCreating = true
+        defer { isCreating = false }
         let race = Race(name: "New Race", date: calendar.startOfDay(for: day), priority: .secondary, distanceMeters: 10_000)
         guard await add(race, asOf: today) else { return false }
-        if !isInShownMonth(race.date) { await showMonth(containing: race.date, asOf: today) }
+        if !gridRange().contains(race.date) { await showMonth(containing: race.date, asOf: today) }
         select(raceID: race.id)
         newItemID = race.id
         requestInspector()
@@ -142,6 +147,9 @@ extension MonthCalendarViewModel {
     /// - Returns: Whether it was added.
     @discardableResult
     func newGoal(asOf today: Date = .now) async -> Bool {
+        guard !isCreating else { return false }
+        isCreating = true
+        defer { isCreating = false }
         let goal = Goal(name: "New Goal", target: .freeText)
         guard await add(goal, asOf: today) else { return false }
         select(goalID: goal.id)
@@ -171,7 +179,7 @@ extension MonthCalendarViewModel {
     /// Makes the editor of the race, or replaces it when the race was changed elsewhere.
     func openRaceEditor(id: UUID) async {
         await enqueue { [self] in
-            guard let stored = try? await Race.stored(id: id, in: model) else {
+            guard let stored = await read(Race.self, id: id) else {
                 if raceEdit?.id == id { raceEdit = nil }
                 return
             }
@@ -182,7 +190,7 @@ extension MonthCalendarViewModel {
 
     func openGoalEditor(id: UUID) async {
         await enqueue { [self] in
-            guard let stored = try? await Goal.stored(id: id, in: model) else {
+            guard let stored = await read(Goal.self, id: id) else {
                 if goalEdit?.id == id { goalEdit = nil }
                 return
             }
@@ -191,15 +199,25 @@ extension MonthCalendarViewModel {
         }.value
     }
 
-    /// Saves what was changed in the race's editor. A selected race moved out of the shown month takes the
-    /// calendar with it.
+    /// The stored record for an editor; `nil` when it is gone, or can't be read, which the status bar says.
+    private func read<Record: CalendarRecord>(_ type: Record.Type, id: UUID) async -> Record? {
+        do {
+            return try await Record.stored(id: id, in: model)
+        } catch {
+            errorMessage = "The \(Record.noun.lowercased()) couldn't be read: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    /// Saves what was changed in the race's editor. A selected race moved out of the shown weeks takes the
+    /// calendar to its month.
     ///
     /// - Returns: `false` when there was a change and it couldn't be saved.
     @discardableResult
     func save(_ edit: RaceEdit, asOf today: Date = .now) async -> Bool {
         let before = edit.base.date
         let saved = await saveRecord(edit, asOf: today) { [self] in if raceEdit === edit { raceEdit = nil } }
-        if saved, selectedRaceID == edit.id, edit.base.date != before, !isInShownMonth(edit.base.date) {
+        if saved, selectedRaceID == edit.id, edit.base.date != before, !gridRange().contains(edit.base.date) {
             await showMonth(containing: edit.base.date, asOf: today)
         }
         return saved
@@ -309,12 +327,21 @@ extension MonthCalendarViewModel {
             }
             errorMessage = nil
             register(change)
-            try await reloadRacesAndGoals()
+            await rereadAfterChange()
             await refreshGraph(asOf: today)
             return true
         } catch {
             errorMessage = "The \(Record.noun.lowercased()) couldn't be \(done): \(error.localizedDescription)"
             return false
+        }
+    }
+
+    /// Reads the lists again after a change that has been stored: failing to is not the change failing.
+    private func rereadAfterChange() async {
+        do {
+            try await reloadRacesAndGoals()
+        } catch {
+            errorMessage = "The races and goals couldn't be read: \(error.localizedDescription)"
         }
     }
 
@@ -342,10 +369,10 @@ extension MonthCalendarViewModel {
                 forget(id: change.id)
             }
             errorMessage = nil
-            try await reloadRacesAndGoals()
+            await rereadAfterChange()
             if let race = change.after as? Race {
                 select(raceID: race.id)
-                if !isInShownMonth(race.date) {
+                if !gridRange().contains(race.date) {
                     await showMonth(containing: race.date, asOf: today)
                     return
                 }
@@ -359,7 +386,3 @@ extension MonthCalendarViewModel {
     }
 }
 
-extension RacePriority {
-    /// 0 for primary, so that the most important sorts first.
-    var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }
-}
