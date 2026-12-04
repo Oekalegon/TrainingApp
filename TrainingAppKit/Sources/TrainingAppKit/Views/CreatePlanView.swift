@@ -259,6 +259,16 @@ private struct ParadigmStep: View {
             } footer: {
                 Text("The length of one training cycle, usually a week. The triphasic structural and specific phases are 6 weeks, so 10-day micro-cycles round them to 4.")
             }
+            Section {
+                Picker("Meso-cycle pattern", selection: $viewModel.mesoPattern) {
+                    ForEach(CreatePlanViewModel.mesoPatterns, id: \.self) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Meso-cycle")
+            } footer: {
+                Text("Build micro-cycles followed by a recovery one: 2:1 recovers after at most two, 3:1 after at most three. Each phase is split to fit, so some meso-cycles are shorter. The taper is not split.")
+            }
         }
     }
 
@@ -383,6 +393,7 @@ private struct ReviewStep: View {
                 }
                 LabeledContent("Approach", value: viewModel.paradigm.name)
                 LabeledContent("Micro-cycle", value: "\(viewModel.microLength) days")
+                LabeledContent("Meso-cycle", value: viewModel.mesoPattern.name)
                 if let runs = viewModel.runsPerWeek { LabeledContent("Runs a week", value: "\(runs)") }
                 if viewModel.specialBlocks > 0 { LabeledContent("Special blocks", value: "\(viewModel.specialBlocks)") }
             }

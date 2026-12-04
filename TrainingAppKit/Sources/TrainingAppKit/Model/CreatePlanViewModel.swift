@@ -41,7 +41,7 @@ public enum RaceWindowState: Equatable, Sendable {
 /// needs to be complete, and the generate and commit actions of the review step.
 ///
 /// ``generate()`` asks the generator (``PlanGenerating``, the plan generator by default) for a proposal from
-/// the start date, the races, the paradigm, the micro length and the plan's preferences, and reads what activating it
+/// the start date, the races, the paradigm, the micro length, the meso-cycle pattern and the plan's preferences, and reads what activating it
 /// would replace (``details``, MVP5-121). ``commit(activate:)`` then stores it with
 /// ``TrainingModel/commit(_:named:activate:acceptingRisks:asOf:)``: as a **draft** by default, which changes nothing in
 /// the calendar, or as the active plan once the athlete has seen what it replaces and, for a plan with risks, accepted
@@ -60,6 +60,8 @@ public enum RaceWindowState: Equatable, Sendable {
 public final class CreatePlanViewModel {
     /// The micro lengths a plan can have, in days.
     public static let microLengths = [7, 10, 14]
+    /// The meso-cycle patterns offered (MAC-106): build micro-cycles ending in a recovery one.
+    public static let mesoPatterns: [MesocycleTemplate] = [.twoToOne, .threeToOne]
     /// The weekly volume to start from when the athlete has no recent running, in seconds (3 hours).
     public static let fallbackStartingVolume: TimeInterval = 3 * 3600
     /// How far ahead the races offered are read, in days.
@@ -76,6 +78,7 @@ public final class CreatePlanViewModel {
         var races: [Race]
         var paradigm: TrainingParadigm
         var microLength: Int
+        var mesoPattern: MesocycleTemplate
         var preferences: PlanPreferences
         var peak: PeakVolumeDraft
         var startVolume: PeakVolumeDraft
@@ -105,6 +108,9 @@ public final class CreatePlanViewModel {
     public var paradigm: TrainingParadigm = .polarized8020
     /// The micro length in days (one of ``microLengths``).
     public var microLength = 7
+    /// The meso-cycle pattern (one of ``mesoPatterns``), 2:1 by default (MAC-106). Its micro length is not used:
+    /// the request takes ``microLength``.
+    public var mesoPattern = MesocycleTemplate.twoToOne
     /// The plan's preferences, started from the athlete's and changed for this plan only.
     public var preferences: PlanPreferences
     /// The peak weekly volume field (MVP5-134), required (MVP5-162). Changing its measure puts the starting volume
@@ -435,7 +441,7 @@ public final class CreatePlanViewModel {
     // MARK: Generate
 
     var currentInputs: Inputs {
-        Inputs(start: startDate, races: includedRaces, paradigm: paradigm, microLength: microLength, preferences: preferences, peak: peak, startVolume: startVolume)
+        Inputs(start: startDate, races: includedRaces, paradigm: paradigm, microLength: microLength, mesoPattern: mesoPattern, preferences: preferences, peak: peak, startVolume: startVolume)
     }
 
     /// The generated proposal, while it still matches the choices it was made from.
@@ -515,7 +521,7 @@ public final class CreatePlanViewModel {
                 for: paradigm, microLengthDays: microLength, leadTimeDays: max(leadDays, 0),
                 includeConditioning: preferences.includeConditioning
             ),
-            meso: MesocycleTemplate(name: MesocycleTemplate.threeToOne.name, microRoles: MesocycleTemplate.threeToOne.microRoles, microLengthDays: microLength),
+            meso: MesocycleTemplate(name: mesoPattern.name, microRoles: mesoPattern.microRoles, microLengthDays: microLength),
             preferences: preferences, athlete: model.athlete, today: today, start: startDate,
             templates: BuiltInWorkoutTemplates.all + model.templates.filter { !$0.isArchived },
             startingVolume: startTarget, peakVolume: peakTarget, currentVolume: currentTarget,

@@ -836,6 +836,38 @@ struct CreatePlanViewModelTests {
         #expect(viewModel.makeRequest()?.meso.microLengthDays == 10)
     }
 
+    @Test("the meso-cycle pattern is 2:1 by default, and changing it changes the request's meso and hides the proposal (MAC-106)")
+    func mesoPatternChange() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+        viewModel.microLength = 10
+        #expect(CreatePlanViewModel.mesoPatterns.map(\.name) == ["2:1", "3:1"])
+        #expect(viewModel.mesoPattern == .twoToOne)
+        #expect(viewModel.makeRequest()?.meso.microRoles == MesocycleTemplate.twoToOne.microRoles)
+        await viewModel.generate()
+        #expect(viewModel.proposal != nil)
+
+        viewModel.mesoPattern = .threeToOne
+
+        #expect(viewModel.proposal == nil)
+        let meso = try #require(viewModel.makeRequest()?.meso)
+        #expect(meso.name == "3:1")
+        #expect(meso.microRoles == MesocycleTemplate.threeToOne.microRoles)
+        #expect(meso.microLengthDays == 10)
+    }
+
+    @Test("a phase split into several meso-cycles is still one row in the review (MAC-106)")
+    func phaseWithSeveralMesos() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+
+        await viewModel.generate()
+
+        let cycles = try #require(viewModel.proposal).candidate.cycles
+        let summary = try #require(viewModel.summary)
+        #expect(cycles.filter { $0.level == .meso }.count > summary.phases.count)
+        #expect(Set(summary.phases.map(\.name)).count == summary.phases.count)
+        #expect(summary.phases.reduce(0) { $0 + $1.microCount } == summary.microCount)
+    }
+
     @Test("generate builds a proposal the review can read, and the proposal follows the choices")
     func generates() async throws {
         let (_, _, viewModel) = try await loaded([race("Target", in: 120), race("Tune-up", in: 50, .secondary)])
