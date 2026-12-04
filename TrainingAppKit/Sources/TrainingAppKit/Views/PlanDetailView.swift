@@ -70,7 +70,7 @@ struct PlanDetailView: View {
 
 /// The draft's fitness (CTL) and form (TSB) projections beside the active plan's, with the
 /// guardrail findings, as a chart and a summary.
-private struct PlanPreviewSection: View {
+struct PlanPreviewSection: View {
     let viewModel: PlansViewModel
     /// Whether to draw the active plan beside this one; not for the active plan itself.
     let comparesToActive: Bool

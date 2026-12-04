@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 /// The month as a grid of weeks with their totals (MAC-101), with the workout library on the left. A workout
 /// dragged to another day is moved, or planned again with Option held; one dragged from the library is
 /// planned there (MAC-104); a click selects a workout, and the inspector shows everything about it. The
-/// athlete's own workouts are made and changed in a sheet over it.
+/// athlete's own workouts are made and changed in a sheet over it. The micro-cycles of the plan in use run
+/// as a band over their days (MAC-106).
 struct MonthCalendarView: View {
     let viewModel: MonthCalendarViewModel
     let download: CloudDownloadStatus
@@ -62,13 +63,15 @@ struct MonthCalendarView: View {
         .frame(minWidth: minWidth)
         // A library that is put away keeps no selection nobody can see.
         .onChange(of: showsLibrary) {
-            if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil) { viewModel.deselect() }
+            if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil
+                || viewModel.selectedPlanID != nil) { viewModel.deselect() }
         }
         // Selecting a workout is asking to see it.
         .onChange(of: viewModel.inspectorRequests) {
             showsInspector = true
             // A race or goal just made has the cursor in its name instead.
             let isShownRecord = viewModel.selectedRaceID != nil || viewModel.selectedGoalID != nil
+                || viewModel.selectedPlanID != nil || viewModel.selectedCycleID != nil
             if viewModel.selectedEntryID != nil || (isShownRecord && viewModel.newItemID == nil) { isCalendarFocused = true }
         }
         // Changes to the plans are undone with the window's Command-Z, like any other.
@@ -87,6 +90,17 @@ struct MonthCalendarView: View {
             Button("Delete Workout", role: .destructive) { Task { await viewModel.deleteTemplate(id: entry.id) } }
         } message: { entry in
             Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
+        }
+        .confirmationDialog(
+            "Delete “\(viewModel.planToDelete?.plan.name ?? "")”?",
+            isPresented: Binding(
+                get: { viewModel.planToDelete != nil }, set: { if !$0 { viewModel.planToDelete = nil } }
+            ),
+            titleVisibility: .visible, presenting: viewModel.planToDelete
+        ) { entry in
+            Button("Delete Plan", role: .destructive) { Task { await viewModel.delete(trainingPlanID: entry.id) } }
+        } message: { entry in
+            Text("The plan, its cycles and its planned workouts (\(entry.workoutCount)) are removed. This can't be undone.")
         }
         // The shortcuts of Command-N and Shift-Command-N: one on an item of a toolbar menu only works while
         // the menu is open, and one in the library panel only while its workouts are shown.
@@ -176,6 +190,12 @@ struct MonthCalendarView: View {
         } else if let goal = viewModel.selectedGoal {
             GoalInspectorView(viewModel: viewModel, goal: goal)
                 .id(goal.id)
+        } else if let id = viewModel.selectedPlanID {
+            PlanInspectorView(viewModel: viewModel, planID: id)
+                .id(id)
+        } else if let id = viewModel.selectedCycleID {
+            CycleInspectorView(viewModel: viewModel, cycleID: id)
+                .id(id)
         } else if let day = viewModel.planningDay {
             WorkoutChooserView(viewModel: viewModel, day: day)
         } else {
@@ -213,7 +233,13 @@ struct MonthCalendarView: View {
             .foregroundStyle(.secondary)
             .padding(.vertical, 6)
             Divider()
+            // In every week once one has cycles, so that the days stay level.
+            let showsCycles = weeks.contains { !$0.cycles.isEmpty }
             ForEach(weeks) { week in
+                if showsCycles {
+                    CycleBand(viewModel: viewModel, segments: week.cycles)
+                        .padding(.trailing, Self.totalsWidth)
+                }
                 HStack(spacing: 0) {
                     ForEach(week.days) { day in
                         MonthDayCell(viewModel: viewModel, day: day, drag: $drag)

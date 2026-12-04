@@ -80,6 +80,22 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
   expected load.
 - Goals are made, changed and deleted, with notes. Nothing shows progress towards them yet.
 
+**Season and cycles** (MAC-106, decided 2026-12-04)
+
+- A season is a training plan with its cycles; there is no record of its own.
+- In the calendar a thin band in the phase's colour runs over the days of each micro-cycle of the plan in use, labelled where
+  it starts, so that 10- and 14-day micro-cycles show too. A click selects the micro-cycle.
+- The panel left of the calendar gets a third side, **Season**: the training plans, the one in use first, and the picked plan's
+  cycles as an outline. A click on a cycle shows its first month. A plan's context menu has Activate, Rename, Duplicate,
+  Archive and Delete.
+- The inspector on a plan has its name, status, dates, target race and projected form, as on the iPhone. On a cycle: name,
+  phase, load role and length, saved as they are chosen, with undo and redo.
+- A changed length moves the boundary with the next micro-cycle, so the season's end and race day stay. Planned workouts keep
+  their days.
+- Deleting a plan asks first and can't be undone; one with completed workouts can only be archived.
+- Left for later: a timeline of the whole season, and adding, splitting or deleting cycles. New cycles are left to the plan
+  generator (MAC-107).
+
 **Planning tools**, in this order, after the calendar: the workout builder; races and goals; season and cycles; the plan generator.
 
 **Courses** stay out of iCloud. A copied course is stored on the Mac and reaches the iPhone at the next transfer. Until then the
@@ -261,6 +277,20 @@ plan built towards it as it is. The iPhone can still only add races, and shows n
 its name saved, Command-N, and deleting a goal and undoing it. The athlete then confirmed that it works (2026-12-04).
 **Not tried here:** dragging a race, the context menus, the target and load fields, and races and goals through iCloud. Goals need their CloudKit schema deployed to production before a release build
 syncs them (MVP2-139).
+
+**Season and cycles** (MAC-106, 2026-12-04). As decided above, with these details. The switch above the left panel reads
+**Workouts**, **Races** (races and goals) and **Season**, short enough for the narrowest panel. Cycle names are shown without the
+macro-cycle's name they begin with. A meso-cycle's new phase also goes to the micro-cycles in it that had its old one. Only a
+micro-cycle with another starting the day after it can change length, from one day up to both lengths less one; meso- and
+macro-cycles whose own boundary lies there move with it, and planned workouts that name one of the two micro-cycles
+(`PlannedActivity.cycleID`) then name the one their day is in. Cycles of a plan not in use can be changed from the outline, but
+have no band. Renaming a plan is undone and redone; activating, archiving and duplicating are not, and activating a plan while
+the one in use has completed workouts cancels that one, as on the iPhone. Deleting a plan clears the undo history.
+
+**Seen working** (a copy of the debug build on made-up data, 2026-12-04): the band, the Season side, a micro-cycle made a day
+longer and undone, both plans' inspectors with the projected form, and the delete question (cancelled). **Not tried here:** the
+context menus, renaming, activating, archiving and duplicating in the running app (their logic is tested), a window at its
+smallest with the graphs shown, and cycles through iCloud.
 
 **Not yet:** the athlete's synced
 preferences before the first upload: without a local profile TrainingKit's `athleteProfile()` returns nothing, so until the

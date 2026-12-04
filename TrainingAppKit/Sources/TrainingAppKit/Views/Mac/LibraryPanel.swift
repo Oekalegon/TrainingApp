@@ -1,10 +1,11 @@
 #if os(macOS)
 import SwiftUI
 
-/// The panel left of the calendar: the workout library (MAC-104), or the races and goals (MAC-105).
+/// The panel left of the calendar: the workout library (MAC-104), the races and goals (MAC-105), or the
+/// season's training plans and cycles (MAC-106).
 struct LibraryPanel: View {
     enum Tab: String {
-        case workouts, racesAndGoals
+        case workouts, racesAndGoals, season
     }
 
     let viewModel: MonthCalendarViewModel
@@ -15,7 +16,10 @@ struct LibraryPanel: View {
         VStack(spacing: 0) {
             Picker("Show", selection: $tab) {
                 Text("Workouts").tag(Tab.workouts)
-                Text("Races & Goals").tag(Tab.racesAndGoals)
+                // Short, so that three fit in the panel at its narrowest.
+                Text("Races").tag(Tab.racesAndGoals)
+                    .help("Races and goals")
+                Text("Season").tag(Tab.season)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -23,6 +27,7 @@ struct LibraryPanel: View {
             switch tab {
             case .workouts: WorkoutLibraryPanel(viewModel: viewModel, drag: $drag)
             case .racesAndGoals: RacesGoalsPanel(viewModel: viewModel)
+            case .season: SeasonPanel(viewModel: viewModel)
             }
         }
         // Here, whichever side is shown: the inspector reads the library too. Again after a reload of the
