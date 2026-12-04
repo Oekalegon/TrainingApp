@@ -100,6 +100,9 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
         /// How many times the steps repeat, as a count.
         public var repetitions: Source
 
+        /// Whether the editor shows the block as a "Repeat" card: it repeats or holds several steps.
+        var isGroup: Bool { steps.count > 1 || repetitions != .fixed(1) }
+
         /// Creates a block.
         public init(id: UUID = UUID(), steps: [Step], repetitions: Source = .fixed(1)) {
             self.id = id
@@ -241,11 +244,16 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
         }
     }
 
+    /// Whether ``moveBlock(id:by:)`` would move the block.
+    func canMoveBlock(id: UUID, by offset: Int) -> Bool {
+        guard let from = blocks.firstIndex(where: { $0.id == id }) else { return false }
+        return movableRange.contains(from) && movableRange.contains(from + offset)
+    }
+
     /// Moves the block with id `id` up (`-1`) or down (`1`) among the movable blocks; does nothing at
     /// either end or if the block is pinned.
     public mutating func moveBlock(id: UUID, by offset: Int) {
-        guard let from = blocks.firstIndex(where: { $0.id == id }), movableRange.contains(from),
-              movableRange.contains(from + offset) else { return }
+        guard canMoveBlock(id: id, by: offset), let from = blocks.firstIndex(where: { $0.id == id }) else { return }
         blocks.move(fromOffsets: IndexSet(integer: from), toOffset: offset > 0 ? from + offset + 1 : from + offset)
     }
 

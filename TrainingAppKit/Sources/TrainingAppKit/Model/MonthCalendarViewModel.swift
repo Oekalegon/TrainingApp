@@ -121,6 +121,10 @@ public final class MonthCalendarViewModel {
     let libraryEstimate: LibraryEstimate
     /// The library's workout selected for the inspector; never together with ``selectedEntryID``.
     var selectedTemplateID: UUID?
+    /// The workout builder that is open; `nil` when none is.
+    var templateEditor: WorkoutTemplateEditorViewModel?
+    /// The workout of the athlete's own whose deletion awaits confirmation.
+    var templateToDelete: WorkoutLibraryViewModel.Entry?
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.
