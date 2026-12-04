@@ -68,6 +68,20 @@ struct MonthCalendarView: View {
         // Changes to the plans are undone with the window's Command-Z, like any other.
         .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) { viewModel.undoManager = undoManager }
         .onDisappear { undoManager?.removeAllActions(withTarget: viewModel) }
+        .sheet(item: Binding(get: { viewModel.templateEditor }, set: { viewModel.templateEditor = $0 })) { editor in
+            WorkoutTemplateEditorSheet(viewModel: editor)
+        }
+        .confirmationDialog(
+            "Delete “\(viewModel.templateToDelete?.template.name ?? "")”?",
+            isPresented: Binding(
+                get: { viewModel.templateToDelete != nil }, set: { if !$0 { viewModel.templateToDelete = nil } }
+            ),
+            titleVisibility: .visible, presenting: viewModel.templateToDelete
+        ) { entry in
+            Button("Delete Workout", role: .destructive) { Task { await viewModel.deleteTemplate(id: entry.id) } }
+        } message: { entry in
+            Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
+        }
         .navigationTitle(viewModel.title)
         .toolbar {
             ToolbarItem(placement: .navigation) {

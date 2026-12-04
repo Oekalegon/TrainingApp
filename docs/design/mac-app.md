@@ -65,8 +65,8 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 - If that workout has a route, the Mac asks whether to copy it too, as the new plan's course.
 - Workouts and plans in the calendar are selectable. An inspector panel beside the calendar shows everything about the selected
   one (decided 2026-12-04, instead of a popover on click; there is no window per workout either).
-- The workout library is a panel left of the calendar, from which a workout is dragged onto a day (decided 2026-12-04). Where
-  the step builder goes is open (MAC-104).
+- The workout library is a panel left of the calendar, from which a workout is dragged onto a day (decided 2026-12-04). The step
+  builder opens as a sheet over the calendar, as on the iPhone (decided 2026-12-04; see "The step builder" below).
 - The inspector saves each change as it is made, with no Edit, Save or Cancel, and a dropped workout is planned at once; Delete
   is in the workout's context menu and on the Delete key; undo and redo cover all of it (decided 2026-12-04).
 
@@ -226,7 +226,16 @@ uses CloudKit's development environment, so it shows an iPhone's data only if th
 
 **Seen working:** the graph on made-up data and on an uploaded history (2026-12-03).
 
-**Not yet:** the step builder (MAC-104); the athlete's synced
+**The step builder** (MAC-104) makes and changes the athlete's own workouts. It is the iPhone's creator
+(`trainingApp-design.md`, "Structured Workout creator") in a sheet, with the same fields, step cards, parameters and "To Fix"
+list, and it saves with a **Save** button, unlike the inspector; **Cancel** (or Esc) asks before discarding changes. It opens
+from the "+" beside the library's search field (⇧⌘N), and from a workout's context menu in the library or its inspector:
+**Edit…** for the athlete's own, **Duplicate…** for any (built-in workouts can only be copied). The saved workout is selected in
+the library. **Delete…** is in the context menu of the athlete's own workouts and asks first, since it can't be undone; plans
+made from a deleted workout keep it. What differs from the iPhone: steps and repeats are reordered by dragging them straight
+away, Control-click gives Move Up, Move Down and Delete, and a number being typed is taken over when Save is clicked.
+
+**Not yet:** the athlete's synced
 preferences before the first upload: without a local profile TrainingKit's `athleteProfile()` returns nothing, so until the
 iPhone's profile arrives the Mac uses defaults.
 

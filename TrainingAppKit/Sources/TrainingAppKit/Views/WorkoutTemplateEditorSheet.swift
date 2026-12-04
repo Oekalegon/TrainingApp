@@ -1,7 +1,10 @@
+#if os(macOS)
+import AppKit
+#endif
 import SwiftUI
 import TrainingCore
 
-/// The Structured Workout creator (MVP2-140, design doc §2.4): a sheet to make a workout template,
+/// The Structured Workout creator (MVP2-140, design doc §2.4; on the Mac MAC-104): a sheet to make a workout template,
 /// change one of the athlete's own, or edit a copy of a built-in one. Sections for the name and
 /// sport, the parameters the athlete can tune when planning it, and its blocks of steps.
 struct WorkoutTemplateEditorSheet: View {
@@ -56,34 +59,138 @@ struct WorkoutTemplateEditorSheet: View {
     }
 
     var body: some View {
-        let summary = viewModel.summary
+        editor(viewModel.summary)
+            // Swiping the sheet away would lose a long edit without asking.
+            .interactiveDismissDisabled(viewModel.hasChanges)
+            .confirmationDialog("Discard your changes?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                Button("Discard Changes", role: .destructive) { dismiss() }
+            }
+            .alert("Couldn't Save Workout Template", isPresented: $isShowingSaveError, presenting: viewModel.saveError) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { message in
+                Text(message)
+            }
+    }
+
+    private func cancel() {
+        if viewModel.hasChanges {
+            isConfirmingDiscard = true
+        } else {
+            dismiss()
+        }
+    }
+
+    private func save() {
+        Task {
+            if await viewModel.save() {
+                dismiss()
+            } else if viewModel.saveError != nil {
+                isShowingSaveError = true
+            }
+        }
+    }
+
+    /// The workout's name, sport, venue and purpose.
+    @ViewBuilder private var detailFields: some View {
+        TextField("Name", text: $viewModel.draft.name)
+        Picker("Sport", selection: $viewModel.draft.sport) {
+            ForEach(sports, id: \.self) { sport in
+                Label(sport.displayName, systemImage: sport.symbolName).tag(sport)
+            }
+        }
+        .onChange(of: viewModel.draft.sport) { _, sport in
+            if let venue = viewModel.draft.venue, !Venue.choices(for: sport).contains(venue) {
+                viewModel.draft.venue = nil
+            }
+        }
+        if !Venue.choices(for: viewModel.draft.sport).isEmpty {
+            Picker("Venue", selection: $viewModel.draft.venue) {
+                Text("Chosen when planning").tag(nil as Venue?)
+                ForEach(venueOptions, id: \.self) { venue in
+                    Text(venue.displayName).tag(venue as Venue?)
+                }
+            }
+        }
+        Picker("Purpose", selection: $viewModel.draft.purpose) {
+            ForEach(WorkoutPurpose.allCases, id: \.self) { purpose in
+                Text(purpose.displayName).tag(purpose)
+            }
+        }
+    }
+
+#if os(macOS)
+    /// On the Mac (MAC-104) a sheet of its own making: a grouped `Form` there boxes every row, which
+    /// would draw the step cards inside cells, and a toolbar would make Return save.
+    private func editor(_ summary: WorkoutTemplateEditorViewModel.Summary) -> some View {
+        VStack(spacing: 0) {
+            Text(viewModel.title)
+                .font(.headline)
+                .padding(12)
+                .accessibilityAddTraits(.isHeader)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Form { detailFields }
+                        .formStyle(.columns)
+                    if viewModel.draft.purpose != .general {
+                        footnote(viewModel.draft.purpose.explanation)
+                    }
+                    Text("Steps")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.top, 4)
+                        .accessibilityAddTraits(.isHeader)
+                    VStack(spacing: 10) { stepCards }
+                        .labeledContentStyle(TrailingLabeledContentStyle())
+                    footnote("Drag a step or repeat to reorder it; the warm-up stays first and the cool-down last, if you have them. Control-click one for its move and remove options. A duration, distance or repeat count can be a parameter: it becomes a slider when you plan the workout.")
+                    if !summary.issues.isEmpty {
+                        Text("To Fix")
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(summary.issues, id: \.self) { issue in
+                            Label(issue, systemImage: "exclamationmark.circle")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if let title = summary.defaultTitle {
+                        footnote("Planned at its default values it is called “\(title)”.")
+                    }
+                }
+                .padding(20)
+            }
+            Divider()
+            HStack {
+                Spacer()
+                Button("Cancel", action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    commitFields()
+                    save()
+                }
+                .keyboardShortcut("s")
+                .buttonStyle(.borderedProminent)
+                .disabled(!summary.issues.isEmpty || viewModel.isSaving)
+            }
+            .padding(12)
+        }
+        .frame(width: 540, height: 680)
+    }
+
+    /// A text field writes its number only when it is left, which clicking a button doesn't do.
+    private func commitFields() {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+#else
+    private func editor(_ summary: WorkoutTemplateEditorViewModel.Summary) -> some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $viewModel.draft.name)
-                    Picker("Sport", selection: $viewModel.draft.sport) {
-                        ForEach(sports, id: \.self) { sport in
-                            Label(sport.displayName, systemImage: sport.symbolName).tag(sport)
-                        }
-                    }
-                    .onChange(of: viewModel.draft.sport) { _, sport in
-                        if let venue = viewModel.draft.venue, !Venue.choices(for: sport).contains(venue) {
-                            viewModel.draft.venue = nil
-                        }
-                    }
-                    if !Venue.choices(for: viewModel.draft.sport).isEmpty {
-                        Picker("Venue", selection: $viewModel.draft.venue) {
-                            Text("Chosen when planning").tag(nil as Venue?)
-                            ForEach(venueOptions, id: \.self) { venue in
-                                Text(venue.displayName).tag(venue as Venue?)
-                            }
-                        }
-                    }
-                    Picker("Purpose", selection: $viewModel.draft.purpose) {
-                        ForEach(WorkoutPurpose.allCases, id: \.self) { purpose in
-                            Text(purpose.displayName).tag(purpose)
-                        }
-                    }
+                    detailFields
                 } footer: {
                     if viewModel.draft.purpose != .general {
                         Text(viewModel.draft.purpose.explanation)
@@ -94,53 +201,40 @@ struct WorkoutTemplateEditorSheet: View {
 
                 summarySection(summary)
             }
-            // Swiping the sheet away would lose a long edit without asking.
-            .interactiveDismissDisabled(viewModel.hasChanges)
-            .confirmationDialog("Discard your changes?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { dismiss() }
-            }
             // The step list's spacer rows are one point high (``WorkoutStepListSpacerRow``).
             .environment(\.defaultMinListRowHeight, 1)
             .navigationTitle(viewModel.title)
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        if viewModel.hasChanges {
-                            isConfirmingDiscard = true
-                        } else {
-                            dismiss()
-                        }
-                    } label: {
+                    Button(action: cancel) {
                         Image(systemName: "xmark")
                     }
                     .accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task {
-                            if await viewModel.save() {
-                                dismiss()
-                            } else if viewModel.saveError != nil {
-                                isShowingSaveError = true
-                            }
-                        }
-                    } label: {
+                    Button(action: save) {
                         Image(systemName: "checkmark")
                     }
                     .accessibilityLabel("Save")
                     .disabled(!summary.issues.isEmpty || viewModel.isSaving)
                 }
             }
-            .alert("Couldn't Save Workout Template", isPresented: $isShowingSaveError, presenting: viewModel.saveError) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { message in
-                Text(message)
-            }
         }
     }
+
+    private var stepsSection: some View {
+        Section {
+            WorkoutStepListSpacerRow()
+            stepCards
+            WorkoutStepListSpacerRow()
+        } header: {
+            Text("Steps")
+        } footer: {
+            Text("Touch and hold a step or repeat, then drag it to reorder; the warm-up stays first and the cool-down last, if you have them. A duration, distance or repeat count can be a parameter: it becomes a slider when you plan the workout. Touch and hold a step in a repeat for its move and remove options.")
+        }
+    }
+#endif
 
     /// The venues offered for the draft's sport, plus its own when it's another (a copy of a template
     /// that fixes only "outdoors"), so the picker never shows an empty selection.
@@ -158,59 +252,51 @@ struct WorkoutTemplateEditorSheet: View {
 
     /// The workout's steps as cards, like the Fitness app's list: tapping a step opens its fields, the
     /// "Repeat" header opens the block's repeats, and "Add Step" / "Add Repeat" are cards of their own.
-    private var stepsSection: some View {
-        Section {
-            WorkoutStepListSpacerRow()
-            // The warm-up stays on top and the cool-down at the bottom; the steps and repeats between
-            // them can be dragged, and new ones are added between them. Each card is a list row of its
-            // own: with all of them in one row, a drag lifted the whole list as a single picture.
-            if let leading = viewModel.draft.leadingBlockIndex {
-                pinnedBlockCard(viewModel.draft.blocks[leading]).stepListRow()
-            } else {
-                // Removed: a card to put it back.
-                Button { expand(viewModel.addWarmup()) } label: {
-                    WorkoutAddCardLabel(title: "Add Warm-up", symbolName: StepKind.warmup.symbolName)
-                }
-                .buttonStyle(.plain)
-                .cardStyle()
-                .stepListRow()
+    @ViewBuilder private var stepCards: some View {
+        // The warm-up stays on top and the cool-down at the bottom; the steps and repeats between
+        // them can be dragged, and new ones are added between them. Each card is a list row of its
+        // own: with all of them in one row, a drag lifted the whole list as a single picture.
+        if let leading = viewModel.draft.leadingBlockIndex {
+            pinnedBlockCard(viewModel.draft.blocks[leading]).stepListRow()
+        } else {
+            // Removed: a card to put it back.
+            Button { expand(viewModel.addWarmup()) } label: {
+                WorkoutAddCardLabel(title: "Add Warm-up", symbolName: StepKind.warmup.symbolName)
             }
-            ForEach(viewModel.draft.blocks[viewModel.draft.movableRange]) { block in
-                movableBlockCard(block).stepListRow()
-            }
-            // One card for both, after the Fitness app's creator.
-            VStack(spacing: 0) {
-                Button {
-                    expand(viewModel.addBlock())
-                } label: {
-                    WorkoutAddCardLabel(title: "Add Step", symbolName: "plus")
-                }
-                .buttonStyle(.plain)
-                Divider()
-                Button {
-                    expand(viewModel.addRepeat())
-                } label: {
-                    WorkoutAddCardLabel(title: "Add Repeat", symbolName: "repeat")
-                }
-                .buttonStyle(.plain)
-            }
+            .buttonStyle(.plain)
             .cardStyle()
             .stepListRow()
-            if let trailing = viewModel.draft.trailingBlockIndex {
-                pinnedBlockCard(viewModel.draft.blocks[trailing]).stepListRow()
-            } else {
-                Button { expand(viewModel.addCooldown()) } label: {
-                    WorkoutAddCardLabel(title: "Add Cool-down", symbolName: StepKind.cooldown.symbolName)
-                }
-                .buttonStyle(.plain)
-                .cardStyle()
-                .stepListRow()
+        }
+        ForEach(viewModel.draft.blocks[viewModel.draft.movableRange]) { block in
+            movableBlockCard(block).stepListRow()
+        }
+        // One card for both, after the Fitness app's creator.
+        VStack(spacing: 0) {
+            Button {
+                expand(viewModel.addBlock())
+            } label: {
+                WorkoutAddCardLabel(title: "Add Step", symbolName: "plus")
             }
-            WorkoutStepListSpacerRow()
-        } header: {
-            Text("Steps")
-        } footer: {
-            Text("Touch and hold a step or repeat, then drag it to reorder; the warm-up stays first and the cool-down last, if you have them. A duration, distance or repeat count can be a parameter: it becomes a slider when you plan the workout. Touch and hold a step in a repeat for its move and remove options.")
+            .buttonStyle(.plain)
+            Divider()
+            Button {
+                expand(viewModel.addRepeat())
+            } label: {
+                WorkoutAddCardLabel(title: "Add Repeat", symbolName: "repeat")
+            }
+            .buttonStyle(.plain)
+        }
+        .cardStyle()
+        .stepListRow()
+        if let trailing = viewModel.draft.trailingBlockIndex {
+            pinnedBlockCard(viewModel.draft.blocks[trailing]).stepListRow()
+        } else {
+            Button { expand(viewModel.addCooldown()) } label: {
+                WorkoutAddCardLabel(title: "Add Cool-down", symbolName: StepKind.cooldown.symbolName)
+            }
+            .buttonStyle(.plain)
+            .cardStyle()
+            .stepListRow()
         }
     }
 
@@ -252,31 +338,57 @@ struct WorkoutTemplateEditorSheet: View {
             }
             .accessibilityAction(named: "Move Up") { withAnimation(.snappy) { viewModel.moveBlock(id: block.id, by: -1) } }
             .accessibilityAction(named: "Move Down") { withAnimation(.snappy) { viewModel.moveBlock(id: block.id, by: 1) } }
-            // Simultaneous, so the card's own button (which opens the step) and the list's scrolling don't
-            // swallow the touch before the long press can lift it.
-            .simultaneousGesture(isOpen ? nil : reorderGesture(for: block.id))
+            .reorderable(by: isOpen ? nil : reorderGesture(for: block.id))
+#if os(macOS)
+            .contextMenu {
+                Button("Move Up") { withAnimation(.snappy) { viewModel.moveBlock(id: block.id, by: -1) } }
+                Button("Move Down") { withAnimation(.snappy) { viewModel.moveBlock(id: block.id, by: 1) } }
+                Divider()
+                Button(block.steps.count > 1 || block.repetitions != .fixed(1) ? "Delete Repeat" : "Delete Step", role: .destructive) {
+                    expandedStepID = nil
+                    expandedRepeatID = nil
+                    viewModel.removeBlock(id: block.id)
+                }
+            }
+#endif
     }
 
-    /// Touch and hold, then drag: lifts the card, moves it with the finger and swaps it with each
-    /// neighbour the finger passes the middle of.
+    /// Touch and hold, then drag (on the Mac, just drag): lifts the card, moves it with the finger or
+    /// pointer and swaps it with each neighbour that passes the middle of.
     private func reorderGesture(for id: UUID) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-            .onChanged { value in
-                guard case .second(true, let drag?) = value else { return }
-                if draggingBlockID != id {
-                    guard let frame = blockFrames[id] else { return }
-                    draggingBlockID = id
-                    grabOffset = drag.startLocation.y - frame.minY
-                    expand(nil)
-                }
-                dragY = drag.location.y
-                reorderIfPassed(id)
-            }
+        movement(of: id)
             .updating($isReorderGestureLive) { _, live, _ in live = true }
             .onEnded { _ in
                 withAnimation(.snappy) { draggingBlockID = nil }
             }
+    }
+
+#if os(macOS)
+    private func movement(of id: UUID) -> _ChangedGesture<DragGesture> {
+        // Far enough that a click stays a click.
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .onChanged { follow($0, dragging: id) }
+    }
+#else
+    private func movement(of id: UUID) -> _ChangedGesture<SequenceGesture<LongPressGesture, DragGesture>> {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                guard case .second(true, let drag?) = value else { return }
+                follow(drag, dragging: id)
+            }
+    }
+#endif
+
+    private func follow(_ drag: DragGesture.Value, dragging id: UUID) {
+        if draggingBlockID != id {
+            guard let frame = blockFrames[id] else { return }
+            draggingBlockID = id
+            grabOffset = drag.startLocation.y - frame.minY
+            expand(nil)
+        }
+        dragY = drag.location.y
+        reorderIfPassed(id)
     }
 
     /// Swaps the dragged block with the neighbour its centre has passed, if any.
@@ -406,6 +518,18 @@ private struct BlockFramePreference: PreferenceKey {
 }
 
 private extension View {
+    /// Adds the reorder drag to a card beside the card's own button, which opens the step.
+    @ViewBuilder func reorderable(by gesture: (some Gesture)?) -> some View {
+#if os(macOS)
+        // Ahead of the button: a drag that ends over the card must not also click it.
+        highPriorityGesture(gesture)
+#else
+        // Simultaneous, so the button and the list's scrolling don't swallow the touch before the long
+        // press can lift it.
+        simultaneousGesture(gesture)
+#endif
+    }
+
     /// Makes a step card a clear, separator-less list row with a little space around it.
     func stepListRow() -> some View {
         listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
@@ -413,3 +537,16 @@ private extension View {
             .listRowSeparator(.hidden)
     }
 }
+
+#if os(macOS)
+/// Label on the left, control on the right, as in the iPhone's rows, for the fields inside a step card.
+private struct TrailingLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            configuration.label
+            Spacer(minLength: 12)
+            configuration.content
+        }
+    }
+}
+#endif

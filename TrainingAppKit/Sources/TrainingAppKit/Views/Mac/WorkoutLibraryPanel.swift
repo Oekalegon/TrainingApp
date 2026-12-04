@@ -13,9 +13,15 @@ struct WorkoutLibraryPanel: View {
         // Computed once: each read works out every workout's entry.
         let sections = viewModel.librarySections(matching: query)
         VStack(spacing: 0) {
-            TextField("Search Workouts", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .padding(8)
+            HStack(spacing: 6) {
+                TextField("Search Workouts", text: $query)
+                    .textFieldStyle(.roundedBorder)
+                Button("New Workout", systemImage: "plus") { viewModel.newTemplate() }
+                    .labelStyle(.iconOnly)
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+                    .help("Make a workout of your own")
+            }
+            .padding(8)
             if let loadError = viewModel.library.loadError {
                 Text(loadError)
                     .font(.callout)
@@ -55,11 +61,20 @@ struct WorkoutLibraryPanel: View {
             .accessibilityAction { viewModel.select(templateID: entry.id) }
     }
 
-    /// The details, and planning without a drag, for the keyboard and VoiceOver.
+    /// The details, planning without a drag (for the keyboard and VoiceOver), and the builder.
     @ViewBuilder private func menu(_ entry: WorkoutLibraryViewModel.Entry) -> some View {
         Button("Show Details") { viewModel.select(templateID: entry.id) }
         Button("Plan Workout") {
             Task { await viewModel.plan(templateID: entry.id, on: viewModel.defaultPlanningDay()) }
+        }
+        Divider()
+        if entry.isCustom {
+            Button("Edit…") { viewModel.editTemplate(id: entry.id) }
+        }
+        Button("Duplicate…") { viewModel.duplicateTemplate(id: entry.id) }
+        if entry.isCustom {
+            Divider()
+            Button("Delete…", role: .destructive) { viewModel.askToDeleteTemplate(id: entry.id) }
         }
     }
 }
@@ -83,6 +98,15 @@ struct TemplateInspectorView: View {
                 }
                 .disabled(viewModel.isCreating)
                 .help("Plan this workout, or drag it onto a day")
+                HStack {
+                    if entry.isCustom {
+                        Button("Edit…", systemImage: "pencil") { viewModel.editTemplate(id: entry.id) }
+                    }
+                    Button("Duplicate…", systemImage: "plus.square.on.square") { viewModel.duplicateTemplate(id: entry.id) }
+                        .help(entry.isCustom
+                            ? "Make a copy to change"
+                            : "Built-in workouts can't be changed: make your own version")
+                }
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                     row("Default", entry.defaultTitle)
                     if let load = entry.expectedLoad {
