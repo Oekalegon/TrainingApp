@@ -102,13 +102,18 @@ public final class MonthCalendarViewModel {
     /// Counts the requests to see something in the inspector, so that selecting the selected workout again
     /// still brings it up.
     public private(set) var inspectorRequests = 0
-    /// The unsaved change to a plan, `nil` when nothing is being edited.
+    /// The editor of the plan shown in the inspector; `nil` when none is.
     var planEdit: PlanEdit?
-    /// The new plan being made, `nil` when none is.
-    var planDraft: PlannedWorkoutSheetViewModel?
-    /// Whether ``planDraft`` is being saved, from before the first read until it is stored: nothing may
-    /// move it to another day or replace it meanwhile.
-    var isSavingDraft = false
+    /// The day a workout is being chosen for in the inspector; `nil` when none is.
+    var planningDay: Date?
+    /// Whether a new plan is being stored: another one isn't started meanwhile.
+    var isCreating = false
+    /// The time an undo or redo is made at, which can be long after the change it takes back.
+    @ObservationIgnored var now: @MainActor () -> Date = { .now }
+    /// Where changes to the plans are registered to be undone: the window's.
+    @ObservationIgnored weak var undoManager: UndoManager?
+    /// Ends when the last change asked for has: changes run one after another.
+    @ObservationIgnored var lastChange: Task<Void, Never>?
     /// The workouts that can be planned, for the library beside the calendar. Nothing planned from it goes
     /// to the Watch.
     let library: WorkoutLibraryViewModel
@@ -120,7 +125,6 @@ public final class MonthCalendarViewModel {
     public private(set) var month: Date
     /// Why the last load or move failed.
     public var errorMessage: String?
-    private var isChanging = false
 
     public init(model: TrainingModel, today: Date = .now) {
         self.model = model
@@ -191,14 +195,10 @@ public final class MonthCalendarViewModel {
         await load(asOf: today)
     }
 
-    /// Shows the month `other` shows: for a view model that takes its place. An unsaved workout of
-    /// `other` can't come along, as its editor works on the old model, so this says it was dropped.
+    /// Shows the month `other` shows: for a view model that takes its place.
     func show(monthOf other: MonthCalendarViewModel, asOf today: Date = .now) async {
         month = Self.monthStart(containing: other.month.addingTimeInterval(15 * 86_400), calendar: calendar)
         await load(asOf: today)
-        if errorMessage == nil, other.planDraft != nil || other.planEdit != nil {
-            errorMessage = "The athlete profile arrived from the iPhone, so the unsaved workout was dropped."
-        }
     }
 
     // MARK: - The grid
@@ -286,12 +286,14 @@ public final class MonthCalendarViewModel {
     public func select(_ entry: Entry) {
         selectedEntryID = entry.id
         selectedTemplateID = nil
+        planningDay = nil
         requestInspector()
     }
 
     func select(planID: UUID) {
         selectedEntryID = planID
         selectedTemplateID = nil
+        planningDay = nil
         requestInspector()
     }
 
@@ -302,6 +304,7 @@ public final class MonthCalendarViewModel {
     public func deselect() {
         selectedEntryID = nil
         selectedTemplateID = nil
+        planningDay = nil
     }
 
     /// Whether `entry` is the selected one. A selected plan stays selected when its workout arrives and
@@ -360,14 +363,15 @@ public final class MonthCalendarViewModel {
     @discardableResult
     public func move(planID: UUID, to day: Date, asOf today: Date = .now) async -> Bool {
         guard dropAction(planID: planID, to: day, wantsCopy: false, asOf: today) == .move else { return false }
-        return await change("moved", asOf: today) {
+        return await change("moved", asOf: today) { [self] in
             // The stored plan, not the loaded copy: the iPhone may have linked it since the last load.
-            guard var plan = try await model.stores.planStore.plan(id: planID), plan.completedActivityID == nil else {
-                return false
+            guard let before = try await snapshot(planID: planID), before.plan.completedActivityID == nil else {
+                return nil
             }
+            var plan = before.plan
             plan.date = Self.date(on: day, atTimeOf: plan.date, calendar: calendar)
             try await model.add(plan, asOf: today)
-            return true
+            return PlanChange(name: "Move Workout", planID: planID, before: before, after: try await snapshot(planID: planID))
         }
     }
 
@@ -379,37 +383,15 @@ public final class MonthCalendarViewModel {
     @discardableResult
     public func copy(planID: UUID, to day: Date, asOf today: Date = .now) async -> Bool {
         guard dropAction(planID: planID, to: day, wantsCopy: true, asOf: today) == .copy else { return false }
-        return await change("copied", asOf: today) {
-            guard let source = try await model.stores.planStore.plan(id: planID) else { return false }
-            try await model.add(
-                PlannedActivity(
-                    workoutID: source.workoutID,
-                    date: Self.date(on: day, atTimeOf: source.date, calendar: calendar),
-                    expectedLoadOverride: source.expectedLoadOverride
-                ),
-                asOf: today
+        return await change("copied", asOf: today) { [self] in
+            guard let source = try await model.stores.planStore.plan(id: planID) else { return nil }
+            let copy = PlannedActivity(
+                workoutID: source.workoutID,
+                date: Self.date(on: day, atTimeOf: source.date, calendar: calendar),
+                expectedLoadOverride: source.expectedLoadOverride
             )
-            return true
-        }
-    }
-
-    /// Runs one change to the plans at a time. `body` returns `false` when the stored plan no longer
-    /// allows it, and the month is then reloaded.
-    func change(_ done: String, asOf today: Date, _ body: () async throws -> Bool) async -> Bool {
-        guard !isChanging else { return false }
-        isChanging = true
-        defer { isChanging = false }
-        do {
-            guard try await body() else {
-                await load(asOf: today)
-                return false
-            }
-            errorMessage = nil
-            await refreshGraph(asOf: today)
-            return true
-        } catch {
-            errorMessage = "The workout couldn't be \(done): \(error.localizedDescription)"
-            return false
+            try await model.add(copy, asOf: today)
+            return PlanChange(name: "Copy Workout", planID: copy.id, before: nil, after: try await snapshot(planID: copy.id))
         }
     }
 

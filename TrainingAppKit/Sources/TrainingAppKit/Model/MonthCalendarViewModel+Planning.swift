@@ -1,10 +1,8 @@
 import Foundation
 import TrainingCore
 
-/// Planning a new workout on a day of the Mac calendar (MAC-104), in the inspector.
-///
-/// The unsaved new plan, ``planDraft``, shows there whenever no workout is selected, so that looking at
-/// another workout loses nothing. As with changes, nothing here touches the Watch.
+/// Planning a new workout on a day of the Mac calendar (MAC-104). Choosing the workout stores the plan at
+/// once, selected, to adjust in the inspector; undo removes it. As with changes, nothing touches the Watch.
 extension MonthCalendarViewModel {
     private struct SaveRefused: Error {}
 
@@ -18,60 +16,77 @@ extension MonthCalendarViewModel {
         max(month, calendar.startOfDay(for: today))
     }
 
-    /// Whether the new plan being made is for `day`, which the calendar marks.
-    func isDraftDay(_ day: Date) -> Bool {
-        planDraft.map { calendar.isDate($0.date, inSameDayAs: day) } ?? false
+    /// Whether a workout is being chosen for `day`, which the calendar marks.
+    func isPlanningDay(_ day: Date) -> Bool {
+        planningDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
     }
 
-    /// Starts a new plan on `day` and brings it up in the inspector. One already being made moves to
-    /// `day` instead, keeping what was chosen for it.
-    public func startPlanning(on day: Date, asOf today: Date = .now) async {
-        // Not while the draft is being saved: it would be dropped with whatever was changed in it.
-        guard canPlan(on: day, asOf: today), !isSavingDraft else { return }
-        if planDraft == nil {
-            let estimator = await model.refinedEstimator()
-            // Asked twice while the estimator was made: the first made the draft.
-            if planDraft == nil {
-                planDraft = PlannedWorkoutSheetViewModel(model: model, date: day, estimator: estimator, scheduler: nil)
-            }
-        }
-        planDraft?.date = day
+    /// Brings up the choice of a workout for `day` in the inspector. Nothing is stored yet.
+    public func startPlanning(on day: Date, asOf today: Date = .now) {
+        guard canPlan(on: day, asOf: today) else { return }
         deselect()
+        planningDay = day
         requestInspector()
     }
 
     public func cancelPlanning() {
-        planDraft = nil
+        planningDay = nil
     }
 
-    /// Adds the new plan and selects it, going to its month when the calendar doesn't show its day.
+    /// Plans the library's workout with `templateID` on `day`, with its default values.
     ///
-    /// - Returns: Whether it was added.
+    /// - Returns: Whether the plan was added.
     @discardableResult
-    public func saveDraft(asOf today: Date = .now) async -> Bool {
-        guard let draft = planDraft, draft.canSave else { return false }
-        let date = draft.date
-        // Possible when the draft was left open over midnight.
-        guard canPlan(on: date, asOf: today) else {
+    func plan(templateID: UUID, on day: Date, asOf today: Date = .now) async -> Bool {
+        await createPlan(on: day, asOf: today) { editor in
+            guard let template = editor.templates.first(where: { $0.id == templateID }) else { return false }
+            editor.selectedTemplate = template
+            return true
+        }
+    }
+
+    /// Plans the workout picked from the ranked list on `day`, with the values it was ranked with.
+    ///
+    /// - Returns: Whether the plan was added.
+    @discardableResult
+    func plan(_ ranked: RankedWorkout, on day: Date, asOf today: Date = .now) async -> Bool {
+        await createPlan(on: day, asOf: today) { editor in
+            editor.choose(ranked)
+            return true
+        }
+    }
+
+    /// Stores a new plan on `day` with what `choose` picks, and selects it, going to its month when the
+    /// calendar doesn't show its day. One at a time, so that a double click plans once.
+    private func createPlan(
+        on day: Date, asOf today: Date, _ choose: @escaping @MainActor (PlannedWorkoutSheetViewModel) -> Bool
+    ) async -> Bool {
+        guard !isCreating else { return false }
+        // Possible when the choice was left open over midnight.
+        guard canPlan(on: day, asOf: today) else {
             errorMessage = "That day has passed: pick today or a later day."
             return false
         }
-        guard !isSavingDraft else { return false }
-        isSavingDraft = true
-        defer { isSavingDraft = false }
-        let saved = await change("added", asOf: today) {
-            guard await draft.save(asOf: today) else { throw SaveRefused() }
-            if planDraft === draft { planDraft = nil }
-            return true
+        isCreating = true
+        defer { isCreating = false }
+        let estimator = await model.refinedEstimator()
+        let editor = PlannedWorkoutSheetViewModel(model: model, date: day, estimator: estimator, scheduler: nil)
+        guard choose(editor) else { return false }
+        var added: UUID?
+        let saved = await change("added", asOf: today) { [self] in
+            guard await editor.save(asOf: today), let id = editor.savedPlanID, let after = try await snapshot(planID: id)
+            else { throw SaveRefused() }
+            added = id
+            return PlanChange(name: "Plan Workout", planID: id, before: nil, after: after, madeWorkout: true)
         }
-        guard saved else {
-            if let message = draft.saveError { errorMessage = message }
+        guard saved, let added else {
+            if let message = editor.saveError { errorMessage = message }
             return false
         }
-        if !gridRange().contains(date) {
-            await showMonth(containing: date, asOf: today)
+        if !gridRange().contains(day) {
+            await showMonth(containing: day, asOf: today)
         }
-        if let added = draft.savedPlanID { select(planID: added) }
+        select(planID: added)
         return true
     }
 }

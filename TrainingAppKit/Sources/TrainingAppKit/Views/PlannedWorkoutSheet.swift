@@ -82,6 +82,13 @@ struct PlannedWorkoutSheet: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Called when a change in ``PlannedWorkoutFormFields`` is finished (a slider let go, a name entered, a
+    /// workout picked), for a form that saves as it goes: the Mac's inspector (MAC-104). `nil` for the
+    /// sheets, which have a save button.
+    @Entry var planFieldsCommit: (@MainActor () -> Void)? = nil
+}
+
 /// The template/parameters/expected-load/guardrail `Form` sections `PlannedWorkoutSheet` shows —
 /// pulled out so `AddEntrySheet` (MVP2-22) can embed the same fields below its planned-workout/
 /// race type picker, inside its own `Form`/toolbar/save flow, without duplicating this content.
@@ -92,6 +99,8 @@ struct PlannedWorkoutFormFields: View {
     /// The ranked list of workouts for the day while its sheet is open (MVP5-156). Made when a button is tapped and kept
     /// here, so the sheet's content isn't rebuilt (and its ranking started again) each time this view's body is evaluated.
     @State private var suggestions: WorkoutSuggestionsViewModel?
+    @Environment(\.planFieldsCommit) private var commit
+    @FocusState private var isNameFocused: Bool
 
     fileprivate static let loadFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
     fileprivate static let dayRangeFormat = Date.FormatStyle.dateTime.month(.abbreviated).day()
@@ -126,6 +135,9 @@ struct PlannedWorkoutFormFields: View {
                 // one that other plans may share (MVP2-39).
                 if viewModel.editedWorkoutName != nil {
                     TextField("Name", text: $viewModel.workoutName)
+                        .focused($isNameFocused)
+                        .onSubmit { commit?() }
+                        .onChange(of: isNameFocused) { if !isNameFocused { commit?() } }
                 } else {
                     LabeledContent("Name", value: "Planned workout")
                 }
@@ -157,7 +169,10 @@ struct PlannedWorkoutFormFields: View {
         }
         .sheet(isPresented: Binding(get: { suggestions != nil }, set: { if !$0 { suggestions = nil } })) {
             if let suggestions {
-                WorkoutSuggestionsView(viewModel: suggestions) { viewModel.choose($0) }
+                WorkoutSuggestionsView(viewModel: suggestions) {
+                    viewModel.choose($0)
+                    commit?()
+                }
                     #if os(macOS)
                     // A sheet on the Mac takes its content's size, and a list has none of its own.
                     .frame(width: 520, height: 600)
@@ -284,6 +299,8 @@ struct PlannedWorkoutFormFields: View {
 private struct ParameterRow: View {
     let parameter: WorkoutTemplateParameter
     @Binding var value: Double
+    @Environment(\.planFieldsCommit) private var commit
+    @State private var isDragging = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -293,7 +310,12 @@ private struct ParameterRow: View {
                 Text(parameter.formatted(value))
                     .foregroundStyle(.secondary)
             }
-            Slider(value: $value, in: parameter.sliderRange, step: parameter.sliderStep)
+            Slider(value: $value, in: parameter.sliderRange, step: parameter.sliderStep) { editing in
+                isDragging = editing
+                if !editing { commit?() }
+            }
+                // Changed without a drag: with the keyboard or VoiceOver.
+                .onChange(of: value) { if !isDragging { commit?() } }
                 .accessibilityLabel(parameter.name)
                 .accessibilityValue(parameter.formatted(value))
         }

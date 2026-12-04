@@ -33,12 +33,13 @@ public final class PlannedWorkoutSheetViewModel {
     /// only this plan, and a sync already running may have read the store before it.
     @ObservationIgnored
     public var onPlansChanged: (@MainActor () -> Void)?
-    /// The plan being edited, as it was when the sheet opened; `nil` when creating a new one.
-    private let editingPlan: PlannedActivity?
+    /// The plan being edited, as it was when the sheet opened or as last saved from it; `nil` when creating a
+    /// new one.
+    private var editingPlan: PlannedActivity?
     /// The workout ``editingPlan`` schedules — `nil` when creating, or if that workout is no
     /// longer in the library (in which case editing is still allowed, just without a workout name,
     /// guardrail preview or WorkoutKit rescheduling).
-    private let editedWorkout: StructuredWorkout?
+    private var editedWorkout: StructuredWorkout?
 
     /// The template ``editedWorkout`` was instantiated from, when its ``StructuredWorkout/templateID``
     /// is set and that template still exists, archived or not (``TrainingModel/knownTemplates``) — what
@@ -52,9 +53,9 @@ public final class PlannedWorkoutSheetViewModel {
     private var editedTemplate: WorkoutTemplate?
     /// ``editedWorkout``'s recorded parameter values (filled out with defaults), to detect whether the
     /// athlete changed any.
-    private let originalParameterValues: [String: Double]
+    private var originalParameterValues: [String: Double]
     /// ``editedWorkout``'s venue, to detect whether the athlete changed it.
-    private let originalVenue: Venue?
+    private var originalVenue: Venue?
 
     /// `true` when edit mode can change the workout's parameters (see ``editedTemplate``).
     public var canEditParameters: Bool { editedTemplate != nil }
@@ -86,6 +87,12 @@ public final class PlannedWorkoutSheetViewModel {
     /// needs a template picked first. The sheet's save button follows this — keying it off
     /// ``selectedTemplate`` alone left edit mode, which has none, permanently disabled.
     public var canSave: Bool { isEditing || selectedTemplate != nil }
+
+    /// Whether an edit differs from what is saved, for a form that saves each change as it is made (MAC-104).
+    var hasUnsavedChanges: Bool {
+        guard let editingPlan else { return false }
+        return workoutNeedsReplacing || date != editingPlan.date || loadOverride != editingPlan.expectedLoadOverride
+    }
 
     /// `true` when this view model edits an existing plan rather than creating one.
     public var isEditing: Bool { editingPlan != nil }
@@ -712,6 +719,10 @@ public final class PlannedWorkoutSheetViewModel {
         updated.expectedLoadOverride = loadOverride
         let dayMoved = !calendar.isDate(original.date, inSameDayAs: date)
         let oldWorkout = editedWorkout
+        // What is being saved, read before the first `await`: the form can change while saving.
+        let savedValues = parameterValues
+        let savedVenue = venue
+        let savedTemplateID = editedTemplate?.id
         let inWindow = WatchSchedulePlanner.isInWindow(updated.date, asOf: now, calendar: calendar)
         do {
             var workout = oldWorkout
@@ -738,6 +749,12 @@ public final class PlannedWorkoutSheetViewModel {
             if replacesWorkout, let oldWorkout {
                 _ = try? await model.deleteWorkoutIfUnreferenced(id: oldWorkout.id)
             }
+            // What was saved is what further changes are compared with, for a form that stays open.
+            editingPlan = updated
+            editedWorkout = workout
+            originalParameterValues = savedValues
+            originalVenue = savedVenue
+            if editedTemplate?.id == savedTemplateID { templateReplaced = false }
             onPlansChanged?()
             return true
         } catch {
