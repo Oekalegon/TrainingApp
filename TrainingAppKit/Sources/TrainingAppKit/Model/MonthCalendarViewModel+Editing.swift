@@ -115,8 +115,16 @@ extension MonthCalendarViewModel {
         }
     }
 
-    /// Deletes the selected plan, as the Delete key does. Does nothing for a done workout.
+    /// Deletes the selected plan, race or goal, as the Delete key does. Does nothing for a done workout.
     func deleteSelected(asOf today: Date = .now) async {
+        if let id = selectedRaceID {
+            await delete(raceID: id, asOf: today)
+            return
+        }
+        if let id = selectedGoalID {
+            await delete(goalID: id, asOf: today)
+            return
+        }
         guard let entry = selectedEntry(in: weeks(asOf: today)), canEdit(entry), let planID = entry.planID else { return }
         await delete(planID: planID, asOf: today)
     }
