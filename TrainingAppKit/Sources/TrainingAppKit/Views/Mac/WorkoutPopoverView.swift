@@ -25,10 +25,16 @@ struct WorkoutPopoverView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .frame(width: Self.width, height: min(max(contentHeight, 80), Self.maximumHeight))
-        .task(id: entry) {
+        // Read again after a reload: the iPhone's changes can arrive while the popover is open.
+        .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
             details = await viewModel.details(of: entry)
             hasRead = true
         }
+    }
+
+    private struct ReadKey: Equatable {
+        let entry: MonthCalendarViewModel.Entry
+        let revision: Int
     }
 
     private var content: some View {
@@ -50,7 +56,7 @@ struct WorkoutPopoverView: View {
                 plannedContent(planned)
             case nil:
                 if hasRead {
-                    Text("This workout is no longer there.")
+                    Text("This workout couldn't be read. It may no longer be there.")
                 } else {
                     ProgressView()
                 }
@@ -89,6 +95,9 @@ struct WorkoutPopoverView: View {
         let activity = completed.activity
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
             row("Sport", activity.activity.sport.displayName)
+            if let venue = activity.activity.venue {
+                row("Venue", venue.displayName)
+            }
             if let name = completed.plannedName {
                 row("Completes", name)
             }

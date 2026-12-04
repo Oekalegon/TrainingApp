@@ -6,6 +6,9 @@ import TrainingCore
 struct FitnessGraph: Equatable, Sendable {
     /// The graph's days, its x-axis whatever has figures.
     let days: ClosedRange<Date>
+    /// The day the graph was made on: where measured turns into projected. Everything on the graph takes
+    /// "today" from here, so its parts agree also after midnight, until the next load.
+    let today: Date
     /// One entry per day with figures, in day order; from today on they are projected from the plans.
     /// Days before the first workout have none.
     let metrics: [FitnessMetrics]
@@ -23,7 +26,7 @@ struct FitnessGraph: Equatable, Sendable {
     let hasHistory: Bool
 
     /// Today's figures, or the last day's when the graph is all past; `nil` when it is all to come.
-    func current(asOf today: Date) -> FitnessMetrics? {
+    var current: FitnessMetrics? {
         metrics.last { $0.day <= today }
     }
 
@@ -64,9 +67,9 @@ struct FitnessGraph: Equatable, Sendable {
         let run: Int
     }
 
-    /// The days that have a monotony, up to `today` and from it on; today is in both, so the lines meet.
+    /// The days that have a monotony, up to ``today`` and from it on; today is in both, so the lines meet.
     /// A week of rest, or of equal days, has none.
-    func monotonyPoints(asOf today: Date) -> [MonotonyPoint] {
+    var monotonyPoints: [MonotonyPoint] {
         let split = FitnessMetricsSplit.pastAndFuture(metrics, today: today)
         var points: [MonotonyPoint] = []
         var run = 0
@@ -81,6 +84,12 @@ struct FitnessGraph: Equatable, Sendable {
             }
         }
         return points
+    }
+
+    /// The points that are alone in their run, drawn as dots: one point makes no line.
+    static func lonePoints(in points: [MonotonyPoint]) -> [MonotonyPoint] {
+        let counts = Dictionary(points.map { ($0.run, 1) }, uniquingKeysWith: +)
+        return points.filter { counts[$0.run] == 1 }
     }
 
     /// Never flat: an axis needs a height also without figures.

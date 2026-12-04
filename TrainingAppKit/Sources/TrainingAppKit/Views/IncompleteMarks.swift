@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 
 /// Shades the days of the Mac's graph whose figures lack workouts that weren't uploaded (MAC-101), from a dashed
-/// line at the first of them. The text beside the chart says the same, for those who can't see it.
+/// line at the first of them. The text above the charts says the same, for those who can't see it.
 struct IncompleteMarks: ChartContent {
     let range: ClosedRange<Date>?
 

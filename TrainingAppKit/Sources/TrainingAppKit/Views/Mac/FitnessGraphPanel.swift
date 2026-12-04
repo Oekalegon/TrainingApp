@@ -8,6 +8,8 @@ import TrainingCore
 /// The three share their days. Dashed lines are projected from the plans.
 struct FitnessGraphPanel: View {
     let graph: FitnessGraph
+    /// The day the figures are of, when not today.
+    let figuresDate: String?
     let note: String?
 
     /// The height of the three charts together.
@@ -22,10 +24,13 @@ struct FitnessGraphPanel: View {
 
     var body: some View {
         // Also without figures, for a month to come: they are the charts' key.
-        let current = graph.current(asOf: .now)
-        let split = FitnessMetricsSplit.pastAndFuture(graph.metrics, today: .now)
+        let current = graph.current
+        let split = FitnessMetricsSplit.pastAndFuture(graph.metrics, today: graph.today)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 16) {
+                if let figuresDate {
+                    Text("On \(figuresDate):")
+                }
                 figure(.form, current?.tsb, color: .primary, detail: current?.tsbZone().label)
                 monotonyFigure(current?.monotony)
                 figure(.load, current?.load, color: .secondary)
@@ -151,6 +156,7 @@ struct FitnessGraphPanel: View {
                     yEnd: .value("Upper", band.upperBound == TSBZoneBand.domain.upperBound ? domain.upperBound : band.upperBound)
                 )
                 .foregroundStyle(band.color.opacity(0.12))
+                .accessibilityHidden(true)
             }
             background
             // The primary colour: white in dark mode, and still to be seen in light mode.
@@ -197,7 +203,7 @@ struct FitnessGraphPanel: View {
 
     private var monotonyChart: some View {
         let top = graph.monotonyTop
-        let points = graph.monotonyPoints(asOf: .now)
+        let points = graph.monotonyPoints
         return Chart {
             ForEach(MonotonyZone.allCases, id: \.self) { zone in
                 RectangleMark(
@@ -206,6 +212,7 @@ struct FitnessGraphPanel: View {
                 )
                 // Only the zone to stay out of is coloured.
                 .foregroundStyle(zone == .monotonous ? Color.red.opacity(0.18) : .clear)
+                .accessibilityHidden(true)
             }
             background
             ForEach(points, id: \.self) { point in
@@ -217,7 +224,7 @@ struct FitnessGraphPanel: View {
                 .lineStyle(StrokeStyle(lineWidth: 2, dash: point.isProjected ? [5, 4] : []))
             }
             // A day between two without a figure would draw no line.
-            ForEach(points.filter { point in points.count { $0.run == point.run } == 1 }, id: \.self) { point in
+            ForEach(FitnessGraph.lonePoints(in: points), id: \.self) { point in
                 PointMark(x: .value("Day", point.day), y: .value("Monotony", point.monotony))
                     .foregroundStyle(Color.red)
                     .symbolSize(12)
@@ -273,6 +280,7 @@ struct FitnessGraphPanel: View {
         if let week = graph.currentWeek {
             RectangleMark(xStart: .value("Week start", week.lowerBound), xEnd: .value("Week end", week.upperBound))
                 .foregroundStyle(Color.primary.opacity(0.1))
+                .accessibilityHidden(true)
         }
         IncompleteMarks(range: graph.incompleteRange)
     }

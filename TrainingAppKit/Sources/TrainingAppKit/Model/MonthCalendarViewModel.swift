@@ -93,8 +93,10 @@ public final class MonthCalendarViewModel {
     /// The completed workouts this device has that plans point at, wherever in time they were done: their
     /// plans aren't "not yet uploaded".
     var uploaded: Set<UUID> = []
-    /// What the load and form graph under the calendar shows; `nil` before the first load.
+    /// What the graphs above the calendar show; `nil` before the first load.
     var graph: FitnessGraph?
+    /// Counts the reads of the stores, so that an open popover reads its workout again after one.
+    var revision = 0
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.
@@ -137,8 +139,11 @@ public final class MonthCalendarViewModel {
                 let history = try await linkedHistory(before: range)
                 uploaded = history.uploaded
                 graph = await makeGraph(in: range, history: history, asOf: today)
+                revision += 1
                 errorMessage = nil
             } catch {
+                // Another month's graph above this one would mislead.
+                if graph?.days != graphRange() { graph = nil }
                 errorMessage = "The calendar couldn't be read: \(error.localizedDescription)"
                 return
             }

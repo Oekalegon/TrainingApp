@@ -180,7 +180,7 @@ sent in the first version).
   coloured (2 is TrainingKit's
   limit, 1.5 the app's own mark), with gaps where a week of rest or equal days has no figure and an axis that stops at 6;
   and daily load as bars (planned wide, performed narrow) against an axis of its own, with fitness and fatigue as lines
-  against another. Races marked, this week shaded, projected days dashed, and today's figures above. The iPhone's charts
+  against another. Races marked, this week shaded, projected days dashed, and today's figures above (for a month long past, its last day's, with the date). The iPhone's charts
   and these split the load with the same function. From the day of the earliest plan done and not uploaded, all are shaded
   and a line of text says so; such plans are looked for up to half a year before the graph, by when a missing workout
   hardly counts.

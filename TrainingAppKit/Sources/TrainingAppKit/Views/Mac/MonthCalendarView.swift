@@ -22,10 +22,14 @@ struct MonthCalendarView: View {
     private static let totalsWidth: CGFloat = 150
 
     var body: some View {
+        // Computed once, and not again for every size the window passes through while resized.
+        let weeks = viewModel.weeks()
         // The graphs grow with the window.
         GeometryReader { window in
-            calendar(graphsHeight: min(max(window.size.height * 0.46, 380), 600))
+            calendar(weeks, graphsHeight: min(max(window.size.height * 0.46, 380), 600))
         }
+        // With the graphs shown the window needs more height to keep the weeks readable.
+        .frame(minHeight: showsGraph ? 850 : 600)
         .navigationTitle(viewModel.title)
         .toolbar {
             ToolbarItemGroup {
@@ -70,10 +74,8 @@ struct MonthCalendarView: View {
     }
 
     /// The notices, the graphs and the grid.
-    private func calendar(graphsHeight: CGFloat) -> some View {
-        // Computed once: the grid and nothing else reads it.
-        let weeks = viewModel.weeks()
-        return VStack(spacing: 0) {
+    private func calendar(_ weeks: [MonthCalendarViewModel.Week], graphsHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
             if showsDownload {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -97,7 +99,10 @@ struct MonthCalendarView: View {
                     .background(.yellow.opacity(0.2))
             }
             if showsGraph, let graph = viewModel.graph {
-                FitnessGraphPanel(graph: graph, note: viewModel.graphNote, chartsHeight: graphsHeight)
+                FitnessGraphPanel(
+                    graph: graph, figuresDate: viewModel.graphFiguresDate, note: viewModel.graphNote,
+                    chartsHeight: graphsHeight
+                )
                 Divider()
             }
             HStack(spacing: 0) {
@@ -262,7 +267,7 @@ private struct MonthEntryView: View {
         .popover(isPresented: $showsDetails) {
             WorkoutPopoverView(viewModel: viewModel, entry: entry)
         }
-        .contextMenu { moveMenu }
+        .contextMenu { menu }
         .accessibilityElement(children: .combine)
         // Planned and completed differ only in looks.
         .accessibilityValue(entry.status.spokenValue)
@@ -270,10 +275,10 @@ private struct MonthEntryView: View {
         .accessibilityAction { showsDetails = true }
     }
 
-    /// Moving and copying without a drag, for the keyboard and VoiceOver.
-    @ViewBuilder private var moveMenu: some View {
+    /// The details, and moving and copying without a drag, for the keyboard and VoiceOver.
+    @ViewBuilder private var menu: some View {
+        Button("Show Details") { showsDetails = true }
         if let planID = entry.planID {
-            Button("Show Details") { showsDetails = true }
             Divider()
             moveButton("Move to Today", planID: planID, to: .now, copies: false)
             moveButton("Move a Day Later", planID: planID, to: later(1), copies: false)

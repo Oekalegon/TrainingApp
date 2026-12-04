@@ -40,6 +40,7 @@ extension MonthCalendarViewModel {
         let weekEnd = calendar.date(byAdding: .day, value: 7, to: week) ?? week
         return FitnessGraph(
             days: range,
+            today: today,
             metrics: model.metrics.filter { range.contains($0.day) }.sorted { $0.day < $1.day },
             loads: DailyLoadSplit.make(
                 activities: model.activities, plans: model.plans, workouts: model.workouts, athlete: model.athlete,
@@ -57,18 +58,37 @@ extension MonthCalendarViewModel {
     }
 
     /// Brings the graph up to date after a change to the plans, which the model has already taken in.
+    /// Does nothing when another month is shown by the time it is ready: that month's load makes its own.
     func refreshGraph(asOf today: Date) async {
         let range = graphRange()
-        guard let history = try? await linkedHistory(before: range) else { return }
-        uploaded = history.uploaded
-        graph = await makeGraph(in: range, history: history, asOf: today)
+        do {
+            let history = try await linkedHistory(before: range)
+            let refreshed = await makeGraph(in: range, history: history, asOf: today)
+            guard range == graphRange() else { return }
+            uploaded = history.uploaded
+            graph = refreshed
+            revision += 1
+        } catch {
+            errorMessage = "The graphs couldn't be updated: \(error.localizedDescription)"
+        }
+    }
+
+    /// The day the figures above the graph are of, when that isn't the graph's today: a month long past
+    /// shows its last day's. `nil` for today's figures, or none.
+    var graphFiguresDate: String? {
+        guard let graph, let current = graph.current, !calendar.isDate(current.day, inSameDayAs: graph.today) else {
+            return nil
+        }
+        return current.day.formatted(
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.wide).year()
+        )
     }
 
     /// What the graph says about itself, `nil` when there is nothing to warn about.
     var graphNote: String? {
         guard let graph else { return nil }
         if !graph.hasHistory {
-            return "No completed workouts here yet: upload them from your iPhone."
+            return "No completed workouts here for these weeks: upload them from your iPhone if some are missing."
         }
         guard let from = graph.incompleteFrom else { return nil }
         let day = from.formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.wide))
