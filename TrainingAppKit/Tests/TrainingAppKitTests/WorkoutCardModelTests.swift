@@ -10,8 +10,11 @@ struct WorkoutCardModelTests {
     /// 22:13 UTC.
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
 
-    private func activity() -> Activity {
-        Activity(source: .manual, sport: .running, start: start, duration: 3000, distanceMeters: 9000)
+    private func activity(venue: Venue? = nil, climb: Double? = nil) -> Activity {
+        Activity(
+            source: .manual, sport: .running, venue: venue, start: start, duration: 3000, distanceMeters: 9000,
+            elevation: climb.map { ElevationStats(gainMeters: $0, lossMeters: 0, minMeters: 0, maxMeters: $0) }
+        )
     }
 
     private func content(
@@ -31,7 +34,8 @@ struct WorkoutCardModelTests {
     }
 
     private func plannedContent(
-        isMissed: Bool = false, watch: MicroCycleViewModel.PlannedWatchStatus? = nil
+        isMissed: Bool = false, watch: MicroCycleViewModel.PlannedWatchStatus? = nil,
+        intensity: IntensityAssessment? = nil
     ) -> MicroCycleViewModel.PlannedCardContent {
         let workout = StructuredWorkout(
             name: "Tempo", sport: .running,
@@ -41,7 +45,7 @@ struct WorkoutCardModelTests {
             plan: PlannedActivity(workoutID: workout.id, date: start, expectedLoadOverride: 70),
             workout: workout, athlete: .fixture(), calculator: StatisticsCalculator(estimator: TRIMPPlanEstimator())
         )
-        return .init(summary: summary, intensity: nil, isMissed: isMissed, watchStatus: watch)
+        return .init(summary: summary, intensity: intensity, isMissed: isMissed, watchStatus: watch)
     }
 
     @Test("a done workout is on a filled card with its time of day, in the athlete's time zone")
@@ -116,11 +120,49 @@ struct WorkoutCardModelTests {
         return .init(summary: summary, intensity: nil, isMissed: false, watchStatus: nil)
     }
 
-    @Test("a plan named after its sport doesn't say it twice")
+    @Test("a plan named after its sport doesn't say it twice, unless the venue adds to it")
     func spokenSport() {
-        let card = WorkoutCardModel.planned(summary(name: Sport.running.displayName))
         let sport = Sport.running.displayName
-        #expect(!card.accessibilityLabel.hasPrefix("Planned: \(sport), \(sport)"))
+        let plain = WorkoutCardModel.planned(summary(name: sport))
+        #expect(plain.accessibilityLabel.hasPrefix("Planned: \(sport), "))
+        #expect(!plain.accessibilityLabel.hasPrefix("Planned: \(sport), \(sport)"))
+        let venue = Venue.indoor(.treadmill)
+        let indoor = WorkoutCardModel.planned(summary(name: sport, venue: venue))
+        #expect(indoor.accessibilityLabel.hasPrefix("Planned: \(sport), \(Sport.running.displayName(venue: venue)), "))
+    }
+
+    @Test("a done workout titled by its sport still says a venue")
+    func spokenVenue() {
+        let venue = Venue.indoor(.treadmill)
+        let card = WorkoutCardModel.done(activity(venue: venue), content: content(), timeZone: utc, locale: locale)
+        #expect(card.accessibilityValue == Sport.running.displayName(venue: venue))
+    }
+
+    @Test("a done workout says its climb, a load that couldn't be scored and the planned distance")
+    func spokenExtent() {
+        let planned = MicroCycleViewModel.LinkedPlanExpectation(
+            load: 60, duration: nil, distanceMeters: 10_000,
+            isLoadEstimated: false, isDurationEstimated: false, isDistanceEstimated: true
+        )
+        let card = WorkoutCardModel.done(
+            activity(climb: 240), content: content(load: nil, planned: planned), timeZone: utc, locale: locale
+        )
+        #expect(card.accessibilityLabel.contains("climb " + WorkoutCardStyle.spokenAscent(meters: 240)))
+        #expect(card.accessibilityLabel.contains("Load not scored, planned 60"))
+        let distance = WorkoutCardStyle.spokenDistance(meters: 10_000)
+        #expect(card.accessibilityLabel.hasSuffix(". Planned distance estimated \(distance)"))
+    }
+
+    @Test("a planned workout's intensity is said, a missed one's isn't")
+    func spokenIntensity() {
+        let hard = IntensityAssessment(
+            category: .high, source: .planned, confidence: .high, hardSeconds: 0, moderateSeconds: 0
+        )
+        let planned = WorkoutCardModel.planned(plannedContent(intensity: hard))
+        #expect(planned.intensity == hard)
+        #expect(planned.accessibilityLabel.contains("high intensity"))
+        let missed = WorkoutCardModel.planned(plannedContent(isMissed: true, intensity: hard))
+        #expect(!missed.accessibilityLabel.contains("intensity"))
     }
 
     @Test("a plan whose workout is gone has a stand-in name, no figures and no sport said")
@@ -132,7 +174,25 @@ struct WorkoutCardModelTests {
         let card = WorkoutCardModel.planned(.init(summary: summary, intensity: nil, isMissed: false, watchStatus: nil))
         #expect(card.title == "Planned workout")
         #expect(card.figures.isEmpty)
+        #expect(!card.hasFiguresRow)
+        #expect(!card.hasContentUnderName)
         #expect(card.accessibilityLabel == "Planned: Planned workout, not yet done")
+    }
+
+    @Test("the Watch mark alone makes a row under the name; a Watch problem stands there without one")
+    func underName() {
+        let summary = MicroCycleViewModel.PlannedCardSummary.make(
+            plan: PlannedActivity(workoutID: UUID(), date: start), workout: nil, athlete: .fixture(),
+            calculator: StatisticsCalculator(estimator: TRIMPPlanEstimator())
+        )
+        let onWatch = WorkoutCardModel.planned(
+            .init(summary: summary, intensity: nil, isMissed: false, watchStatus: .onWatch)
+        )
+        #expect(onWatch.hasFiguresRow && onWatch.hasContentUnderName)
+        let problem = WorkoutCardModel.planned(
+            .init(summary: summary, intensity: nil, isMissed: false, watchStatus: .unsupported(reason: "No alert."))
+        )
+        #expect(!problem.hasFiguresRow && problem.hasContentUnderName)
     }
 
     @Test("a done workout opens its details; without a load or a plan none is said")
@@ -154,5 +214,21 @@ struct WorkoutCardModelTests {
         #expect(!unsupported.isOnWatch)
         #expect(unsupported.watchProblem == "No alert.")
         #expect(unsupported.accessibilityLabel.hasSuffix("can't go on Apple Watch: No alert."))
+    }
+
+    @Test("a run's profile goes on its card and its spread to VoiceOver")
+    func profile() {
+        let profile = IntensityProfile(bars: [.init(start: 0, width: 1, level: .low)])
+        var doneContent = content()
+        doneContent.profile = profile
+        let doneCard = done(doneContent)
+        #expect(doneCard.profile == profile)
+        #expect(doneCard.accessibilityValue == "Intensity profile: 100% low")
+        var plannedRun = plannedContent()
+        plannedRun.profile = profile
+        let plannedCard = WorkoutCardModel.planned(plannedRun, locale: locale)
+        #expect(plannedCard.profile == profile)
+        #expect(plannedCard.accessibilityValue == "Intensity profile: 100% low")
+        #expect(done(content()).profile == nil)
     }
 }

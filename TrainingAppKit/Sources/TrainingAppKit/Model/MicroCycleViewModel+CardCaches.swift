@@ -2,7 +2,7 @@ import Foundation
 import TrainingCore
 
 /// Invalidation shared by the card caches (`InputKeyedCache`s for card summaries, linked-plan
-/// expectations, intensities and activities' scored loads).
+/// expectations, intensities, intensity profiles and activities' scored loads).
 extension MicroCycleViewModel {
     /// Everything a cached card value can depend on that isn't one of its own inputs: the athlete
     /// (zone settings, pace model) and the intensity thresholds. Changing either drops every card
@@ -14,6 +14,8 @@ extension MicroCycleViewModel {
             linkedExpectationCache.removeAll()
             activityIntensityCache.removeAll()
             planIntensityCache.removeAll()
+            activityProfileCache.removeAll()
+            planProfileCache.removeAll()
             cardCacheAthlete = model.athlete
             cardCacheIntensityParameters = model.intensityParameters
         }
@@ -27,6 +29,8 @@ extension MicroCycleViewModel {
             plannedSummaryCache.retain(planIDs)
             linkedExpectationCache.retain(planIDs)
             planIntensityCache.retain(planIDs)
+            activityProfileCache.retain(activityIDs)
+            planProfileCache.retain(planIDs)
             cardCacheCounts = counts
         }
     }

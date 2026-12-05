@@ -172,22 +172,36 @@ and no "Planned" label (decided 2026-12-05). Its estimates are written like any 
 
 As built (IOS-105, `WorkoutCard` and `WorkoutCardModel`):
 
-- One view draws a done, a planned and a missed workout on the iPhone's week screen; the profile and its muted form
-  come with IOS-106. The Mac calendar keeps its own smaller cards, which share the badge, surfaces and figures.
+- One view draws a done, a planned and a missed workout on the iPhone's week screen. The Mac calendar keeps its own
+  smaller cards, which share the badge, surfaces and figures.
 - Only a done workout has something at the trailing end of the name, its time of day; at accessibility text sizes it
   goes under the name.
 - The name may take more than one line; the figures stand under it.
 - Planned and missed workouts have no label: their outlines, badges and figures set them apart, and VoiceOver says
   "Planned" or "Missed".
 - VoiceOver hears each card as one button: the name, the time of day or whether it is planned or missed, and what the
-  figures are. It also hears the sport when the name doesn't say it, and the intensity.
+  figures are. It also hears the sport when the name doesn't say it, the intensity (not of a missed workout), a done
+  workout's overlap warning and a planned one's Apple Watch status.
 
 Runs show an **intensity profile** as the card's background, since there isn't room for a separate one (decided
 2026-12-05): bars along the bottom edge over the full width, width as time, height and color as intensity (low green,
 moderate yellow, high red). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without
 that data, and for strength, the card has no profile. (This is our reading of the colored pattern in the sketch.)
-To try on screen: the tallest bar at half to two thirds of the card, 15 to 25% opacity for done runs and fainter for
-planned ones, readability of the figures, Increase Contrast, and the intensity spread in words for VoiceOver.
+
+As built (IOS-106, `IntensityProfile` and `IntensityProfileView`):
+
+- The tallest bar (high) is 60% of the card's height, moderate two thirds of that and low 40% of it. A solid strip
+  along the bottom edge shows the colours in full; above it the bars are mixed half towards grey, at 15% opacity for
+  done runs and 9% for planned ones, to leave the figures their contrast (decided 2026-12-06). Increase Contrast
+  changes nothing in the profile.
+- Zones 1 and 2 (and below) are low, 3 moderate, 4 and 5 high.
+- A planned run's steps are as wide as they are expected to take, repetitions written out. Targets are read as for the
+  badge's intensity, but a warm-up or cool-down with a hard target shows as hard; a step without a target is moderate
+  if it is work and low otherwise.
+- A done run's time is cut into 60 equal stretches, each at the level of its average heart rate under the zones in
+  force when it started; a pause leaves a gap.
+- Only runs have a profile. A missed workout has none, as it shows no intensity.
+- VoiceOver hears the spread, e.g. "Intensity profile: 70% low, 30% high".
 
 ## The week screen
 

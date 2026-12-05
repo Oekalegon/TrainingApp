@@ -95,7 +95,7 @@ struct OverlapReviewView: View {
 }
 
 /// Short label for `OverlapReviewView`'s rows — a condensed variant of
-/// `OverlapRecommendation.warningLabel` (`DayActivitiesSection`'s own badge text), sized for a
+/// `OverlapRecommendation.warningLabel` (what VoiceOver says on a done ``WorkoutCard``), sized for a
 /// trailing row label rather than a VoiceOver announcement.
 private extension OverlapRecommendation {
     var reviewLabel: String {

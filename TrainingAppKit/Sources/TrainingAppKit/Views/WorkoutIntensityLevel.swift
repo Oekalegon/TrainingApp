@@ -40,8 +40,20 @@ enum WorkoutIntensityLevel: Int, CaseIterable, Comparable {
         }
     }
 
-    /// How opaque a profile's bars are for a workout still to do: muted, as it hasn't happened.
-    static let plannedOpacity = 0.45
+    /// The level in words, for VoiceOver.
+    var spokenName: String {
+        switch self {
+        case .low: "low"
+        case .moderate: "moderate"
+        case .high: "high"
+        }
+    }
+
+    /// How opaque a profile's bars are, above their strip, for a done workout: faint, as the card's figures stand over
+    /// them (IOS-106).
+    static let doneOpacity = 0.15
+    /// For a workout still to do: fainter, as it hasn't happened.
+    static let plannedOpacity = 0.09
 
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }

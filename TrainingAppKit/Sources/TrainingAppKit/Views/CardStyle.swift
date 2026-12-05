@@ -58,9 +58,10 @@ enum CardStyle {
     }
 }
 
-private struct CardStyleModifier: ViewModifier {
+private struct CardStyleModifier<Backdrop: View>: ViewModifier {
     let kind: CardStyle.Kind
     let size: CardStyle.Size
+    let backdrop: Backdrop
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
@@ -74,6 +75,7 @@ private struct CardStyleModifier: ViewModifier {
             .background {
                 // Kept to the card: a background otherwise runs on under the sidebars beside the Mac calendar.
                 shape.fill(CardStyle.fill(for: kind))
+                backdrop.clipShape(shape)
                 if let outline = CardStyle.outline(for: kind) {
                     shape.strokeBorder(outline.color, style: outline.style)
                 }
@@ -86,6 +88,14 @@ extension View {
     /// Lays this view out as a card of the redesign (``CardStyle``): padded, as wide as it can be, on the surface of
     /// `kind`, and tappable over its whole shape.
     func cardStyle(_ kind: CardStyle.Kind = .filled, size: CardStyle.Size = .regular) -> some View {
-        modifier(CardStyleModifier(kind: kind, size: size))
+        cardStyle(kind, size: size) { EmptyView() }
+    }
+
+    /// ``cardStyle(_:size:)`` with `backdrop` over the card's whole surface, behind this view and inside the card's
+    /// shape and outline, such as a run's intensity profile (IOS-106).
+    func cardStyle<Backdrop: View>(
+        _ kind: CardStyle.Kind = .filled, size: CardStyle.Size = .regular, @ViewBuilder backdrop: () -> Backdrop
+    ) -> some View {
+        modifier(CardStyleModifier(kind: kind, size: size, backdrop: backdrop()))
     }
 }

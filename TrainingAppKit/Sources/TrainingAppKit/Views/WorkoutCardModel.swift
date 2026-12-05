@@ -22,11 +22,20 @@ struct WorkoutCardModel: Equatable {
     let isOnWatch: Bool
     /// Why this plan's workout can't go on the Apple Watch (MVP2-119).
     let watchProblem: String?
+    /// A run's intensity over its time, drawn behind the card (IOS-106); `nil` for none.
+    let profile: IntensityProfile?
     /// The card is one element to VoiceOver. These say what its looks do: the figures' meaning, which are estimates,
     /// and whether it was done.
     let accessibilityLabel: String
     let accessibilityValue: String
     let accessibilityHint: String
+
+    /// Whether a row stands under the name: figures, or the Watch mark alone.
+    var hasFiguresRow: Bool { !figures.isEmpty || isOnWatch }
+
+    /// Whether anything stands under the name for the badge to reach down beside: the figures' row or the reason the
+    /// workout can't go on the Watch. Without, the badge sets the height of the card.
+    var hasContentUnderName: Bool { hasFiguresRow || watchProblem != nil }
 
     var cardKind: CardStyle.Kind {
         switch kind {
@@ -64,19 +73,23 @@ struct WorkoutCardModel: Equatable {
             overlapWarning: content.overlapWarning,
             isOnWatch: false,
             watchProblem: nil,
+            profile: content.profile,
             accessibilityLabel: [
                 content.title, content.overlapWarning?.warningLabel, time, spokenFigures(activity, content)
             ].compactMap { $0 }.joined(separator: ", "),
-            accessibilityValue: [sport, content.intensity?.accessibilityDescription]
-                .compactMap { $0 }.joined(separator: ", "),
+            accessibilityValue: [
+                sport, content.intensity?.accessibilityDescription, content.profile?.spokenSpread(locale: locale)
+            ].compactMap { $0 }.joined(separator: ", "),
             accessibilityHint: "Shows the activity's details"
         )
     }
 
     /// The card of a plan without a completed activity, still to do or missed.
     ///
-    /// - Parameter content: What the card shows, from `MicroCycleViewModel.plannedCardContent(for:asOf:)`.
-    static func planned(_ content: MicroCycleViewModel.PlannedCardContent) -> Self {
+    /// - Parameters:
+    ///   - content: What the card shows, from `MicroCycleViewModel.plannedCardContent(for:asOf:)`.
+    ///   - locale: How the profile's percentages are written.
+    static func planned(_ content: MicroCycleViewModel.PlannedCardContent, locale: Locale = .current) -> Self {
         let summary = content.summary
         let isMissed = content.isMissed
         var watchProblem: String?
@@ -93,8 +106,9 @@ struct WorkoutCardModel: Equatable {
             overlapWarning: nil,
             isOnWatch: content.watchStatus == .onWatch,
             watchProblem: watchProblem,
+            profile: content.profile,
             accessibilityLabel: spokenPlan(content),
-            accessibilityValue: "",
+            accessibilityValue: content.profile?.spokenSpread(locale: locale) ?? "",
             accessibilityHint: "Shows the workout's details"
         )
     }

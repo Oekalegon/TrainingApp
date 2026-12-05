@@ -6,9 +6,9 @@ import TrainingCore
 /// A fixed leading icon (the current page's sport) plus paging dots stay in place while the
 /// trailing Distance/Time/Load/LIT figures page underneath, each followed by its percentage change
 /// versus the previous week (except LIT, which doesn't have one — see `StatsPageView`'s doc
-/// comment). Distance and time are omitted for a non-endurance sport (e.g. `.strength`), same rule
-/// ``WorkoutCard`` follows; Load is always the whole week's total across every
-/// sport (see `SportStatsPage`'s own doc comment), so it reads the same on every page. LIT (MVP1-48
+/// comment). Distance and time are omitted for a non-endurance sport (e.g. `.strength`); Load is
+/// always the whole week's total across every sport (see `SportStatsPage`'s own doc comment), so it
+/// reads the same on every page. LIT (MVP1-48
 /// — "Low Intensity Training", the 80/20 polarized-training split) only appears for a sport where
 /// that guideline is a meaningful lens at all (``Sport/supportsLowIntensityTrainingSplit``) and
 /// that has zone-classified time this week — unlike Load, it's genuinely scoped to that page's own
