@@ -62,6 +62,11 @@ public final class CreatePlanViewModel {
     public static let microLengths = [7, 10, 14]
     /// The meso-cycle patterns offered (MAC-106): build micro-cycles ending in a recovery one.
     public static let mesoPatterns: [MesocycleTemplate] = [.twoToOne, .threeToOne]
+    /// A pattern as VoiceOver says it, since "2:1" reads like a time: "2 build, 1 recovery".
+    static func spokenName(of pattern: MesocycleTemplate) -> String {
+        let recovery = pattern.microRoles.count { $0 == .recovery }
+        return "\(pattern.microRoles.count - recovery) build, \(recovery) recovery"
+    }
     /// The weekly volume to start from when the athlete has no recent running, in seconds (3 hours).
     public static let fallbackStartingVolume: TimeInterval = 3 * 3600
     /// How far ahead the races offered are read, in days.
@@ -515,13 +520,15 @@ public final class CreatePlanViewModel {
             let amount = measure == .distanceMeters ? current / model.athlete.paceModel.secondsPerMeter(atZone: 2) : current
             if amount.isFinite, amount < startTarget.amount { currentTarget = VolumeTarget(measure: measure, amount: amount) }
         }
+        var meso = mesoPattern
+        meso.microLengthDays = microLength
         return PlanRequest(
             targetRace: target, otherRaces: others, paradigm: paradigm,
             macro: PlanMacro.template(
                 for: paradigm, microLengthDays: microLength, leadTimeDays: max(leadDays, 0),
                 includeConditioning: preferences.includeConditioning
             ),
-            meso: MesocycleTemplate(name: mesoPattern.name, microRoles: mesoPattern.microRoles, microLengthDays: microLength),
+            meso: meso,
             preferences: preferences, athlete: model.athlete, today: today, start: startDate,
             templates: BuiltInWorkoutTemplates.all + model.templates.filter { !$0.isArchived },
             startingVolume: startTarget, peakVolume: peakTarget, currentVolume: currentTarget,

@@ -156,6 +156,14 @@ extension CyclePhase {
 }
 
 extension TrainingCycle {
+    /// The load as named after the phase, "Recovery" or "Taper": `nil` for build, which is what a micro-cycle
+    /// usually is, and when the phase already says it (a legacy recovery micro has both). The calendar's band and
+    /// the plan preview's list read this, so they agree.
+    var loadLabel: String? {
+        guard let loadRole, loadRole != .build, loadRole.rawValue != phase.id else { return nil }
+        return loadRole.rawValue.capitalized
+    }
+
     /// A micro-cycle for recovery, by its load or, as older plans have it, by its phase.
     var isRecoveryMicro: Bool { level == .micro && (loadRole == .recovery || phase == .recovery) }
 }

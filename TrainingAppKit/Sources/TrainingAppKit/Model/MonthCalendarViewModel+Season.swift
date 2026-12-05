@@ -315,11 +315,7 @@ extension MonthCalendarViewModel {
             guard column <= to else { continue }
             taken = to
             var parts = [micro.phase.title, CycleSchedule.displayName(of: micro, in: model.cycles, calendar: calendar)]
-            // A legacy recovery micro has the recovery phase and role both; say it once.
-            // Nor is build named: it is what a micro-cycle usually is.
-            if let role = micro.loadRole, role != .build, role.rawValue != micro.phase.id {
-                parts.append(role.rawValue.capitalized)
-            }
+            if let load = micro.loadLabel { parts.append(load) }
             let text = parts.joined(separator: " · ")
             let isLabelled = start >= first || (isFirstWeek && column == 0)
             segments.append(CycleSegment(

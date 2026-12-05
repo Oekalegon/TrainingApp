@@ -261,7 +261,9 @@ private struct ParadigmStep: View {
             }
             Section {
                 Picker("Meso-cycle pattern", selection: $viewModel.mesoPattern) {
-                    ForEach(CreatePlanViewModel.mesoPatterns, id: \.self) { Text($0.name).tag($0) }
+                    ForEach(CreatePlanViewModel.mesoPatterns, id: \.self) { pattern in
+                        Text(pattern.name).accessibilityLabel(CreatePlanViewModel.spokenName(of: pattern)).tag(pattern)
+                    }
                 }
                 .pickerStyle(.segmented)
             } header: {
@@ -394,6 +396,8 @@ private struct ReviewStep: View {
                 LabeledContent("Approach", value: viewModel.paradigm.name)
                 LabeledContent("Micro-cycle", value: "\(viewModel.microLength) days")
                 LabeledContent("Meso-cycle", value: viewModel.mesoPattern.name)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Meso-cycle, \(CreatePlanViewModel.spokenName(of: viewModel.mesoPattern))")
                 if let runs = viewModel.runsPerWeek { LabeledContent("Runs a week", value: "\(runs)") }
                 if viewModel.specialBlocks > 0 { LabeledContent("Special blocks", value: "\(viewModel.specialBlocks)") }
             }
