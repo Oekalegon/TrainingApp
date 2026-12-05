@@ -99,7 +99,10 @@ As built (IOS-104, `FormCard` and `FormCardView`):
   2026-12-05).
 - The week screen highlights the micro-cycle shown. The graph shows about two months: five weeks before today and three
   after, as the mockups did (decided 2026-12-05, after a month, 15 days either side, was tried).
-- The vertical axis starts at zero and reaches above the line and the circles; bands are clipped to it.
+- The vertical axis starts at zero and reaches above the highest fitness of the year around today (half a year to
+  either side), so that the line's height means the same from week to week; a window away from today takes the year
+  around its week (decided 2026-12-05). The past comes from the fitness cache, without loading its activities; days
+  ahead count only as far as they are loaded. Bands are clipped to the axis.
 - Zone colors stay as in `TSBZone+Display.swift`: Risk red, Training orange, Recovery yellow, Race green, Detraining blue.
   Color is never the only signal: the zone is also named.
 - **The line and the bands are smoothed, the figures are not** (decided 2026-12-05, replacing the daily bands: fatigue
@@ -121,8 +124,8 @@ The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in Training
 - A day has no figures when the day before it isn't in the metrics, or when nothing was trained or planned up to it (fitness
   and fatigue both exactly zero). The first weeks of a short history are shown, although TrainingKit calls them warming up.
 - Past and future both hold today, so that the line has no gap there.
-- The range runs from zero to the highest point of the line or a circle, with 15% of that and at least 10 load points
-  above it.
+- The range runs from zero to the highest fitness of the year, or of the line or a circle where higher, with 15% of
+  that and at least 10 load points above it.
 - The average takes the days of its two weeks that have figures, so at the start of a history it holds fewer. The graph needs
   the metrics from fourteen days before its window (`FormGraph.metricsRange`).
 - The graph is made from the metrics the app holds, so it follows every change to them. The week screen's own load

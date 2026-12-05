@@ -30,6 +30,9 @@ struct FormGraph: Equatable, Sendable {
     let zoneLimits: FormZoneLimits
     /// The athlete's time zone, whose days these are: dates are written in it.
     let timeZone: TimeZone
+    /// A fitness the vertical range reaches at least, so that it doesn't shift from one window to the next: the
+    /// highest of the year around the window (IOS-104). `nil` fits the range to the window alone.
+    let fitnessPeak: Double?
     /// Whether the metrics held every day the graph is made from, from the first of
     /// ``metricsRange(for:calendar:)`` up to the day before the window's last. When `false`, days can be missing
     /// from ``days``, or ``smoothed`` can average fewer of them, because they aren't loaded rather than because
@@ -76,10 +79,11 @@ struct FormGraph: Equatable, Sendable {
         days.first { $0.day == today }
     }
 
-    /// The vertical range: from zero to above the fitness line and the daily circles. Fatigue and the bands don't
-    /// widen it; they are clipped to it. Without figures it is the room alone.
+    /// The vertical range: from zero to above ``fitnessPeak``, or above the fitness line and the daily circles where
+    /// these reach higher. Fatigue and the bands don't widen it; they are clipped to it. Without either it is the
+    /// room alone.
     var fitnessDomain: ClosedRange<Double> {
-        let highest = (smoothed.map(\.fitness) + markers.map(\.value)).max() ?? 0
+        let highest = max((smoothed.map(\.fitness) + markers.map(\.value)).max() ?? 0, fitnessPeak ?? 0)
         return 0...(highest + max(highest * Self.headroomFraction, Self.minimumHeadroom))
     }
 
@@ -122,10 +126,11 @@ struct FormGraph: Equatable, Sendable {
     ///   - zoneLimits: Where the zones' limits lie.
     ///   - smoothingDaysBefore: How many earlier days ``smoothed`` averages with each; 0 draws the daily figures.
     ///   - circleDays: The starts of the days that get a circle besides today; `nil` for every day.
+    ///   - fitnessPeak: A fitness the vertical range reaches at least.
     static func make(
         metrics: [FitnessMetrics], window: ClosedRange<Date>, asOf today: Date, calendar: Calendar,
         zoneLimits: FormZoneLimits = .standard, smoothingDaysBefore: Int = FormGraph.smoothingDaysBefore,
-        circleDays: Set<Date>? = nil
+        circleDays: Set<Date>? = nil, fitnessPeak: Double? = nil
     ) -> FormGraph {
         let first = calendar.startOfDay(for: window.lowerBound)
         let last = calendar.startOfDay(for: window.upperBound)
@@ -189,7 +194,7 @@ struct FormGraph: Equatable, Sendable {
         }
         return FormGraph(
             window: first...last, today: calendar.startOfDay(for: today), days: days, smoothed: smoothed,
-            weekStarts: weekStarts, circleDays: circleDays, zoneLimits: zoneLimits, timeZone: calendar.timeZone, coversWindow: coversWindow
+            weekStarts: weekStarts, circleDays: circleDays, zoneLimits: zoneLimits, timeZone: calendar.timeZone, fitnessPeak: fitnessPeak, coversWindow: coversWindow
         )
     }
 

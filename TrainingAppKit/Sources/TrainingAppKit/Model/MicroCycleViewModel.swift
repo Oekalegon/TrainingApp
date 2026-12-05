@@ -72,6 +72,9 @@ public final class MicroCycleViewModel {
     /// reads this indirectly through that method, and needs the read tracked the same way a plain
     /// stored property's would be.
     private var sportStatsPagesCaches: [DisplayPeriod: [SportStatsPage]] = [:]
+    /// The settled daily fitness of the years around the week screen's form cards, for their vertical range
+    /// (``refreshFitnessHistory(asOf:)``). Observed, so the graphs follow once it is read.
+    var fitnessHistory: [FitnessMetrics] = []
     /// ``formCardTotals(for:asOf:)``, cached per period and cleared with ``sportStatsPagesCaches``.
     var formCardTotalsCaches: [DisplayPeriod: FormCardTotals] = [:]
     /// `(model.activities.count, model.plans.count, model.workouts.count, today)` as of the last
@@ -1062,6 +1065,7 @@ public final class MicroCycleViewModel {
             await cachePeriodGraph(periodStart: periodStart, priority: .utility)
         }
         await refreshMicroOrder()
+        await refreshFitnessHistory(asOf: today)
         await refreshPaceHistoryIfNeeded(asOf: today, force: activitiesChanged)
         await refreshPlannedLoadIfNeeded(force: activitiesChanged)
     }

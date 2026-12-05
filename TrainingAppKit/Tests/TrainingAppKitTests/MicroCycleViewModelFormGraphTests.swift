@@ -170,4 +170,47 @@ struct MicroCycleViewModelFormGraphTests {
         #expect(!weekStarts.isEmpty)
         #expect(weekStarts.allSatisfy { calendar.component(.weekday, from: $0) == 1 })
     }
+
+    /// Runs on every one of the thirty days from `daysAgo` days back, for a peak of fitness.
+    private func block(daysAgo: Int) -> [Int] {
+        Array((daysAgo - 29)...daysAgo)
+    }
+
+    @Test("the vertical range reaches the highest fitness of the past half year, beyond the loaded days")
+    func peakOfTheYear() async throws {
+        let (viewModel, model, _) = try await makeViewModel(runsDaysAgo: block(daysAgo: 150))
+
+        let graph = viewModel.formGraph(asOf: today)
+
+        let peak = try #require(graph.fitnessPeak)
+        #expect(peak > (graph.days.map(\.fitness).max() ?? 0) * 2)
+        #expect(graph.fitnessDomain.upperBound > peak)
+        #expect(!model.metrics.contains { $0.ctl == peak })
+    }
+
+    @Test("a peak more than half a year back doesn't count")
+    func olderPeak() async throws {
+        let (viewModel, _, _) = try await makeViewModel(runsDaysAgo: block(daysAgo: 400))
+
+        let graph = viewModel.formGraph(asOf: today)
+
+        let peak = try #require(graph.fitnessPeak)
+        let highestEver = try #require(await viewModel.model.stores.fitnessMetricsCacheStore?
+            .cachedMetrics(in: day(-500)...today).map(\.ctl).max())
+        #expect(peak < highestEver / 2)
+    }
+
+    @Test("the weeks around today share one vertical range")
+    func sharedRange() async throws {
+        let (viewModel, _, _) = try await makeViewModel(runsDaysAgo: block(daysAgo: 150))
+
+        let peaks = (-1...1).compactMap { offset in
+            viewModel.periodDates(offsetPeriods: offset).first.flatMap {
+                viewModel.formCard(for: $0, asOf: today).graph.fitnessPeak
+            }
+        }
+
+        #expect(peaks.count == 3)
+        #expect(Set(peaks).count == 1)
+    }
 }

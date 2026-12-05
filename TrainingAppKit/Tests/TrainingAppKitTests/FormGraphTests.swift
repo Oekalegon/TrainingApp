@@ -352,4 +352,19 @@ struct FormGraphTests {
         let weight = FormGraph.smoothingFade * FormGraph.smoothingFade
         #expect(abs(last.fitness - (80 + weight * 40) / (1 + weight)) < 1e-9)
     }
+
+    @Test("the vertical range reaches a higher peak than the window's, and the window's above a lower one")
+    func domainWithAPeak() {
+        let own = [metrics(0, ctl: 40, atl: 40), metrics(1, ctl: 40, atl: 40)]
+        func graph(peak: Double?) -> FormGraph {
+            FormGraph.make(
+                metrics: own, window: day(1)...day(2), asOf: day(2), calendar: calendar, smoothingDaysBefore: 0,
+                fitnessPeak: peak
+            )
+        }
+
+        #expect(graph(peak: nil).fitnessDomain == 0...50)
+        #expect(graph(peak: 100).fitnessDomain == 0...115)
+        #expect(graph(peak: 20).fitnessDomain == 0...50)
+    }
 }
