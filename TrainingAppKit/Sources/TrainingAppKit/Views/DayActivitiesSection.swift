@@ -73,7 +73,7 @@ struct DayActivitiesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(alignment: .dayDateCenter, spacing: 12) {
                 DayHeaderTitle(date: date, isToday: isToday, timeZone: timeZone)
                 Button(action: onAddEntry) {
                     Image(systemName: "plus.circle")
@@ -122,6 +122,16 @@ struct DayActivitiesSection: View {
     }
 }
 
+extension VerticalAlignment {
+    private enum DayDateCenter: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+
+    /// The middle of a day header's date, which stands on the day name's baseline and so lower than the middle of
+    /// the header.
+    static let dayDateCenter = VerticalAlignment(DayDateCenter.self)
+}
+
 /// The section header of one day of the list: the day's name, in the accent colour when it's today, and at the
 /// trailing end its date, "4 December", in the secondary colour.
 struct DayHeaderTitle: View {
@@ -152,6 +162,8 @@ struct DayHeaderTitle: View {
             Text(Self.dateText(date, timeZone: timeZone))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                // What stands beside the header is centred on the date.
+                .alignmentGuide(.dayDateCenter) { $0[VerticalAlignment.center] }
         }
         .lineLimit(1)
         // One header: "Friday, 4 December".
