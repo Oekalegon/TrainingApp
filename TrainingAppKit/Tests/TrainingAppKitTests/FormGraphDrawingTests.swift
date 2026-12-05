@@ -326,4 +326,17 @@ struct FormGraphDrawingTests {
         #expect(result.dateLines.count == 8)
         #expect(result.labeledDateLines(isLargeText: false).map(\.day) == [day(-21), day(-7), day(14)])
     }
+
+    @Test("a window away from today, in another year, writes and says its years")
+    func years() {
+        let window = day(360)...day(390)
+        let away = FormGraph.make(metrics: [], window: window, asOf: day(0), calendar: calendar)
+        let current = FormGraph.make(metrics: [], window: window, asOf: day(370), calendar: calendar)
+
+        #expect(away.showsYears)
+        #expect(away.axisText(day(364), locale: locale) == "31 May 2027")
+        #expect(away.spokenSummary(locale: locale) == "From 27 May 2027 to 26 June 2027.")
+        #expect(!current.showsYears)
+        #expect(current.axisText(day(364), locale: locale) == "31 May")
+    }
 }

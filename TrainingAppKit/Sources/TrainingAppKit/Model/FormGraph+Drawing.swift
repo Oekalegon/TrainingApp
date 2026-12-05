@@ -24,6 +24,9 @@ extension FormGraph {
     /// that there every other week is dated.
     private static let dateLabelRoom = 0.2
 
+    /// The same for dates with a year, which are about half as wide again.
+    private static let yearLabelRoom = 0.3
+
     /// How many circles before today, and how many after it, VoiceOver names.
     private static let spokenCircles = 3
 
@@ -146,9 +149,22 @@ extension FormGraph {
         return start < end ? start...end : nil
     }
 
-    /// A date as the graph writes it below itself, such as "1 Nov".
+    /// A date as the graph writes it below itself, such as "1 Nov", with its year when ``showsYears``.
     func axisText(_ date: Date, locale: Locale = .current) -> String {
-        date.formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated))
+        let style = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated)
+        return date.formatted(showsYears && !isInThisYear(date) ? style.year() : style)
+    }
+
+    /// Whether dates below the graph carry a year: on a window away from today that reaches into another year. The
+    /// window around today needs none, also over the new year.
+    var showsYears: Bool {
+        position(of: today) == nil && !(isInThisYear(window.lowerBound) && isInThisYear(window.upperBound))
+    }
+
+    private func isInThisYear(_ date: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.isDate(date, equalTo: today, toGranularity: .year)
     }
 
     /// The dashed date lines: one where each week begins, between its first day and the day before, as the marked
@@ -172,11 +188,12 @@ extension FormGraph {
         }
         /// Those of `lines`, in their order, that keep their distance from the one kept before.
         func spaced(_ lines: [FormGraphDateLine]) -> [FormGraphDateLine] {
+            let room = showsYears ? Self.yearLabelRoom : Self.dateLabelRoom
             var kept: [FormGraphDateLine] = []
             var last: Double?
             for line in lines {
                 guard let position = position(of: line.date).map(labelPosition) else { continue }
-                if let last, abs(position - last) < Self.dateLabelRoom { continue }
+                if let last, abs(position - last) < room { continue }
                 kept.append(line)
                 last = position
             }
@@ -201,7 +218,11 @@ extension FormGraph {
     /// known to be loaded (``coversWindow``).
     func spokenSummary(locale: Locale = .current) -> String {
         let style = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.wide)
-        var text = "From \(window.lowerBound.formatted(style)) to \(window.upperBound.formatted(style))."
+        // The year is said of a date that isn't in this one.
+        func spoken(_ date: Date) -> String {
+            date.formatted(isInThisYear(date) ? style : style.year())
+        }
+        var text = "From \(spoken(window.lowerBound)) to \(spoken(window.upperBound))."
         func figures(_ day: FormGraphDay) -> String {
             let fitness = day.fitness.formatted(.number.precision(.fractionLength(0)).locale(locale))
             return "fitness \(fitness), in the \(day.zone.label) zone"
@@ -210,13 +231,13 @@ extension FormGraph {
             text += " Today \(figures(today))."
         }
         if let last = days.last, last.day != today {
-            text += " On \(last.day.formatted(style)) \(figures(last))."
+            text += " On \(spoken(last.day)) \(figures(last))."
         } else if days.isEmpty && coversWindow {
             text += " No figures."
         }
         if circleDays != nil {
             func zones(_ markers: [FormGraphMarker]) -> String {
-                markers.map { "\($0.day.formatted(style)) \($0.zone.label)" }.joined(separator: ", ")
+                markers.map { "\(spoken($0.day)) \($0.zone.label)" }.joined(separator: ", ")
             }
             let earlier = markers.filter { $0.day < today }.suffix(Self.spokenCircles)
             let later = markers.filter { $0.day > today }.prefix(Self.spokenCircles)

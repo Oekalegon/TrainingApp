@@ -18,6 +18,9 @@ struct FormGraphView: View {
 
     private static let pastBandOpacity = 0.14
     private static let futureBandOpacity = 0.06
+    /// With Increase Contrast on, the bands are this much stronger and the days' circles larger.
+    private static let contrastBandBoost = 1.8
+    private static let contrastCircleBoost: CGFloat = 1.4
     /// A fading band starts stronger than the others, or little of it would be left to see.
     private static let fadingBandBoost = 1.7
     private static let dateLineStyle = StrokeStyle(lineWidth: 1, dash: [3, 3])
@@ -31,12 +34,13 @@ struct FormGraphView: View {
     /// The colour inside a day's circle is as wide as the fitness line it sits on or beside; the border is around it.
     private static let markerSize = lineWidth
     /// How far a day's circle reaches from its middle, with room for the smoothed edge.
-    private static let circleRoom = markerSize / 2 + markerBorder + 1
+    private static let circleRoom = markerSize * contrastCircleBoost / 2 + markerBorder + 1
 
     @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 16
     /// How close a label's middle may come to the graph's ends: about half its width.
     @ScaledMetric(relativeTo: .caption2) private var labelInset: CGFloat = 20
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.colorSchemeContrast) private var contrast
 
     /// The largest text size with room for a date under every line.
     private static let largestTextWithAllDates = DynamicTypeSize.xLarge
@@ -102,7 +106,8 @@ struct FormGraphView: View {
         let from: PlottableValue<Double> = .value("From", point.range.lowerBound)
         let to: PlottableValue<Double> = .value("To", point.range.upperBound)
         let series: PlottableValue<String> = .value("Band", point.series)
-        let opacity: Double = point.isFuture ? Self.futureBandOpacity : Self.pastBandOpacity
+        let base: Double = point.isFuture ? Self.futureBandOpacity : Self.pastBandOpacity
+        let opacity: Double = contrast == .increased ? base * Self.contrastBandBoost : base
         let boost: Double = fade == nil ? 1 : Self.fadingBandBoost
         let style: AnyShapeStyle = Self.bandStyle(point.zone.color.opacity(opacity * boost), fade: fade)
         return AreaMark(x: day, yStart: from, yEnd: to, series: series)
@@ -222,10 +227,11 @@ struct FormGraphView: View {
                 }
                 return (CGPoint(x: plotArea.minX + x + Self.circleRoom, y: plotArea.minY + y + Self.circleRoom), marker)
             }
+        let colorSize = contrast == .increased ? Self.markerSize * Self.contrastCircleBoost : Self.markerSize
         return Canvas { context, _ in
             for (center, marker) in circles {
                 // The border is drawn half to either side of the path, which lies outside the colour by that half.
-                let size = Self.markerSize + Self.markerBorder
+                let size = colorSize + Self.markerBorder
                 let circle = Path(ellipseIn: CGRect(
                     x: center.x - size / 2, y: center.y - size / 2, width: size, height: size
                 ))
@@ -242,7 +248,8 @@ struct FormGraphView: View {
     private var dateLabels: some View {
         let today = graph.position(of: graph.today)
         let lines = graph.labeledDateLines(isLargeText: textSize > Self.largestTextWithAllDates)
-        let inset = min(labelInset, 36)
+        // A date with its year is about half as wide again.
+        let inset = min(labelInset * (graph.showsYears ? 1.5 : 1), 48)
         return GeometryReader { geometry in
             let middle = geometry.size.height / 2
             func x(_ position: Double) -> CGFloat {

@@ -55,31 +55,40 @@ extension MicroCycleViewModel {
     }
 
     /// Everything planned in `period`, as shares by sport. A completed plan counts what its activity's card says
-    /// it expected (``linkedPlanExpectation(for:)``), which isn't informed by how it was then done; the others,
+    /// it expected (``linkedPlanExpectation(for:)``), which isn't informed by how it was then done; when that
+    /// activity isn't loaded, it is estimated as before its day (``plannedLoadCalculator(before:)``). The others,
     /// also the missed ones, and the races are estimated as plans still open.
     private func plannedTotals(in period: DisplayPeriod) -> [(sport: Sport, distanceMeters: Double, time: TimeInterval, load: Double)] {
         let range = period.start...period.lastDay(calendar: calendar)
         let activities = Dictionary(model.activities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var totals: [(sport: Sport, distanceMeters: Double, time: TimeInterval, load: Double)] = []
+        // TrainingKit's own "planned" leaves out what is past or matched to an activity: the plans are handed to it
+        // as open ones, counted as of the first day.
+        func add(_ plans: [PlannedActivity], races: [Race], calculator: StatisticsCalculator) {
+            let split = calculator.periodStatsSplit(
+                activities: [], plans: plans, workouts: model.workouts, races: races, athlete: model.athlete,
+                range: range, asOf: period.start, paceHistory: paceHistory
+            ).planned
+            totals += split.map { ($0.key, $0.value.distanceMeters, $0.value.time, $0.value.load) }
+        }
         var others: [PlannedActivity] = []
         for plan in model.plans where range.contains(calendar.startOfDay(for: plan.date)) {
-            if let activity = plan.completedActivityID.flatMap({ activities[$0] }), activity.linkedPlanID == plan.id,
+            var open = plan
+            open.completedActivityID = nil
+            guard let activityID = plan.completedActivityID else {
+                others.append(open)
+                continue
+            }
+            if let activity = activities[activityID], activity.linkedPlanID == plan.id,
                let workout = model.workouts.first(where: { $0.id == plan.workoutID }),
                let expected = linkedPlanExpectation(for: activity) {
                 totals.append((workout.sport, expected.distanceMeters ?? 0, expected.duration ?? 0, expected.load ?? 0))
             } else {
-                // TrainingKit's own "planned" leaves out what is matched to an activity.
-                var open = plan
-                open.completedActivityID = nil
-                others.append(open)
+                add([open], races: [], calculator: plannedLoadCalculator(before: calendar.startOfDay(for: plan.date)))
             }
         }
-        // Counted as of the first day, so that what is past stays in.
-        let split = statisticsCalculator.periodStatsSplit(
-            activities: [], plans: others, workouts: model.workouts, races: model.races, athlete: model.athlete,
-            range: range, asOf: period.start, paceHistory: paceHistory
-        ).planned
-        return totals + split.map { ($0.key, $0.value.distanceMeters, $0.value.time, $0.value.load) }
+        add(others, races: model.races, calculator: statisticsCalculator)
+        return totals
     }
 
     /// Loads again when a new day has begun: the graphs' windows move with today, and can then reach past what

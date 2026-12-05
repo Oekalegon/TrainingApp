@@ -308,4 +308,38 @@ struct MicroCycleViewModelFormCardTests {
 
         #expect(viewModel.formCard(for: start, asOf: day(8)).graph.coversWindow)
     }
+
+    @Test("a micro-cycle longer than the window's days ahead has all of itself in its graph")
+    func longMicroCycle() async throws {
+        let store = InMemoryStore()
+        let micro = TrainingCycle(level: .micro, phase: .build, name: "Long", dateRange: day(100)...day(129))
+        try await store.upsert([micro])
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store
+        )
+        let viewModel = MicroCycleViewModel(
+            model: TrainingModel(stores: stores, athlete: athlete), refresher: FakeRefresher(), today: today
+        )
+        viewModel.goToPeriod(containing: day(100))
+        await viewModel.load(asOf: today)
+        viewModel.goToPeriod(containing: day(100))
+        await viewModel.load(asOf: today)
+
+        let card = viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today)
+
+        #expect(card.shownPeriod == day(100)...day(129))
+        #expect(card.graph.window.contains(card.shownPeriod.upperBound))
+        #expect(card.graph.coversWindow)
+    }
+
+    @Test("loading around another day, as for a search result, keeps this week's card")
+    func ensureLoadedKeepsTheCard() async throws {
+        let (viewModel, _) = try await makeViewModel(activities: [activity(-60), activity(-1)])
+        let before = viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today)
+
+        await viewModel.ensureLoaded(around: day(-300), asOf: today)
+
+        #expect(viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today) == before)
+    }
 }

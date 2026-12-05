@@ -73,7 +73,8 @@ As built (IOS-104, `FormCard` and `FormCardView`):
   are of every sport.
 - "Planned" is everything planned for the week, races included, also what is done or was missed, so a past week shows
   how much of its plan was done. The statistics bar instead adds only what is still to come to what was done. A
-  completed plan counts what its activity's card says it expected.
+  completed plan counts what its activity's card says it expected; without that activity loaded, it is estimated as
+  before its day.
 - While the week's days aren't loaded, or their load failed, the totals say "not loaded" rather than nothing done.
   The week screen loads again when a new day begins, since the graph moves with today.
 - At large text sizes the card's figures and totals stack and may wrap.
@@ -142,7 +143,10 @@ The graph itself (IOS-103, `FormGraphView`), after the mockup:
 - Risk and Detraining, which have no end, fade to transparent: Risk downwards, Detraining upwards. The fade is the plot's
   rather than each area's, so past and future fade alike; it starts where the zone's limit reaches farthest into the
   plot, 1.7 times as strong as the other bands.
-- Bands are at 14% opacity up to today and 6% after it; the line is the same on both sides of today.
+- Bands are at 14% opacity up to today and 6% after it; the line is the same on both sides of today. With Increase
+  Contrast on, the bands are stronger and the days' circles larger.
+- A window away from today that reaches into another year writes the years under the graph; VoiceOver says the year
+  of every date that isn't in this one.
 - The micro-cycle shown is a faint shading without a border, from half a day before its first day to half a day after
   its last.
 - A missing day breaks the line and the bands; a day on its own is only its circle. "No Form Data" shows only when the window is
