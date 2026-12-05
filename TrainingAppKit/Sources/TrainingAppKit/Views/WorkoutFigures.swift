@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A card's figures in columns (IOS-101): duration, distance, climb and then the load (TRIMP), all in the same
 /// bold font, a step below the workout's name. A linked plan's expected values make a second row in a tertiary colour, each directly under the
-/// value it compares with. Used by `ActivityCard` and `PlannedActivityCard`.
+/// value it compares with. Used by `ActivityCard`, `PlannedActivityCard` and the Mac calendar's cards, where the
+/// columns wrap onto further rows when a day is narrow.
 struct WorkoutFigures: View {
     /// One row's formatted values; `nil` where there is nothing to show.
     struct Row: Equatable {
@@ -53,6 +54,7 @@ struct WorkoutFigures: View {
     var isColored = true
     /// How far the figures start from the leading edge, to stand under the name. Given up before any size is.
     var indent: CGFloat = TimelineCardStyle.secondLineIndent
+    var size: CardStyle.Size = .regular
 
     /// The columns either row has a value in; the others take no room.
     nonisolated static func columns(_ figures: Row, planned: Row?) -> [Column] {
@@ -60,16 +62,26 @@ struct WorkoutFigures: View {
     }
 
     var body: some View {
-        // A row with every figure is wider than the space under the name, so it first gives up the indent and
-        // starts under the badge. Only on a narrow phone, or at large text sizes, do the figures step down, all
-        // together, so the columns stay aligned and no single value shrinks on its own.
-        ViewThatFits(in: .horizontal) {
-            underName(grid(.headline))
-            grid(.headline)
-            underName(grid(.subheadline))
-            grid(.subheadline)
-            grid(.footnote)
-            grid(.caption)
+        switch size {
+        case .regular:
+            // A row with every figure can be wider than the space under the name, so it first gives up the indent
+            // and starts under the badge. Only on a narrow phone, or at large text sizes, do the figures step down,
+            // all together, so the columns stay aligned and no single value shrinks on its own.
+            ViewThatFits(in: .horizontal) {
+                underName(grid(.headline))
+                grid(.headline)
+                underName(grid(.subheadline))
+                grid(.subheadline)
+                grid(.footnote)
+                grid(.caption)
+            }
+        case .compact:
+            // A day of the calendar can be very narrow: the columns wrap rather than shrink.
+            ViewThatFits(in: .horizontal) {
+                grid(.callout)
+                grid(.callout, columnsPerRow: 2)
+                grid(.callout, columnsPerRow: 1)
+            }
         }
     }
 
@@ -80,18 +92,30 @@ struct WorkoutFigures: View {
             .padding(.top, -TimelineCardStyle.secondLineLift)
     }
 
-    private func grid(_ style: Font.TextStyle) -> some View {
-        let columns = Self.columns(figures, planned: planned)
-        return Grid(alignment: .leading, horizontalSpacing: TimelineCardStyle.figureSpacing, verticalSpacing: 2) {
-            GridRow {
-                ForEach(columns, id: \.self) { column in
-                    cell(column, value: figures[column], isPlanned: false)
-                }
-            }
-            if let planned, !planned.isEmpty {
+    /// The columns in groups of at most `columnsPerRow` (all of them by default), each group a row of values with
+    /// the planned ones under it.
+    nonisolated static func groups(_ columns: [Column], columnsPerRow: Int?) -> [[Column]] {
+        guard let columnsPerRow, columnsPerRow > 0 else { return columns.isEmpty ? [] : [columns] }
+        return stride(from: 0, to: columns.count, by: columnsPerRow).map {
+            Array(columns[$0..<min($0 + columnsPerRow, columns.count)])
+        }
+    }
+
+    private func grid(_ style: Font.TextStyle, columnsPerRow: Int? = nil) -> some View {
+        let groups = Self.groups(Self.columns(figures, planned: planned), columnsPerRow: columnsPerRow)
+        let spacing = size == .regular ? TimelineCardStyle.figureSpacing : 8
+        return Grid(alignment: .leading, horizontalSpacing: spacing, verticalSpacing: 2) {
+            ForEach(groups, id: \.self) { group in
                 GridRow {
-                    ForEach(columns, id: \.self) { column in
-                        cell(column, value: planned[column], isPlanned: true)
+                    ForEach(group, id: \.self) { column in
+                        cell(column, value: figures[column], isPlanned: false)
+                    }
+                }
+                if let planned, group.contains(where: { planned[$0] != nil }) {
+                    GridRow {
+                        ForEach(group, id: \.self) { column in
+                            cell(column, value: planned[column], isPlanned: true)
+                        }
                     }
                 }
             }

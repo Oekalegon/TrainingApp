@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The card of the iPhone redesign (IOS-101, `docs/design/ios-redesign.md`): one shape and set of surfaces for the
-/// workout, race and form cards, applied with ``SwiftUICore/View/cardStyle(_:)``. The iPhone is dark only (IOS-100), so
-/// the fixed greys here are dark-mode values; the Mac does not use these cards.
+/// The card of the redesign (IOS-101, `docs/design/ios-redesign.md`): one shape and set of surfaces for the
+/// workout, race and form cards, applied with ``SwiftUICore/View/cardStyle(_:size:)``. The iPhone is dark only
+/// (IOS-100), so its fixed greys are dark-mode values. The Mac calendar uses the same cards, smaller, with surfaces
+/// that follow its light or dark appearance.
 enum CardStyle {
     /// What a card stands for, which decides its surface.
     enum Kind: CaseIterable {
@@ -14,25 +15,36 @@ enum CardStyle {
         case missed
     }
 
-    static let cornerRadius: CGFloat = 20
-    static let horizontalPadding: CGFloat = 16
-    /// Also the top padding of the time label `DayActivitiesSection` sets beside a card, so the two first lines align.
-    static let verticalPadding: CGFloat = 14
+    /// How much room a card has.
+    enum Size {
+        /// The iPhone's, as wide as the screen.
+        case regular
+        /// One day of the Mac calendar's grid.
+        case compact
+
+        var cornerRadius: CGFloat { self == .regular ? 20 : 10 }
+        var horizontalPadding: CGFloat { self == .regular ? 16 : 6 }
+        var verticalPadding: CGFloat { self == .regular ? 14 : 6 }
+    }
 
     #if os(iOS)
     static let surface = Color(.secondarySystemGroupedBackground)
-    #else
-    // Only so the package compiles on macOS; the Mac shows none of these cards.
-    static let surface = Color.white
-    #endif
     static let plannedSurface = Color(red: 14 / 255, green: 14 / 255, blue: 16 / 255)
     static let plannedOutline = Color(red: 90 / 255, green: 90 / 255, blue: 96 / 255)
+    private static let missedSurface = microCycleViewBackground
+    #else
+    // Tints of the text colour, so that they stand out on the calendar in light and in dark.
+    static let surface = Color.primary.opacity(0.09)
+    static let plannedSurface = Color.primary.opacity(0.03)
+    static let plannedOutline = Color.primary.opacity(0.3)
+    private static let missedSurface = Color.clear
+    #endif
 
     static func fill(for kind: Kind) -> Color {
         switch kind {
         case .filled: surface
         case .planned: plannedSurface
-        case .missed: microCycleViewBackground
+        case .missed: missedSurface
         }
     }
 
@@ -48,17 +60,19 @@ enum CardStyle {
 
 private struct CardStyleModifier: ViewModifier {
     let kind: CardStyle.Kind
+    let size: CardStyle.Size
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: CardStyle.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
     }
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, CardStyle.horizontalPadding)
-            .padding(.vertical, CardStyle.verticalPadding)
+            .padding(.horizontal, size.horizontalPadding)
+            .padding(.vertical, size.verticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
+                // Kept to the card: a background otherwise runs on under the sidebars beside the Mac calendar.
                 shape.fill(CardStyle.fill(for: kind))
                 if let outline = CardStyle.outline(for: kind) {
                     shape.strokeBorder(outline.color, style: outline.style)
@@ -71,7 +85,7 @@ private struct CardStyleModifier: ViewModifier {
 extension View {
     /// Lays this view out as a card of the redesign (``CardStyle``): padded, as wide as it can be, on the surface of
     /// `kind`, and tappable over its whole shape.
-    func cardStyle(_ kind: CardStyle.Kind = .filled) -> some View {
-        modifier(CardStyleModifier(kind: kind))
+    func cardStyle(_ kind: CardStyle.Kind = .filled, size: CardStyle.Size = .regular) -> some View {
+        modifier(CardStyleModifier(kind: kind, size: size))
     }
 }

@@ -439,20 +439,16 @@ private struct MonthRaceView: View {
     private var isSelected: Bool { viewModel.selectedRaceID == race.id }
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
-            Image(systemName: "flag.checkered").accessibilityHidden(true)
-            Text(race.name).lineLimit(1)
-        }
-        .font(.body.weight(.semibold))
-        .padding(4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 2)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize)
+                Spacer(minLength: 0)
+                Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
             }
+            Text(race.name).font(.body.bold()).lineLimit(2)
         }
+        .cardStyle(.filled, size: .compact)
+        .overlay { MonthCard.selection(isSelected) }
         .onTapGesture { select() }
         .onDrag {
             let dragged = CalendarDrag.race(race.id)
@@ -507,42 +503,46 @@ private struct MonthEntryView: View {
     }
 
     private var chip: some View {
-        HStack(alignment: .top, spacing: 4) {
-            Image(systemName: entry.symbolName)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(entry.title).lineLimit(1)
-                Text(entry.figures)
-                    .accessibilityLabel(EstimateMarker.spoken(entry.figures, isEstimated: entry.isEstimated))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    // On two lines in a narrow day rather than cut off.
-                    .lineLimit(2)
-                if let note = entry.status.note {
-                    Text(note)
-                        .font(.callout.weight(.semibold))
-                        .lineLimit(2)
+        VStack(alignment: .leading, spacing: 3) {
+            // The badge and the time on a line of their own, so that the name has a narrow day's whole width.
+            HStack(spacing: 4) {
+                SportBadge(
+                    symbolName: entry.symbolName, kind: entry.status.badgeKind, tint: entry.intensity?.tint,
+                    diameter: MonthCard.badgeSize
+                )
+                Spacer(minLength: 0)
+                if let start = entry.start {
+                    Text(start, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone)
+                        .hour().minute())
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
-        }
-        .font(.body)
-        .padding(4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(entry.status.fill, in: RoundedRectangle(cornerRadius: 5))
-        .overlay {
-            RoundedRectangle(cornerRadius: 5)
-                .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: entry.status == .planned ? [3] : []))
-                .opacity(entry.status == .completed ? 0 : 0.5)
-        }
-        .contentShape(Rectangle())
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 2)
+            Text(entry.title)
+                .font(.body.bold())
+                .foregroundStyle(entry.status == .missed ? .secondary : .primary)
+                .lineLimit(2)
+            if !entry.cardFigures.isEmpty {
+                WorkoutFigures(
+                    figures: entry.cardFigures, planned: entry.plannedCardFigures,
+                    isColored: entry.status.isFigureColored, size: .compact
+                )
+                .foregroundStyle(.secondary)
+            }
+            if let note = entry.status.note {
+                Text(note)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(entry.status == .missed ? .secondary : .primary)
+                    .lineLimit(2)
             }
         }
+        .cardStyle(entry.status.cardKind, size: .compact)
+        .overlay { MonthCard.selection(isSelected) }
         .onTapGesture { select() }
         .contextMenu { menu }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(entry.cardAccessibilityLabel)
         // Planned and completed differ only in looks.
         .accessibilityValue(entry.status.spokenValue)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -661,12 +661,87 @@ extension MonthCalendarViewModel.Status {
         }
     }
 
-    var fill: Color {
+    var cardKind: CardStyle.Kind {
         switch self {
-        case .planned, .missed: .clear
-        case .doneNotUploaded: .green.opacity(0.1)
-        case .completed: .green.opacity(0.25)
+        case .completed, .doneNotUploaded: .filled
+        case .planned: .planned
+        case .missed: .missed
         }
+    }
+
+    var badgeKind: SportBadge.Kind {
+        switch self {
+        case .completed, .doneNotUploaded: .done
+        case .planned: .planned
+        case .missed: .missed
+        }
+    }
+
+    /// Only what was done and what is still to do is in colour: a missed plan never happened, and of a workout
+    /// not uploaded the figures shown are the plan's.
+    var isFigureColored: Bool { self == .completed || self == .planned }
+}
+
+/// What the calendar's workout and race cards share.
+private enum MonthCard {
+    static let badgeSize: CGFloat = 22
+
+    @ViewBuilder static func selection(_ isSelected: Bool) -> some View {
+        if isSelected {
+            RoundedRectangle(cornerRadius: CardStyle.Size.compact.cornerRadius, style: .continuous)
+                .strokeBorder(Color.accentColor, lineWidth: 2)
+        }
+    }
+}
+
+extension MonthCalendarViewModel.Entry {
+    /// The card's figures, written as on the iPhone's cards.
+    var cardFigures: WorkoutFigures.Row {
+        .init(
+            duration: duration.flatMap { $0 > 0 ? TimelineCardStyle.durationText($0) : nil },
+            distance: distanceMeters.flatMap { $0 > 0 ? TimelineCardStyle.distanceText(meters: $0) : nil },
+            climb: climbMeters.map { TimelineCardStyle.ascentText(meters: $0) },
+            load: Self.loadText(load)
+        )
+    }
+
+    /// The linked plan's expected values, under the done ones.
+    var plannedCardFigures: WorkoutFigures.Row? {
+        guard let planned else { return nil }
+        return .init(
+            duration: planned.duration.map { TimelineCardStyle.durationText($0) },
+            distance: planned.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
+            load: Self.loadText(planned.load)
+        )
+    }
+
+    /// The load as written, or `nil` when there is none or it rounds to nothing.
+    private static func loadText(_ load: Double?) -> String? {
+        guard let load, load.rounded() > 0 else { return nil }
+        return load.formatted(TimelineCardStyle.loadFormat)
+    }
+
+    /// The whole card in words: the figures and the badge's colour don't say what they are.
+    var cardAccessibilityLabel: String {
+        var parts = [title]
+        if let duration, duration > 0 {
+            parts.append(EstimateMarker.spoken(TimelineCardStyle.spokenDuration(duration), isEstimated: isEstimated))
+        }
+        if let distanceMeters, distanceMeters > 0 {
+            parts.append(EstimateMarker.spoken(TimelineCardStyle.spokenDistance(meters: distanceMeters), isEstimated: isEstimated))
+        }
+        if let climbMeters { parts.append("climb " + TimelineCardStyle.spokenAscent(meters: climbMeters)) }
+        if let load = Self.loadText(load) { parts.append("load " + EstimateMarker.spoken(load, isEstimated: isLoadEstimated)) }
+        if let planned {
+            var expected: [String] = []
+            if let duration = planned.duration { expected.append(TimelineCardStyle.spokenDuration(duration)) }
+            if let distance = planned.distanceMeters { expected.append(TimelineCardStyle.spokenDistance(meters: distance)) }
+            if let load = Self.loadText(planned.load) { expected.append("load " + load) }
+            if !expected.isEmpty { parts.append("planned " + expected.joined(separator: ", ")) }
+        }
+        if let intensity { parts.append(intensity.accessibilityDescription) }
+        if let note = status.note { parts.append(note) }
+        return parts.joined(separator: ", ")
     }
 }
 #endif
