@@ -21,7 +21,7 @@ extension OverlapRecommendation {
 /// sheet (see `MicroCycleView`'s `.sheet(item: $selectedActivity)`), so this is a plain `Button` rather
 /// than a `NavigationLink(value:)`/`navigationDestination` push.
 ///
-/// Headline line: icon, sport name, and — trailing-aligned, same font as the name but secondary —
+/// Headline line: the ``SportBadge`` (sport and intensity), sport name, and — trailing-aligned, same font as the name but secondary —
 /// a bolt icon plus the activity's Load (TRIMP), the single most important number here. Second
 /// line (endurance sports only): duration, distance, and climb (if over 50m, marked with a
 /// mountain icon), smaller and secondary, indented to align with the name above it rather than the
@@ -39,8 +39,7 @@ struct ActivityCard: View {
     private var trainingLoad: Double? { content.trainingLoad }
     /// `nil` when the activity isn't part of any overlap worth flagging, in which case no badge shows.
     private var overlapWarning: OverlapRecommendation? { content.overlapWarning }
-    /// Shown as a small coloured circle leading the headline row (MVP2-51); `nil` leaves that slot
-    /// empty.
+    /// The colour of the ``SportBadge`` (MVP2-51, IOS-101); `nil` draws it grey.
     private var intensity: IntensityAssessment? { content.intensity }
     /// The linked plan's expected values: its TRIMP follows the actual TRIMP after a slash, and its
     /// duration and distance sit in a tertiary colour directly below the actual ones.
@@ -50,24 +49,7 @@ struct ActivityCard: View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: TimelineCardStyle.iconSpacing) {
-                    // Reserves `intensityMarkerWidth` whether or not `intensity` is set, so the
-                    // sport icon lands at the same x on every card and the second line starts under
-                    // the name. A `ZStack`, not a `Group`: an empty group takes no frame, and the slot
-                    // would close up.
-                    ZStack {
-                        if let intensity {
-                            Image(systemName: "circle.fill")
-                                .foregroundStyle(intensity.tint)
-                                // Decorative — `accessibilityValue(intensity?.accessibilityDescription)`
-                                // below already says what it means; without this, the symbol's own
-                                // default label would add a redundant "circle, filled" to the button.
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .frame(width: TimelineCardStyle.intensityMarkerWidth)
-                    Image(systemName: activity.sport.symbolName(venue: activity.venue))
-                        .foregroundStyle(.primary)
-                        .frame(width: TimelineCardStyle.iconWidth)
+                    SportBadge(symbolName: activity.sport.symbolName(venue: activity.venue), kind: .done, tint: intensity?.tint)
                     Text(content.title)
                         .bold()
                         .foregroundStyle(.primary)
@@ -96,6 +78,7 @@ struct ActivityCard: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
+                        .padding(.top, -TimelineCardStyle.secondLineLift)
                         // Spelled out, so the clear marker slots aren't read as "tilde".
                         .accessibilityLabel(secondLineAccessibilityLabel)
                     if let plannedExtentText {
@@ -109,8 +92,8 @@ struct ActivityCard: View {
             .cardStyle(.filled)
         }
         .buttonStyle(.plain)
-        // The marker is visual only; say what it means.
-        // The sport's icon is decorative, so a plan's name as the title (e.g. "Tempo") needs the sport
+        // The badge's colour is visual only; say what it means.
+        // The sport's symbol is decorative, so a plan's name as the title (e.g. "Tempo") needs the sport
         // said too (MVP2-152).
         .accessibilityValue(
             [content.title == activity.sport.displayName && activity.venue == nil

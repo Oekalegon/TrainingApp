@@ -3,19 +3,15 @@ import SwiftUI
 /// The layout and formatters shared by the timeline's `ActivityCard`, `PlannedActivityCard` and `RaceCard` (design
 /// doc §2.1, MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
 enum TimelineCardStyle {
-    /// Fixed so the icon's actual glyph width (which varies per sport) doesn't change where the
-    /// second line's indent lands — the second line aligns to this width plus `iconSpacing`, not to
-    /// the icon's own measured size.
-    static let iconWidth: CGFloat = 22
-    static let iconSpacing: CGFloat = 8
-    /// Width reserved for the intensity marker (MVP2-51) — a small coloured circle leading the
-    /// headline row, vertically aligned with the sport icon/name rather than spanning the card's
-    /// full height. Reserved unconditionally, whether or not a given card has an intensity to show,
-    /// so the sport icon lands at the same x on every card.
-    static let intensityMarkerWidth: CGFloat = 16
-    /// Where the second line (and, on `ActivityCard`, the linked plan's expected values) indents to
-    /// — past the intensity marker slot and the sport icon, not tied to either's actual glyph size.
-    static let secondLineIndent: CGFloat = intensityMarkerWidth + iconSpacing + iconWidth + iconSpacing
+    /// Between the ``SportBadge`` and the name beside it.
+    static let iconSpacing: CGFloat = 10
+    /// Where the second line (and, on `ActivityCard`, the linked plan's expected values) indents to: past the
+    /// badge, so it starts under the name.
+    static let secondLineIndent: CGFloat = SportBadge.size + iconSpacing
+
+    /// How far the second line moves up, toward the name: the headline is as tall as the badge, which would
+    /// otherwise leave the two lines of one workout apart.
+    static let secondLineLift: CGFloat = 4
 
     /// The gap between the duration, distance and climb on a card's second line: extra spacing
     /// rather than a separator character.

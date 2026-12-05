@@ -97,6 +97,9 @@ struct DayActivitiesSection: View {
     /// itself via its own type picker rather than this button needing a dialog of its own.
     let onAddEntry: () -> Void
 
+    /// The time label's height at the default text size: a caption line and its own padding.
+    private static let timeLabelHeight: CGFloat = 18
+
     /// Hour + minute only — shown beside each activity card on the timeline, in the same column
     /// the weekday pill sits in above it (MVP1-41; the pill itself already carries the day).
     private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
@@ -156,7 +159,8 @@ struct DayActivitiesSection: View {
                         // through the label — same reasoning as `WeekdayPillView`'s own backing.
                         .background(microCycleViewBackground)
                         .frame(width: WeekdayPillView.columnWidth)
-                        .padding(.top, CardStyle.verticalPadding)
+                        // Centred on the card's headline, which is as tall as its badge.
+                        .padding(.top, CardStyle.verticalPadding + (SportBadge.size - Self.timeLabelHeight) / 2)
                     ActivityCard(
                         activity: activity,
                         content: activityCard(activity),

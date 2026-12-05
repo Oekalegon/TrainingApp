@@ -80,7 +80,8 @@ Used on the Dashboard and the week screen. From top to bottom:
 
 ## Workout cards
 
-One card for activities and planned workouts: sport icon, name, duration in yellow, distance in blue (when there is one) and
+One card for activities and planned workouts: the sport icon in a circle that also shows the intensity (filled when done,
+open with the icon in the same color when planned), name, duration in yellow, distance in blue (when there is one) and
 the day bottom right ("Today", "Yesterday", "Tomorrow", else the weekday or date).
 
 A planned workout has a dashed outline, a "Planned" label and a muted profile. Its estimates are written like any other

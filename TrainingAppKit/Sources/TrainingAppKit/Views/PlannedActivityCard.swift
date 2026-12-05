@@ -3,15 +3,14 @@ import TrainingCore
 
 /// A planned activity that hasn't been reconciled to a completed one yet (MVP2-37) — same layout
 /// and silhouette as `ActivityCard` (sport icon, name, expected load, then duration and distance), on
-/// the planned surface inside a dashed outline (``CardStyle``, IOS-101), with its intensity marker an
-/// unfilled "circle.circle" (MVP2-51) instead of `ActivityCard`'s solid filled circle, so it reads as
-/// "not done yet" at a glance (design doc §2.1). One already matched to a completed activity
+/// the planned surface inside a dashed outline (``CardStyle``, IOS-101), with an open ``SportBadge``
+/// instead of `ActivityCard`'s filled one, so it reads as "not done yet" at a glance (design doc §2.1). One already matched to a completed activity
 /// (`completedActivityID != nil`) is skipped: the completed activity's own card above already
 /// represents it.
 ///
 /// On a day that has already passed (`isMissed`), a plan still without a completed activity was
 /// missed, and the card is drawn differently: the plain view background with a thin solid outline,
-/// secondary text, no expected load, and no intensity marker — what was planned but didn't happen,
+/// secondary text, no expected load, and a grey badge — what was planned but didn't happen,
 /// not something still to do.
 ///
 /// A plan the Watch sync sent to the Apple Watch shows a small Watch symbol at the trailing end of
@@ -31,9 +30,8 @@ struct PlannedActivityCard: View {
     let onSelect: () -> Void
 
     private var summary: MicroCycleViewModel.PlannedCardSummary { content.summary }
-    /// The workout's intended intensity (MVP2-43), shown as a small coloured ring leading the
-    /// headline row — the counterpart of `ActivityCard`'s own filled-circle marker; `nil` leaves
-    /// that slot empty.
+    /// The workout's intended intensity (MVP2-43), the colour of the open ``SportBadge``; `nil` draws it
+    /// grey.
     private var intensity: IntensityAssessment? { content.intensity }
     /// Whether this plan's day has passed without a completed activity matching it — drawn as an
     /// outlined card on the plain view background, with secondary text and no expected load: what
@@ -48,24 +46,10 @@ struct PlannedActivityCard: View {
             Button(action: onSelect) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: TimelineCardStyle.iconSpacing) {
-                        // Reserves `intensityMarkerWidth` whether or not `intensity` is set (and
-                        // never on a missed plan), so the sport icon lands at the same x as on
-                        // `ActivityCard` and on a plan with no intensity yet, and the second line starts
-                        // under the name. A `ZStack`, not a `Group`: an empty group takes no frame.
-                        ZStack {
-                            if let intensity, !isMissed {
-                                Image(systemName: "circle.circle")
-                                    .foregroundStyle(intensity.tint)
-                                    // Decorative — `accessibilityLabel` below already spells out the
-                                    // intensity; without this, the symbol's own default label would
-                                    // add a redundant "circle, circle" ahead of it.
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .frame(width: TimelineCardStyle.intensityMarkerWidth)
-                        Image(systemName: summary.sport.symbolName(venue: summary.venue))
-                            .foregroundStyle(isMissed ? .secondary : .primary)
-                            .frame(width: TimelineCardStyle.iconWidth)
+                        SportBadge(
+                            symbolName: summary.sport.symbolName(venue: summary.venue),
+                            kind: isMissed ? .missed : .planned, tint: intensity?.tint
+                        )
                         Text(summary.name ?? "Planned workout")
                             .bold()
                             .foregroundStyle(isMissed ? .secondary : .primary)
@@ -96,6 +80,7 @@ struct PlannedActivityCard: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
+                        .padding(.top, -TimelineCardStyle.secondLineLift)
                     }
                     if case .unsupported(let reason) = content.watchStatus {
                         // Orange only on the symbol: the reason is read as ordinary secondary text.

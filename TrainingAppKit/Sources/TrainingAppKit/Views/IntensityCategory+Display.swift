@@ -37,10 +37,9 @@ extension IntensityAssessment {
 }
 
 extension IntensityAssessment {
-    /// The colour of the small intensity marker `ActivityCard`/`PlannedActivityCard` draw leading
-    /// their headline row (MVP2-51) — the category colour at full strength, regardless of
-    /// `confidence`; at this marker's size a fainter fill for a low-confidence assessment wasn't
-    /// legible enough to be worth the earlier tinted-background design's opacity trick.
+    /// The colour of the ``SportBadge`` on `ActivityCard`/`PlannedActivityCard` (MVP2-51, IOS-101) — the category
+    /// colour at full strength, regardless of `confidence`: a fainter fill for a low-confidence assessment wasn't
+    /// legible enough at this size.
     var tint: Color {
         category.color
     }

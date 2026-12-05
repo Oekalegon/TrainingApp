@@ -275,12 +275,13 @@ calendar week of the year.
   climb stays grey. `WorkoutIntensityLevel` holds the three intensities of the profile to come (IOS-106): low
   green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is to use the same
   style.
-- **Intensity** (MVP2-43). Each card shows the session's intensity as a small marker leading its headline — very
+- **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very
   low, low, medium or high, from `TrainingModel.intensity(of:)`, which classifies from sustained time in
   heart-rate zones rather than from TRIMP or the highest zone reached (see TrainingKit's
-  `docs/design/intensity-classification-design.md`). The marker takes the category's colour (very low blue, low
-  green, medium yellow, high red — the heart-rate zone colours): a filled circle on a completed card, a ringed
-  one on a planned card (MVP2-51). An activity linked
+  `docs/design/intensity-classification-design.md`). The circle holds the sport's symbol (`SportBadge`, IOS-101) and takes the category's colour (very low blue,
+  low green, medium yellow, high red — the heart-rate zone colours): filled, with a black symbol, on a completed
+  card; open, its ring and symbol in the colour, on a planned one. Without an intensity it is grey, and on a missed
+  plan always. An activity linked
   to a plan is classified against that plan (heart rate checks whether the planned hard steps were
   performed); any other activity from its heart rate alone. VoiceOver announces the category.
 - **Planned vs. actual on a linked activity's card.** Its TRIMP is followed by the plan's expected
@@ -291,7 +292,7 @@ calendar week of the year.
   activities before this one count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns aligned.
 - **Missed plans.** A plan on a day before today that no completed activity matched is drawn as an
   outline only: the plain view background, a hairline secondary border, secondary text, no expected
-  Load (it never became training load), no intensity marker and no workout colours. A plan for today keeps the
+  Load (it never became training load), a grey badge and no workout colours. A plan for today keeps the
   planned card until the day ends. This deliberately adds a third card state to the two above.
 - **Estimated values** (MVP2-8). Three kinds of number: *measured* (an activity's duration, distance,
   heart-rate TRIMP), *target* (a time-step workout's duration, a distance-step workout's distance,
@@ -344,9 +345,8 @@ calendar week of the year.
   last sync, looked up per card (`MicroCycleViewModel.watchStatus(for:)`), so the cards redraw after
   each sync without touching the card caches.
 - **Race cards** (MVP2-104). A race on a day is drawn as a `RaceCard` above that day's activities,
-  laid out like an activity card's headline: a lettered circle for the priority (A primary, B
-  secondary, C tertiary) where the activity card has its intensity marker, a flag icon and the race
-  name. Several races on one day are listed primary first (`MicroCycleViewModel.races(on:)`). The card is
+  laid out like an activity card's headline: a grey `SportBadge` with a flag, the race name, and at the
+  trailing end a lettered circle for the priority (A primary, B secondary, C tertiary). Several races on one day are listed primary first (`MicroCycleViewModel.races(on:)`). The card is
   not tappable (there is no race detail sheet yet) and reads as one VoiceOver element, e.g. "Primary
   race: Marathon". The graph panel's Daily load and Form pages and
   the metric detail charts (Load, Fitness, Fatigue, Form) mark each race in their window with a solid
