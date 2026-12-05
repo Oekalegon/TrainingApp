@@ -77,8 +77,10 @@ struct WorkoutFigures: View {
                 grid(.headline, columnsPerRow: 1)
             }
         case .compact:
-            // A day of the calendar can be very narrow: the columns wrap rather than shrink.
+            // Under the name when there is room. A day of the calendar can be very narrow: the figures then start
+            // under the badge, and wrap rather than shrink.
             ViewThatFits(in: .horizontal) {
+                grid(.callout).padding(.leading, indent)
                 grid(.callout)
                 grid(.callout, columnsPerRow: 2)
                 grid(.callout, columnsPerRow: 1)

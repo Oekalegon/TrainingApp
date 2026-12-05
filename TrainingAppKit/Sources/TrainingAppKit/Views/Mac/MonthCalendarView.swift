@@ -439,13 +439,11 @@ private struct MonthRaceView: View {
     private var isSelected: Bool { viewModel.selectedRaceID == race.id }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize)
-                Spacer(minLength: 0)
-                Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
-            }
+        HStack(spacing: MonthCard.badgeSpacing) {
+            SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize)
             Text(race.name).font(.body.bold()).lineLimit(2)
+            Spacer(minLength: 0)
+            Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
         }
         .cardStyle(.filled, size: .compact)
         .overlay { MonthCard.selection(isSelected) }
@@ -504,29 +502,28 @@ private struct MonthEntryView: View {
 
     private var chip: some View {
         VStack(alignment: .leading, spacing: 3) {
-            // The badge and the time on a line of their own, so that the name has a narrow day's whole width.
-            HStack(spacing: 4) {
-                SportBadge(
-                    symbolName: entry.symbolName, kind: entry.status.badgeKind, tint: entry.intensity?.tint,
-                    diameter: MonthCard.badgeSize
-                )
-                Spacer(minLength: 0)
-                if let start = entry.start {
-                    Text(start, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone)
-                        .hour().minute())
-                        .font(.callout.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+            // The time of day stands at the end of the name's line; in a day too narrow for that, under the name.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: MonthCard.badgeSpacing) {
+                    badge
+                    title.lineLimit(1)
+                    Spacer(minLength: 0)
+                    time
+                }
+                HStack(spacing: MonthCard.badgeSpacing) {
+                    badge
+                    VStack(alignment: .leading, spacing: 0) {
+                        title.lineLimit(2)
+                        time
+                    }
+                    Spacer(minLength: 0)
                 }
             }
-            Text(entry.title)
-                .font(.body.bold())
-                .foregroundStyle(entry.status == .missed ? .secondary : .primary)
-                .lineLimit(2)
             if !entry.cardFigures.isEmpty {
                 WorkoutFigures(
                     figures: entry.cardFigures, planned: entry.plannedCardFigures,
-                    isColored: entry.status.isFigureColored, size: .compact
+                    isColored: entry.status.isFigureColored, indent: MonthCard.badgeSize + MonthCard.badgeSpacing,
+                    size: .compact
                 )
                 .foregroundStyle(.secondary)
             }
@@ -547,6 +544,30 @@ private struct MonthEntryView: View {
         .accessibilityValue(entry.status.spokenValue)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { select() }
+    }
+
+    private var badge: some View {
+        SportBadge(
+            symbolName: entry.symbolName, kind: entry.status.badgeKind, tint: entry.intensity?.tint,
+            diameter: MonthCard.badgeSize
+        )
+    }
+
+    private var title: some View {
+        Text(entry.title)
+            .font(.body.bold())
+            .foregroundStyle(entry.status == .missed ? .secondary : .primary)
+    }
+
+    /// When a done workout started.
+    @ViewBuilder private var time: some View {
+        if let start = entry.start {
+            Text(start, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone)
+                .hour().minute())
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
     }
 
     /// The details, and moving and copying without a drag, for the keyboard and VoiceOver.
@@ -685,6 +706,8 @@ extension MonthCalendarViewModel.Status {
 /// What the calendar's workout and race cards share.
 private enum MonthCard {
     static let badgeSize: CGFloat = 22
+    /// Between the badge and the name beside it.
+    static let badgeSpacing: CGFloat = 6
 
     @ViewBuilder static func selection(_ isSelected: Bool) -> some View {
         if isSelected {
