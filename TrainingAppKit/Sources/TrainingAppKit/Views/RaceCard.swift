@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// A race, rendered as a card in the timeline between weekday rows, laid out like `ActivityCard`'s
+/// A race, rendered as a card under its day's weekday pill, laid out like `ActivityCard`'s
 /// headline: a grey ``SportBadge`` with a flag, the race's name, and at the trailing end its priority as a
 /// lettered circle (A primary, B secondary, C tertiary). Not tappable — there's no race detail sheet yet.
 struct RaceCard: View {
@@ -18,7 +18,7 @@ struct RaceCard: View {
                 .foregroundStyle(.primary)
                 .accessibilityHidden(true)
         }
-        .font(.subheadline)
+        .font(TimelineCardStyle.titleFont)
         .cardStyle(.filled)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(race.priority.displayName) race: \(race.name)")

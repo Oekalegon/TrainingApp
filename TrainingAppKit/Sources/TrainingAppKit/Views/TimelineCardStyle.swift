@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The layout and formatters shared by the timeline's `ActivityCard`, `PlannedActivityCard` and `RaceCard` (design
+/// The layout and formatters shared by the day list's `ActivityCard`, `PlannedActivityCard` and `RaceCard` (design
 /// doc §2.1, MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
 enum TimelineCardStyle {
     /// Between the ``SportBadge`` and the name beside it.
@@ -8,6 +8,16 @@ enum TimelineCardStyle {
     /// Where the second line (and, on `ActivityCard`, the linked plan's expected values) indents to: past the
     /// badge, so it starts under the name.
     static let secondLineIndent: CGFloat = SportBadge.size + iconSpacing
+
+    /// The workout's name and load.
+    static let titleFont = Font.headline
+    /// A card's duration and distance, the figures read first. A linked plan's expected ones take it too, so each
+    /// stays under the value it compares with.
+    static let figureFont = Font.title3.bold().monospacedDigit()
+    /// The lesser parts of a card: the climb, the Watch mark and why a workout can't go on the Watch.
+    static let detailFont = Font.subheadline
+    /// How far a line of figures may shrink before it is cut off, on a narrow phone or at large text sizes.
+    static let figureScale: CGFloat = 0.7
 
     /// How far the second line moves up, toward the name: the headline is as tall as the badge, which would
     /// otherwise leave the two lines of one workout apart.

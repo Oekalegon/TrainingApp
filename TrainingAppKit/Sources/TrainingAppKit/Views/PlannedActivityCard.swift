@@ -63,12 +63,15 @@ struct PlannedActivityCard: View {
                             .foregroundStyle(.secondary)
                         }
                     }
-                    .font(.subheadline)
+                    .font(TimelineCardStyle.titleFont)
                     // The duration and distance, with the Watch mark at the trailing end, under the
                     // expected load.
                     if extentText != nil || isOnWatch {
                         HStack {
                             extentText
+                                .font(TimelineCardStyle.figureFont)
+                                .lineLimit(1)
+                                .minimumScaleFactor(TimelineCardStyle.figureScale)
                             Spacer()
                             if isOnWatch {
                                 // Spoken in `accessibilityLabel` below.
@@ -76,8 +79,7 @@ struct PlannedActivityCard: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        // Monospaced digits, like `ActivityCard`'s second line.
-                        .font(.caption.monospacedDigit())
+                        .font(TimelineCardStyle.detailFont)
                         .foregroundStyle(.secondary)
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
                         .padding(.top, -TimelineCardStyle.secondLineLift)
@@ -91,7 +93,7 @@ struct PlannedActivityCard: View {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
                         }
-                        .font(.caption)
+                        .font(TimelineCardStyle.detailFont)
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
                     }
                 }

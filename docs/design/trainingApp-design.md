@@ -140,13 +140,11 @@ calendar week of the year.
   description row for each of the five zones — and, below that, "About Heart Rate Zones", a short
   general paragraph on what heart-rate zones are and why the 80/20 split matters, rather than
   repeating the same five zones a third time.
-- **Below**: a vertical timeline, one row per day of the displayed week (MVP1-39) — a weekday pill
-  ("Wed 9", highlighted for today) linked into the timeline by a connecting line (which continues
-  past the last day down to the bottom of the micro-cycle view, not just the last pill), with that day's
-  `Activity`s and `PlannedActivity`s beside it. Every day gets a row, whether or not it has
-  activities — the pill is what makes the list read as a timeline of the week, not just a list of
-  things that happened; a day with neither renders its pill with an empty content column rather
-  than a "rest day" placeholder.
+- **Below**: one row per day of the displayed week (MVP1-39) — a weekday pill ("Wed 9", highlighted for
+  today), with that day's `Activity`s and `PlannedActivity`s as cards below it across the full width. Every
+  day gets a row, whether or not it has activities; a day with neither renders its pill alone rather than a
+  "rest day" placeholder. The timeline that ran down the left, with each activity's time of day on it, was
+  removed (IOS-101); the activity detail has the start time.
 - Each day's row also shows that day's Load / Fitness / Fatigue / Form (TRIMP / CTL / ATL / TSB) as
   compact icon+value pills, trailing-aligned, one icon per metric matching the chart legend above
   (MVP1-40). A day with no completed activities shows only the Form pill — Load/Fitness/Fatigue
@@ -247,8 +245,7 @@ calendar week of the year.
   `Sport.supportsLowIntensityTrainingSplit`) and only once that sport has zone-classified time this
   week; it's omitted for every other sport (walking's own split would trivially read near 100% low
   every week, which is noise, not signal) and for a sport with none of that data yet.
-- Each completed `Activity` renders as a card on the timeline (MVP1-41), its start time shown
-  separately on the timeline itself rather than inside the card. A card's headline line has the
+- Each completed `Activity` renders as a card under its day (MVP1-41). A card's headline line has the
   sport's icon, its name, and — trailing-aligned — its Load (TRIMP), omitted entirely when it's
   zero or couldn't be computed. Endurance sports (running, cycling, swimming, walking, rowing,
   hiking — not strength) get a second line: duration (H:MM:SS), distance, and climb (only over
@@ -268,11 +265,11 @@ calendar week of the year.
   workout is gone or its name is empty. The card also says the sport to VoiceOver. A plan saved before titles
   carried their parameters keeps its old plain name (e.g. "Long Run") until renamed. Activities carry no name of their own yet,
   so there is no manual name to protect; a rename feature would have to take precedence here.
-- **Card style and workout colours** (IOS-101). The timeline's cards share one shape and set of surfaces
+- **Card style and workout colours** (IOS-101). The day list's cards share one shape and set of surfaces
   (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
   dashed outline for a workout still to do, a thin solid outline and no surface for a missed one). On a card's
   second line the duration is yellow and the distance blue (`WorkoutColors`), except on a missed workout; the
-  climb stays grey. `WorkoutIntensityLevel` holds the three intensities of the profile to come (IOS-106): low
+  climb stays grey and smaller. The figures are large and bold, the name a headline (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come (IOS-106): low
   green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is to use the same
   style.
 - **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very
@@ -363,7 +360,7 @@ calendar week of the year.
   list re-renders on every frame of the week-swipe drag and an id- or count-keyed cache would go
   stale on an in-place edit.
 - The micro-cycle view sits on its own grey background, distinct from the plain system background: the
-  weekday pills, metric pills, and the timeline line itself stand off it as a `Color.primary`-based
+  weekday pills and metric pills stand off it as a `Color.primary`-based
   translucent overlay (slightly lighter on the dark iPhone, IOS-100), while `ActivityCard` is an elevated
   grey — the most visually prominent surface in the list, per its "most important" content.
 - **Gestures**: horizontal swipe moves the displayed week by ±1 week (re-centers the chart,

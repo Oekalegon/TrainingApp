@@ -16,7 +16,7 @@ extension OverlapRecommendation {
     }
 }
 
-/// A completed activity, rendered as a filled card in the timeline between weekday rows (design
+/// A completed activity, rendered as a filled card under its day's weekday pill (design
 /// doc §2.1, MVP1-41) rather than a plain list row — tapping it presents `ActivityDetailView` in a
 /// sheet (see `MicroCycleView`'s `.sheet(item: $selectedActivity)`), so this is a plain `Button` rather
 /// than a `NavigationLink(value:)`/`navigationDestination` push.
@@ -24,9 +24,8 @@ extension OverlapRecommendation {
 /// Headline line: the ``SportBadge`` (sport and intensity), sport name, and — trailing-aligned, same font as the name but secondary —
 /// a bolt icon plus the activity's Load (TRIMP), the single most important number here. Second
 /// line (endurance sports only): duration, distance, and climb (if over 50m, marked with a
-/// mountain icon), smaller and secondary, indented to align with the name above it rather than the
-/// icon. The time of day isn't shown in the card at all — `DayActivitiesSection` shows it on the
-/// timeline instead, aligned with this headline line.
+/// mountain icon), in large figures, indented to align with the name above it. The time of day isn't shown
+/// here; the activity's detail sheet has it.
 struct ActivityCard: View {
     let activity: Activity
     /// Everything the card shows beyond the activity itself — TRIMP, overlap badge, intensity tint and
@@ -72,10 +71,12 @@ struct ActivityCard: View {
                         .accessibilityLabel(loadAccessibilityLabel)
                     }
                 }
-                .font(.subheadline)
+                .font(TimelineCardStyle.titleFont)
                 if activity.sport.isEndurance {
                     secondLineText
-                        .font(.caption.monospacedDigit())
+                        .font(TimelineCardStyle.figureFont)
+                        .lineLimit(1)
+                        .minimumScaleFactor(TimelineCardStyle.figureScale)
                         .foregroundStyle(.secondary)
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
                         .padding(.top, -TimelineCardStyle.secondLineLift)
@@ -83,7 +84,9 @@ struct ActivityCard: View {
                         .accessibilityLabel(secondLineAccessibilityLabel)
                     if let plannedExtentText {
                         plannedExtentText
-                            .font(.caption.monospacedDigit())
+                            .font(TimelineCardStyle.figureFont)
+                            .lineLimit(1)
+                            .minimumScaleFactor(TimelineCardStyle.figureScale)
                             .padding(.leading, TimelineCardStyle.secondLineIndent)
                             .accessibilityLabel(plannedExtentAccessibilityLabel)
                     }
@@ -207,7 +210,8 @@ struct ActivityCard: View {
             ?? Text(durationString)
         if let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 {
             let gainString = TimelineCardStyle.distanceText(meters: gainMeters)
-            text = Text("\(text)\(Self.partSpacing)\(Image(systemName: "mountain.2")) \(gainString)")
+            let climb = Text("\(Image(systemName: "mountain.2")) \(gainString)").font(TimelineCardStyle.detailFont)
+            text = Text("\(text)\(Self.partSpacing)\(climb)")
         }
         return text
     }

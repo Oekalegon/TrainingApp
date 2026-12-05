@@ -107,7 +107,7 @@ public struct MicroCycleView: View {
     /// and advance `viewModel` a second, unintended time.
     @State private var isCompletingSwipe = false
     /// The pinned stats-bar header's own measured height (MVP1-56) — used to size the day rows'
-    /// `minHeight` so the timeline connector still reaches the bottom of a short week. See
+    /// `minHeight` so a short week still fills the view. See
     /// `periodPageHeader`'s `.onGeometryChange` for where this is measured.
     @State private var statsBarHeight: CGFloat = 0
     /// The graph panel's currently selected page — kept here too (in addition to
@@ -169,9 +169,8 @@ public struct MicroCycleView: View {
                     periodContent
                 }
             }
-            // A light (dark in dark mode) grey rather than the plain system background, so
-            // DayActivitiesSection's pills/timeline (recessed relative to this) and its activity
-            // cards (elevated relative to this) both have something to visually contrast against.
+            // The week view's grey rather than the plain system background, so the day rows' pills
+            // and cards have something to stand out against.
             .background(microCycleViewBackground.ignoresSafeArea())
             // MVP2-117: an inset rather than an overlay, so the last day row can still scroll clear
             // of the banner; at the bottom, so the large title and the week swipe aren't touched.
@@ -527,9 +526,7 @@ public struct MicroCycleView: View {
     /// - Parameters:
     ///   - pageHeight: The week view's own visible height (from `periodContent`'s `GeometryReader`)
     ///     — the day rows are given at least `pageHeight` minus the stats bar's own measured height
-    ///     as their `minHeight`, with a trailing filler segment absorbing whatever's left over, so
-    ///     the timeline extends all the way to the bottom of the week view even on a short week
-    ///     rather than stopping right after the last day's own content.
+    ///     as their `minHeight`, so a short week still fills the view.
     ///   - isCurrentPage: `true` only for the middle (currently displayed) carousel page. The other
     ///     two exist purely so their content is ready to slide into view mid-drag — a real user
     ///     never scrolls them directly, so they're rendered as plain, non-scrolling content rather
@@ -661,7 +658,6 @@ public struct MicroCycleView: View {
                         DayActivitiesSection(
                             date: day,
                             isToday: viewModel.isToday(day),
-                            showsConnector: true,
                             metrics: dayMetrics.metrics,
                             isFormProjected: dayMetrics.isFormProjected,
                             isLoadEstimated: dayMetrics.isLoadEstimated,
@@ -680,18 +676,8 @@ public struct MicroCycleView: View {
                             onAddEntry: { addingEntryDate = DayAddDate(date: day) }
                         )
                     }
-                    // Continues the timeline past the last day's own connector (which stops at
-                    // that day's own bottom padding) down through whatever space `minHeight`
-                    // below adds — same line color/width/x-offset as `DayActivitiesSection`'s
-                    // own connector (shared via `WeekdayPillView`'s constants), so it reads as
-                    // one uninterrupted line rather than two segments that happen to line up.
-                    Rectangle()
-                        .fill(unhighlightedPillBackground)
-                        .frame(width: WeekdayPillView.connectorLineWidth)
-                        .padding(.leading, WeekdayPillView.connectorLineLeadingPadding)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .frame(minHeight: max(0, pageHeight - statsBarHeight), alignment: .top)
+                .frame(maxWidth: .infinity, minHeight: max(0, pageHeight - statsBarHeight), alignment: .top)
                 .padding(.horizontal)
                 // Without this, the first weekday pill sits flush against the divider at the
                 // bottom of the pinned stats bar (MVP1-52) — everything below the first row
