@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 /// The month as a grid of weeks with their totals (MAC-101), with the workout library on the left. A workout
 /// dragged to another day is moved, or planned again with Option held; one dragged from the library is
 /// planned there (MAC-104); a click selects a workout, and the inspector shows everything about it. The
-/// athlete's own workouts are made and changed in a sheet over it.
+/// athlete's own workouts are made and changed in a sheet over it. The micro-cycles of the plan in use run
+/// as a band over their days (MAC-106).
 struct MonthCalendarView: View {
     let viewModel: MonthCalendarViewModel
     let download: CloudDownloadStatus
@@ -27,7 +28,7 @@ struct MonthCalendarView: View {
     /// anything over, to show what the drop will do.
     @State private var drag: CalendarDrag?
 
-    private static let totalsWidth: CGFloat = 150
+    private static let totalsWidth: CGFloat = 170
     private static let calendarMinWidth: CGFloat = 560
     private static let inspectorMinWidth: CGFloat = 340
 
@@ -62,14 +63,21 @@ struct MonthCalendarView: View {
         .frame(minWidth: minWidth)
         // A library that is put away keeps no selection nobody can see.
         .onChange(of: showsLibrary) {
-            if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil) { viewModel.deselect() }
+            if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil
+                || viewModel.selectedPlanID != nil) { viewModel.deselect() }
         }
         // Selecting a workout is asking to see it.
         .onChange(of: viewModel.inspectorRequests) {
             showsInspector = true
             // A race or goal just made has the cursor in its name instead.
             let isShownRecord = viewModel.selectedRaceID != nil || viewModel.selectedGoalID != nil
-            if viewModel.selectedEntryID != nil || (isShownRecord && viewModel.newItemID == nil) { isCalendarFocused = true }
+                || viewModel.selectedPlanID != nil || viewModel.selectedCycleID != nil
+            // One picked in the sidebar's list leaves the keyboard there.
+            let keepsFocus = viewModel.keepsSidebarFocus
+            viewModel.keepsSidebarFocus = false
+            if !keepsFocus, viewModel.selectedEntryID != nil || (isShownRecord && viewModel.newItemID == nil) {
+                isCalendarFocused = true
+            }
         }
         // Changes to the plans are undone with the window's Command-Z, like any other.
         .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) { viewModel.undoManager = undoManager }
@@ -88,8 +96,19 @@ struct MonthCalendarView: View {
         } message: { entry in
             Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
         }
-        // The shortcuts of Command-N and Shift-Command-N: one on an item of a toolbar menu only works while
-        // the menu is open, and one in the library panel only while its workouts are shown.
+        .confirmationDialog(
+            "Delete “\(viewModel.planToDelete?.plan.name ?? "")”?",
+            isPresented: Binding(
+                get: { viewModel.planToDelete != nil }, set: { if !$0 { viewModel.planToDelete = nil } }
+            ),
+            titleVisibility: .visible, presenting: viewModel.planToDelete
+        ) { entry in
+            Button("Delete Plan", role: .destructive) { Task { await viewModel.delete(trainingPlanID: entry.id) } }
+        } message: { entry in
+            Text("The plan, its cycles and its planned workouts (\(entry.workoutCount)) are removed. This can't be undone.")
+        }
+        // The shortcuts of Command-N and Shift-Command-N: one on an item of a menu only works while the menu
+        // is open, and one in the sidebar only while it and the right side of it are shown.
         .background {
             Group {
                 Button("Plan Workout") { plan(on: viewModel.defaultPlanningDay()) }
@@ -105,7 +124,7 @@ struct MonthCalendarView: View {
             ToolbarItem(placement: .navigation) {
                 Toggle("Library", systemImage: "books.vertical", isOn: $showsLibrary)
                     .keyboardShortcut("l", modifiers: [.command, .option])
-                    .help("Show the workouts, races and goals")
+                    .help("Show the plans and workouts")
             }
             ToolbarItemGroup {
                 Button("Previous Month", systemImage: "chevron.left") {
@@ -120,16 +139,6 @@ struct MonthCalendarView: View {
                 .keyboardShortcut(.rightArrow)
                 Button("Reload", systemImage: "arrow.clockwise") { reload() }
                     .keyboardShortcut("r")
-            }
-            ToolbarItem {
-                Menu("New", systemImage: "plus") {
-                    Button("Plan Workout") { plan(on: viewModel.defaultPlanningDay()) }
-                        // Shown beside the item; the button behind the calendar answers while the menu is closed.
-                        .keyboardShortcut("n")
-                    Button("New Race") { Task { await viewModel.newRace(on: viewModel.defaultPlanningDay()) } }
-                    Button("New Goal") { Task { await viewModel.newGoal() } }
-                }
-                .help("Plan a workout, or add a race or goal")
             }
             ToolbarItem {
                 Toggle("Load and Form", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
@@ -176,6 +185,12 @@ struct MonthCalendarView: View {
         } else if let goal = viewModel.selectedGoal {
             GoalInspectorView(viewModel: viewModel, goal: goal)
                 .id(goal.id)
+        } else if let id = viewModel.selectedPlanID {
+            PlanInspectorView(viewModel: viewModel, planID: id)
+                .id(id)
+        } else if let id = viewModel.selectedCycleID {
+            CycleInspectorView(viewModel: viewModel, cycleID: id)
+                .id(id)
         } else if let day = viewModel.planningDay {
             WorkoutChooserView(viewModel: viewModel, day: day)
         } else {
@@ -209,11 +224,17 @@ struct MonthCalendarView: View {
                 }
                 Text("Week").frame(width: Self.totalsWidth)
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.title3.weight(.semibold))
             .foregroundStyle(.secondary)
             .padding(.vertical, 6)
             Divider()
+            // In every week once one has cycles, so that the days stay level.
+            let showsCycles = weeks.contains { !$0.cycles.isEmpty }
             ForEach(weeks) { week in
+                if showsCycles {
+                    CycleBand(viewModel: viewModel, segments: week.cycles)
+                        .padding(.trailing, Self.totalsWidth)
+                }
                 HStack(spacing: 0) {
                     ForEach(week.days) { day in
                         MonthDayCell(viewModel: viewModel, day: day, drag: $drag)
@@ -248,7 +269,7 @@ private struct MonthDayCell: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(day.date, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone).day())
-                    .font(.callout.weight(day.isToday ? .bold : .regular))
+                    .font(.title3.weight(day.isToday ? .bold : .regular))
                     .foregroundStyle(day.isToday ? AnyShapeStyle(.white) : AnyShapeStyle(day.isInMonth ? .primary : .tertiary))
                     .padding(.horizontal, 6)
                     .background(day.isToday ? Color.accentColor : .clear, in: Capsule())
@@ -268,7 +289,7 @@ private struct MonthDayCell: View {
                 }
             }
             // As high with the button as without.
-            .frame(height: 18)
+            .frame(height: 22)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(day.races) { race in
@@ -374,7 +395,7 @@ private struct MonthRaceView: View {
             Image(systemName: "flag.checkered").accessibilityHidden(true)
             Text(race.name).lineLimit(1)
         }
-        .font(.caption.weight(.semibold))
+        .font(.body.weight(.semibold))
         .padding(4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -443,17 +464,19 @@ private struct MonthEntryView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.title).lineLimit(1)
                 Text(entry.figures)
-                    .font(.caption2)
+                    .accessibilityLabel(EstimateMarker.spoken(entry.figures, isEstimated: entry.isEstimated))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    // On two lines in a narrow day rather than cut off.
+                    .lineLimit(2)
                 if let note = entry.status.note {
                     Text(note)
-                        .font(.caption2.weight(.semibold))
+                        .font(.callout.weight(.semibold))
                         .lineLimit(2)
                 }
             }
         }
-        .font(.caption)
+        .font(.body)
         .padding(4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(entry.status.fill, in: RoundedRectangle(cornerRadius: 5))
@@ -525,7 +548,7 @@ private struct WeekTotalsView: View {
                     "Incomplete: \(week.notUploadedCount) not uploaded",
                     systemImage: "arrow.up.circle.badge.clock"
                 )
-                .font(.caption.weight(.semibold))
+                .font(.body.weight(.semibold))
             }
         }
         .padding(8)
@@ -535,19 +558,19 @@ private struct WeekTotalsView: View {
 
     private func totals(_ label: String, _ totals: MonthCalendarViewModel.Totals) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(label) (\(totals.count))").font(.caption.weight(.semibold))
-            Text(MonthCalendarFormat.figures(
-                duration: totals.duration, distanceMeters: totals.distanceMeters, isEstimated: totals.isEstimated
-            ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            Text("\(label) (\(totals.count))").font(.body.weight(.semibold))
+            let figures = MonthCalendarFormat.figures(duration: totals.duration, distanceMeters: totals.distanceMeters)
+            Text(figures)
+                .accessibilityLabel(EstimateMarker.spoken(figures, isEstimated: totals.isEstimated))
+                .font(.body)
+                .foregroundStyle(.secondary)
         }
     }
 }
 
 extension MonthCalendarViewModel.Entry {
     var figures: String {
-        MonthCalendarFormat.figures(duration: duration, distanceMeters: distanceMeters, isEstimated: isEstimated)
+        MonthCalendarFormat.figures(duration: duration, distanceMeters: distanceMeters)
     }
 }
 

@@ -182,10 +182,9 @@ struct ActivityDetailView: View {
                 if viewModel.summary.load.confidence > 0 {
                     LabeledContent("Training Load (TRIMP)") {
                         Text(viewModel.loadText)
-                            .accessibilityLabel(EstimateMarker.spokenForm(of: viewModel.loadText))
+                            .accessibilityLabel(EstimateMarker.spoken(viewModel.loadText, isEstimated: viewModel.isLoadEstimated))
                     }
-                    // Says what the "~" stands for (MVP2-8): the load comes from how hard the
-                    // athlete said it felt, not from heart rate.
+                    // The load comes from how hard the athlete said it felt, not from heart rate (MVP2-8).
                     if viewModel.isLoadFromPerceivedEffort {
                         Text("Estimated from perceived effort rather than heart rate.")
                             .font(.footnote)
@@ -290,10 +289,10 @@ struct ActivityDetailView: View {
                 Button {
                     changePlanLink { await onLinkPlan(option.id) }
                 } label: {
-                    let extent = EstimateMarker.text(extentText(option.extent), isEstimated: option.isExtentEstimated)
+                    let extent = extentText(option.extent)
                     LabeledContent(context.linkedPlan == nil ? "Link to \(option.title)" : "Switch to \(option.title)") {
                         Text(extent)
-                            .accessibilityLabel(EstimateMarker.spokenForm(of: extent))
+                            .accessibilityLabel(EstimateMarker.spoken(extent, isEstimated: option.isExtentEstimated))
                     }
                 }
             }

@@ -67,6 +67,8 @@ extension MonthCalendarViewModel {
             guard range == graphRange() else { return }
             uploaded = history.uploaded
             graph = refreshed
+            // The sidebar counts the same workouts, in its plans and cycles; planning can have made a plan.
+            await reloadSeason()
             revision += 1
         } catch {
             errorMessage = "The graphs couldn't be updated: \(error.localizedDescription)"

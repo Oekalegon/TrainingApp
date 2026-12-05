@@ -34,7 +34,7 @@ enum MetricDetailSubject: Hashable {
         }
     }
 
-    /// Whether this subject's value for `kind` is an estimate, shown with a "~" (MVP2-8): any of its
+    /// Whether this subject's value for `kind` is an estimate (MVP2-8): any of its
     /// days is projected (from planned workouts rather than completed activities). Form follows the
     /// previous day instead (see `FitnessMetrics.isFormProjected(on:in:calendar:)`), looked up in
     /// `all`.

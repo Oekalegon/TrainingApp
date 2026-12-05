@@ -32,7 +32,7 @@ public final class MonthCalendarViewModel {
         /// Seconds, planned or done; `nil` when the plan's workout is gone.
         public let duration: TimeInterval?
         public let distanceMeters: Double?
-        /// Whether ``duration`` or ``distanceMeters`` is a forecast, written with a "~".
+        /// Whether ``duration`` or ``distanceMeters`` is a forecast, which VoiceOver says (MVP2-8).
         public let isEstimated: Bool
         /// Only a plan that isn't linked to a completed workout can be moved.
         public var isMovable: Bool { status == .planned || status == .missed }
@@ -58,13 +58,18 @@ public final class MonthCalendarViewModel {
         public var count = 0
         public var duration: TimeInterval = 0
         public var distanceMeters: Double = 0
+        /// Whether any of what was added is a forecast, which VoiceOver says (MVP2-8).
         public var isEstimated = false
 
         mutating func add(_ entry: Entry) {
+            add(duration: entry.duration, distanceMeters: entry.distanceMeters, isEstimated: entry.isEstimated)
+        }
+
+        mutating func add(duration: TimeInterval?, distanceMeters: Double?, isEstimated: Bool) {
             count += 1
-            duration += entry.duration ?? 0
-            distanceMeters += entry.distanceMeters ?? 0
-            isEstimated = isEstimated || entry.isEstimated
+            self.isEstimated = self.isEstimated || isEstimated
+            self.duration += duration ?? 0
+            self.distanceMeters += distanceMeters ?? 0
         }
     }
 
@@ -77,6 +82,8 @@ public final class MonthCalendarViewModel {
         public let completed: Totals
         /// Plans done whose workout hasn't been uploaded; they count in neither total.
         public let notUploadedCount: Int
+        /// The parts of the micro-cycles of the plan in use that lie in the week (MAC-106).
+        public var cycles: [CycleSegment] = []
         /// Whether ``completed`` is known to lack something.
         public var isIncomplete: Bool { notUploadedCount > 0 }
         public var id: Date { days[0].date }
@@ -135,8 +142,27 @@ public final class MonthCalendarViewModel {
     /// The editors of the race and goal shown in the inspector.
     var raceEdit: RaceEdit?
     var goalEdit: GoalEdit?
-    /// The race or goal just made, whose name the inspector puts the cursor in.
+    /// The race or goal just made, or the training plan to be renamed, whose name the inspector puts the
+    /// cursor in.
     var newItemID: UUID?
+    /// The training plans and their statuses, for the Plans side and the plan inspector (MAC-106).
+    let seasonPlans: PlansViewModel
+    /// The training plan whose cycles the Plans side shows, and those cycles.
+    var shownPlanID: UUID?
+    var seasonCycles: [TrainingCycle] = []
+    /// The plan ``seasonCycles`` were read for, which lags behind ``shownPlanID`` while they are read.
+    var seasonCyclesPlanID: UUID?
+    /// The planned and completed workouts in the days of those cycles.
+    var seasonWork: [CycleWork] = []
+    /// Set by a selection made in the sidebar, which keeps the keyboard for its own list.
+    @ObservationIgnored var keepsSidebarFocus = false
+    /// The training plan or cycle selected for the inspector; never together with another selection.
+    var selectedPlanID: UUID?
+    var selectedCycleID: UUID?
+    /// The editor of the cycle shown in the inspector.
+    var cycleEdit: CycleEdit?
+    /// The training plan whose deletion awaits confirmation.
+    var planToDelete: PlansViewModel.Entry?
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.
@@ -147,8 +173,11 @@ public final class MonthCalendarViewModel {
         let estimate = LibraryEstimate()
         self.libraryEstimate = estimate
         self.library = WorkoutLibraryViewModel(model: model, estimator: { estimate.estimator }, scheduler: { nil })
+        self.seasonPlans = PlansViewModel(model: model, estimator: { estimate.estimator })
         let calendar = MicroCycleViewModel.calendar(for: model.athlete)
         self.month = Self.monthStart(containing: today, calendar: calendar)
+        // A plan activated, archived, copied or deleted changes what the calendar holds.
+        seasonPlans.onPlansChanged = { [weak self] in await self?.load() }
     }
 
     /// The athlete's calendar.
@@ -181,9 +210,10 @@ public final class MonthCalendarViewModel {
                 let history = try await linkedHistory(before: range)
                 uploaded = history.uploaded
                 try await reloadRacesAndGoals()
+                errorMessage = nil
+                await reloadSeason()
                 graph = await makeGraph(in: range, history: history, asOf: today)
                 revision += 1
-                errorMessage = nil
             } catch {
                 // Another month's graph above this one would mislead.
                 if graph?.days != graphRange() { graph = nil }
@@ -260,6 +290,8 @@ public final class MonthCalendarViewModel {
         }
 
         let range = gridRange()
+        // Once for the whole grid.
+        let micros = microCycles()
         var weeks: [Week] = []
         var date = range.lowerBound
         while date < range.upperBound {
@@ -294,7 +326,10 @@ public final class MonthCalendarViewModel {
                 guard let next = calendar.date(byAdding: .day, value: 1, to: date) else { return weeks }
                 date = next
             }
-            weeks.append(Week(days: days, planned: planned, completed: completed, notUploadedCount: notUploaded))
+            weeks.append(Week(
+                days: days, planned: planned, completed: completed, notUploadedCount: notUploaded,
+                cycles: cycleSegments(of: micros, days: days.map(\.date), isFirstWeek: weeks.isEmpty)
+            ))
         }
         return weeks
     }
@@ -322,6 +357,8 @@ public final class MonthCalendarViewModel {
         selectedTemplateID = nil
         selectedRaceID = nil
         selectedGoalID = nil
+        selectedPlanID = nil
+        selectedCycleID = nil
         newItemID = nil
         planningDay = nil
     }

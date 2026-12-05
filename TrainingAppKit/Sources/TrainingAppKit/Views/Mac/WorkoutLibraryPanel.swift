@@ -13,14 +13,8 @@ struct WorkoutLibraryPanel: View {
         // Computed once: each read works out every workout's entry.
         let sections = viewModel.librarySections(matching: query)
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                TextField("Search Workouts", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                Button("New Workout", systemImage: "plus") { viewModel.newTemplate() }
-                    .labelStyle(.iconOnly)
-                    .help("Make a workout of your own (⇧⌘N)")
-            }
-            .padding(8)
+            MacSearchField(prompt: "Search Workouts", text: $query)
+                .padding(8)
             if let loadError = viewModel.library.loadError {
                 Text(loadError)
                     .font(.callout)
@@ -107,8 +101,8 @@ struct TemplateInspectorView: View {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                     row("Default", entry.defaultTitle)
                     if let load = entry.expectedLoad {
-                        let text = EstimateMarker.text("\(Int(load.rounded()))", isEstimated: true)
-                        row("Training Load (TRIMP)", text, spoken: EstimateMarker.spokenForm(of: text))
+                        let text = "\(Int(load.rounded()))"
+                        row("Training Load (TRIMP)", text, spoken: EstimateMarker.spoken(text, isEstimated: true))
                     }
                     row("In Your Plan", entry.planCount == 0
                         ? "Not planned yet" : WorkoutTemplateDetailView.planCountText(entry.planCount))

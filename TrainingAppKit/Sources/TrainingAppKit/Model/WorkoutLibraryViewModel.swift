@@ -65,7 +65,7 @@ public final class WorkoutLibraryViewModel {
         /// empty when the template can't be instantiated.
         public let blockCards: [WorkoutBlockCard]
         /// The estimated load in TRIMP at the default values; `nil` when it can't be estimated.
-        /// Always an estimate, so shown with a "~" (MVP2-8).
+        /// Always an estimate (MVP2-8).
         public let expectedLoad: Double?
         /// How many plans use a workout made from this template, done and missed ones included.
         public let planCount: Int

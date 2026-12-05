@@ -13,7 +13,7 @@ struct ResizableLeadingPanel<Panel: View, Content: View>: View {
     private let panel: Panel
     private let content: Content
     /// The width the panel was dragged to; a narrower window shows it narrower.
-    @AppStorage("workoutLibraryWidth") private var width = 230.0
+    @AppStorage("workoutLibraryWidth") private var width = 290.0
     /// The width of the panel and the content together.
     @State private var totalWidth = CGFloat.infinity
 

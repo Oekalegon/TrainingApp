@@ -3,7 +3,7 @@ import TrainingCore
 
 /// The sheet shown when a planned activity's card is tapped (MVP2-38): a read-only summary of the
 /// workout — name, sport and venue, date, why it can't go on the Apple Watch if it can't (MVP2-122), expected
-/// duration/distance/load (estimates marked with a "~" and a "Forecast"/"Estimate" caption, MVP2-8),
+/// duration/distance/load (estimates with a "Forecast"/"Estimate" caption, MVP2-8),
 /// the step cards — with a pencil that opens ``PlannedWorkoutSheet`` in
 /// edit mode and a Delete button at the bottom behind a confirmation alert. Own `NavigationStack`,
 /// icon-only toolbar buttons, matching `PlannedWorkoutSheet`'s conventions.
@@ -74,9 +74,7 @@ struct PlannedWorkoutDetailSheet: View {
                         LabeledContent("Duration") {
                             VStack(alignment: .trailing, spacing: 2) {
                                 let text = Duration.seconds(duration).formatted(.time(pattern: .hourMinuteSecond))
-                                // VoiceOver reads the caption below instead of the "~" (MVP2-8).
-                                Text(EstimateMarker.text(text, isEstimated: expected?.isDurationForecast == true))
-                                    .accessibilityLabel(text)
+                                Text(text)
                                 // Distance and open steps take as long as the athlete's pace makes
                                 // them — a forecast, so it says so.
                                 if expected?.isDurationForecast == true {
@@ -91,8 +89,7 @@ struct PlannedWorkoutDetailSheet: View {
                         LabeledContent("Distance") {
                             VStack(alignment: .trailing, spacing: 2) {
                                 let text = Measurement(value: meters, unit: UnitLength.meters).formatted(Self.measurementFormat)
-                                Text(EstimateMarker.text(text, isEstimated: expected?.isDistanceForecast == true))
-                                    .accessibilityLabel(text)
+                                Text(text)
                                 // A duration-based workout has no distance of its own — this is a
                                 // forecast from the athlete's paces, so it says so.
                                 if expected?.isDistanceForecast == true {
@@ -109,8 +106,7 @@ struct PlannedWorkoutDetailSheet: View {
                                 HStack(spacing: 4) {
                                     Image(systemName: TrainingMetricKind.load.icon)
                                     let text = "\(load.formatted(Self.loadFormat)) TRIMP"
-                                    Text(EstimateMarker.text(text, isEstimated: summary.isLoadEstimated))
-                                        .accessibilityLabel(text)
+                                    Text(text)
                                 }
                                 // The estimator's figure, not one the athlete set (MVP2-8).
                                 if summary.isLoadEstimated {

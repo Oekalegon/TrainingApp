@@ -146,18 +146,15 @@ struct ActivityCard: View {
         return load
     }
 
-    /// "85 / ~90": the actual TRIMP, then the expected one after a slash in a tertiary colour (a dash
-    /// stands in for an actual that couldn't be scored). Either carries a "~" when it's an estimate
-    /// (MVP2-8): the actual one when scored from perceived effort, the expected one unless the
-    /// athlete set it. Each piece carries its own monospaced digits so the pair reads as one figure.
+    /// "85 / 90": the actual TRIMP, then the expected one after a slash in a tertiary colour (a dash
+    /// stands in for an actual that couldn't be scored). Each piece carries its own monospaced digits so
+    /// the pair reads as one figure.
     private var loadText: Text {
         let format = TimelineCardStyle.loadFormat
-        let actualString = actualLoad.map {
-            EstimateMarker.text($0.formatted(format), isEstimated: content.isTrainingLoadEstimated)
-        }
+        let actualString = actualLoad.map { $0.formatted(format) }
         let actual = Text(actualString ?? "–").monospacedDigit()
         guard let plannedLoad else { return actual }
-        let plannedString = EstimateMarker.text(plannedLoad.formatted(format), isEstimated: planned?.isLoadEstimated ?? false)
+        let plannedString = plannedLoad.formatted(format)
         // Interpolating styled `Text`s rather than `+`, which is deprecated on the iOS 26 SDK.
         let expected = Text(" / \(plannedString)").monospacedDigit().foregroundStyle(.tertiary)
         return Text("\(actual)\(expected)")
@@ -174,32 +171,16 @@ struct ActivityCard: View {
         return label
     }
 
-    /// Whether the card has the linked plan's line under its own, so both lines reserve a marker
-    /// slot in front of each column (see ``markerSlot(isEstimated:)``).
-    private var hasPlannedLine: Bool {
-        planned?.duration != nil || planned?.distanceMeters != nil
-    }
-
-    /// The "~" in front of a column on the two lines a linked card compares (MVP2-8): visible for an
-    /// estimate, clear otherwise. A "~" isn't a digit, so `.monospacedDigit()` doesn't make it a
-    /// digit's width; giving every column on both lines the same slot keeps each planned value
-    /// directly under the actual one it compares with, whichever of them is estimated.
-    private func markerSlot(isEstimated: Bool) -> Text {
-        let marker = Text(EstimateMarker.symbol)
-        return isEstimated ? marker : marker.foregroundStyle(.clear)
-    }
-
-    /// The linked plan's expected duration and distance — both, whichever the workout is defined
-    /// by (the other is projected from the athlete's pace, and carries a "~", MVP2-8) — in the same
-    /// "duration   distance" layout as `secondLineText`, so each lands directly under the actual
-    /// value it compares with. Monospaced digits keep a duration's width equal to the actual
-    /// duration's, and the marker slots keep the "~" from shifting either column.
+    /// The linked plan's expected duration and distance — both, whichever the workout is defined by (the
+    /// other is projected from the athlete's pace) — in the same "duration   distance" layout as
+    /// `secondLineText`, so each lands under the actual value it compares with. Monospaced digits keep a
+    /// duration's width equal to the actual duration's.
     private var plannedExtentText: Text? {
         let duration = planned?.duration.map {
-            Text("\(markerSlot(isEstimated: planned?.isDurationEstimated ?? false))\(TimelineCardStyle.durationText($0))")
+            Text(TimelineCardStyle.durationText($0))
         }
         let distance = planned?.distanceMeters.map {
-            Text("\(markerSlot(isEstimated: planned?.isDistanceEstimated ?? false))\(TimelineCardStyle.distanceText(meters: $0))")
+            Text(TimelineCardStyle.distanceText(meters: $0))
         }
         switch (duration, distance) {
         case (let duration?, let distance?):
@@ -237,15 +218,12 @@ struct ActivityCard: View {
         return "Planned " + parts.joined(separator: ", ")
     }
 
-    /// The activity's own duration, distance and climb. Under a linked plan's line, the duration
-    /// and distance each get a clear marker slot, matching that line's (see
-    /// ``markerSlot(isEstimated:)``).
+    /// The activity's own duration, distance and climb.
     private var secondLineText: Text {
-        let slot = hasPlannedLine ? markerSlot(isEstimated: false) : Text("")
-        var text = Text("\(slot)\(durationString)")
+        var text = Text(durationString)
         if let distanceMeters = activity.distanceMeters {
             let distanceString = TimelineCardStyle.distanceText(meters: distanceMeters)
-            text = Text("\(text)\(Self.partSpacing)\(slot)\(distanceString)")
+            text = Text("\(text)\(Self.partSpacing)\(distanceString)")
         }
         if let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 {
             let gainString = TimelineCardStyle.distanceText(meters: gainMeters)

@@ -56,10 +56,10 @@ struct DayActivitiesSection: View {
     /// This day's CTL/ATL/TSB, shown as pills beside the weekday pill (MVP1-40) — `nil` before
     /// the first load, in which case no pill row renders (rather than a row of placeholder zeros).
     let metrics: FitnessMetrics?
-    /// Whether this day's Form is an estimate, shown with a "~" (MVP2-8) — see
+    /// Whether this day's Form is an estimate (MVP2-8) — see
     /// `MicroCycleViewModel.dayMetrics(on:)`.
     let isFormProjected: Bool
-    /// Whether this day's Load is an estimate, shown with a "~" (MVP2-127): an activity that day was
+    /// Whether this day's Load is an estimate (MVP2-127): an activity that day was
     /// scored from perceived effort — see `MicroCycleViewModel.dayMetrics(on:)`.
     let isLoadEstimated: Bool
     let activities: [Activity]
@@ -292,28 +292,26 @@ private struct DayMetricsPillRow: View {
     var body: some View {
         HStack(spacing: 0) {
             if !showsOnlyForm {
-                MetricPillView(
-                    kind: .load,
-                    value: text(metrics.load, Self.unsignedFormat, isEstimated: metrics.isProjected || isLoadEstimated),
-                    onSelect: onSelectMetric
-                )
+                pill(.load, metrics.load, Self.unsignedFormat, isEstimated: metrics.isProjected || isLoadEstimated)
                 Spacer().frame(width: Self.loadGroupSpacing)
-                MetricPillView(kind: .fitness, value: text(metrics.ctl, Self.unsignedFormat), onSelect: onSelectMetric)
+                pill(.fitness, metrics.ctl, Self.unsignedFormat)
                 Spacer().frame(width: Self.metricSpacing)
-                MetricPillView(kind: .fatigue, value: text(metrics.atl, Self.unsignedFormat), onSelect: onSelectMetric)
+                pill(.fatigue, metrics.atl, Self.unsignedFormat)
                 Spacer().frame(width: Self.metricSpacing)
             }
-            MetricPillView(
-                kind: .form, value: text(metrics.tsb, Self.signedFormat, isEstimated: isFormProjected),
-                onSelect: onSelectMetric
-            )
+            pill(.form, metrics.tsb, Self.signedFormat, isEstimated: isFormProjected)
         }
     }
 
-    /// `value` formatted, with a "~" when it's an estimate: by default on a projected day, whose
-    /// figures come from planned workouts' estimated load rather than completed activities (MVP2-8).
-    private func text(_ value: Double, _ format: FloatingPointFormatStyle<Double>, isEstimated: Bool? = nil) -> String {
-        EstimateMarker.text(value.formatted(format), isEstimated: isEstimated ?? metrics.isProjected)
+    private func pill(
+        _ kind: TrainingMetricKind, _ value: Double, _ format: FloatingPointFormatStyle<Double>, isEstimated: Bool? = nil
+    ) -> MetricPillView {
+        // A projected day's figures come from planned workouts' estimated load rather than completed
+        // activities (MVP2-8).
+        MetricPillView(
+            kind: kind, value: value.formatted(format), isEstimated: isEstimated ?? metrics.isProjected,
+            onSelect: onSelectMetric
+        )
     }
 }
 
@@ -327,6 +325,7 @@ private struct DayMetricsPillRow: View {
 private struct MetricPillView: View {
     let kind: TrainingMetricKind
     let value: String
+    let isEstimated: Bool
     let onSelect: (TrainingMetricKind) -> Void
 
     var body: some View {
@@ -357,7 +356,7 @@ private struct MetricPillView: View {
         // giving it an explicit label makes this read as "Fitness, 42" instead of two
         // disconnected fragments ("42", then "battery 100 percent").
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(kind.name), \(EstimateMarker.spokenForm(of: value))")
+        .accessibilityLabel("\(kind.name), \(EstimateMarker.spoken(value, isEstimated: isEstimated))")
         .accessibilityHint("Opens an explanation of \(kind.name)")
     }
 }

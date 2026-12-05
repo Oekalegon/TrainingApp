@@ -67,20 +67,33 @@ extension MonthCalendarViewModel {
 
     /// "15 Mar 2027 · in 14 weeks"; a past race has its date alone.
     func timing(of race: Race, asOf today: Date = .now) -> String {
-        let date = race.date.formatted(
+        let date = date(of: race)
+        return timeLeft(to: race, asOf: today).map { "\(date) · \($0)" } ?? date
+    }
+
+    private func date(of race: Race) -> String {
+        race.date.formatted(
             Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated).year()
         )
+    }
+
+    /// "in 14 weeks"; `nil` for a past race.
+    private func timeLeft(to race: Race, asOf today: Date) -> String? {
         let days = calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: today), to: calendar.startOfDay(for: race.date)
         ).day ?? 0
-        let left: String? = switch days {
+        return switch days {
         case ..<0: nil
         case 0: "today"
         case 1: "tomorrow"
         case 2..<14: "in \(days) days"
         default: "in \(days / 7) weeks"
         }
-        return left.map { "\(date) · \($0)" } ?? date
+    }
+
+    /// "in 14 weeks"; a past race has its date.
+    func countdown(to race: Race, asOf today: Date = .now) -> String {
+        timeLeft(to: race, asOf: today) ?? date(of: race)
     }
 
     // MARK: - Selecting
