@@ -206,6 +206,8 @@ struct MonthCalendarSeasonTests {
         #expect(parts == ["1h00", "10 km"])
         #expect(MonthCalendarFormat.compactFigures(duration: 2700, distanceMeters: 0) == "45 min")
         #expect(MonthCalendarFormat.compactFigures(duration: 0, distanceMeters: 0).isEmpty)
+        // A distance that rounds to nothing is left out.
+        #expect(MonthCalendarFormat.compactFigures(duration: 600, distanceMeters: 300, distanceSystem: .metric) == "10 min")
     }
 
     @Test("Each week has the micro-cycles of the plan in use over its days, labelled where they start")
@@ -417,6 +419,66 @@ struct MonthCalendarSeasonTests {
         #expect(viewModel.phaseOutline().isEmpty)
         #expect(viewModel.seasonPlans.activeEntry?.id == live.plan.id)
         #expect(viewModel.listedPlans(currentOnly: true, asOf: today).contains { $0.id == id })
+    }
+
+    @Test("A plan made by planning a workout, and its count, show in the sidebar without a reload")
+    func countsFollowPlanning() async throws {
+        let live = season()
+        let (_, viewModel) = try await makeViewModel([live])
+        let workout = StructuredWorkout(name: "Steady", sport: .running, blocks: [])
+        try await viewModel.model.add(workout, asOf: today)
+        try await viewModel.model.add(PlannedActivity(workoutID: workout.id, date: day(20)), asOf: today)
+        await viewModel.refreshGraph(asOf: today)
+
+        #expect(viewModel.seasonPlans.entry(id: live.plan.id)?.workoutCount == 1)
+        #expect(viewModel.figures(in: live.build.dateRange).planned.count == 1)
+    }
+
+    @Test("A shown plan that leaves the filtered list gives way, unless it is still selected")
+    func archivedPlanGivesWay() async throws {
+        let live = season()
+        let draft = season("Autumn", status: .draft)
+        let (_, viewModel) = try await makeViewModel([live, draft])
+        await viewModel.select(trainingPlanID: draft.plan.id)
+        await viewModel.archive(trainingPlanID: draft.plan.id)
+
+        await viewModel.showListedPlan(currentOnly: true, keepingSelection: true, asOf: today)
+        #expect(viewModel.shownPlanID == draft.plan.id)
+
+        viewModel.deselect()
+        await viewModel.showListedPlan(currentOnly: true, keepingSelection: true, asOf: today)
+        #expect(viewModel.shownPlanID == live.plan.id)
+        #expect(viewModel.phaseOutline().first?.id == live.base.id)
+    }
+
+    @Test("Planned figures that are forecasts are known as such, and done ones aren't")
+    func estimatedFigures() async throws {
+        let live = season()
+        let (store, viewModel) = try await makeViewModel([live])
+        // Its time is set by the step, so only its distance would be a forecast: from the athlete's paces.
+        let workout = StructuredWorkout(
+            name: "Steady", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(1800), target: .heartRateZone(2))])]
+        )
+        try await store.upsert([workout])
+        try await store.upsert([PlannedActivity(workoutID: workout.id, date: day(20), planID: live.plan.id)])
+        try await store.upsert([Activity(source: .manual, sport: .running, start: day(2), duration: 3600)])
+        await viewModel.load(asOf: today)
+
+        let figures = viewModel.figures(in: live.macro.dateRange)
+        #expect(figures.planned.isEstimated)
+        #expect(figures.done?.isEstimated == false)
+    }
+
+    @Test("A race's countdown is what is left, and a past one's its date")
+    func countdown() async throws {
+        let (_, viewModel) = try await makeViewModel([season()])
+        let coming = Race(name: "Spring", date: day(20), priority: .primary, distanceMeters: 10_000)
+        let past = Race(name: "Winter", date: day(1), priority: .primary, distanceMeters: 10_000)
+
+        #expect(viewModel.countdown(to: coming, asOf: today) == "in 7 days")
+        #expect(!viewModel.countdown(to: past, asOf: today).contains("·"))
+        #expect(viewModel.timing(of: coming, asOf: today).hasSuffix(" · in 7 days"))
     }
 
     @Test("A copy of a plan is selected")

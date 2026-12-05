@@ -464,6 +464,7 @@ private struct MonthEntryView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.title).lineLimit(1)
                 Text(entry.figures)
+                    .accessibilityLabel(EstimateMarker.spoken(entry.figures, isEstimated: entry.isEstimated))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     // On two lines in a narrow day rather than cut off.
@@ -558,11 +559,11 @@ private struct WeekTotalsView: View {
     private func totals(_ label: String, _ totals: MonthCalendarViewModel.Totals) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("\(label) (\(totals.count))").font(.body.weight(.semibold))
-            Text(MonthCalendarFormat.figures(
-                duration: totals.duration, distanceMeters: totals.distanceMeters
-            ))
-            .font(.body)
-            .foregroundStyle(.secondary)
+            let figures = MonthCalendarFormat.figures(duration: totals.duration, distanceMeters: totals.distanceMeters)
+            Text(figures)
+                .accessibilityLabel(EstimateMarker.spoken(figures, isEstimated: totals.isEstimated))
+                .font(.body)
+                .foregroundStyle(.secondary)
         }
     }
 }

@@ -317,6 +317,10 @@ picking a race, a plan and a week, opening a phase and its month, and the filter
 stacked figures and the one background under all three sides. **Not tried here:** the context
 menus, the Delete key in the sidebar, renaming, activating, archiving and duplicating in the running app (their logic is
 tested), light appearance, a window at its smallest with the graphs shown, and cycles through iCloud.
+When the shown plan leaves the filtered list, by being archived, another takes its place once nothing is selected. Planned
+figures that are forecasts are written like any other; VoiceOver says "estimated". Esc clears a workout search before it
+closes the chooser (seen working, 2026-12-05).
+
 The larger calendar fonts and the sidebar without its other dividers were seen on made-up data (2026-12-05); the sidebar's
 "+" menu was seen but not opened, and a new training plan not made, in the running app.
 

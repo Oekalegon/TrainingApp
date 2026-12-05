@@ -36,6 +36,20 @@ struct PlansSidebar: View {
         .onChange(of: showsOnlyCurrent, initial: true) {
             Task { await viewModel.showListedPlan(currentOnly: showsOnlyCurrent) }
         }
+        // A plan can leave the list, by being archived, without the filter changing.
+        .onChange(of: listing) {
+            Task { await viewModel.showListedPlan(currentOnly: showsOnlyCurrent, keepingSelection: true) }
+        }
+    }
+
+    /// What decides whether the shown plan has to give way to a listed one.
+    private struct Listing: Equatable {
+        let plans: [UUID]
+        let selected: Item?
+    }
+
+    private var listing: Listing {
+        Listing(plans: viewModel.listedPlans(currentOnly: showsOnlyCurrent).map(\.id), selected: selection.wrappedValue)
     }
 
     private var selection: Binding<Item?> {
@@ -88,7 +102,9 @@ struct PlansSidebar: View {
     private var plans: some View {
         let listed = viewModel.listedPlans(currentOnly: showsOnlyCurrent)
         return Section(isExpanded: $showsPlans) {
-            if listed.isEmpty { empty("No plans. Planning a workout starts one.") }
+            if listed.isEmpty {
+                empty(viewModel.seasonPlans.entries.isEmpty ? "No plans. Planning a workout starts one." : "No current plans")
+            }
             ForEach(listed) { planRow($0) }
         } header: {
             header("Training Plans")
@@ -98,7 +114,8 @@ struct PlansSidebar: View {
     private func phases(of shown: PlansViewModel.Entry) -> some View {
         let outline = viewModel.phaseOutline()
         return Section(isExpanded: $showsPhases) {
-            if outline.isEmpty { empty("This plan has no cycles") }
+            // Nothing while the cycles are still being read.
+            if outline.isEmpty, viewModel.seasonCyclesPlanID == viewModel.shownPlanID { empty("This plan has no cycles") }
             ForEach(outline) { phaseRow($0) }
         } header: {
             header("Phases in \(shown.plan.name)")
@@ -273,7 +290,8 @@ struct PlansSidebar: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             [name, load.isEmpty ? "" : "\(load) load", viewModel.dates(range), isNow ? "current" : "", done.isEmpty ? "" : "done \(done)",
-             planned.isEmpty ? "" : "planned \(planned)"].filter { !$0.isEmpty }.joined(separator: ", ")
+             planned.isEmpty ? "" : "planned \(EstimateMarker.spoken(planned, isEstimated: figures.planned.isEstimated))"]
+                .filter { !$0.isEmpty }.joined(separator: ", ")
         )
     }
 

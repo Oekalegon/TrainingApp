@@ -61,7 +61,12 @@ private struct CycleForm: View {
                 }
             }
             Section("Workouts") {
-                LabeledContent("Planned", value: figures(edit.figures.planned))
+                LabeledContent("Planned") {
+                    Text(figures(edit.figures.planned))
+                        .accessibilityLabel(EstimateMarker.spoken(
+                            figures(edit.figures.planned), isEstimated: edit.figures.planned.isEstimated
+                        ))
+                }
                 if let done = edit.figures.done {
                     LabeledContent("Done", value: figures(done))
                 }

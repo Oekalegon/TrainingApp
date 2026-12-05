@@ -32,6 +32,8 @@ public final class MonthCalendarViewModel {
         /// Seconds, planned or done; `nil` when the plan's workout is gone.
         public let duration: TimeInterval?
         public let distanceMeters: Double?
+        /// Whether ``duration`` or ``distanceMeters`` is a forecast, which VoiceOver says (MVP2-8).
+        public let isEstimated: Bool
         /// Only a plan that isn't linked to a completed workout can be moved.
         public var isMovable: Bool { status == .planned || status == .missed }
         /// Anything with a plan behind it can be dragged: to move it, or to plan it again.
@@ -56,13 +58,16 @@ public final class MonthCalendarViewModel {
         public var count = 0
         public var duration: TimeInterval = 0
         public var distanceMeters: Double = 0
+        /// Whether any of what was added is a forecast, which VoiceOver says (MVP2-8).
+        public var isEstimated = false
 
         mutating func add(_ entry: Entry) {
-            add(duration: entry.duration, distanceMeters: entry.distanceMeters)
+            add(duration: entry.duration, distanceMeters: entry.distanceMeters, isEstimated: entry.isEstimated)
         }
 
-        mutating func add(duration: TimeInterval?, distanceMeters: Double?) {
+        mutating func add(duration: TimeInterval?, distanceMeters: Double?, isEstimated: Bool) {
             count += 1
+            self.isEstimated = self.isEstimated || isEstimated
             self.duration += duration ?? 0
             self.distanceMeters += distanceMeters ?? 0
         }
@@ -145,6 +150,8 @@ public final class MonthCalendarViewModel {
     /// The training plan whose cycles the Plans side shows, and those cycles.
     var shownPlanID: UUID?
     var seasonCycles: [TrainingCycle] = []
+    /// The plan ``seasonCycles`` were read for, which lags behind ``shownPlanID`` while they are read.
+    var seasonCyclesPlanID: UUID?
     /// The planned and completed workouts in the days of those cycles.
     var seasonWork: [CycleWork] = []
     /// Set by a selection made in the sidebar, which keeps the keyboard for its own list.
@@ -267,7 +274,8 @@ public final class MonthCalendarViewModel {
             return Entry(
                 id: plan.id, planID: plan.id, status: status, title: summary.name ?? "Workout",
                 symbolName: summary.sport.symbolName(venue: summary.venue),
-                duration: summary.duration, distanceMeters: summary.distanceMeters
+                duration: summary.duration, distanceMeters: summary.distanceMeters,
+                isEstimated: summary.isDurationEstimated || summary.isDistanceEstimated
             )
         }
 
@@ -277,11 +285,13 @@ public final class MonthCalendarViewModel {
                 id: activity.id, planID: plan?.id, status: .completed,
                 title: plan.flatMap { workouts[$0.workoutID]?.name } ?? activity.sport.displayName,
                 symbolName: activity.sport.symbolName(venue: activity.venue),
-                duration: activity.duration, distanceMeters: activity.distanceMeters
+                duration: activity.duration, distanceMeters: activity.distanceMeters, isEstimated: false
             )
         }
 
         let range = gridRange()
+        // Once for the whole grid.
+        let micros = microCycles()
         var weeks: [Week] = []
         var date = range.lowerBound
         while date < range.upperBound {
@@ -318,7 +328,7 @@ public final class MonthCalendarViewModel {
             }
             weeks.append(Week(
                 days: days, planned: planned, completed: completed, notUploadedCount: notUploaded,
-                cycles: cycleSegments(days: days.map(\.date), isFirstWeek: weeks.isEmpty)
+                cycles: cycleSegments(of: micros, days: days.map(\.date), isFirstWeek: weeks.isEmpty)
             ))
         }
         return weeks

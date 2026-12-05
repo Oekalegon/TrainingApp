@@ -38,9 +38,9 @@ enum MonthCalendarFormat {
         } else if minutes > 0 {
             parts.append("\(minutes) min")
         }
-        if distanceMeters > 0 {
-            let units = distanceMeters / RaceGoalText.metersPerUnit(distanceSystem)
-            parts.append("\(Int(units.rounded())) \(RaceGoalText.distanceUnit(distanceSystem))")
+        let units = Int((distanceMeters / RaceGoalText.metersPerUnit(distanceSystem)).rounded())
+        if units > 0 {
+            parts.append("\(units) \(RaceGoalText.distanceUnit(distanceSystem))")
         }
         return parts
     }

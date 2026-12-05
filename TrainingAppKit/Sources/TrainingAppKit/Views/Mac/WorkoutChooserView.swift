@@ -29,7 +29,8 @@ struct WorkoutChooserView: View {
                 }
                 Spacer()
                 Button("Cancel") { viewModel.cancelPlanning() }
-                    .keyboardShortcut(.cancelAction)
+                    // Esc clears a search first.
+                    .keyboardShortcut(query.isEmpty ? .cancelAction : nil)
             }
             MacSearchField(prompt: "Search Workouts", text: $query)
         }

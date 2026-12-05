@@ -59,7 +59,7 @@ struct DayActivitiesSection: View {
     /// Whether this day's Form is an estimate (MVP2-8) — see
     /// `MicroCycleViewModel.dayMetrics(on:)`.
     let isFormProjected: Bool
-    /// Whether this day's Load is an estimate, (MVP2-127): an activity that day was
+    /// Whether this day's Load is an estimate (MVP2-127): an activity that day was
     /// scored from perceived effort — see `MicroCycleViewModel.dayMetrics(on:)`.
     let isLoadEstimated: Bool
     let activities: [Activity]

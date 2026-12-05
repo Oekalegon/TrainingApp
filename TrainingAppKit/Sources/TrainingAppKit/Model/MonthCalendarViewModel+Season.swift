@@ -16,7 +16,8 @@ extension MonthCalendarViewModel {
         public let column: Int
         /// How many days of the week it covers.
         public let days: Int
-        /// "Base · Week 11 · Recovery" (a build week has no third part), where the micro-cycle starts or the grid does; `nil` where it goes on.
+        /// "Base · Week 11 · Recovery" (a build week has no third part), where the micro-cycle starts or the
+        /// grid does; `nil` where it goes on.
         public let label: String?
         /// The label in full, for the pointer and VoiceOver.
         public let description: String
@@ -32,6 +33,7 @@ extension MonthCalendarViewModel {
         let isDone: Bool
         let duration: TimeInterval?
         let distanceMeters: Double?
+        var isEstimated = false
     }
 
     /// What a cycle holds, in its training plan.
@@ -104,6 +106,7 @@ extension MonthCalendarViewModel {
         guard let id = shownPlanID else {
             seasonCycles = []
             seasonWork = []
+            seasonCyclesPlanID = nil
             return
         }
         let cycles = try await model.cycles(ofPlan: id, in: Date.distantPast...Date.distantFuture)
@@ -115,6 +118,7 @@ extension MonthCalendarViewModel {
         guard id == shownPlanID else { return }
         seasonCycles = cycles
         seasonWork = work
+        seasonCyclesPlanID = id
     }
 
     /// The training plan the Plans side shows the cycles of.
@@ -136,7 +140,11 @@ extension MonthCalendarViewModel {
     }
 
     /// Shows the phases of a listed plan, when the shown one isn't listed.
-    func showListedPlan(currentOnly: Bool, asOf today: Date = .now) async {
+    ///
+    /// - Parameter keepingSelection: Leaves a selected plan or cycle, and so its plan, as it is: for a
+    ///   change of the list, such as archiving the plan being looked at, rather than of the filter.
+    func showListedPlan(currentOnly: Bool, keepingSelection: Bool = false, asOf today: Date = .now) async {
+        if keepingSelection, selectedPlanID != nil || selectedCycleID != nil { return }
         let listed = listedPlans(currentOnly: currentOnly, asOf: today)
         guard !listed.contains(where: { $0.id == shownPlanID }) else { return }
         if selectedPlanID != nil || selectedCycleID != nil { deselect() }
@@ -164,6 +172,8 @@ extension MonthCalendarViewModel {
     /// The shown plan's cycles by phase, then meso-cycle, then micro-cycle. A macro-cycle is the plan's
     /// own span and isn't listed, unless there is nothing inside it.
     func phaseOutline() -> [PhaseNode] {
+        // Not another plan's under this one's name.
+        guard seasonCyclesPlanID == shownPlanID else { return [] }
         let byID = Dictionary(seasonCycles.map { ($0.id, $0) }, uniquingKeysWith: { one, _ in one })
         let children = Dictionary(grouping: seasonCycles) { $0.parentID.flatMap { byID[$0]?.id } }
         var seen: Set<UUID> = []
@@ -211,9 +221,11 @@ extension MonthCalendarViewModel {
         var done = Totals()
         for item in work where range.contains(item.date) {
             if item.isDone {
-                done.add(duration: item.duration, distanceMeters: item.distanceMeters)
+                done.add(duration: item.duration, distanceMeters: item.distanceMeters, isEstimated: item.isEstimated)
             } else {
-                figures.planned.add(duration: item.duration, distanceMeters: item.distanceMeters)
+                figures.planned.add(
+                    duration: item.duration, distanceMeters: item.distanceMeters, isEstimated: item.isEstimated
+                )
             }
         }
         if isInUse { figures.done = done }
@@ -241,7 +253,8 @@ extension MonthCalendarViewModel {
                     plan: plan, workout: workouts[plan.workoutID], athlete: model.athlete, calculator: statistics
                 )
                 return CycleWork(
-                    date: plan.date, isDone: false, duration: summary.duration, distanceMeters: summary.distanceMeters
+                    date: plan.date, isDone: false, duration: summary.duration, distanceMeters: summary.distanceMeters,
+                    isEstimated: summary.isDurationEstimated || summary.isDistanceEstimated
                 )
             }
         if planID == nil || planID == model.activeTrainingPlan?.id {
@@ -277,14 +290,18 @@ extension MonthCalendarViewModel {
         return id.flatMap { id in allRaces.first { $0.id == id } }
     }
 
-    /// The micro-cycles of the plan in use that lie in the week starting at `days`'s first day.
-    func cycleSegments(days: [Date], isFirstWeek: Bool) -> [CycleSegment] {
+    /// The micro-cycles of the plan in use, in the order of their days.
+    func microCycles() -> [TrainingCycle] {
+        model.cycles.filter { $0.level == .micro }
+            .sorted { ($0.dateRange.lowerBound, $0.id.uuidString) < ($1.dateRange.lowerBound, $1.id.uuidString) }
+    }
+
+    /// The parts of `micros`, from ``microCycles()``, that lie in the week starting at `days`'s first day.
+    func cycleSegments(of micros: [TrainingCycle], days: [Date], isFirstWeek: Bool) -> [CycleSegment] {
         let calendar = self.calendar
         guard let first = days.first, let last = days.last else { return [] }
         var segments: [CycleSegment] = []
         var taken = -1
-        let micros = model.cycles.filter { $0.level == .micro }
-            .sorted { ($0.dateRange.lowerBound, $0.id.uuidString) < ($1.dateRange.lowerBound, $1.id.uuidString) }
         for micro in micros {
             let start = calendar.startOfDay(for: micro.dateRange.lowerBound)
             let end = calendar.startOfDay(for: micro.dateRange.upperBound)
@@ -300,7 +317,9 @@ extension MonthCalendarViewModel {
             var parts = [micro.phase.title, CycleSchedule.displayName(of: micro, in: model.cycles, calendar: calendar)]
             // A legacy recovery micro has the recovery phase and role both; say it once.
             // Nor is build named: it is what a micro-cycle usually is.
-            if let role = micro.loadRole, role != .build, role.rawValue != micro.phase.id { parts.append(role.rawValue.capitalized) }
+            if let role = micro.loadRole, role != .build, role.rawValue != micro.phase.id {
+                parts.append(role.rawValue.capitalized)
+            }
             let text = parts.joined(separator: " · ")
             let isLabelled = start >= first || (isFirstWeek && column == 0)
             segments.append(CycleSegment(
@@ -624,13 +643,13 @@ extension MonthCalendarViewModel {
                 let change = CycleChange(
                     name: "Change Cycle", cycleID: stored.id, before: after.compactMap { byID[$0.id] }, after: after
                 )
-                try await write(change.after, asOf: today)
+                let warning = try await write(change.after, asOf: today)
                 edit.base = changed[stored.id] ?? stored
                 // What couldn't be saved stays as typed.
                 if problems.isEmpty, edit.draft == typed { edit.draft = CycleDraft(edit.base, calendar: calendar) }
-                errorMessage = nil
                 register(change)
                 await load(asOf: today)
+                errorMessage = warning ?? errorMessage
                 return true
             } catch {
                 await discard(edit, asOf: today)
@@ -648,8 +667,20 @@ extension MonthCalendarViewModel {
 
     /// Stores the cycles in one write, and has the planned workouts that name one of the micro-cycles among
     /// them name the one their day is in now.
-    private func write(_ cycles: [TrainingCycle], asOf today: Date) async throws {
+    ///
+    /// - Returns: What to tell the athlete when the cycles were stored but the workouts couldn't follow:
+    ///   the change then stands, and can be undone.
+    private func write(_ cycles: [TrainingCycle], asOf today: Date) async throws -> String? {
         try await model.add(cycles, asOf: today)
+        do {
+            try await movePlans(to: cycles)
+            return nil
+        } catch {
+            return "The cycle was saved, but its planned workouts couldn't be moved along: \(error.localizedDescription)"
+        }
+    }
+
+    private func movePlans(to cycles: [TrainingCycle]) async throws {
         let micros = cycles.filter { $0.level == .micro }
         guard micros.count > 1 else { return }
         let calendar = self.calendar
@@ -688,10 +719,10 @@ extension MonthCalendarViewModel {
                     return
                 }
             }
-            try await write(change.after, asOf: today)
-            errorMessage = nil
+            let warning = try await write(change.after, asOf: today)
             await load(asOf: today)
             await show(cycleID: change.cycleID, asOf: today)
+            errorMessage = warning ?? errorMessage
         } catch {
             errorMessage = "\(change.name) couldn't be undone or redone: \(error.localizedDescription)"
         }
