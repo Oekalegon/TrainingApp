@@ -124,7 +124,7 @@ calendar week of the year.
   activities whose own zone settings differed (MVP1-78). Tapping anywhere on the panel (MVP1-60, not a
   separate button) pushes that page's own info screen for the *displayed* week — a plain tap, not
   a drag, so it doesn't compete with the panel's own swipe-to-page gesture. "Daily load" and "Form"
-  reuse `MetricDetailView` (MVP1-45's day-list-pill screen) with a `.period` subject rather than a
+  reuse `MetricDetailView` (MVP1-45's day-metric screen) with a `.period` subject rather than a
   `.day` one: an "Average" caption sits above the value (the mean across the displayed week, not
   one day's own reading — a `.day` subject shows no such caption at all, needing no disclosure),
   the date line shows the week's own range ("Sep 14 – Sep 20, 2026") instead of one weekday, and
@@ -146,11 +146,12 @@ calendar week of the year.
   section, whether or not it has activities; a day with neither shows no "rest day" placeholder. The timeline
   that ran down the left, with each activity's time of day on it, was removed (IOS-101); the time is on the
   card.
-- Under its header each day also shows that day's Load / Fitness / Fatigue / Form (TRIMP / CTL / ATL / TSB) as
-  compact icon+value pills, leading-aligned, one icon per metric matching the chart legend above
-  (MVP1-40). A day with no completed activities shows only the Form pill — Load/Fitness/Fatigue
-  describe that day's training input, which has nothing to say on a day nothing happened, while
-  Form is a trend that still moves whether or not the athlete trained that day. Tapping any pill
+- Under its header each day also shows that day's Load, Fitness, Fatigue and Form (TRIMP / CTL / ATL / TSB)
+  in four equal columns, each name above its value, without icons (MVP1-40, IOS-101). Today and later days show
+  all four, the forecast; so does a past day with a completed activity. A past day without one shows only
+  Form, in its own column — Load/Fitness/Fatigue describe that day's training input, which has nothing to say
+  on a day nothing happened, while Form is a trend that moves whether or not the athlete trained
+  (`MicroCycleViewModel.showsAllDayMetrics(on:asOf:)`). Tapping any value
   (MVP1-45) pushes `MetricDetailView` onto the micro-cycle view's own `NavigationStack`
   (`.navigationDestination(item:)`) — a real back button and push transition, not a
   dismiss-by-swiping `.sheet`, since this is a full detail screen (chart + explanation + zone
@@ -249,8 +250,8 @@ calendar week of the year.
 - Each completed `Activity` renders as a card under its day (MVP1-41). A card's first line has the sport
   badge, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
   card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then for endurance sports (running,
-  cycling, swimming, walking, rowing, hiking) the distance and the climb (only over 50m, behind a mountain
-  icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
+  cycling, swimming, walking, rowing, hiking) the distance and the climb (only over 50m, always in whole
+  meters, without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
   are in the same large font. They start under the name; a row too wide for that starts under the badge, and
   only when that is still too wide do all the figures step down in size together. A `PlannedActivity` with no matching
   `completedActivityID` renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a
@@ -316,16 +317,16 @@ calendar week of the year.
     plan's id, date, workout and override and on each activity's sport, start, duration, distance,
     effort and plan link, as well as the counts, so editing an override or resyncing an activity in
     place (same count) updates the totals and their estimate flags at once (MVP2-54).
-  - Day-row pills and the metric detail header: a projected day's values
+  - Day-list values and the metric detail header: a projected day's values
     (`FitnessMetrics.isProjected`). Form follows the *previous* day instead, since TSB is yesterday's
     CTL minus ATL: today's Form is known before today's workout is done
     (`FitnessMetrics.isFormProjected(on:in:calendar:)`).
-    A performed day's Load pill counts as estimated too (MVP2-127) when one of that day's activities was scored
+    A performed day's Load counts as estimated too (MVP2-127) when one of that day's activities was scored
     from perceived effort rather than heart rate, as its card is (`MicroCycleViewModel.dayMetrics(on:)`'s
     `isLoadEstimated`); one such activity is enough, since the day's total then includes an estimate.
     Fitness and Fatigue don't count as estimated for it. Each activity's score is cached per activity
     (`scoredLoad(for:)`, MVP2-128), keyed on its sport, start, duration, effort and heart-rate sample
-    count and cleared when the athlete changes, so the card, the stats bar's flags and the pill share
+    count and cleared when the athlete changes, so the card, the stats bar's flags and the day's value share
     one statistics pass on the swipe path.
   - Detail sheets: the planned-workout sheet takes its duration, distance and estimate flags from the same
     `PlannedCardSummary` as the card (`PlannedWorkoutDetailViewModel.expected(from:)`), keeps its "Forecast" captions and adds "Estimate" under
@@ -364,8 +365,7 @@ calendar week of the year.
   list re-renders on every frame of the week-swipe drag and an id- or count-keyed cache would go
   stale on an in-place edit.
 - The micro-cycle view sits on its own grey background, distinct from the plain system background: the
-  metric pills stand off it as a `Color.primary`-based
-  translucent overlay (slightly lighter on the dark iPhone, IOS-100), while `ActivityCard` is an elevated
+  daily values sit directly on it, while `ActivityCard` is an elevated
   grey — the most visually prominent surface in the list, per its "most important" content.
 - **Gestures**: horizontal swipe moves the displayed week by ±1 week (re-centers the chart,
   reloads the day list). Both the chart and the day list scroll together — the displayed week is
@@ -375,7 +375,7 @@ calendar week of the year.
   calendar week), "Select Date" (a date-picker sheet to jump directly to the week containing an
   arbitrary date), "Export Calendar" and "Import Calendar". Grouping them keeps the toolbar narrow
   enough for the week title to show when the large title collapses. No separate "explain the
-  metrics" entry point — that's reachable only per-metric, by tapping its own pill in the day list
+  metrics" entry point — that's reachable only per-metric, by tapping its own value in the day list
   (see above).
 - **Export Calendar** (MVP2-100): a menu item (`square.and.arrow.up`) in the toolbar's "More Actions" menu
   opens `CalendarExportSheet`.

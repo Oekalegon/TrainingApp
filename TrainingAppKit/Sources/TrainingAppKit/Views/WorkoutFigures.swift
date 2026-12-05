@@ -27,11 +27,11 @@ struct WorkoutFigures: View {
     enum Column: CaseIterable {
         case duration, distance, climb, load
 
-        /// The symbol before the value, for the figures a unit doesn't name.
+        /// The symbol before the value, for the load, which has no unit to name it. The climb goes without one:
+        /// its colour and its place next to the distance set it apart.
         var symbolName: String? {
             switch self {
-            case .duration, .distance: nil
-            case .climb: "mountain.2"
+            case .duration, .distance, .climb: nil
             case .load: TrainingMetricKind.load.icon
             }
         }

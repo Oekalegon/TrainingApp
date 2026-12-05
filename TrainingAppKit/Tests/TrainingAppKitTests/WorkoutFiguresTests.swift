@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TrainingAppKit
 
@@ -7,6 +8,13 @@ struct WorkoutFiguresTests {
     func order() {
         let row = WorkoutFigures.Row(duration: "1:40:00", distance: "18 km", climb: "1.2 km", load: "142")
         #expect(WorkoutFigures.columns(row, planned: nil) == [.duration, .distance, .climb, .load])
+    }
+
+    @Test("a climb is in whole meters, also when it is more than a kilometer")
+    func ascent() {
+        let locale = Locale(identifier: "en_US")
+        #expect(TimelineCardStyle.ascentText(meters: 1240.4, locale: locale) == "1,240 m")
+        #expect(TimelineCardStyle.ascentText(meters: 86, locale: locale) == "86 m")
     }
 
     @Test("a column without a value in either row takes no room")

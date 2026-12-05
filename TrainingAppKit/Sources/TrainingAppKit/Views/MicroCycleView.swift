@@ -38,7 +38,7 @@ public struct MicroCycleView: View {
     /// Whether the "Import Calendar" sheet (MVP2-103) is showing.
     @State private var isShowingCalendarImport = false
     /// `MetricDetailView`'s own navigation-push state (MVP1-45/MVP1-60), or `nil` while none is
-    /// pushed — set by tapping a day-list pill (`onSelectMetric` below, a `.day` subject) or the
+    /// pushed — set by tapping a day-list value (`onSelectMetric` below, a `.day` subject) or the
     /// graph panel itself (`showGraphInfo(forPage:)`, a `.period` subject). A single `Hashable`/
     /// `Identifiable` value driving both the push and its content together
     /// (`.navigationDestination(item:)`, same pattern `.sheet(item:)` uses for `selectedActivity`
@@ -169,7 +169,7 @@ public struct MicroCycleView: View {
                     periodContent
                 }
             }
-            // The week view's grey rather than the plain system background, so the day rows' pills
+            // The week view's grey rather than the plain system background, so the day rows' values
             // and cards have something to stand out against.
             .background(microCycleViewBackground.ignoresSafeArea())
             // MVP2-117: an inset rather than an overlay, so the last day row can still scroll clear
@@ -416,7 +416,7 @@ public struct MicroCycleView: View {
     }
 
     /// Opens the info screen for whichever graph-panel page (MVP1-60) was tapped: `.dailyLoad` and
-    /// `.form` reuse `MetricDetailView` — the same screen a day-list pill tap opens — with a
+    /// `.form` reuse `MetricDetailView` — the same screen a day-list value tap opens — with a
     /// `.period` subject covering the *displayed* week (`viewModel.displayedPeriodStart`): the graph
     /// panel is only ever tappable on the current page (`GraphPanelPagerView.onTapPage`, wired only
     /// where `isCurrentPage` is true in `graphPanel(periodStart:isCurrentPage:)`), and the current
@@ -661,6 +661,7 @@ public struct MicroCycleView: View {
                             metrics: dayMetrics.metrics,
                             isFormProjected: dayMetrics.isFormProjected,
                             isLoadEstimated: dayMetrics.isLoadEstimated,
+                            showsAllMetrics: viewModel.showsAllDayMetrics(on: day),
                             activities: viewModel.activities(on: day),
                             plans: viewModel.pendingPlans(on: day),
                             races: viewModel.races(on: day),
@@ -810,7 +811,7 @@ public struct MicroCycleView: View {
 }
 
 /// `MicroCycleView.metricsInfoPresentation`'s value (MVP1-45/MVP1-60) — which metric, and its subject (a
-/// day-list pill's own day, or the whole displayed period from a graph-panel tap). `Identifiable`/
+/// day-list value's own day, or the whole displayed period from a graph-panel tap). `Identifiable`/
 /// `Hashable` (the latter for `.navigationDestination(item:)`, which needs it) via a fresh `UUID`
 /// per instance (not `kind`/`subject` themselves) so tapping the *same* metric/subject twice in a
 /// row while that push is already showing still counts as a new one.

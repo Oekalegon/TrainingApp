@@ -34,6 +34,22 @@ enum TimelineCardStyle {
         Measurement(value: meters, unit: UnitLength.meters).formatted(measurementFormat)
     }
 
+    /// "1,240 m" — a climb, always in whole meters whatever the distance units, as a distance's rounding to
+    /// kilometers would hide most of it.
+    static func ascentText(meters: Double, locale: Locale = .current) -> String {
+        Measurement(value: meters, unit: UnitLength.meters).formatted(
+            .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
+                .locale(locale)
+        )
+    }
+
+    /// "1,240 meters" — for VoiceOver.
+    static func spokenAscent(meters: Double) -> String {
+        Measurement(value: meters, unit: UnitLength.meters).formatted(
+            .measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
+        )
+    }
+
     /// "1 hour, 30 minutes" — for VoiceOver.
     static func spokenDuration(_ seconds: TimeInterval) -> String {
         Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .wide))

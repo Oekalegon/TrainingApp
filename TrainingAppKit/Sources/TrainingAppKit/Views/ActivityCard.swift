@@ -108,7 +108,7 @@ struct ActivityCard: View {
         .init(
             duration: TimelineCardStyle.durationText(activity.duration),
             distance: activity.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
-            climb: shownClimbMeters.map { TimelineCardStyle.distanceText(meters: $0) },
+            climb: shownClimbMeters.map { TimelineCardStyle.ascentText(meters: $0) },
             // Rounds first, then checks that against zero (``actualLoad``): the format rounds to the nearest whole
             // number, so a raw value like 0.3 is `> 0` but would still display as "0".
             load: actualLoad.map { $0.formatted(TimelineCardStyle.loadFormat) } ?? (plannedLoad == nil ? nil : "–")
@@ -156,7 +156,7 @@ struct ActivityCard: View {
             parts.append(TimelineCardStyle.spokenDistance(meters: distanceMeters))
         }
         if let gainMeters = shownClimbMeters {
-            parts.append("climb " + TimelineCardStyle.spokenDistance(meters: gainMeters))
+            parts.append("climb " + TimelineCardStyle.spokenAscent(meters: gainMeters))
         }
         return parts.joined(separator: ", ")
     }

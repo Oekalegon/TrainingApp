@@ -1,12 +1,6 @@
 import SwiftUI
 import TrainingCore
 
-/// Background for every un-highlighted pill/badge on the day list — each `MetricPillView`'s label.
-///
-/// `Color.primary.opacity(_:)`, not a fixed grey, so it is "slightly lighter than whatever's behind it" on the dark
-/// iPhone without a colour of its own to keep in step.
-let unhighlightedPillBackground = Color.primary.opacity(0.06)
-
 /// The week view's own background, a grey distinct from the cards on it, which read as raised. Not `private`:
 /// `MicroCycleView` sets it as the day list's background, and a missed workout's card takes it.
 #if os(iOS)
@@ -18,11 +12,11 @@ let microCycleViewBackground = Color(white: 0.93)
 #endif
 
 /// Renders one day in the week view's day list (design doc §2.1, MVP1-39/MVP1-40/MVP1-41): a section header with
-/// the day's name, its Load/Fitness/Fatigue/Form pills below that, and then the day's races, completed activities and
+/// the day's name, its Load, Fitness, Fatigue and Form below that, and then the day's races, completed activities and
 /// planned workouts as cards across the full width.
 ///
 /// Every day in the displayed week gets a section, whether or not it has activities: a day with nothing shows its
-/// header and pills alone, with no "rest day" text.
+/// header and metrics alone, with no "rest day" text.
 ///
 /// Deliberately holds no local `@State`: `MicroCycleView` recreates the scroll view a given week's rows
 /// live in (via `.id(...)` on that week's first date) whenever the displayed week changes, so a
@@ -33,8 +27,8 @@ struct DayActivitiesSection: View {
     let date: Date
     /// Whether `date` is today, in the athlete's calendar — highlights the day's header.
     let isToday: Bool
-    /// This day's CTL/ATL/TSB, shown as pills under the day's name (MVP1-40) — `nil` before
-    /// the first load, in which case no pill row renders (rather than a row of placeholder zeros).
+    /// This day's Load/CTL/ATL/TSB, shown under the day's name (MVP1-40) — `nil` before
+    /// the first load, in which case no row renders (rather than a row of placeholder zeros).
     let metrics: FitnessMetrics?
     /// Whether this day's Form is an estimate (MVP2-8) — see
     /// `MicroCycleViewModel.dayMetrics(on:)`.
@@ -42,6 +36,9 @@ struct DayActivitiesSection: View {
     /// Whether this day's Load is an estimate (MVP2-127): an activity that day was
     /// scored from perceived effort — see `MicroCycleViewModel.dayMetrics(on:)`.
     let isLoadEstimated: Bool
+    /// Whether all four metrics show, rather than Form alone — see
+    /// `MicroCycleViewModel.showsAllDayMetrics(on:asOf:)`.
+    let showsAllMetrics: Bool
     let activities: [Activity]
     /// This day's plans not yet matched to a completed activity — see `MicroCycleViewModel.pendingPlans(on:)`.
     let plans: [PlannedActivity]
@@ -64,7 +61,7 @@ struct DayActivitiesSection: View {
     /// Called when a planned activity's card is tapped (MVP2-38) — `MicroCycleView` presents the
     /// planned-workout detail sheet, the same hand-back-the-value pattern as `onSelectActivity`.
     let onSelectPlan: (PlannedActivity) -> Void
-    /// Called when one of this row's Load/Fitness/Fatigue/Form pills is tapped (MVP1-45) —
+    /// Called when one of this day's Load/Fitness/Fatigue/Form values is tapped (MVP1-45) —
     /// `MicroCycleView` opens the fitness metrics detail view showing just that metric's explanation.
     let onSelectMetric: (TrainingMetricKind) -> Void
     /// Whether the "add" button below is enabled — `false` for a day in the past (MVP2-15):
@@ -93,9 +90,9 @@ struct DayActivitiesSection: View {
                 .accessibilityLabel("Add")
             }
             if let metrics {
-                DayMetricsPillRow(
+                DayMetricsRow(
                     metrics: metrics, isFormProjected: isFormProjected, isLoadEstimated: isLoadEstimated,
-                    showsOnlyForm: activities.isEmpty, onSelectMetric: onSelectMetric
+                    showsAll: showsAllMetrics, onSelectMetric: onSelectMetric
                 )
             }
 
@@ -148,29 +145,19 @@ struct DayHeaderTitle: View {
     }
 }
 
-/// Load/CTL/ATL/TSB shown as compact value+icon pills under a day's name (design doc §2.1,
-/// MVP1-40) — each metric's `TrainingMetricKind` icon rather than the raw abbreviations, matching
-/// how `FitnessChartView`'s legend pairs the same icons with each series' name.
-private struct DayMetricsPillRow: View {
+/// Load, Fitness, Fatigue and Form (TRIMP/CTL/ATL/TSB) under a day's name (design doc §2.1, MVP1-40, IOS-101): four
+/// equal columns, each its name above its value, so a metric stands in the same place on every day.
+private struct DayMetricsRow: View {
     let metrics: FitnessMetrics
     /// Whether Form is an estimate: it follows the previous day's metrics, not this day's (MVP2-8).
     let isFormProjected: Bool
     /// Whether Load is an estimate although the day isn't projected: an activity was scored from
     /// perceived effort (MVP2-127). Fitness and Fatigue follow from Load, but only Load is marked.
     let isLoadEstimated: Bool
-    /// `true` on a day with no completed activities — Load/Fitness/Fatigue describe that day's
-    /// training input, which has nothing to say on a day nothing happened, so only Form (TSB, a
-    /// trend that moves whether or not the athlete trained that day) is worth showing.
-    let showsOnlyForm: Bool
-    /// Called with the tapped pill's metric (MVP1-45).
+    /// `false` leaves the other columns empty beside Form.
+    let showsAll: Bool
+    /// Called with the tapped value's metric (MVP1-45).
     let onSelectMetric: (TrainingMetricKind) -> Void
-
-    /// Extra spacing between Load and Fitness, on top of ``metricSpacing`` — Load is that day's
-    /// raw load, a different kind of number from the three smoothed CTL/ATL/TSB series that
-    /// follow it, so the wider gap reads as "one metric, then a separate group of three" rather
-    /// than four equally-related values.
-    private static let loadGroupSpacing: CGFloat = 24
-    private static let metricSpacing: CGFloat = 15
 
     /// Load/CTL/ATL are unsigned — no sign shown. TSB is a balance that reads meaningfully as
     /// positive ("fresh") or negative ("fatigued"), so it always shows its sign.
@@ -179,39 +166,38 @@ private struct DayMetricsPillRow: View {
         .sign(strategy: .always()).precision(.fractionLength(0))
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !showsOnlyForm {
-                pill(.load, metrics.load, Self.unsignedFormat, isEstimated: metrics.isProjected || isLoadEstimated)
-                Spacer().frame(width: Self.loadGroupSpacing)
-                pill(.fitness, metrics.ctl, Self.unsignedFormat)
-                Spacer().frame(width: Self.metricSpacing)
-                pill(.fatigue, metrics.atl, Self.unsignedFormat)
-                Spacer().frame(width: Self.metricSpacing)
-            }
-            pill(.form, metrics.tsb, Self.signedFormat, isEstimated: isFormProjected)
+        HStack(alignment: .top, spacing: 8) {
+            column(.load, metrics.load, Self.unsignedFormat, isShown: showsAll, isEstimated: metrics.isProjected || isLoadEstimated)
+            column(.fitness, metrics.ctl, Self.unsignedFormat, isShown: showsAll)
+            column(.fatigue, metrics.atl, Self.unsignedFormat, isShown: showsAll)
+            column(.form, metrics.tsb, Self.signedFormat, isShown: true, isEstimated: isFormProjected)
         }
     }
 
-    private func pill(
-        _ kind: TrainingMetricKind, _ value: Double, _ format: FloatingPointFormatStyle<Double>, isEstimated: Bool? = nil
-    ) -> MetricPillView {
-        // A projected day's figures come from planned workouts' estimated load rather than completed
-        // activities (MVP2-8).
-        MetricPillView(
-            kind: kind, value: value.formatted(format), isEstimated: isEstimated ?? metrics.isProjected,
-            onSelect: onSelectMetric
-        )
+    @ViewBuilder
+    private func column(
+        _ kind: TrainingMetricKind, _ value: Double, _ format: FloatingPointFormatStyle<Double>, isShown: Bool,
+        isEstimated: Bool? = nil
+    ) -> some View {
+        if isShown {
+            // A projected day's figures come from planned workouts' estimated load rather than completed
+            // activities (MVP2-8).
+            DayMetricView(
+                kind: kind, value: value.formatted(format), isEstimated: isEstimated ?? metrics.isProjected,
+                onSelect: onSelectMetric
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 0)
+        }
     }
 }
 
-/// One metric's plain value followed by its icon pill, e.g. "42" then a "battery.100" pill — only
-/// the icon sits in a grey pill. The icon is plain `.primary`,
-/// not tinted per metric — matching `FitnessChartView`'s legend (which pairs the same icon with
-/// its series color) would need the value's own color scale threaded down here for no real gain,
-/// since the icon shape alone already disambiguates Load/Fitness/Fatigue/Form at this size. The
-/// value carries no pill/background at all, so it doesn't compete visually with the icon. Tapping
-/// anywhere on the pill (MVP1-45) opens the fitness metrics detail view for just this metric.
-private struct MetricPillView: View {
+/// One metric's name above its value. Tapping it (MVP1-45) opens the fitness metrics detail view for just this
+/// metric.
+private struct DayMetricView: View {
     let kind: TrainingMetricKind
     let value: String
     let isEstimated: Bool
@@ -221,29 +207,23 @@ private struct MetricPillView: View {
         Button {
             onSelect(kind)
         } label: {
-            HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(kind.name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text(value)
+                    .font(.headline.monospacedDigit())
                     .foregroundStyle(.primary)
-                Image(systemName: kind.icon)
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background {
-                        Capsule().fill(unhighlightedPillBackground)
-                    }
             }
-            .font(.system(size: 11, weight: .regular, design: .default))
-            // The icon pill is a small fixed-size badge, capped
-            // rather than unbounded, so it stays compact even at large accessibility text sizes.
-            .dynamicTypeSize(.large)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            // Shrinks only for want of width: short of height it would shrink a value that fits.
+            .fixedSize(horizontal: false, vertical: true)
+            .contentShape(Rectangle())
         }
-        // Plain, not the default button chrome (tint color, press-state dimming beyond what a
-        // small pill needs) — this is a small inline value/icon, not a call-to-action button.
+        // Plain, not the default button chrome: an inline value, not a call-to-action button.
         .buttonStyle(.plain)
-        // Without this, VoiceOver reads the icon's own SF Symbol name ("battery 100 percent")
-        // instead of what it actually represents here — combining the two elements into one and
-        // giving it an explicit label makes this read as "Fitness, 42" instead of two
-        // disconnected fragments ("42", then "battery 100 percent").
+        // One element: "Fitness, 42".
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(kind.name), \(EstimateMarker.spoken(value, isEstimated: isEstimated))")
         .accessibilityHint("Opens an explanation of \(kind.name)")

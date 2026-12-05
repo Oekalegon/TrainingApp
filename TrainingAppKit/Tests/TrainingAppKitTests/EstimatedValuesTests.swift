@@ -410,6 +410,20 @@ struct EstimatedValuesTests {
         #expect(tomorrowRow.isFormProjected)
     }
 
+    @Test("today and later show all four metrics; a past day only with a completed activity (IOS-101)")
+    func allMetricsDays() async throws {
+        let (viewModel, _, store) = makeViewModel()
+        let today = viewModel.displayedPeriodStart
+        let trained = today.addingTimeInterval(-2 * 86400)
+        try await store.upsert([heartRateActivity(on: trained)])
+        await viewModel.load(asOf: today)
+
+        #expect(viewModel.showsAllDayMetrics(on: today, asOf: today))
+        #expect(viewModel.showsAllDayMetrics(on: today.addingTimeInterval(3 * 86400), asOf: today))
+        #expect(viewModel.showsAllDayMetrics(on: trained, asOf: today))
+        #expect(!viewModel.showsAllDayMetrics(on: today.addingTimeInterval(-86400), asOf: today))
+    }
+
     @Test("a day's Load pill is an estimate when an activity that day was scored from perceived effort (MVP2-127)")
     func dayLoadEstimateFollowsEffortScoredActivities() async throws {
         let (viewModel, _, store) = makeViewModel()
