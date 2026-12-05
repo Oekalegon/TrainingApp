@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One of the four fitness metrics shown throughout the week view — as an icon+value pill beside
-/// each weekday row (`DayActivitiesSection`, MVP1-40), as an icon+name legend entry above the
+/// One of the four fitness metrics shown throughout the week view — by name above its value under
+/// each day's header (`DayActivitiesSection`, MVP1-40, IOS-101), as an icon+name legend entry above the
 /// chart (`FitnessChartView`), and as the metrics detail view's own subject (`MetricDetailView`,
 /// MVP1-45). All three key off this single mapping, so the icon, its accessibility name, and (for
 /// the chart) its color can't drift between them.
@@ -20,9 +20,7 @@ enum TrainingMetricKind: CaseIterable {
         }
     }
 
-    /// Plain-language name — used as the chart legend's label and as the accessibility label for
-    /// the day list's icon-only pills, so VoiceOver announces "Fitness, 42" rather than reading
-    /// the icon's own SF Symbol name ("battery 100 percent").
+    /// Plain-language name — the label in the chart legend and above the day list's values.
     var name: String {
         switch self {
         case .load: "Load"
@@ -44,8 +42,8 @@ enum TrainingMetricKind: CaseIterable {
         }
     }
 
-    /// Series color used by `FitnessChartView`'s trend lines and legend. The day list's pills
-    /// deliberately don't use this — see `MetricPillView`'s doc comment.
+    /// Series color used by `FitnessChartView`'s trend lines and legend. The day list's values stay in the text
+    /// colour.
     var color: Color {
         switch self {
         case .load: .red

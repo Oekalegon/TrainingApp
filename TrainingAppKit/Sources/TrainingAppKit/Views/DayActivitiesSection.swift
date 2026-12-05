@@ -1,24 +1,8 @@
 import SwiftUI
 import TrainingCore
 
-/// Background for every un-highlighted pill/badge on the day list's timeline — `WeekdayPillView`'s
-/// own pill and each `MetricPillView`'s label, so they read as one consistent pill style rather
-/// than two independently-tuned ones. Also the timeline connector's own line color, so the line
-/// reads as the same visual element as the pills sitting on it rather than an unrelated grey.
-///
-/// `Color.primary.opacity(_:)`, not a fixed grey: `.primary` is already black in light mode and
-/// white in dark mode, so this overlay is "slightly darker than whatever's behind it" in light
-/// mode and "slightly lighter" in dark mode for free, without a separate dark-mode-reversed value
-/// to keep in sync. Not `private`: `MicroCycleView` reuses it for the trailing filler segment that
-/// extends the timeline past the last day down to the bottom of the week view.
-let unhighlightedPillBackground = Color.primary.opacity(0.06)
-
-/// The week view's own background — a light (dark in dark mode) grey, distinct from the plain
-/// system background so `unhighlightedPillBackground` above reads as "recessed" relative to it and
-/// `ActivityCard`'s own background reads as "elevated". Also used as an opaque backing layer behind
-/// the weekday pill and each activity's time label, so the timeline's line (drawn behind everything
-/// as one continuous background) is fully hidden where a pill or time label sits on it, rather than
-/// showing through. Not `private`: `MicroCycleView` sets it as the day list's actual background too.
+/// The week view's own background, a grey distinct from the cards on it, which read as raised. Not `private`:
+/// `MicroCycleView` sets it as the day list's background, and a missed workout's card takes it.
 #if os(iOS)
 let microCycleViewBackground = Color(.systemGroupedBackground)
 #else
@@ -27,16 +11,12 @@ let microCycleViewBackground = Color(.systemGroupedBackground)
 let microCycleViewBackground = Color(white: 0.93)
 #endif
 
-/// Renders one day's row in the week view's day list (design doc §2.1, MVP1-39/MVP1-40/MVP1-41): a
-/// weekday pill marking its place on the list's vertical timeline, that day's Load/Fitness/
-/// Fatigue/Form pills, and — sitting in the timeline between this pill and the next day's — that
-/// day's completed and planned activities as cards, planned ones rendered visibly distinct.
+/// Renders one day in the week view's day list (design doc §2.1, MVP1-39/MVP1-40/MVP1-41): a section header with
+/// the day's name, its Load, Fitness, Fatigue and Form below that, and then the day's races, completed activities and
+/// planned workouts as cards across the full width.
 ///
-/// Unlike the flat row list MVP1-20 introduced, every day in the displayed week gets a row here,
-/// whether or not it has activities: the weekday pill is what makes the list read as a timeline of
-/// the whole week, not just a list of things that happened. A day with neither activities nor
-/// plans still renders its pill, just with an empty content column beside it — no "rest day" text,
-/// since the empty space next to a pill already reads as "nothing that day".
+/// Every day in the displayed week gets a section, whether or not it has activities: a day with nothing shows its
+/// header and metrics alone, with no "rest day" text.
 ///
 /// Deliberately holds no local `@State`: `MicroCycleView` recreates the scroll view a given week's rows
 /// live in (via `.id(...)` on that week's first date) whenever the displayed week changes, so a
@@ -45,16 +25,10 @@ let microCycleViewBackground = Color(white: 0.93)
 /// type ever needs its own state, that interaction needs accounting for first.
 struct DayActivitiesSection: View {
     let date: Date
-    /// Whether `date` is today, in the athlete's calendar — highlights the weekday pill.
+    /// Whether `date` is today, in the athlete's calendar — highlights the day's header.
     let isToday: Bool
-    /// Whether to draw the timeline connector below this row's pill. `MicroCycleView` passes `true` for
-    /// every day, including the last, and appends its own trailing filler segment after the last
-    /// day so the line continues past it to the bottom of the week view rather than stopping right
-    /// at the final pill — this parameter exists so a caller that doesn't want that (a future
-    /// non-`MicroCycleView` use of this type, say) still can.
-    let showsConnector: Bool
-    /// This day's CTL/ATL/TSB, shown as pills beside the weekday pill (MVP1-40) — `nil` before
-    /// the first load, in which case no pill row renders (rather than a row of placeholder zeros).
+    /// This day's Load/CTL/ATL/TSB, shown under the day's name (MVP1-40) — `nil` before
+    /// the first load, in which case no row renders (rather than a row of placeholder zeros).
     let metrics: FitnessMetrics?
     /// Whether this day's Form is an estimate (MVP2-8) — see
     /// `MicroCycleViewModel.dayMetrics(on:)`.
@@ -84,7 +58,7 @@ struct DayActivitiesSection: View {
     /// Called when a planned activity's card is tapped (MVP2-38) — `MicroCycleView` presents the
     /// planned-workout detail sheet, the same hand-back-the-value pattern as `onSelectActivity`.
     let onSelectPlan: (PlannedActivity) -> Void
-    /// Called when one of this row's Load/Fitness/Fatigue/Form pills is tapped (MVP1-45) —
+    /// Called when one of this day's Load/Fitness/Fatigue/Form values is tapped (MVP1-45) —
     /// `MicroCycleView` opens the fitness metrics detail view showing just that metric's explanation.
     let onSelectMetric: (TrainingMetricKind) -> Void
     /// Whether the "add" button below is enabled — `false` for a day in the past (MVP2-15):
@@ -97,191 +71,94 @@ struct DayActivitiesSection: View {
     /// itself via its own type picker rather than this button needing a dialog of its own.
     let onAddEntry: () -> Void
 
-    /// Hour + minute only — shown beside each activity card on the timeline, in the same column
-    /// the weekday pill sits in above it (MVP1-41; the pill itself already carries the day).
-    private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
-        var format = Date.FormatStyle.dateTime.hour().minute()
-        format.timeZone = timeZone
-        return format
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                WeekdayPillView(date: date, isToday: isToday, timeZone: timeZone)
-                    .frame(width: WeekdayPillView.columnWidth)
-                if let metrics {
-                    DayMetricsPillRow(
-                        metrics: metrics, isFormProjected: isFormProjected, isLoadEstimated: isLoadEstimated,
-                        showsOnlyForm: activities.isEmpty, onSelectMetric: onSelectMetric
-                    )
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                } else {
-                    Spacer()
-                }
+            HStack {
+                DayHeaderTitle(date: date, isToday: isToday, timeZone: timeZone)
+                Spacer()
                 Button(action: onAddEntry) {
                     Image(systemName: "plus.circle")
+                        .font(.title3)
                         .foregroundStyle(.secondary)
+                        // A larger target than the small symbol, without taking more room in the header.
+                        .padding(10)
+                        .contentShape(Rectangle())
+                        .padding(-10)
                 }
                 .buttonStyle(.plain)
                 .disabled(!canAddWorkout)
                 .opacity(canAddWorkout ? 1 : 0.35)
                 .accessibilityLabel("Add")
             }
+            if let metrics {
+                DayMetricsRow(
+                    metrics: metrics, isFormProjected: isFormProjected, isLoadEstimated: isLoadEstimated,
+                    onSelectMetric: onSelectMetric
+                )
+            }
 
             ForEach(races) { race in
-                HStack(alignment: .top, spacing: 4) {
-                    // Keeps the card at the same x as the activity cards below; no time of day.
-                    Color.clear.frame(width: WeekdayPillView.columnWidth, height: 0)
-                    RaceCard(race: race)
-                }
+                RaceCard(race: race)
             }
 
             ForEach(activities) { activity in
-                // Tighter spacing than the weekday-pill/metrics row above: the time label and its
-                // card are one paired unit on the timeline, not two independent elements, so they
-                // should read closer together than that row's pill-vs-metrics pairing does.
-                HStack(alignment: .top, spacing: 4) {
-                    // `.top` plus this label's own top padding matching the card's — deterministic,
-                    // not reliant on SwiftUI's baseline-guide propagation through the card's own
-                    // padding/background/Button wrapping (same reasoning as the weekday-pill/
-                    // metrics-row alignment above).
-                    Text(activity.start, format: Self.timeFormat(timeZone: timeZone))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 1)
-                        .padding(.horizontal, 4)
-                        // Opaque, so the timeline line behind it (see `showsConnector`'s
-                        // `.background` below) is fully interrupted here rather than showing
-                        // through the label — same reasoning as `WeekdayPillView`'s own backing.
-                        .background(microCycleViewBackground)
-                        .frame(width: WeekdayPillView.columnWidth)
-                        .padding(.top, TimelineCardStyle.contentPadding)
-                    ActivityCard(
-                        activity: activity,
-                        content: activityCard(activity),
-                        onSelect: { onSelectActivity(activity) }
-                    )
-                }
+                ActivityCard(
+                    activity: activity,
+                    content: activityCard(activity),
+                    timeZone: timeZone,
+                    onSelect: { onSelectActivity(activity) }
+                )
             }
             // `plans` is `MicroCycleViewModel.pendingPlans(on:)` — already minus plans a completed
             // activity's card above represents, so no empty row is laid out for those.
             ForEach(plans) { plan in
-                HStack(alignment: .top, spacing: 4) {
-                    // No time shown here — a `PlannedActivity` only carries a calendar day, not a
-                    // time of day — but the column still needs to hold its width so the card below
-                    // starts at the same x as the activity cards above it.
-                    Color.clear.frame(width: WeekdayPillView.columnWidth, height: 0)
-                    PlannedActivityCard(
-                        plan: plan,
-                        content: plannedCard(plan),
-                        onSelect: { onSelectPlan(plan) }
-                    )
-                }
+                PlannedActivityCard(
+                    plan: plan,
+                    content: plannedCard(plan),
+                    onSelect: { onSelectPlan(plan) }
+                )
             }
         }
         .padding(.bottom, 20)
-        // The continuous timeline line, drawn once behind the whole day rather than per row: a
-        // per-row line (as MVP1-39 used, back when this view had only one row) can't span multiple
-        // sibling `HStack`s the way a single background can. It's drawn behind the weekday pill and
-        // every time label too, but each of those has its own opaque `microCycleViewBackground` backing layer
-        // (see `WeekdayPillView` and the time label below) that fully covers the line where it
-        // passes underneath, rather than letting the line's translucent color show through/blend
-        // with theirs.
-        .background(alignment: .topLeading) {
-            if showsConnector {
-                Rectangle()
-                    .fill(unhighlightedPillBackground)
-                    .frame(width: WeekdayPillView.connectorLineWidth)
-                    .frame(maxHeight: .infinity)
-                    .padding(.leading, WeekdayPillView.connectorLineLeadingPadding)
-            }
-        }
     }
 }
 
-/// A weekday + day-of-month badge marking one day's position on the day list's vertical timeline
-/// (MVP1-39). Highlighted when it's today, so "today" reads at a glance while scrolling.
-struct WeekdayPillView: View {
+/// The section header of one day of the list: its name and day of the month, "Friday 4", in the accent colour when
+/// it's today.
+struct DayHeaderTitle: View {
     let date: Date
     let isToday: Bool
     let timeZone: TimeZone
 
-    /// Width of the timeline column this pill sits in — not measured from the pill's actual
-    /// rendered width (which hugs its text via padding), just a fixed value comfortably wider
-    /// than "Wed 9" at this font size, so the connector line below it (drawn by
-    /// `DayActivitiesSection`, in a column of this same width) stays centered under it.
-    /// `minimumScaleFactor` on the pill's text is the real safety net if a locale's weekday
-    /// abbreviation or a two-digit day ever needs more room than this affords.
-    static let columnWidth: CGFloat = 60
-
-    /// Width of the timeline connector line (`DayActivitiesSection`'s own connector and
-    /// `MicroCycleView`'s trailing filler that extends it past the last day both draw a line this wide).
-    static let connectorLineWidth: CGFloat = 2
-    /// Leading inset that centers a `connectorLineWidth`-wide line under this pill's column — the
-    /// single source both connector-drawing call sites use, so the two segments can't drift apart
-    /// and stop lining up if `columnWidth`/`connectorLineWidth` ever change.
-    static let connectorLineLeadingPadding = columnWidth / 2 - connectorLineWidth / 2
-
-    /// Weekday abbreviation + day-of-month, e.g. "Mon 9" — kept as one `Text` (rather than two
-    /// stacked) so it fits on a single line at a small enough size to still read clearly inside
-    /// the pill.
     private static func format(timeZone: TimeZone) -> Date.FormatStyle {
-        var format = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
+        var format = Date.FormatStyle.dateTime.weekday(.wide).day()
         format.timeZone = timeZone
         return format
     }
 
     var body: some View {
         Text(date, format: Self.format(timeZone: timeZone))
-            .font(.system(size: 11, weight: .regular, design: .default))
-            .textCase(.uppercase)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .foregroundStyle(isToday ? Color.white : Color.primary)
-            .background {
-                // Opaque `microCycleViewBackground` first, so the timeline line drawn behind this pill (see
-                // `DayActivitiesSection`'s `showsConnector` background) is fully hidden rather than
-                // showing through — `unhighlightedPillBackground` alone is translucent (12%
-                // opacity) and wouldn't block it on its own. `isToday`'s solid `accentColor` would
-                // already fully cover the line without this, but it's applied unconditionally so
-                // this doesn't silently break if that color ever becomes translucent too.
-                Capsule().fill(microCycleViewBackground)
-                Capsule().fill(isToday ? Color.accentColor : unhighlightedPillBackground)
-            }
-            // This pill is deliberately fixed-size (it's a small badge, not body text), so it
-            // doesn't scale with the rest of the row at larger accessibility text sizes — capped
-            // rather than left unbounded, so a maxed-out Dynamic Type setting can't blow the
-            // pill's small footprint out to something that no longer reads as a compact badge.
-            .dynamicTypeSize(.large)
+            .font(.title3.bold())
+            .foregroundStyle(isToday ? Color.accentColor : Color.primary)
+            .accessibilityAddTraits(.isHeader)
+            // The colour alone would not say it.
+            .accessibilityValue(isToday ? "Today" : "")
     }
 }
 
-/// Load/CTL/ATL/TSB shown as compact value+icon pills beside a weekday row (design doc §2.1,
-/// MVP1-40) — each metric's `TrainingMetricKind` icon rather than the raw abbreviations, matching
-/// how `FitnessChartView`'s legend pairs the same icons with each series' name.
-private struct DayMetricsPillRow: View {
+/// Load, Fitness, Fatigue and Form (TRIMP/CTL/ATL/TSB) under a day's name (design doc §2.1, MVP1-40, IOS-101),
+/// each its name above its value. They spread over the whole width with equal gaps, Load against the leading edge and
+/// Form against the trailing one. Each is as wide as the longest name, so a metric stands in the same place on every
+/// day, whatever its value.
+private struct DayMetricsRow: View {
     let metrics: FitnessMetrics
     /// Whether Form is an estimate: it follows the previous day's metrics, not this day's (MVP2-8).
     let isFormProjected: Bool
     /// Whether Load is an estimate although the day isn't projected: an activity was scored from
     /// perceived effort (MVP2-127). Fitness and Fatigue follow from Load, but only Load is marked.
     let isLoadEstimated: Bool
-    /// `true` on a day with no completed activities — Load/Fitness/Fatigue describe that day's
-    /// training input, which has nothing to say on a day nothing happened, so only Form (TSB, a
-    /// trend that moves whether or not the athlete trained that day) is worth showing.
-    let showsOnlyForm: Bool
-    /// Called with the tapped pill's metric (MVP1-45).
+    /// Called with the tapped value's metric (MVP1-45).
     let onSelectMetric: (TrainingMetricKind) -> Void
-
-    /// Extra spacing between Load and Fitness, on top of ``metricSpacing`` — Load is that day's
-    /// raw load, a different kind of number from the three smoothed CTL/ATL/TSB series that
-    /// follow it, so the wider gap reads as "one metric, then a separate group of three" rather
-    /// than four equally-related values.
-    private static let loadGroupSpacing: CGFloat = 24
-    private static let metricSpacing: CGFloat = 15
 
     /// Load/CTL/ATL are unsigned — no sign shown. TSB is a balance that reads meaningfully as
     /// positive ("fresh") or negative ("fatigued"), so it always shows its sign.
@@ -290,71 +167,102 @@ private struct DayMetricsPillRow: View {
         .sign(strategy: .always()).precision(.fractionLength(0))
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !showsOnlyForm {
-                pill(.load, metrics.load, Self.unsignedFormat, isEstimated: metrics.isProjected || isLoadEstimated)
-                Spacer().frame(width: Self.loadGroupSpacing)
-                pill(.fitness, metrics.ctl, Self.unsignedFormat)
-                Spacer().frame(width: Self.metricSpacing)
-                pill(.fatigue, metrics.atl, Self.unsignedFormat)
-                Spacer().frame(width: Self.metricSpacing)
+        // All four beside each other; two by two when large text leaves no room for that.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                load(.leading)
+                Spacer(minLength: Self.minimumGap)
+                fitness(.center)
+                Spacer(minLength: Self.minimumGap)
+                fatigue(.center)
+                Spacer(minLength: Self.minimumGap)
+                form(.trailing)
             }
-            pill(.form, metrics.tsb, Self.signedFormat, isEstimated: isFormProjected)
+            VStack(spacing: Self.minimumGap) {
+                HStack(alignment: .top, spacing: 0) {
+                    load(.leading)
+                    Spacer(minLength: Self.minimumGap)
+                    fitness(.trailing)
+                }
+                HStack(alignment: .top, spacing: 0) {
+                    fatigue(.leading)
+                    Spacer(minLength: Self.minimumGap)
+                    form(.trailing)
+                }
+            }
         }
     }
 
-    private func pill(
-        _ kind: TrainingMetricKind, _ value: Double, _ format: FloatingPointFormatStyle<Double>, isEstimated: Bool? = nil
-    ) -> MetricPillView {
+    private func load(_ alignment: HorizontalAlignment) -> some View {
+        column(.load, metrics.load, Self.unsignedFormat, alignment, isEstimated: metrics.isProjected || isLoadEstimated)
+    }
+
+    private func fitness(_ alignment: HorizontalAlignment) -> some View {
+        column(.fitness, metrics.ctl, Self.unsignedFormat, alignment)
+    }
+
+    private func fatigue(_ alignment: HorizontalAlignment) -> some View {
+        column(.fatigue, metrics.atl, Self.unsignedFormat, alignment)
+    }
+
+    private func form(_ alignment: HorizontalAlignment) -> some View {
+        column(.form, metrics.tsb, Self.signedFormat, alignment, isEstimated: isFormProjected)
+    }
+
+    /// The least room between two metrics, on a narrow phone or at large text sizes.
+    private static let minimumGap: CGFloat = 8
+
+    private func column(
+        _ kind: TrainingMetricKind, _ value: Double, _ format: FloatingPointFormatStyle<Double>,
+        _ alignment: HorizontalAlignment, isEstimated: Bool? = nil
+    ) -> some View {
         // A projected day's figures come from planned workouts' estimated load rather than completed
         // activities (MVP2-8).
-        MetricPillView(
+        DayMetricView(
             kind: kind, value: value.formatted(format), isEstimated: isEstimated ?? metrics.isProjected,
-            onSelect: onSelectMetric
+            alignment: alignment, onSelect: onSelectMetric
         )
     }
 }
 
-/// One metric's plain value followed by its icon pill, e.g. "42" then a "battery.100" pill — only
-/// the icon sits in a pill (grey, matching `WeekdayPillView`'s own). The icon is plain `.primary`,
-/// not tinted per metric — matching `FitnessChartView`'s legend (which pairs the same icon with
-/// its series color) would need the value's own color scale threaded down here for no real gain,
-/// since the icon shape alone already disambiguates Load/Fitness/Fatigue/Form at this size. The
-/// value carries no pill/background at all, so it doesn't compete visually with the icon. Tapping
-/// anywhere on the pill (MVP1-45) opens the fitness metrics detail view for just this metric.
-private struct MetricPillView: View {
+/// One metric's name above its value. Tapping it (MVP1-45) opens the fitness metrics detail view for just this
+/// metric.
+private struct DayMetricView: View {
     let kind: TrainingMetricKind
     let value: String
     let isEstimated: Bool
+    /// How the name and value stand over each other: as their column does.
+    let alignment: HorizontalAlignment
     let onSelect: (TrainingMetricKind) -> Void
 
     var body: some View {
         Button {
             onSelect(kind)
         } label: {
-            HStack(spacing: 4) {
+            VStack(alignment: alignment, spacing: 1) {
+                Text(kind.name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text(value)
+                    .font(.headline.monospacedDigit())
                     .foregroundStyle(.primary)
-                Image(systemName: kind.icon)
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background {
-                        Capsule().fill(unhighlightedPillBackground)
-                    }
+                // No height, only width: every metric takes that of the longest name.
+                ZStack {
+                    ForEach(TrainingMetricKind.allCases, id: \.self) { Text($0.name) }
+                }
+                .font(.caption)
+                .frame(height: 0)
+                .hidden()
             }
-            .font(.system(size: 11, weight: .regular, design: .default))
-            // Same reasoning as `WeekdayPillView`: the icon pill is a small fixed-size badge, capped
-            // rather than unbounded, so it stays compact even at large accessibility text sizes.
-            .dynamicTypeSize(.large)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            // Shrinks only for want of width: short of height it would shrink a value that fits.
+            .fixedSize(horizontal: false, vertical: true)
+            .contentShape(Rectangle())
         }
-        // Plain, not the default button chrome (tint color, press-state dimming beyond what a
-        // small pill needs) — this is a small inline value/icon, not a call-to-action button.
+        // Plain, not the default button chrome: an inline value, not a call-to-action button.
         .buttonStyle(.plain)
-        // Without this, VoiceOver reads the icon's own SF Symbol name ("battery 100 percent")
-        // instead of what it actually represents here — combining the two elements into one and
-        // giving it an explicit label makes this read as "Fitness, 42" instead of two
-        // disconnected fragments ("42", then "battery 100 percent").
+        // One element: "Fitness, 42".
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(kind.name), \(EstimateMarker.spoken(value, isEstimated: isEstimated))")
         .accessibilityHint("Opens an explanation of \(kind.name)")

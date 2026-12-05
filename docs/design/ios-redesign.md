@@ -1,7 +1,7 @@
 # The iPhone redesign (IOS-100 to IOS-113)
 
 **Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
-IOS-100 (dark mode) is built; the rest is not yet.
+IOS-100 (dark mode) and IOS-101 (card style and workout colors) are built; the rest is not yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
 Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
@@ -80,10 +80,14 @@ Used on the Dashboard and the week screen. From top to bottom:
 
 ## Workout cards
 
-One card for activities and planned workouts: sport icon, name, duration in yellow, distance in blue (when there is one) and
-the day bottom right ("Today", "Yesterday", "Tomorrow", else the weekday or date).
+One card for activities and planned workouts: the sport icon in a circle that also shows the intensity (filled when done,
+open with the icon in the same color when planned), name, duration in yellow, distance in blue (when there is one) and
+a significant climb (over 50 m) in dark green next to it, and last the load, all in the same size; a done workout's
+planned values stand under the actual ones. A done workout shows its time of day on the right of the name. The day is not on the
+card: the day's name heads the cards as a section header (decided 2026-12-05, instead of the mockup's day bottom right).
 
-A planned workout has a dashed outline, a "Planned" label, "~" before its estimates and a muted profile.
+A planned workout has a solid outline (decided 2026-12-05, instead of the mockup's dashed one), a "Planned" label and a muted
+profile. Its estimates are written like any other value, without a "~" (decided 2026-12-05).
 
 Runs show a small **intensity profile**: bars whose width is time, and whose height and color are intensity (low green,
 moderate yellow, high red). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without that
@@ -95,8 +99,8 @@ data, and for strength, the card has no profile. (This is our reading of the col
 - Title: "Week 49" (the calendar week) for 7-day micro-cycles, "Micro N" for 10 and 14 days; then the dates, then
   "plan › phase › meso". When scrolling, only the title stays, small, between the buttons.
 - The form card.
-- "Workouts": activities and planned workouts of the micro-cycle in order of date. The day rows with their load, fitness,
-  fatigue and form pills are gone, and with them empty days.
+- "Workouts": activities and planned workouts of the micro-cycle in order of date, under a section header per day
+  (decided 2026-12-05). The days' load, fitness, fatigue and form pills go, and with them empty days.
 - Daily load, time in zone and the values per day move behind a tap on the form graph.
 - Search stays.
 

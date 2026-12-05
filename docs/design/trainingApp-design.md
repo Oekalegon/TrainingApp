@@ -17,7 +17,7 @@ in MVP 2) and plan generation (MVP 5), a dedicated onboarding flow (shipped in M
 `AthleteProfile`, but nothing in this app builds a roster), iPad layouts and a watch UI inside this app (the Apple Watch recording app is its own target, `TrainingWatch`: `docs/design/watch-app.md`).
 
 A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05:
-[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). Only dark mode (IOS-100) is built yet.
+[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). Dark mode (IOS-100) and the shared card style and workout colours (IOS-101) are built so far.
 
 ---
 
@@ -124,7 +124,7 @@ calendar week of the year.
   activities whose own zone settings differed (MVP1-78). Tapping anywhere on the panel (MVP1-60, not a
   separate button) pushes that page's own info screen for the *displayed* week — a plain tap, not
   a drag, so it doesn't compete with the panel's own swipe-to-page gesture. "Daily load" and "Form"
-  reuse `MetricDetailView` (MVP1-45's day-list-pill screen) with a `.period` subject rather than a
+  reuse `MetricDetailView` (MVP1-45's day-metric screen) with a `.period` subject rather than a
   `.day` one: an "Average" caption sits above the value (the mean across the displayed week, not
   one day's own reading — a `.day` subject shows no such caption at all, needing no disclosure),
   the date line shows the week's own range ("Sep 14 – Sep 20, 2026") instead of one weekday, and
@@ -140,18 +140,16 @@ calendar week of the year.
   description row for each of the five zones — and, below that, "About Heart Rate Zones", a short
   general paragraph on what heart-rate zones are and why the 80/20 split matters, rather than
   repeating the same five zones a third time.
-- **Below**: a vertical timeline, one row per day of the displayed week (MVP1-39) — a weekday pill
-  ("Wed 9", highlighted for today) linked into the timeline by a connecting line (which continues
-  past the last day down to the bottom of the micro-cycle view, not just the last pill), with that day's
-  `Activity`s and `PlannedActivity`s beside it. Every day gets a row, whether or not it has
-  activities — the pill is what makes the list read as a timeline of the week, not just a list of
-  things that happened; a day with neither renders its pill with an empty content column rather
-  than a "rest day" placeholder.
-- Each day's row also shows that day's Load / Fitness / Fatigue / Form (TRIMP / CTL / ATL / TSB) as
-  compact icon+value pills, trailing-aligned, one icon per metric matching the chart legend above
-  (MVP1-40). A day with no completed activities shows only the Form pill — Load/Fitness/Fatigue
-  describe that day's training input, which has nothing to say on a day nothing happened, while
-  Form is a trend that still moves whether or not the athlete trained that day. Tapping any pill
+- **Below**: one section per day of the displayed week (MVP1-39), headed by the day's name and number
+  ("Friday 4", `DayHeaderTitle`, in the accent colour for today) with the add button trailing (IOS-101), and
+  that day's `Activity`s and `PlannedActivity`s as cards below it across the full width. Every day gets a
+  section, whether or not it has activities; a day with neither shows no "rest day" placeholder. The timeline
+  that ran down the left, with each activity's time of day on it, was removed (IOS-101); the time is on the
+  card.
+- Under its header each day also shows that day's Load, Fitness, Fatigue and Form (TRIMP / CTL / ATL / TSB)
+  each name above its value, spread over the whole width with equal gaps, without icons, in a smaller font
+  than a card's name (MVP1-40, IOS-101). Every day shows all four, rest days included (decided 2026-12-05;
+  earlier a past day without a completed activity showed only Form). Tapping any value
   (MVP1-45) pushes `MetricDetailView` onto the micro-cycle view's own `NavigationStack`
   (`.navigationDestination(item:)`) — a real back button and push transition, not a
   dismiss-by-swiping `.sheet`, since this is a full detail screen (chart + explanation + zone
@@ -247,47 +245,57 @@ calendar week of the year.
   `Sport.supportsLowIntensityTrainingSplit`) and only once that sport has zone-classified time this
   week; it's omitted for every other sport (walking's own split would trivially read near 100% low
   every week, which is noise, not signal) and for a sport with none of that data yet.
-- Each completed `Activity` renders as a card on the timeline (MVP1-41), its start time shown
-  separately on the timeline itself rather than inside the card. A card's headline line has the
-  sport's icon, its name, and — trailing-aligned — its Load (TRIMP), omitted entirely when it's
-  zero or couldn't be computed. Endurance sports (running, cycling, swimming, walking, rowing,
-  hiking — not strength) get a second line: duration (H:MM:SS), distance, and climb (only over
-  50m, marked with a mountain icon). A `PlannedActivity` with no matching `completedActivityID`
-  renders as a same-shaped card (`PlannedActivityCard`) over a diagonal hatch on top of
-  `ActivityCard`'s own elevated fill, with no border — the hatch is what reads as "not done yet" at
-  a glance, not a separate muted color scheme. Its headline has the linked workout's sport icon,
-  the workout's name, and the expected Load (the plan's `expectedLoadOverride`, else the estimator's
-  figure); its second line shows the expected duration and distance in the same layout and
-  monospaced digits as a completed card's, whichever the workout is defined by: what the steps
-  don't set is forecast from the athlete's paces (see "Pace forecasts" and "Estimated values"
-  below). The
-  distance is left out when it can't be forecast (no zone settings recorded). Plans already matched to a completed activity get no row at all
-  (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the planned-workout detail sheet (below).
+- Each completed `Activity` renders as a card under its day (MVP1-41). A card's first line has the sport
+  badge, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
+  card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then the distance when one was
+  recorded and the climb (only over 50m, always in whole
+  meters, without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
+  are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under the badge, and
+  only when that is still too wide do all the figures step down one size together. At large text sizes the columns wrap onto
+  further rows instead of shrinking more, and a day's metrics stand two by two when four don't fit beside each other. A `PlannedActivity` with no matching
+  `completedActivityID` renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a
+  solid outline, which is what reads as "not done yet" at a glance. Its first line has the linked
+  workout's sport badge and the workout's name; below it are the expected duration and distance in the
+  same columns and monospaced digits as a completed card's, whichever the workout is defined by (what the
+  steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated values"
+  below), and the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The
+  distance is left out when it can't be forecast (no zone settings recorded). Plans already matched to a
+  completed activity get no card at all (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the
+  planned-workout detail sheet (below).
 - **Linked activity title** (MVP2-152). An activity matched to a plan is titled by the plan's workout name (e.g.
   "10 km Long Run"), from one function, `MicroCycleViewModel.activityTitle(for:)`, used by its card, its detail
   sheet, the overlap review and the join text; the sport's name is the title when it has no plan, the
   workout is gone or its name is empty. The card also says the sport to VoiceOver. A plan saved before titles
   carried their parameters keeps its old plain name (e.g. "Long Run") until renamed. Activities carry no name of their own yet,
   so there is no manual name to protect; a rename feature would have to take precedence here.
-- **Intensity** (MVP2-43). Each card is tinted by the session's intensity — very low, low, medium or
-  high, from `TrainingModel.intensity(of:)`, which classifies from sustained time in heart-rate zones
-  rather than from TRIMP or the highest zone reached (see TrainingKit's
-  `docs/design/intensity-classification-design.md`). A completed card's whole background takes the
-  category's colour, subdued (very low blue, low green, medium yellow, high red — the heart-rate
-  zone colours) and fainter when the classification is low-confidence; a planned card keeps its plain
-  fill and tints only its hatch stripes, so it still reads as "not done yet" first. An activity linked
+- **Card style and workout colours** (IOS-101). The day list's cards share one shape and set of surfaces
+  (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
+  solid outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
+  card's figures the duration is yellow, the distance blue and the climb dark green (`WorkoutColors`), and the
+  Load is in the text colour; a missed workout's are all grey. The figures are bold, and the name is larger than
+  them (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come
+  (IOS-106): low green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is
+  to use the same style.
+- **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very
+  low, low, medium or high, from `TrainingModel.intensity(of:)`, which classifies from sustained time in
+  heart-rate zones rather than from TRIMP or the highest zone reached (see TrainingKit's
+  `docs/design/intensity-classification-design.md`). The circle holds the sport's symbol (`SportBadge`, IOS-101) and takes the category's colour (very low blue,
+  low green, medium yellow, high red — the heart-rate zone colours): filled, with a black symbol, on a completed
+  card; open, its ring and symbol in the colour, on a planned one. Without an intensity it is grey, and on a missed
+  plan always. An activity linked
   to a plan is classified against that plan (heart rate checks whether the planned hard steps were
   performed); any other activity from its heart rate alone. VoiceOver announces the category.
-- **Planned vs. actual on a linked activity's card.** Its TRIMP is followed by the plan's expected
-  TRIMP after a slash in a tertiary colour ("85 / 90"), and a third line under the duration/distance
-  line shows the plan's expected duration and distance in the same layout, so each sits directly
-  under the actual value it compares with. Both are shown whichever the workout is defined by: the
-  other is forecast from the athlete's earlier workouts (see "Pace forecasts" below; only
-  activities before this one count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns aligned.
+- **Planned vs. actual on a linked activity's card.** A second row of figures, in a tertiary colour and the
+  same size, shows the plan's expected duration, distance and TRIMP, each directly under the actual value it
+  compares with (IOS-101); the planned TRIMP goes without a bolt. A TRIMP that couldn't be scored is a dash
+  above the planned one. Duration and distance are shown whichever the workout is defined by: the other is
+  forecast from the athlete's earlier workouts (see "Pace forecasts" below; only activities before this one
+  count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns
+  aligned.
 - **Missed plans.** A plan on a day before today that no completed activity matched is drawn as an
   outline only: the plain view background, a hairline secondary border, secondary text, no expected
-  Load (it never became training load) and no intensity colour. A plan for today stays hatched until
-  the day ends. This deliberately adds a third card state to the two above.
+  Load (it never became training load), a grey badge and no workout colours. A plan for today keeps the
+  planned card until the day ends. This deliberately adds a third card state to the two above.
 - **Estimated values** (MVP2-8). Three kinds of number: *measured* (an activity's duration, distance,
   heart-rate TRIMP), *target* (a time-step workout's duration, a distance-step workout's distance,
   a load the athlete typed in as `expectedLoadOverride`) and *estimated* (the estimator's planned
@@ -308,16 +316,16 @@ calendar week of the year.
     plan's id, date, workout and override and on each activity's sport, start, duration, distance,
     effort and plan link, as well as the counts, so editing an override or resyncing an activity in
     place (same count) updates the totals and their estimate flags at once (MVP2-54).
-  - Day-row pills and the metric detail header: a projected day's values
+  - Day-list values and the metric detail header: a projected day's values
     (`FitnessMetrics.isProjected`). Form follows the *previous* day instead, since TSB is yesterday's
     CTL minus ATL: today's Form is known before today's workout is done
     (`FitnessMetrics.isFormProjected(on:in:calendar:)`).
-    A performed day's Load pill counts as estimated too (MVP2-127) when one of that day's activities was scored
+    A performed day's Load counts as estimated too (MVP2-127) when one of that day's activities was scored
     from perceived effort rather than heart rate, as its card is (`MicroCycleViewModel.dayMetrics(on:)`'s
     `isLoadEstimated`); one such activity is enough, since the day's total then includes an estimate.
     Fitness and Fatigue don't count as estimated for it. Each activity's score is cached per activity
     (`scoredLoad(for:)`, MVP2-128), keyed on its sport, start, duration, effort and heart-rate sample
-    count and cleared when the athlete changes, so the card, the stats bar's flags and the pill share
+    count and cleared when the athlete changes, so the card, the stats bar's flags and the day's value share
     one statistics pass on the swipe path.
   - Detail sheets: the planned-workout sheet takes its duration, distance and estimate flags from the same
     `PlannedCardSummary` as the card (`PlannedWorkoutDetailViewModel.expected(from:)`), keeps its "Forecast" captions and adds "Estimate" under
@@ -329,8 +337,7 @@ calendar week of the year.
   VoiceOver says "estimated" (`EstimateMarker.spoken`), or reads the "Forecast"/"Estimate" caption
   where there is one.
 - **Apple Watch status on planned cards** (MVP2-119, `PlannedCardContent.watchStatus`). A plan the
-  Watch sync sent (§3.5) shows a small Watch symbol at the trailing end of the second row, under
-  the expected Load. A plan whose workout can't go
+  Watch sync sent (§3.5) shows a small Watch symbol at the trailing end of the figures' row. A plan whose workout can't go
   on the Watch shows a warning line under the duration and distance instead: an orange warning
   symbol and the reason in secondary text, e.g. "Apple Watch doesn't support this alert for
   cycling." The detail sheet repeats the reason (§2.2, MVP2-122). Neither shows on a missed plan, or
@@ -339,9 +346,8 @@ calendar week of the year.
   last sync, looked up per card (`MicroCycleViewModel.watchStatus(for:)`), so the cards redraw after
   each sync without touching the card caches.
 - **Race cards** (MVP2-104). A race on a day is drawn as a `RaceCard` above that day's activities,
-  laid out like an activity card's headline: a lettered circle for the priority (A primary, B
-  secondary, C tertiary) where the activity card has its intensity marker, a flag icon and the race
-  name. Several races on one day are listed primary first (`MicroCycleViewModel.races(on:)`). The card is
+  laid out like an activity card's first line: a grey `SportBadge` with a flag, the race name, and at the
+  trailing end a lettered circle for the priority (A primary, B secondary, C tertiary). Several races on one day are listed primary first (`MicroCycleViewModel.races(on:)`). The card is
   not tappable (there is no race detail sheet yet) and reads as one VoiceOver element, e.g. "Primary
   race: Marathon". The graph panel's Daily load and Form pages and
   the metric detail charts (Load, Fitness, Fatigue, Form) mark each race in their window with a solid
@@ -358,8 +364,7 @@ calendar week of the year.
   list re-renders on every frame of the week-swipe drag and an id- or count-keyed cache would go
   stale on an in-place edit.
 - The micro-cycle view sits on its own grey background, distinct from the plain system background: the
-  weekday pills, metric pills, and the timeline line itself stand off it as a `Color.primary`-based
-  translucent overlay (slightly lighter on the dark iPhone, IOS-100), while `ActivityCard` is an elevated
+  daily values sit directly on it, while `ActivityCard` is an elevated
   grey — the most visually prominent surface in the list, per its "most important" content.
 - **Gestures**: horizontal swipe moves the displayed week by ±1 week (re-centers the chart,
   reloads the day list). Both the chart and the day list scroll together — the displayed week is
@@ -369,7 +374,7 @@ calendar week of the year.
   calendar week), "Select Date" (a date-picker sheet to jump directly to the week containing an
   arbitrary date), "Export Calendar" and "Import Calendar". Grouping them keeps the toolbar narrow
   enough for the week title to show when the large title collapses. No separate "explain the
-  metrics" entry point — that's reachable only per-metric, by tapping its own pill in the day list
+  metrics" entry point — that's reachable only per-metric, by tapping its own value in the day list
   (see above).
 - **Export Calendar** (MVP2-100): a menu item (`square.and.arrow.up`) in the toolbar's "More Actions" menu
   opens `CalendarExportSheet`.

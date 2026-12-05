@@ -137,7 +137,7 @@ public final class MicroCycleViewModel {
     @ObservationIgnored
     var plannedSummaryCache = InputKeyedCache<PlannedCardSummary>()
     /// ``scoredLoad(for:)`` per activity (MVP2-127, MVP2-128): the card, the stats bar's estimate flags
-    /// and the day row's Load pill all ask for it, each time running a full statistics pass.
+    /// and the day's Load value all ask for it, each time running a full statistics pass.
     @ObservationIgnored
     var scoredLoadCache = InputKeyedCache<TrainingLoad?>()
     @ObservationIgnored
@@ -679,15 +679,15 @@ public final class MicroCycleViewModel {
     }
 
     /// `day`'s fitness metrics, if computed — `nil` before ``load(asOf:)`` has covered it (e.g.
-    /// the first frame, before `.task` runs). Used by the day list's CTL/ATL/TSB pills (MVP1-40).
+    /// the first frame, before `.task` runs). Used by the day list's daily values (MVP1-40).
     public func metrics(on day: Date) -> FitnessMetrics? {
         model.metrics.first { calendar.isDate($0.day, inSameDayAs: day) }
     }
 
-    /// `day`'s metrics (see ``metrics(on:)``), whether its Form (TSB) pill shows an estimate
+    /// `day`'s metrics (see ``metrics(on:)``), whether its Form (TSB) is an estimate
     /// (MVP2-8; see `FitnessMetrics.isFormProjected(on:in:calendar:)` — Load, Fitness and Fatigue
-    /// follow `day`'s own ``FitnessMetrics/isProjected`` instead), and whether its Load pill does
-    /// because an activity was scored from perceived effort (MVP2-127), for the day list's pill row.
+    /// follow `day`'s own ``FitnessMetrics/isProjected`` instead), and whether its Load is one
+    /// because an activity was scored from perceived effort (MVP2-127), for the day list's row of values.
     ///
     /// One scan of `model.metrics` for both: every day row calls this on each period-swipe frame. The
     /// series is one entry per day in order, so the previous day is normally the entry before
@@ -705,7 +705,7 @@ public final class MicroCycleViewModel {
         return (series[index], FitnessMetrics.isFormProjected(on: day, in: series, calendar: calendar), isLoadEstimated)
     }
 
-    /// Whether `day`'s Load pill is an estimate because a completed activity that day was scored from
+    /// Whether `day`'s Load is an estimate because a completed activity that day was scored from
     /// perceived effort rather than heart rate (MVP2-127), the same test its card makes (MVP2-8). A day
     /// with any such activity counts, since its total load then includes an estimate. A projected day
     /// is estimated by `FitnessMetrics.isProjected` instead. Each activity's score is cached
@@ -1115,7 +1115,7 @@ public final class MicroCycleViewModel {
     }
 
     /// `true` if `day` is `today`'s calendar day in the athlete's timezone — used by the day
-    /// list's weekday pills (MVP1-39) to highlight today's row.
+    /// list's day headers (MVP1-39) to highlight today's.
     public func isToday(_ day: Date, asOf today: Date = .now) -> Bool {
         calendar.isDate(day, inSameDayAs: today)
     }
