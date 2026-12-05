@@ -7,4 +7,6 @@ enum WorkoutColors {
     static let duration = Color.yellow
     /// A lighter blue than the system's, which is too dim for figures on a dark card.
     static let distance = Color(red: 100 / 255, green: 181 / 255, blue: 255 / 255)
+    /// A dark green, apart from the brighter green of low intensity, yet readable on a dark card.
+    static let climb = Color(red: 52 / 255, green: 148 / 255, blue: 84 / 255)
 }

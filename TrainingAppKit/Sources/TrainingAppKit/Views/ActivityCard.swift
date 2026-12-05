@@ -22,8 +22,9 @@ extension OverlapRecommendation {
 /// than a `NavigationLink(value:)`/`navigationDestination` push.
 ///
 /// Headline line: the ``SportBadge`` (sport and intensity), the name, and at the trailing end the time of day it
-/// started. Second line: duration and, when recorded, distance in large figures, then the Load (TRIMP) behind a
-/// bolt icon, and the climb (if over 50m, marked with a mountain icon), indented to align with the name above.
+/// started. Below, under the name (or under the badge when they need the room), the ``WorkoutFigures``: duration,
+/// distance when recorded, the climb (if over 50m) and the Load (TRIMP), with a linked plan's expected values
+/// under them.
 struct ActivityCard: View {
     let activity: Activity
     /// Everything the card shows beyond the activity itself — TRIMP, overlap badge, intensity tint and
@@ -33,15 +34,14 @@ struct ActivityCard: View {
     let timeZone: TimeZone
     let onSelect: () -> Void
 
-    /// The second line omits the load entirely when this is `nil` (couldn't be computed) or
-    /// rounds to `0` (nothing worth showing).
+    /// The card omits the load entirely when this is `nil` (couldn't be computed) or rounds to `0` (nothing
+    /// worth showing).
     private var trainingLoad: Double? { content.trainingLoad }
     /// `nil` when the activity isn't part of any overlap worth flagging, in which case no badge shows.
     private var overlapWarning: OverlapRecommendation? { content.overlapWarning }
     /// The colour of the ``SportBadge`` (MVP2-51, IOS-101); `nil` draws it grey.
     private var intensity: IntensityAssessment? { content.intensity }
-    /// The linked plan's expected values: its TRIMP follows the actual TRIMP after a slash, and its
-    /// duration and distance sit in a tertiary colour directly below the actual ones.
+    /// The linked plan's expected values, shown in a tertiary colour directly below the actual ones.
     private var planned: MicroCycleViewModel.LinkedPlanExpectation? { content.planned }
 
     var body: some View {
@@ -63,25 +63,11 @@ struct ActivityCard: View {
                         .foregroundStyle(.secondary)
                 }
                 .font(TimelineCardStyle.titleFont)
-                // One `Text`, so that on a narrow phone the whole line shrinks alike rather than one part of it.
-                TimelineCardStyle.figureLine(extentText, details: [shownLoadText, climbText])
-                    .lineLimit(1)
-                    .minimumScaleFactor(TimelineCardStyle.figureScale)
-                    // Shrinks only for want of width: short of height it would shrink a line that fits.
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, TimelineCardStyle.secondLineIndent)
-                    .padding(.top, -TimelineCardStyle.secondLineLift)
+                WorkoutFigures(figures: figures, planned: plannedFigures)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     // Spelled out: the figures and symbols alone don't say what they are.
-                    .accessibilityLabel(figureLineAccessibilityLabel)
-                if let plannedExtentText {
-                    plannedExtentText
-                        .font(TimelineCardStyle.figureFont)
-                        .lineLimit(1)
-                        .minimumScaleFactor(TimelineCardStyle.figureScale)
-                        .padding(.leading, TimelineCardStyle.secondLineIndent)
-                        .accessibilityLabel(plannedExtentAccessibilityLabel)
-                }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(figuresAccessibilityLabel)
             }
             .cardStyle(.filled)
         }
@@ -97,17 +83,11 @@ struct ActivityCard: View {
         )
     }
 
-    private static let partSpacing = TimelineCardStyle.partSpacing
-
     /// Hour and minute.
     private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
         var format = Date.FormatStyle.dateTime.hour().minute()
         format.timeZone = timeZone
         return format
-    }
-
-    private var durationString: String {
-        TimelineCardStyle.durationText(activity.duration)
     }
 
     /// The actual TRIMP, or `nil` when it couldn't be scored or rounds to nothing — the same rule as
@@ -123,31 +103,40 @@ struct ActivityCard: View {
         return load
     }
 
-    /// "85 / 90": the actual TRIMP, then the expected one after a slash in a tertiary colour (a dash
-    /// stands in for an actual that couldn't be scored). Each piece carries its own monospaced digits so
-    /// the pair reads as one figure.
-    private var loadText: Text {
-        let format = TimelineCardStyle.loadFormat
-        let actualString = actualLoad.map { $0.formatted(format) }
-        let actual = Text(actualString ?? "–").monospacedDigit()
-        guard let plannedLoad else { return actual }
-        let plannedString = plannedLoad.formatted(format)
-        // Interpolating styled `Text`s rather than `+`, which is deprecated on the iOS 26 SDK.
-        let expected = Text(" / \(plannedString)").monospacedDigit().foregroundStyle(.tertiary)
-        return Text("\(actual)\(expected)")
+    /// The actual values. With a planned load but no actual one, a dash stands in for the actual.
+    private var figures: WorkoutFigures.Row {
+        .init(
+            duration: TimelineCardStyle.durationText(activity.duration),
+            distance: activity.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
+            climb: shownClimbMeters.map { TimelineCardStyle.distanceText(meters: $0) },
+            // Rounds first, then checks that against zero (``actualLoad``): the format rounds to the nearest whole
+            // number, so a raw value like 0.3 is `> 0` but would still display as "0".
+            load: actualLoad.map { $0.formatted(TimelineCardStyle.loadFormat) } ?? (plannedLoad == nil ? nil : "–")
+        )
     }
 
-    /// The load behind a bolt icon, or `nil` with neither an actual nor a planned one.
-    private var shownLoadText: Text? {
-        // Rounds first, then checks that against zero (``actualLoad``) — `loadFormat` itself rounds to the nearest
-        // whole number, so a raw value like 0.3 is `> 0` but would still display as "0".
-        guard actualLoad != nil || plannedLoad != nil else { return nil }
-        return Text("\(Image(systemName: TrainingMetricKind.load.icon)) \(loadText)")
+    /// The linked plan's expected values: duration and distance, whichever the workout is defined by (the other
+    /// is projected from the athlete's pace), and the load.
+    private var plannedFigures: WorkoutFigures.Row? {
+        guard let planned else { return nil }
+        return .init(
+            duration: planned.duration.map { TimelineCardStyle.durationText($0) },
+            distance: planned.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
+            load: plannedLoad.map { $0.formatted(TimelineCardStyle.loadFormat) }
+        )
     }
 
-    private var figureLineAccessibilityLabel: String {
-        guard actualLoad != nil || plannedLoad != nil else { return secondLineAccessibilityLabel }
-        return secondLineAccessibilityLabel + ", " + loadAccessibilityLabel
+    /// The climb, when it is significant: more than 50 m.
+    private var shownClimbMeters: Double? {
+        guard let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 else { return nil }
+        return gainMeters
+    }
+
+    private var figuresAccessibilityLabel: String {
+        var label = extentAccessibilityLabel
+        if actualLoad != nil || plannedLoad != nil { label += ", " + loadAccessibilityLabel }
+        if planned?.duration != nil || planned?.distanceMeters != nil { label += ". " + plannedExtentAccessibilityLabel }
+        return label
     }
 
     private var loadAccessibilityLabel: String {
@@ -161,35 +150,12 @@ struct ActivityCard: View {
         return label
     }
 
-    /// The linked plan's expected duration and distance — both, whichever the workout is defined by (the
-    /// other is projected from the athlete's pace) — in the same "duration   distance" layout as
-    /// `extentText`, so each lands under the actual value it compares with. Monospaced digits keep a
-    /// duration's width equal to the actual duration's.
-    private var plannedExtentText: Text? {
-        let duration = planned?.duration.map {
-            Text(TimelineCardStyle.durationText($0))
-        }
-        let distance = planned?.distanceMeters.map {
-            Text(TimelineCardStyle.distanceText(meters: $0))
-        }
-        switch (duration, distance) {
-        case (let duration?, let distance?):
-            return Text("\(duration)\(Self.partSpacing)\(distance)").foregroundStyle(.tertiary)
-        case (let duration?, nil):
-            return duration.foregroundStyle(.tertiary)
-        case (nil, let distance?):
-            return distance.foregroundStyle(.tertiary)
-        case (nil, nil):
-            return nil
-        }
-    }
-
-    private var secondLineAccessibilityLabel: String {
+    private var extentAccessibilityLabel: String {
         var parts = [TimelineCardStyle.spokenDuration(activity.duration)]
         if let distanceMeters = activity.distanceMeters {
             parts.append(TimelineCardStyle.spokenDistance(meters: distanceMeters))
         }
-        if let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 {
+        if let gainMeters = shownClimbMeters {
             parts.append("climb " + TimelineCardStyle.spokenDistance(meters: gainMeters))
         }
         return parts.joined(separator: ", ")
@@ -206,19 +172,5 @@ struct ActivityCard: View {
             parts.append("distance " + EstimateMarker.spoken(spoken, isEstimated: planned?.isDistanceEstimated ?? false))
         }
         return "Planned " + parts.joined(separator: ", ")
-    }
-
-    /// "1:30:00   8 km" — duration always shown as H:MM:SS, the distance left out entirely (not shown as "0 km")
-    /// when the source doesn't report one.
-    private var extentText: Text {
-        let distance = activity.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) }
-        return TimelineCardStyle.extentText(duration: durationString, distance: distance, isColored: true)
-            ?? Text(durationString)
-    }
-
-    /// The climb behind a mountain icon, when it is more than 50 m.
-    private var climbText: Text? {
-        guard let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 else { return nil }
-        return Text("\(Image(systemName: "mountain.2")) \(TimelineCardStyle.distanceText(meters: gainMeters))")
     }
 }

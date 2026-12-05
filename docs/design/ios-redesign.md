@@ -82,7 +82,8 @@ Used on the Dashboard and the week screen. From top to bottom:
 
 One card for activities and planned workouts: the sport icon in a circle that also shows the intensity (filled when done,
 open with the icon in the same color when planned), name, duration in yellow, distance in blue (when there is one) and
-the load next to the distance. A done workout shows its time of day on the right of the name. The day is not on the
+a significant climb (over 50 m) in dark green next to it, and last the load, all in the same size; a done workout's
+planned values stand under the actual ones. A done workout shows its time of day on the right of the name. The day is not on the
 card: the day's name heads the cards as a section header (decided 2026-12-05, instead of the mockup's day bottom right).
 
 A planned workout has a dashed outline, a "Planned" label and a muted profile. Its estimates are written like any other

@@ -33,11 +33,4 @@ struct WorkoutIntensityLevelTests {
         #expect(CardStyle.outline(for: .planned)?.style.dash.isEmpty == false)
         #expect(CardStyle.outline(for: .missed)?.style.dash.isEmpty == true)
     }
-
-    @Test("a card's second line shows what there is of duration and distance")
-    func extent() {
-        #expect(TimelineCardStyle.extentText(duration: nil, distance: nil, isColored: true) == nil)
-        #expect(TimelineCardStyle.extentText(duration: "0:45:00", distance: nil, isColored: true) != nil)
-        #expect(TimelineCardStyle.extentText(duration: nil, distance: "8 km", isColored: false) != nil)
-    }
 }

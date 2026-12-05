@@ -57,24 +57,18 @@ struct PlannedActivityCard: View {
                     }
                     .font(TimelineCardStyle.titleFont)
                     // The duration, distance and expected load, with the Watch mark at the trailing end.
-                    if extentText != nil || expectedLoadText != nil || isOnWatch {
+                    if !figures.isEmpty || isOnWatch {
                         HStack(alignment: .firstTextBaseline) {
-                            TimelineCardStyle.figureLine(extentText, details: [expectedLoadText])
-                                .lineLimit(1)
-                                .minimumScaleFactor(TimelineCardStyle.figureScale)
-                                // Shrinks only for want of width, as on `ActivityCard`.
-                                .fixedSize(horizontal: false, vertical: true)
+                            WorkoutFigures(figures: figures, isColored: !isMissed)
                             Spacer(minLength: 0)
                             if isOnWatch {
                                 // Spoken in `accessibilityLabel` below.
                                 Image(systemName: "applewatch")
                                     .accessibilityHidden(true)
+                                    .font(TimelineCardStyle.detailFont)
                             }
                         }
-                        .font(TimelineCardStyle.detailFont)
                         .foregroundStyle(.secondary)
-                        .padding(.leading, TimelineCardStyle.secondLineIndent)
-                        .padding(.top, -TimelineCardStyle.secondLineLift)
                     }
                     if case .unsupported(let reason) = content.watchStatus {
                         // Orange only on the symbol: the reason is read as ordinary secondary text.
@@ -100,20 +94,15 @@ struct PlannedActivityCard: View {
         }
     }
 
-    /// "45:00   8.2 km": the expected duration and distance in `ActivityCard`'s second-line layout. The
-    /// distance is left out when it can't be forecast.
-    private var extentText: Text? {
-        TimelineCardStyle.extentText(
+    /// The expected duration, distance and load. The distance is left out when it can't be forecast, and the load
+    /// on a missed workout, which never became training load.
+    private var figures: WorkoutFigures.Row {
+        let load = isMissed ? nil : summary.load.flatMap { $0.rounded() > 0 ? $0 : nil }
+        return .init(
             duration: summary.duration.map { TimelineCardStyle.durationText($0) },
             distance: summary.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
-            isColored: !isMissed
+            load: load.map { $0.formatted(TimelineCardStyle.loadFormat) }
         )
-    }
-
-    /// The expected load behind a bolt icon; none on a missed workout, which never became training load.
-    private var expectedLoadText: Text? {
-        guard !isMissed, let load = summary.load, load.rounded() > 0 else { return nil }
-        return Text("\(Image(systemName: TrainingMetricKind.load.icon)) \(load.formatted(TimelineCardStyle.loadFormat))")
     }
 
     private var accessibilityLabel: String {

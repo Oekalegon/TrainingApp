@@ -247,20 +247,21 @@ calendar week of the year.
   week; it's omitted for every other sport (walking's own split would trivially read near 100% low
   every week, which is noise, not signal) and for a sport with none of that data yet.
 - Each completed `Activity` renders as a card under its day (MVP1-41). A card's first line has the sport
-  badge, the activity's name and, trailing-aligned, the time of day it started (IOS-101). The second line,
-  under the name, has the duration (H:MM:SS), then for endurance sports (running, cycling, swimming,
-  walking, rowing, hiking) the distance, then the Load (TRIMP) behind a bolt, omitted when it's zero or
-  couldn't be computed, and for endurance sports the climb (only over 50m, marked with a mountain icon).
-  The line shrinks rather than wraps when it is too wide. A `PlannedActivity` with no matching
+  badge, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
+  card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then for endurance sports (running,
+  cycling, swimming, walking, rowing, hiking) the distance and the climb (only over 50m, behind a mountain
+  icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
+  are in the same large font. They start under the name; a row too wide for that starts under the badge, and
+  only when that is still too wide do all the figures step down in size together. A `PlannedActivity` with no matching
   `completedActivityID` renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a
   dashed outline, which is what reads as "not done yet" at a glance. Its first line has the linked
-  workout's sport badge and the workout's name; its second the expected duration and distance in the same
-  layout and monospaced digits as a completed card's, whichever the workout is defined by (what the steps
-  don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated values" below), and
-  the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The distance is left
-  out when it can't be forecast (no zone settings recorded). Plans already matched to a completed activity
-  get no card at all (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the planned-workout detail
-  sheet (below).
+  workout's sport badge and the workout's name; below it are the expected duration and distance in the
+  same columns and monospaced digits as a completed card's, whichever the workout is defined by (what the
+  steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated values"
+  below), and the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The
+  distance is left out when it can't be forecast (no zone settings recorded). Plans already matched to a
+  completed activity get no card at all (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the
+  planned-workout detail sheet (below).
 - **Linked activity title** (MVP2-152). An activity matched to a plan is titled by the plan's workout name (e.g.
   "10 km Long Run"), from one function, `MicroCycleViewModel.activityTitle(for:)`, used by its card, its detail
   sheet, the overlap review and the join text; the sport's name is the title when it has no plan, the
@@ -269,11 +270,12 @@ calendar week of the year.
   so there is no manual name to protect; a rename feature would have to take precedence here.
 - **Card style and workout colours** (IOS-101). The day list's cards share one shape and set of surfaces
   (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
-  dashed outline for a workout still to do, a thin solid outline and no surface for a missed one). On a card's
-  second line the duration is yellow and the distance blue (`WorkoutColors`), except on a missed workout; the
-  Load and the climb stay grey and smaller. The figures are large and bold, and the name is larger still (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come (IOS-106): low
-  green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is to use the same
-  style.
+  dashed outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
+  card's figures the duration is yellow, the distance blue and the climb dark green (`WorkoutColors`), and the
+  Load is in the text colour; a missed workout's are all grey. The figures are large and bold, and the name is
+  larger still (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come
+  (IOS-106): low green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is
+  to use the same style.
 - **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very
   low, low, medium or high, from `TrainingModel.intensity(of:)`, which classifies from sustained time in
   heart-rate zones rather than from TRIMP or the highest zone reached (see TrainingKit's
@@ -283,11 +285,13 @@ calendar week of the year.
   plan always. An activity linked
   to a plan is classified against that plan (heart rate checks whether the planned hard steps were
   performed); any other activity from its heart rate alone. VoiceOver announces the category.
-- **Planned vs. actual on a linked activity's card.** Its TRIMP, on the second line, is followed by the plan's expected
-  TRIMP after a slash in a tertiary colour ("85 / 90"), and a third line under that one shows the plan's expected duration and distance in the same layout, so each sits directly
-  under the actual value it compares with. Both are shown whichever the workout is defined by: the
-  other is forecast from the athlete's earlier workouts (see "Pace forecasts" below; only
-  activities before this one count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns aligned.
+- **Planned vs. actual on a linked activity's card.** A second row of figures, in a tertiary colour and the
+  same size, shows the plan's expected duration, distance and TRIMP, each directly under the actual value it
+  compares with (IOS-101); the planned TRIMP goes without a bolt. A TRIMP that couldn't be scored is a dash
+  above the planned one. Duration and distance are shown whichever the workout is defined by: the other is
+  forecast from the athlete's earlier workouts (see "Pace forecasts" below; only activities before this one
+  count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns
+  aligned.
 - **Missed plans.** A plan on a day before today that no completed activity matched is drawn as an
   outline only: the plain view background, a hairline secondary border, secondary text, no expected
   Load (it never became training load), a grey badge and no workout colours. A plan for today keeps the
@@ -333,7 +337,7 @@ calendar week of the year.
   VoiceOver says "estimated" (`EstimateMarker.spoken`), or reads the "Forecast"/"Estimate" caption
   where there is one.
 - **Apple Watch status on planned cards** (MVP2-119, `PlannedCardContent.watchStatus`). A plan the
-  Watch sync sent (§3.5) shows a small Watch symbol at the trailing end of the second row. A plan whose workout can't go
+  Watch sync sent (§3.5) shows a small Watch symbol at the trailing end of the figures' row. A plan whose workout can't go
   on the Watch shows a warning line under the duration and distance instead: an orange warning
   symbol and the reason in secondary text, e.g. "Apple Watch doesn't support this alert for
   cycling." The detail sheet repeats the reason (§2.2, MVP2-122). Neither shows on a missed plan, or
