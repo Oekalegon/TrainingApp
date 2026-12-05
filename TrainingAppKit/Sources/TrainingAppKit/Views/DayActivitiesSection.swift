@@ -80,6 +80,10 @@ struct DayActivitiesSection: View {
                     Image(systemName: "plus.circle")
                         .font(.title3)
                         .foregroundStyle(.secondary)
+                        // A larger target than the small symbol, without taking more room in the header.
+                        .padding(10)
+                        .contentShape(Rectangle())
+                        .padding(-10)
                 }
                 .buttonStyle(.plain)
                 .disabled(!canAddWorkout)
@@ -163,15 +167,46 @@ private struct DayMetricsRow: View {
         .sign(strategy: .always()).precision(.fractionLength(0))
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            column(.load, metrics.load, Self.unsignedFormat, .leading, isEstimated: metrics.isProjected || isLoadEstimated)
-            Spacer(minLength: Self.minimumGap)
-            column(.fitness, metrics.ctl, Self.unsignedFormat, .center)
-            Spacer(minLength: Self.minimumGap)
-            column(.fatigue, metrics.atl, Self.unsignedFormat, .center)
-            Spacer(minLength: Self.minimumGap)
-            column(.form, metrics.tsb, Self.signedFormat, .trailing, isEstimated: isFormProjected)
+        // All four beside each other; two by two when large text leaves no room for that.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                load(.leading)
+                Spacer(minLength: Self.minimumGap)
+                fitness(.center)
+                Spacer(minLength: Self.minimumGap)
+                fatigue(.center)
+                Spacer(minLength: Self.minimumGap)
+                form(.trailing)
+            }
+            VStack(spacing: Self.minimumGap) {
+                HStack(alignment: .top, spacing: 0) {
+                    load(.leading)
+                    Spacer(minLength: Self.minimumGap)
+                    fitness(.trailing)
+                }
+                HStack(alignment: .top, spacing: 0) {
+                    fatigue(.leading)
+                    Spacer(minLength: Self.minimumGap)
+                    form(.trailing)
+                }
+            }
         }
+    }
+
+    private func load(_ alignment: HorizontalAlignment) -> some View {
+        column(.load, metrics.load, Self.unsignedFormat, alignment, isEstimated: metrics.isProjected || isLoadEstimated)
+    }
+
+    private func fitness(_ alignment: HorizontalAlignment) -> some View {
+        column(.fitness, metrics.ctl, Self.unsignedFormat, alignment)
+    }
+
+    private func fatigue(_ alignment: HorizontalAlignment) -> some View {
+        column(.fatigue, metrics.atl, Self.unsignedFormat, alignment)
+    }
+
+    private func form(_ alignment: HorizontalAlignment) -> some View {
+        column(.form, metrics.tsb, Self.signedFormat, alignment, isEstimated: isFormProjected)
     }
 
     /// The least room between two metrics, on a narrow phone or at large text sizes.

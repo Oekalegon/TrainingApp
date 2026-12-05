@@ -247,11 +247,12 @@ calendar week of the year.
   every week, which is noise, not signal) and for a sport with none of that data yet.
 - Each completed `Activity` renders as a card under its day (MVP1-41). A card's first line has the sport
   badge, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
-  card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then for endurance sports (running,
-  cycling, swimming, walking, rowing, hiking) the distance and the climb (only over 50m, always in whole
+  card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then the distance when one was
+  recorded and the climb (only over 50m, always in whole
   meters, without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
   are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under the badge, and
-  only when that is still too wide do all the figures step down in size together. A `PlannedActivity` with no matching
+  only when that is still too wide do all the figures step down one size together. At large text sizes the columns wrap onto
+  further rows instead of shrinking more, and a day's metrics stand two by two when four don't fit beside each other. A `PlannedActivity` with no matching
   `completedActivityID` renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a
   solid outline, which is what reads as "not done yet" at a glance. Its first line has the linked
   workout's sport badge and the workout's name; below it are the expected duration and distance in the

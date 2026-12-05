@@ -85,6 +85,17 @@ struct MicroCycleViewModelIntensityTests {
         #expect(viewModel.intensity(for: plan)?.category == .low)
     }
 
+    @Test("a changed perceived effort refreshes the intensity of an activity without heart rate")
+    func changedExertionRefreshes() throws {
+        let (viewModel, _) = makeViewModel()
+        var activity = Activity(source: .manual, sport: .running, start: day(2), duration: 1200, perceivedExertion: 2)
+        let easy = try #require(viewModel.intensity(for: activity))
+
+        activity.perceivedExertion = 9
+
+        #expect(viewModel.intensity(for: activity)?.category != easy.category)
+    }
+
     @Test("changing the classifier thresholds refreshes cached intensities")
     func changedParametersRefresh() async throws {
         let (viewModel, model) = makeViewModel()

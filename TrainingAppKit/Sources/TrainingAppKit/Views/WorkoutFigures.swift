@@ -52,7 +52,7 @@ struct WorkoutFigures: View {
     /// `false` on a missed workout, whose figures stay in the surrounding secondary colour, as nothing was done.
     var isColored = true
     /// How far the figures start from the leading edge, to stand under the name. Given up before any size is.
-    var indent: CGFloat = TimelineCardStyle.secondLineIndent
+    var indent: CGFloat = WorkoutCardStyle.secondLineIndent
 
     /// The columns either row has a value in; the others take no room.
     nonisolated static func columns(_ figures: Row, planned: Row?) -> [Column] {
@@ -60,16 +60,16 @@ struct WorkoutFigures: View {
     }
 
     var body: some View {
-        // A row with every figure is wider than the space under the name, so it first gives up the indent and
-        // starts under the badge. Only on a narrow phone, or at large text sizes, do the figures step down, all
-        // together, so the columns stay aligned and no single value shrinks on its own.
+        // A row with every figure can be wider than the space under the name, so it first gives up the indent and
+        // starts under the badge. On a narrow phone the figures then step down once, all together, so the columns
+        // stay aligned. At large text sizes they wrap onto further rows rather than shrink away what was asked for.
         ViewThatFits(in: .horizontal) {
             underName(grid(.headline))
             grid(.headline)
             underName(grid(.subheadline))
             grid(.subheadline)
-            grid(.footnote)
-            grid(.caption)
+            grid(.headline, columnsPerRow: 2)
+            grid(.headline, columnsPerRow: 1)
         }
     }
 
@@ -77,21 +77,32 @@ struct WorkoutFigures: View {
     private func underName(_ figures: some View) -> some View {
         figures
             .padding(.leading, indent)
-            .padding(.top, -TimelineCardStyle.secondLineLift)
+            .padding(.top, -WorkoutCardStyle.secondLineLift)
     }
 
-    private func grid(_ style: Font.TextStyle) -> some View {
-        let columns = Self.columns(figures, planned: planned)
-        return Grid(alignment: .leading, horizontalSpacing: TimelineCardStyle.figureSpacing, verticalSpacing: 2) {
-            GridRow {
-                ForEach(columns, id: \.self) { column in
-                    cell(column, value: figures[column], isPlanned: false)
-                }
-            }
-            if let planned, !planned.isEmpty {
+    /// The columns in groups of at most `columnsPerRow` (all of them by default), each group a row of values with
+    /// the planned ones under it.
+    nonisolated static func groups(_ columns: [Column], columnsPerRow: Int?) -> [[Column]] {
+        guard let columnsPerRow, columnsPerRow > 0 else { return columns.isEmpty ? [] : [columns] }
+        return stride(from: 0, to: columns.count, by: columnsPerRow).map {
+            Array(columns[$0..<min($0 + columnsPerRow, columns.count)])
+        }
+    }
+
+    private func grid(_ style: Font.TextStyle, columnsPerRow: Int? = nil) -> some View {
+        let groups = Self.groups(Self.columns(figures, planned: planned), columnsPerRow: columnsPerRow)
+        return Grid(alignment: .leading, horizontalSpacing: WorkoutCardStyle.figureSpacing, verticalSpacing: 2) {
+            ForEach(groups, id: \.self) { group in
                 GridRow {
-                    ForEach(columns, id: \.self) { column in
-                        cell(column, value: planned[column], isPlanned: true)
+                    ForEach(group, id: \.self) { column in
+                        cell(column, value: figures[column], isPlanned: false)
+                    }
+                }
+                if let planned, group.contains(where: { planned[$0] != nil }) {
+                    GridRow {
+                        ForEach(group, id: \.self) { column in
+                            cell(column, value: planned[column], isPlanned: true)
+                        }
                     }
                 }
             }

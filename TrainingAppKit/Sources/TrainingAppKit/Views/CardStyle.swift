@@ -16,7 +16,6 @@ enum CardStyle {
 
     static let cornerRadius: CGFloat = 20
     static let horizontalPadding: CGFloat = 16
-    /// Also the top padding of the time label `DayActivitiesSection` sets beside a card, so the two first lines align.
     static let verticalPadding: CGFloat = 14
 
     #if os(iOS)
