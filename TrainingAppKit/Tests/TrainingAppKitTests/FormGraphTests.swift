@@ -29,9 +29,14 @@ struct FormZoneLimitsTests {
         #expect(limits.lowerLimit(of: .detraining) == 18)
     }
 
-    @Test("by default injury risk lies below the guardrails' lowest acceptable form")
-    func riskLimit() {
-        #expect(FormZoneLimits().upperLimit(of: .injuryRisk) == PlanGuardrails().minAcceptableTSB)
+    @Test("the Form charts' bands lie at the same limits, within their own range")
+    func chartBands() {
+        let limits = TSBZone.allCases.compactMap { FormZoneLimits.standard.lowerLimit(of: $0) }
+
+        #expect(TSBZoneBand.all.map(\.zone) == TSBZone.allCases)
+        #expect(TSBZoneBand.boundaries == limits)
+        #expect(TSBZoneBand.all.map(\.lowerBound) == [TSBZoneBand.domain.lowerBound] + limits)
+        #expect(TSBZoneBand.all.map(\.upperBound) == limits + [TSBZoneBand.domain.upperBound])
     }
 
     @Test("the outermost zones have no end")
@@ -177,7 +182,8 @@ struct FormGraphTests {
 
         #expect(result.days.isEmpty)
         #expect(result.todayFigures == nil)
-        #expect(result.fitnessDomain == -10...10)
+        #expect(result.fitnessDomain == 0...10)
+        #expect(!result.coversWindow)
     }
 
     @Test("a window across the clock change keeps one entry per day")
@@ -198,6 +204,23 @@ struct FormGraphTests {
 
         #expect(flat.fitnessDomain == 40...60)
         #expect(wide.fitnessDomain == 5...135)
+    }
+
+    @Test("the vertical range doesn't go below zero")
+    func fitnessDomainStaysPositive() {
+        let result = graph([metrics(0, ctl: 2, atl: 12)], window: 1...1, today: 1)
+
+        #expect(result.fitnessDomain == 0...12)
+    }
+
+    @Test("a window is covered when the metrics hold every day it needs, also days without figures")
+    func coverage() {
+        let series = (0...3).map { metrics($0, ctl: 0, atl: 0) }
+
+        #expect(graph(series, window: 1...4, today: 2).coversWindow)
+        #expect(!graph(series, window: 0...4, today: 2).coversWindow)
+        #expect(!graph(series, window: 1...5, today: 2).coversWindow)
+        #expect(!graph(series.filter { $0.day != day(2) }, window: 1...4, today: 2).coversWindow)
     }
 
     @Test("a zone's band lies at fatigue plus its limits, and the fitness line is in the band of its zone")
@@ -232,44 +255,5 @@ struct FormGraphTests {
 
         #expect(window == day(5)...day(61))
         #expect(FormGraph.firstMetricsDay(for: window, calendar: calendar) == day(4))
-    }
-}
-
-@MainActor
-@Suite("MicroCycleViewModel form graph (IOS-102)")
-struct MicroCycleViewModelFormGraphTests {
-    private func day(_ offset: Int, calendar: Calendar) -> Date {
-        calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: Date(timeIntervalSince1970: 1_700_000_000)))!
-    }
-
-    @Test("the default graph loads the whole window, further than the displayed week's own load")
-    func loadsTheWindow() async throws {
-        let store = InMemoryStore()
-        // With the metrics cache, as in the app: a workout before the loaded days still counts.
-        let stores = StoreSet(
-            activityStore: store, planStore: store, workoutStore: store,
-            cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store
-        )
-        let model = TrainingModel(stores: stores, athlete: .fixture(restingHeartRateBPM: 50, maxHeartRateBPM: 190))
-        let calendar = MicroCycleViewModel.calendar(for: model.athlete)
-        let today = day(0, calendar: calendar)
-        let start = day(-60, calendar: calendar).addingTimeInterval(8 * 3600)
-        let samples = stride(from: 0.0, through: 3600, by: 5).map {
-            HeartRateSample(time: start.addingTimeInterval($0), bpm: 150)
-        }
-        try await store.upsert(
-            [Activity(source: .healthKit(UUID()), sport: .running, start: start, duration: 3600, heartRate: samples)]
-        )
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: today)
-        await viewModel.load(asOf: today)
-
-        let graph = await viewModel.formGraph(asOf: today)
-
-        #expect(graph.window == FormGraph.window(around: today, calendar: calendar))
-        #expect(graph.days.count == FormGraph.daysBeforeToday + 1 + FormGraph.daysAfterToday)
-        #expect(graph.todayFigures != nil)
-        for point in graph.days {
-            #expect(point.form == viewModel.metrics(on: point.day)?.tsb)
-        }
     }
 }

@@ -1,34 +1,12 @@
 import Foundation
 import TrainingCore
 
-/// One day of the form graph (IOS-102): the figures the athlete starts the day with, which are the previous
-/// day's end values.
-///
-/// TrainingKit computes a day's form from the day before (`tsb(d) = CTL(d-1) - ATL(d-1)`), so with these values
-/// ``form`` is exactly the day's `FitnessMetrics.tsb` and ``zone`` the zone shown for that day. ``fitness`` and
-/// ``fatigue`` can differ from the day's own end values shown elsewhere.
-struct FormGraphDay: Equatable, Sendable, Identifiable {
-    /// Start of the day, in the athlete's time zone.
-    let day: Date
-    /// The previous day's fitness (CTL).
-    let fitness: Double
-    /// The previous day's fatigue (ATL).
-    let fatigue: Double
-    /// The zone ``form`` is in.
-    let zone: TSBZone
-
-    /// Form (TSB): ``fitness`` minus ``fatigue``.
-    var form: Double { fitness - fatigue }
-
-    var id: Date { day }
-}
-
 /// What the iPhone's form graph and form card show (IOS-102, see `docs/design/ios-redesign.md`): fitness,
 /// fatigue and zone per day over a window around today.
 ///
 /// The graph draws fitness as its line and the zones as bands that follow fatigue: since form is fitness minus
-/// fatigue, a zone limit lies at fatigue plus that limit (``band(for:on:in:)``). A snapshot: it describes the
-/// metrics it was made from, and "today" is the day it was made on.
+/// fatigue, a zone limit lies at fatigue plus that limit (``band(for:on:in:)``). It describes the metrics it was
+/// made from, and "today" is the day it was made on.
 struct FormGraph: Equatable, Sendable {
     /// The graph's x-axis, from the start of its first day to the start of its last, whatever has figures.
     let window: ClosedRange<Date>
@@ -39,6 +17,10 @@ struct FormGraph: Equatable, Sendable {
     let days: [FormGraphDay]
     /// Where the zones' limits lie.
     let zoneLimits: FormZoneLimits
+    /// Whether the metrics held every day the window needs, from the day before it up to the day before its last.
+    /// When `false`, days can be missing from ``days`` because they aren't loaded rather than because there is
+    /// nothing to show.
+    let coversWindow: Bool
 
     /// How far the default window reaches back from today: five weeks.
     static let daysBeforeToday = 35
@@ -65,14 +47,14 @@ struct FormGraph: Equatable, Sendable {
         days.first { $0.day == today }
     }
 
-    /// The vertical range: the fitness line with room around it. Fatigue and the bands don't widen it; they are
-    /// clipped to it. Without figures it is the room alone.
+    /// The vertical range: the fitness line with room around it, never below zero, since fitness isn't. Fatigue and
+    /// the bands don't widen it; they are clipped to it. Without figures it is the room alone.
     var fitnessDomain: ClosedRange<Double> {
         let fitness = days.map(\.fitness)
         let lowest = fitness.min() ?? 0
         let highest = fitness.max() ?? 0
         let room = max((highest - lowest) * Self.headroomFraction, Self.minimumHeadroom)
-        return (lowest - room)...(highest + room)
+        return max(lowest - room, 0)...(highest + room)
     }
 
     /// Where `zone`'s band lies on `day`, on the fitness axis: from fatigue plus the zone's lower limit to fatigue
@@ -109,33 +91,42 @@ struct FormGraph: Equatable, Sendable {
     ///   - window: The days to show.
     ///   - today: Where past turns into future.
     ///   - calendar: The athlete's calendar.
-    ///   - guardrails: Where the zones' limits come from.
+    ///   - zoneLimits: Where the zones' limits lie.
     static func make(
         metrics: [FitnessMetrics], window: ClosedRange<Date>, asOf today: Date, calendar: Calendar,
-        guardrails: PlanGuardrails = PlanGuardrails()
+        zoneLimits: FormZoneLimits = .standard
     ) -> FormGraph {
         let first = calendar.startOfDay(for: window.lowerBound)
         let last = calendar.startOfDay(for: window.upperBound)
-        let limits = FormZoneLimits(guardrails: guardrails)
+        let earliest = firstMetricsDay(for: window, calendar: calendar)
+        // Only the days that matter: the model can hold far more, and views make the graph as they draw.
         let metricsByDay = Dictionary(
-            metrics.map { (calendar.startOfDay(for: $0.day), $0) }, uniquingKeysWith: { first, _ in first }
+            metrics.filter { $0.day >= earliest && $0.day <= last }.map { (calendar.startOfDay(for: $0.day), $0) },
+            uniquingKeysWith: { first, _ in first }
         )
 
         var days: [FormGraphDay] = []
-        var previous = firstMetricsDay(for: window, calendar: calendar)
+        var coversWindow = true
+        var previous = earliest
         var current = first
         while current <= last {
             // Fitness and fatigue are exactly zero only before the first load: an average that has seen one
             // fades but never gets back to zero. TrainingKit's cached series reaches back over such days.
-            if let before = metricsByDay[previous], before.ctl != 0 || before.atl != 0 {
+            let before = metricsByDay[previous]
+            if before == nil { coversWindow = false }
+            if let before, before.ctl != 0 || before.atl != 0 {
                 days.append(FormGraphDay(
-                    day: current, fitness: before.ctl, fatigue: before.atl, zone: limits.zone(form: before.ctl - before.atl)
+                    day: current, fitness: before.ctl, fatigue: before.atl,
+                    zone: zoneLimits.zone(form: before.ctl - before.atl)
                 ))
             }
             previous = current
             current = day(1, from: current, calendar: calendar)
         }
-        return FormGraph(window: first...last, today: calendar.startOfDay(for: today), days: days, zoneLimits: limits)
+        return FormGraph(
+            window: first...last, today: calendar.startOfDay(for: today), days: days, zoneLimits: zoneLimits,
+            coversWindow: coversWindow
+        )
     }
 
     /// The start of the day `offset` days from the start of day `start`.

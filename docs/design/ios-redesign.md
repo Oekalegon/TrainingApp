@@ -83,12 +83,17 @@ Used on the Dashboard and the week screen. From top to bottom:
 The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in TrainingAppKit):
 
 - `TrainingCore` keeps most zone limits to itself, so the app searches for them with `TSBZone(tsb:guardrails:)` instead of
-  writing them down. The guardrails are the defaults, as athletes have none of their own yet.
+  writing them down. The older Form charts, also the Mac's, take their bands from the same limits. The guardrails are the defaults, as athletes have none of their own yet.
 - The window is 35 days before today and 21 after, counted in days, not calendar weeks.
 - A day has no figures when the day before it isn't in the metrics, or when nothing was trained or planned up to it (fitness
   and fatigue both exactly zero). The first weeks of a short history are shown, although TrainingKit calls them warming up.
 - Past and future both hold today, so that the line has no gap there.
-- The "room around" the fitness line is 15% of its height, and at least 10 load points, above and below.
+- The "room around" the fitness line is 15% of its height, and at least 10 load points, above and below; the range
+  doesn't go below zero.
+- The graph is made from the metrics the app holds, so it follows every change to them. The week screen's own load doesn't
+  reach back five weeks: the graph says when its window isn't covered (`coversWindow`), and the card then loads it
+  (`loadFormGraph`). IOS-104 decides whether the week screen should load that far by itself, so that moving between weeks
+  doesn't leave the graph short for a moment.
 
 ## Workout cards
 

@@ -8,6 +8,9 @@ import TrainingCore
 /// `TSBZone(tsb:guardrails:)`: the app repeats none of them, and a limit changed there or in `PlanGuardrails`
 /// moves the bands along with the zones.
 struct FormZoneLimits: Equatable, Sendable {
+    /// The limits with the default guardrails, which every athlete in the app has: searched for once.
+    static let standard = FormZoneLimits()
+
     /// Where the zones' limits come from.
     let guardrails: PlanGuardrails
     /// The lowest form of each zone but the first, which has none.
