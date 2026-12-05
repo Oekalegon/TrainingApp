@@ -86,7 +86,7 @@ a significant climb (over 50 m) in dark green next to it, and last the load, all
 planned values stand under the actual ones. A done workout shows its time of day on the right of the name. The day is not on the
 card: the day's name heads the cards as a section header (decided 2026-12-05, instead of the mockup's day bottom right).
 
-A planned workout has a dashed outline, a "Planned" label and a muted profile. Its estimates are written like any other
+A planned workout has a solid outline (decided 2026-12-05, instead of the mockup's dashed one), a "Planned" label and a muted profile. Its estimates are written like any other
 value, without a "~" (decided 2026-12-05).
 
 Runs show a small **intensity profile**: bars whose width is time, and whose height and color are intensity (low green,

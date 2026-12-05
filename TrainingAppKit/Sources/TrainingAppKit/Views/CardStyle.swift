@@ -8,7 +8,7 @@ enum CardStyle {
     enum Kind: CaseIterable {
         /// Something that is there: a completed activity, a race, a figure.
         case filled
-        /// A workout still to do: a darker surface inside a dashed outline.
+        /// A workout still to do: a darker surface inside a solid outline.
         case planned
         /// A planned workout whose day passed without it: no surface of its own, a thin solid outline.
         case missed
@@ -40,7 +40,7 @@ enum CardStyle {
     static func outline(for kind: Kind) -> (color: Color, style: StrokeStyle)? {
         switch kind {
         case .filled: nil
-        case .planned: (plannedOutline, StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        case .planned: (plannedOutline, StrokeStyle(lineWidth: 1.5))
         case .missed: (Color.secondary, StrokeStyle(lineWidth: 0.5))
         }
     }

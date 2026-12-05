@@ -256,7 +256,7 @@ calendar week of the year.
   are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under the badge, and
   only when that is still too wide do all the figures step down in size together. A `PlannedActivity` with no matching
   `completedActivityID` renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a
-  dashed outline, which is what reads as "not done yet" at a glance. Its first line has the linked
+  solid outline, which is what reads as "not done yet" at a glance. Its first line has the linked
   workout's sport badge and the workout's name; below it are the expected duration and distance in the
   same columns and monospaced digits as a completed card's, whichever the workout is defined by (what the
   steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated values"
@@ -272,7 +272,7 @@ calendar week of the year.
   so there is no manual name to protect; a rename feature would have to take precedence here.
 - **Card style and workout colours** (IOS-101). The day list's cards share one shape and set of surfaces
   (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
-  dashed outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
+  solid outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
   card's figures the duration is yellow, the distance blue and the climb dark green (`WorkoutColors`), and the
   Load is in the text colour; a missed workout's are all grey. The figures are bold, and the name is larger than
   them (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come

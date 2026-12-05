@@ -27,10 +27,13 @@ struct WorkoutIntensityLevelTests {
         #expect(heights.allSatisfy { $0 > 0 && $0 <= 1 })
     }
 
-    @Test("only a card for something that is there has no outline, and a planned one's is dashed")
+    @Test("only a card for something that is there has no outline; a planned one's is solid and heavier than a missed one's")
     func outlines() {
         #expect(CardStyle.outline(for: .filled) == nil)
-        #expect(CardStyle.outline(for: .planned)?.style.dash.isEmpty == false)
-        #expect(CardStyle.outline(for: .missed)?.style.dash.isEmpty == true)
+        let planned = CardStyle.outline(for: .planned)?.style
+        let missed = CardStyle.outline(for: .missed)?.style
+        #expect(planned?.dash.isEmpty == true)
+        #expect(missed?.dash.isEmpty == true)
+        #expect((planned?.lineWidth ?? 0) > (missed?.lineWidth ?? 0))
     }
 }

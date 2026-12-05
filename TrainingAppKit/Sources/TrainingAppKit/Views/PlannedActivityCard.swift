@@ -3,7 +3,7 @@ import TrainingCore
 
 /// A planned activity that hasn't been reconciled to a completed one yet (MVP2-37) — same layout
 /// and silhouette as `ActivityCard` (sport badge and name, then duration, distance and expected load), on
-/// the planned surface inside a dashed outline (``CardStyle``, IOS-101), with an open ``SportBadge``
+/// the planned surface inside a solid outline (``CardStyle``, IOS-101), with an open ``SportBadge``
 /// instead of `ActivityCard`'s filled one, so it reads as "not done yet" at a glance (design doc §2.1). One already matched to a completed activity
 /// (`completedActivityID != nil`) is skipped: the completed activity's own card above already
 /// represents it.
