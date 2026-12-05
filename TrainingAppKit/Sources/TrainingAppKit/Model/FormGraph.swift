@@ -17,6 +17,8 @@ struct FormGraph: Equatable, Sendable {
     let days: [FormGraphDay]
     /// Where the zones' limits lie.
     let zoneLimits: FormZoneLimits
+    /// The athlete's time zone, whose days these are: dates are written in it.
+    let timeZone: TimeZone
     /// Whether the metrics held every day the window needs, from the day before it up to the day before its last.
     /// When `false`, days can be missing from ``days`` because they aren't loaded rather than because there is
     /// nothing to show.
@@ -58,17 +60,16 @@ struct FormGraph: Equatable, Sendable {
     }
 
     /// Where `zone`'s band lies on `day`, on the fitness axis: from fatigue plus the zone's lower limit to fatigue
-    /// plus its upper one, clipped to `domain`. The outermost zones reach to the domain's edge.
+    /// plus its upper one. The outermost zones reach to the edge of `domain`, or have no height when they lie beyond it.
     ///
-    /// Every zone has a range on every day, so that each band is one continuous area; where the zone lies outside
-    /// `domain` the range has no height, at the edge it lies beyond.
+    /// The limits are not clipped to `domain`; the plot clips the areas. Clipping them day by day would bend a limit
+    /// that leaves the range between two days, and the fitness line could then run through another band than its own.
+    /// Every zone has a range on every day, so that each band is one continuous area.
     func band(for zone: TSBZone, on day: FormGraphDay, in domain: ClosedRange<Double>) -> ClosedRange<Double> {
-        func clipped(_ limit: Double?, else edge: Double) -> Double {
-            guard let limit else { return edge }
-            return min(max(day.fatigue + limit, domain.lowerBound), domain.upperBound)
-        }
-        let lower = clipped(zoneLimits.lowerLimit(of: zone), else: domain.lowerBound)
-        let upper = clipped(zoneLimits.upperLimit(of: zone), else: domain.upperBound)
+        let lowerLimit = zoneLimits.lowerLimit(of: zone).map { day.fatigue + $0 }
+        let upperLimit = zoneLimits.upperLimit(of: zone).map { day.fatigue + $0 }
+        let lower = lowerLimit ?? min(domain.lowerBound, upperLimit ?? domain.lowerBound)
+        let upper = upperLimit ?? max(domain.upperBound, lower)
         return lower...max(lower, upper)
     }
 
@@ -125,7 +126,7 @@ struct FormGraph: Equatable, Sendable {
         }
         return FormGraph(
             window: first...last, today: calendar.startOfDay(for: today), days: days, zoneLimits: zoneLimits,
-            coversWindow: coversWindow
+            timeZone: calendar.timeZone, coversWindow: coversWindow
         )
     }
 

@@ -237,16 +237,16 @@ struct FormGraphTests {
         #expect(result.band(for: point.zone, on: point, in: domain).contains(point.fitness))
     }
 
-    @Test("bands are clipped to the vertical range, those outside it without height")
-    func bandsAreClipped() throws {
+    @Test("limits beyond the vertical range keep their place, and the outermost zones beyond it have no height")
+    func bandsBeyondTheRange() throws {
         let result = graph([metrics(0, ctl: 50, atl: 60)], window: 1...1, today: 1)
         let point = try #require(result.days.first)
         let domain = 45.0...55.0
 
-        #expect(result.band(for: .injuryRisk, on: point, in: domain) == 45...45)
-        #expect(result.band(for: .training, on: point, in: domain) == 45...50)
-        #expect(result.band(for: .recovery, on: point, in: domain) == 50...55)
-        #expect(result.band(for: .detraining, on: point, in: domain) == 55...55)
+        #expect(result.band(for: .injuryRisk, on: point, in: domain) == 30...30)
+        #expect(result.band(for: .training, on: point, in: domain) == 30...50)
+        #expect(result.band(for: .recovery, on: point, in: domain) == 50...65)
+        #expect(result.band(for: .detraining, on: point, in: domain) == 85...85)
     }
 
     @Test("the default window runs from five weeks before today to three after")
