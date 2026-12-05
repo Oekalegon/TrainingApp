@@ -37,7 +37,7 @@ extension IntensityAssessment {
 }
 
 extension IntensityAssessment {
-    /// The colour of the ``SportBadge`` on `ActivityCard`/`PlannedActivityCard` (MVP2-51, IOS-101) — the category
+    /// The colour of the ``SportBadge`` on a ``WorkoutCard`` (MVP2-51, IOS-101) — the category
     /// colour at full strength, regardless of `confidence`: a fainter fill for a low-confidence assessment wasn't
     /// legible enough at this size.
     var tint: Color {

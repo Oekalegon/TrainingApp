@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A card's figures in columns (IOS-101): duration, distance, climb and then the load (TRIMP), all in the same
 /// bold font, a step below the workout's name. A linked plan's expected values make a second row in a tertiary colour, each directly under the
-/// value it compares with. Used by `ActivityCard`, `PlannedActivityCard` and the Mac calendar's cards, which leave
+/// value it compares with. Used by ``WorkoutCard`` and the Mac calendar's cards, which leave
 /// columns out when a day is narrow.
 struct WorkoutFigures: View {
     /// One row's formatted values; `nil` where there is nothing to show.
@@ -73,11 +73,11 @@ struct WorkoutFigures: View {
             // was asked for.
             ViewThatFits(in: .horizontal) {
                 underName(grid(.subheadline))
-                grid(.subheadline)
+                underBadge(grid(.subheadline))
                 underName(grid(.footnote))
-                grid(.footnote)
-                grid(.subheadline, columnsPerRow: 2)
-                grid(.subheadline, columnsPerRow: 1)
+                underBadge(grid(.footnote))
+                underBadge(grid(.subheadline, columnsPerRow: 2))
+                underBadge(grid(.subheadline, columnsPerRow: 1))
             }
         case .compact:
             // A day of the calendar can be very narrow. The figures then give up the indent, and after that columns
@@ -104,11 +104,14 @@ struct WorkoutFigures: View {
         return shown
     }
 
-    /// The figures under the name, moved up toward it. Ones that start under the badge stay clear of it.
+    /// The figures right under the name, beside the lower part of the badge.
     private func underName(_ figures: some View) -> some View {
-        figures
-            .padding(.leading, indent)
-            .padding(.top, -WorkoutCardStyle.secondLineLift(capHeight: titleCapHeight, descent: titleDescent))
+        figures.padding(.leading, indent)
+    }
+
+    /// The figures from the leading edge, kept clear of the badge, which reaches below a name of one line.
+    private func underBadge(_ figures: some View) -> some View {
+        figures.padding(.top, WorkoutCardStyle.badgeOverhang(capHeight: titleCapHeight, descent: titleDescent))
     }
 
     /// The columns in groups of at most `columnsPerRow` (all of them by default), each group a row of values with

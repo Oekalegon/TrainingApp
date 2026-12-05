@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The layout and formatters shared by the day list's `ActivityCard`, `PlannedActivityCard` and `RaceCard` (design
+/// The layout and formatters shared by the day list's ``WorkoutCard`` and `RaceCard` (design
 /// doc §2.1, MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
 enum WorkoutCardStyle {
     /// Between the ``SportBadge`` and the name beside it.
@@ -19,14 +19,15 @@ enum WorkoutCardStyle {
     static let titleCapHeight: CGFloat = 12
     static let titleDescent: CGFloat = 4
 
-    /// How far a second line standing under the name moves up toward it: the badge, whose top is level with the
-    /// name's, reaches below the name, which would otherwise leave the two lines of one workout apart. Nothing once
-    /// large text makes the name as tall as the badge.
+    /// How far the badge, whose top is level with the name's, reaches below a name of one line. The title row of a
+    /// ``WorkoutCard`` is only as tall as its name, so that the figures stand right under it, however many lines it
+    /// takes; what starts under the badge moves down by this. Nothing once large text makes the name as tall as the
+    /// badge.
     ///
     /// - Parameters:
     ///   - capHeight: ``titleCapHeight`` at the current text size.
     ///   - descent: ``titleDescent`` at the current text size.
-    static func secondLineLift(capHeight: CGFloat, descent: CGFloat) -> CGFloat {
+    static func badgeOverhang(capHeight: CGFloat, descent: CGFloat) -> CGFloat {
         // The lines keep the card's own spacing of 2 points between them.
         max(0, SportBadge.size - capHeight - descent - 2)
     }

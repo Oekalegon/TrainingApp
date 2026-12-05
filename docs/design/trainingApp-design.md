@@ -248,7 +248,8 @@ calendar week of the year.
   `Sport.supportsLowIntensityTrainingSplit`) and only once that sport has zone-classified time this
   week; it's omitted for every other sport (walking's own split would trivially read near 100% low
   every week, which is noise, not signal) and for a sport with none of that data yet.
-- Each completed `Activity` renders as a card under its day (MVP1-41). A card's first line has the sport
+- Each completed `Activity` renders as a card under its day (MVP1-41); planned workouts use the same card, `WorkoutCard`
+  (IOS-105). A card's first line has the sport
   badge, its top level with the name's, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
   card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then the distance when one was
   recorded and the climb (only over 50m, always in whole
@@ -256,9 +257,10 @@ calendar week of the year.
   are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under the badge, and
   only when that is still too wide do all the figures step down one size together. At large text sizes the columns wrap onto
   further rows instead of shrinking more, and a day's metrics stand two by two when four don't fit beside each other. A `PlannedActivity` with no matching
-  `completedActivityID` renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a
+  `completedActivityID` renders as the same card on a darker surface inside a
   solid outline, which is what reads as "not done yet" at a glance. Its first line has the linked
-  workout's sport badge and the workout's name; below it are the expected duration and distance in the
+  workout's sport badge and the workout's name, with no "Planned" label (IOS-105; at accessibility text sizes a
+  done card's time goes under the name); below it are the expected duration and distance in the
   same columns and monospaced digits as a completed card's, whichever the workout is defined by (what the
   steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated values"
   below), and the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The
@@ -367,7 +369,7 @@ calendar week of the year.
   list re-renders on every frame of the week-swipe drag and an id- or count-keyed cache would go
   stale on an in-place edit.
 - The micro-cycle view sits on its own grey background, distinct from the plain system background: the
-  daily values sit directly on it, while `ActivityCard` is an elevated
+  daily values sit directly on it, while a completed workout's card is an elevated
   grey — the most visually prominent surface in the list, per its "most important" content.
 - **Gestures**: horizontal swipe moves the displayed week by ±1 week (re-centers the chart,
   reloads the day list). Both the chart and the day list scroll together — the displayed week is

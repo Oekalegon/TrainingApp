@@ -2,7 +2,7 @@
 
 **Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
 IOS-100 (dark mode), IOS-101 (card style and workout colors), IOS-102 (the form graph's data), IOS-103 (the form
-graph) and IOS-104 (the form card) are built; the rest is not yet.
+graph), IOS-104 (the form card) and IOS-105 (the workout card) are built; the rest is not yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
 Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
@@ -166,12 +166,27 @@ a significant climb (over 50 m) in dark green next to it, and last the load, all
 planned values stand under the actual ones. A done workout shows its time of day on the right of the name. The day is not on the
 card: the day's name heads the cards as a section header (decided 2026-12-05, instead of the mockup's day bottom right).
 
-A planned workout has a solid outline (decided 2026-12-05, instead of the mockup's dashed one), a "Planned" label and a muted
-profile. Its estimates are written like any other value, without a "~" (decided 2026-12-05).
+A planned workout has a solid outline (decided 2026-12-05, instead of the mockup's dashed one) and a fainter profile,
+and no "Planned" label (decided 2026-12-05). Its estimates are written like any other value, without a "~" (decided 2026-12-05).
 
-Runs show a small **intensity profile**: bars whose width is time, and whose height and color are intensity (low green,
-moderate yellow, high red). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without that
-data, and for strength, the card has no profile. (This is our reading of the colored pattern in the sketch.)
+As built (IOS-105, `WorkoutCard` and `WorkoutCardModel`):
+
+- One view draws a done, a planned and a missed workout on the iPhone's week screen; the profile and its muted form
+  come with IOS-106. The Mac calendar keeps its own smaller cards, which share the badge, surfaces and figures.
+- Only a done workout has something at the trailing end of the name, its time of day; at accessibility text sizes it
+  goes under the name.
+- The name may take more than one line; the figures stand under it.
+- Planned and missed workouts have no label: their outlines, badges and figures set them apart, and VoiceOver says
+  "Planned" or "Missed".
+- VoiceOver hears each card as one button: the name, the time of day or whether it is planned or missed, and what the
+  figures are.
+
+Runs show an **intensity profile** as the card's background, since there isn't room for a separate one (decided
+2026-12-05): bars along the bottom edge over the full width, width as time, height and color as intensity (low green,
+moderate yellow, high red). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without
+that data, and for strength, the card has no profile. (This is our reading of the colored pattern in the sketch.)
+To try on screen: the tallest bar at half to two thirds of the card, 15 to 25% opacity for done runs and fainter for
+planned ones, readability of the figures, Increase Contrast, and the intensity spread in words for VoiceOver.
 
 ## The week screen
 

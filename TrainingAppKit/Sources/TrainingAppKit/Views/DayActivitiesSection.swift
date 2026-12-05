@@ -101,21 +101,15 @@ struct DayActivitiesSection: View {
             }
 
             ForEach(activities) { activity in
-                ActivityCard(
-                    activity: activity,
-                    content: activityCard(activity),
-                    timeZone: timeZone,
+                WorkoutCard(
+                    model: .done(activity, content: activityCard(activity), timeZone: timeZone),
                     onSelect: { onSelectActivity(activity) }
                 )
             }
             // `plans` is `MicroCycleViewModel.pendingPlans(on:)` — already minus plans a completed
-            // activity's card above represents, so no empty row is laid out for those.
+            // activity's card above represents.
             ForEach(plans) { plan in
-                PlannedActivityCard(
-                    plan: plan,
-                    content: plannedCard(plan),
-                    onSelect: { onSelectPlan(plan) }
-                )
+                WorkoutCard(model: .planned(plannedCard(plan)), onSelect: { onSelectPlan(plan) })
             }
         }
         .padding(.bottom, 20)
