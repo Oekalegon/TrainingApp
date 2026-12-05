@@ -11,12 +11,16 @@ struct FormCardTotal: Equatable, Sendable, Identifiable {
     let done: Double
     /// The same for what is planned; zero when nothing is.
     let planned: Double
+    /// The sport whose distance it is, which heads the distance total; `nil` for the other totals.
+    var sportName: String? = nil
+    /// `false` while the micro-cycle's days aren't loaded: ``done`` and ``planned`` then say nothing.
+    var isLoaded = true
 
     var id: Kind { kind }
 
     var title: String {
         switch kind {
-        case .distance: "Distance"
+        case .distance: sportName ?? "Distance"
         case .time: "Time"
         case .load: "Load"
         }
@@ -24,20 +28,22 @@ struct FormCardTotal: Equatable, Sendable, Identifiable {
 
     /// How much of the plan is done, at most all of it; `nil` when nothing is planned.
     var fraction: Double? {
-        planned > 0 ? min(max(done / planned, 0), 1) : nil
+        isLoaded && planned > 0 ? min(max(done / planned, 0), 1) : nil
     }
 
     func doneText(locale: Locale = .current) -> String {
-        text(done, locale: locale)
+        isLoaded ? text(done, locale: locale) : "–"
     }
 
     func plannedText(locale: Locale = .current) -> String {
-        planned > 0 ? "of \(text(planned, locale: locale)) planned" : "none planned"
+        guard isLoaded else { return "not loaded" }
+        return planned > 0 ? "of \(text(planned, locale: locale)) planned" : "none planned"
     }
 
     /// What VoiceOver says: the units written out, and which distance it is.
     func spokenText(locale: Locale = .current) -> String {
-        let name = kind == .distance ? "Main sport distance" : title
+        let name = kind == .distance ? "\(sportName ?? "Main sport") distance" : title
+        guard isLoaded else { return "\(name): not loaded" }
         guard planned > 0 else { return "\(name): \(spoken(done, locale: locale)), none planned" }
         return "\(name): \(spoken(done, locale: locale)) of \(spoken(planned, locale: locale)) planned"
     }
@@ -45,9 +51,9 @@ struct FormCardTotal: Equatable, Sendable, Identifiable {
     private func text(_ value: Double, locale: Locale) -> String {
         switch kind {
         case .distance:
-            // As a road distance, so that nothing done reads as "0 m" and not "0 cm".
+            // As the statistics bar writes it; nothing as a road distance, so that it reads "0 m" and not "0 cm".
             Measurement(value: value, unit: UnitLength.meters)
-                .formatted(.measurement(width: .abbreviated, usage: .road).locale(locale))
+                .formatted(.measurement(width: .abbreviated, usage: value > 0 ? .general : .road).locale(locale))
         case .time:
             Duration.seconds(value).formatted(.time(pattern: .hourMinute).locale(locale))
         case .load:

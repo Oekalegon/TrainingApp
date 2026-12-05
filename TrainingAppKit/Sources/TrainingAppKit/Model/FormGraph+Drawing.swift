@@ -16,6 +16,17 @@ extension FormGraph {
     /// How close to "Today" a date label may come, as a share of the window: about both labels' half widths.
     private static let todayLabelRoom = 0.14
 
+    /// How close to the window's ends the middle of a label comes, as a share of it: the view keeps labels inside
+    /// the graph, which brings one near an end closer to its neighbour.
+    private static let labelInset = 0.06
+
+    /// How close two date labels may come, as a share of the window: more than a week of the default window, so
+    /// that there every other week is dated.
+    private static let dateLabelRoom = 0.2
+
+    /// How many circles before today, and how many after it, VoiceOver names.
+    private static let spokenCircles = 3
+
     /// `days` as unbroken stretches: a missing day ends one, so that nothing is drawn across it.
     static func runs(of days: [FormGraphDay]) -> [[FormGraphDay]] {
         var runs: [[FormGraphDay]] = []
@@ -149,23 +160,45 @@ extension FormGraph {
         }
     }
 
-    /// The date lines whose date is written below them. One gives way when "Today" comes close to it. With large
-    /// text there is no room beside "Today", so none is written; without today every other one is.
+    /// The date lines whose date is written below them. Dates keep apart from each other and from "Today", counted
+    /// outwards from it, or without today from the window's start. With large text there is no room beside "Today",
+    /// so none is written; without today every other one of those is.
     ///
-    /// - Parameter isLargeText: Whether the text is larger than a week is wide.
+    /// - Parameter isLargeText: Whether the text is larger than a week of a month's graph is wide.
     func labeledDateLines(isLargeText: Bool) -> [FormGraphDateLine] {
-        guard let today = position(of: today) else {
-            return isLargeText ? dateLines.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) : dateLines
+        /// Where the label of what lies at `position` has its middle.
+        func labelPosition(_ position: Double) -> Double {
+            min(max(position, Self.labelInset), 1 - Self.labelInset)
+        }
+        /// Those of `lines`, in their order, that keep their distance from the one kept before.
+        func spaced(_ lines: [FormGraphDateLine]) -> [FormGraphDateLine] {
+            var kept: [FormGraphDateLine] = []
+            var last: Double?
+            for line in lines {
+                guard let position = position(of: line.date).map(labelPosition) else { continue }
+                if let last, abs(position - last) < Self.dateLabelRoom { continue }
+                kept.append(line)
+                last = position
+            }
+            return kept
+        }
+        guard let today = position(of: today).map(labelPosition) else {
+            let lines = spaced(dateLines)
+            return isLargeText ? lines.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) : lines
         }
         guard !isLargeText else { return [] }
-        return dateLines.filter { line in
-            position(of: line.date).map { abs($0 - today) >= Self.todayLabelRoom } ?? false
+        let clearOfToday = dateLines.filter { line in
+            position(of: line.date).map { abs(labelPosition($0) - today) >= Self.todayLabelRoom } ?? false
         }
+        let earlier = clearOfToday.filter { $0.date < self.today }
+        let later = clearOfToday.filter { $0.date > self.today }
+        return spaced(earlier.reversed()).reversed() + spaced(later)
     }
 
     /// What VoiceOver says for the graph: its days, then fitness and zone today and at the last day with figures,
-    /// since the line shows the zone by colour. That there are no figures is only said once the days are known to be
-    /// loaded (``coversWindow``).
+    /// and the zones of the circles nearest today, since line and circles show zones by colour alone. The figures
+    /// are the days' own, not the averages the line draws. That there are no figures is only said once the days are
+    /// known to be loaded (``coversWindow``).
     func spokenSummary(locale: Locale = .current) -> String {
         let style = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.wide)
         var text = "From \(window.lowerBound.formatted(style)) to \(window.upperBound.formatted(style))."
@@ -180,6 +213,15 @@ extension FormGraph {
             text += " On \(last.day.formatted(style)) \(figures(last))."
         } else if days.isEmpty && coversWindow {
             text += " No figures."
+        }
+        if circleDays != nil {
+            func zones(_ markers: [FormGraphMarker]) -> String {
+                markers.map { "\($0.day.formatted(style)) \($0.zone.label)" }.joined(separator: ", ")
+            }
+            let earlier = markers.filter { $0.day < today }.suffix(Self.spokenCircles)
+            let later = markers.filter { $0.day > today }.prefix(Self.spokenCircles)
+            if !earlier.isEmpty { text += " Form on earlier training days: \(zones(Array(earlier)))." }
+            if !later.isEmpty { text += " Expected on planned days: \(zones(Array(later)))." }
         }
         return text
     }

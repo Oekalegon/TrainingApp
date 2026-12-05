@@ -12,11 +12,15 @@ extension MicroCycleViewModel {
         let period = period(startingAt: periodStart)
         let shown = period.start...period.lastDay(calendar: calendar)
         let todayStart = calendar.startOfDay(for: today)
+        // The model holds metrics for every day it has loaded, so a missing one means the week isn't in it.
+        let loadedDays = model.metrics.lazy.filter { shown.contains($0.day) }.count
+        let isPeriodLoaded = loadedDays >= period.lengthInDays
+        let totals = formCardTotals(for: period.start, asOf: today)
         return FormCard(
             graph: formGraph(in: FormCard.window(showing: shown, asOf: today, calendar: calendar), asOf: today),
             shownPeriod: shown,
             figuresDay: shown.contains(todayStart) ? todayStart : shown.upperBound,
-            totals: formCardTotals(for: period.start, asOf: today)
+            totals: isPeriodLoaded ? totals : totals.notLoaded
         )
     }
 
@@ -29,34 +33,59 @@ extension MicroCycleViewModel {
         let period = period(startingAt: periodStart)
         if let cached = formCardTotalsCaches[period] { return cached }
 
-        // Everything planned, counted as of the first day with nothing done: TrainingKit's own "planned" leaves out
-        // what is past or matched to an activity.
-        let plans = model.plans.map { plan in
-            var open = plan
-            open.completedActivityID = nil
-            return open
-        }
-        let planned = statisticsCalculator.periodStatsSplit(
-            activities: [], plans: plans, workouts: model.workouts, races: model.races, athlete: model.athlete,
-            range: period.start...period.lastDay(calendar: calendar), asOf: period.start, paceHistory: paceHistory
-        ).planned
+        let planned = plannedTotals(in: period)
 
         let main = model.athlete.mainSport
         let totals = FormCardTotals(
             distance: FormCardTotal(
                 kind: .distance, done: pages.first { $0.sport == main }?.distanceMeters ?? 0,
-                planned: planned[main]?.distanceMeters ?? 0
+                planned: planned.filter { $0.sport == main }.reduce(0) { $0 + $1.distanceMeters },
+                sportName: main.displayName
             ),
             time: FormCardTotal(
-                kind: .time, done: pages.reduce(0) { $0 + $1.time }, planned: planned.values.reduce(0) { $0 + $1.time }
+                kind: .time, done: pages.reduce(0) { $0 + $1.time }, planned: planned.reduce(0) { $0 + $1.time }
             ),
             // Every page carries the whole period's load.
             load: FormCardTotal(
-                kind: .load, done: pages.first?.load ?? 0, planned: planned.values.reduce(0) { $0 + $1.load }
+                kind: .load, done: pages.first?.load ?? 0, planned: planned.reduce(0) { $0 + $1.load }
             )
         )
         formCardTotalsCaches[period] = totals
         return totals
+    }
+
+    /// Everything planned in `period`, as shares by sport. A completed plan counts what its activity's card says
+    /// it expected (``linkedPlanExpectation(for:)``), which isn't informed by how it was then done; the others,
+    /// also the missed ones, and the races are estimated as plans still open.
+    private func plannedTotals(in period: DisplayPeriod) -> [(sport: Sport, distanceMeters: Double, time: TimeInterval, load: Double)] {
+        let range = period.start...period.lastDay(calendar: calendar)
+        let activities = Dictionary(model.activities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var totals: [(sport: Sport, distanceMeters: Double, time: TimeInterval, load: Double)] = []
+        var others: [PlannedActivity] = []
+        for plan in model.plans where range.contains(calendar.startOfDay(for: plan.date)) {
+            if let activity = plan.completedActivityID.flatMap({ activities[$0] }), activity.linkedPlanID == plan.id,
+               let workout = model.workouts.first(where: { $0.id == plan.workoutID }),
+               let expected = linkedPlanExpectation(for: activity) {
+                totals.append((workout.sport, expected.distanceMeters ?? 0, expected.duration ?? 0, expected.load ?? 0))
+            } else {
+                // TrainingKit's own "planned" leaves out what is matched to an activity.
+                var open = plan
+                open.completedActivityID = nil
+                others.append(open)
+            }
+        }
+        // Counted as of the first day, so that what is past stays in.
+        let split = statisticsCalculator.periodStatsSplit(
+            activities: [], plans: others, workouts: model.workouts, races: model.races, athlete: model.athlete,
+            range: range, asOf: period.start, paceHistory: paceHistory
+        ).planned
+        return totals + split.map { ($0.key, $0.value.distanceMeters, $0.value.time, $0.value.load) }
+    }
+
+    /// Loads again when a new day has begun: the graphs' windows move with today, and can then reach past what
+    /// was loaded for the week.
+    func dayChanged(asOf today: Date = .now) async {
+        await load(asOf: today)
     }
 
     /// What the week screen loads: the displayed period's load range, widened so that the form cards of it and its

@@ -10,26 +10,31 @@ struct FormCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Beside each other while they fit; at large text sizes below each other.
+            // Beside each other while they fit; at large text sizes below each other. The last choice is taken also
+            // when it doesn't fit, so only there may the texts wrap.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .bottom, spacing: 16) {
-                    form
+                    form.fixedSize()
                     Spacer(minLength: 0)
-                    fitnessAndFatigue
+                    HStack(spacing: 16) { fitnessAndFatigue(alignment: .trailing) }.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    form.fixedSize()
+                    HStack(spacing: 16) { fitnessAndFatigue(alignment: .trailing) }.fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     form
-                    fitnessAndFatigue
+                    fitnessAndFatigue(alignment: .leading)
                 }
             }
             FormGraphView(graph: card.graph, shownPeriod: card.shownPeriod)
             Divider()
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 14) {
-                    ForEach(card.totals.all) { total($0) }
+                    ForEach(card.totals.all) { total($0, wraps: false) }
                 }
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(card.totals.all) { total($0) }
+                    ForEach(card.totals.all) { total($0, wraps: true) }
                 }
             }
         }
@@ -49,41 +54,38 @@ struct FormCardView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title())
-        .accessibilityValue(card.figures.map { "\($0.zone.label), \(FormCard.formText($0.form))" } ?? "No figures")
+        .accessibilityValue(card.figures.map { "\($0.zone.label), \(FormCard.formText($0.form))" } ?? card.missingFiguresText)
     }
 
-    private var fitnessAndFatigue: some View {
-        HStack(spacing: 16) {
-            value("Fitness", card.figures?.fitness)
-            value("Fatigue", card.figures?.fatigue)
-        }
-        .fixedSize()
+    @ViewBuilder
+    private func fitnessAndFatigue(alignment: HorizontalAlignment) -> some View {
+        value("Fitness", card.figures?.fitness, alignment: alignment)
+        value("Fatigue", card.figures?.fatigue, alignment: alignment)
     }
 
-    private func value(_ name: String, _ value: Double?) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
+    private func value(_ name: String, _ value: Double?, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
             caption(name)
             Text(value.map { FormCard.loadText($0) } ?? "–")
                 .font(.headline.monospacedDigit())
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
-        .accessibilityValue(value.map { FormCard.loadText($0) } ?? "No figure")
+        .accessibilityValue(value.map { FormCard.loadText($0) } ?? card.missingFiguresText)
     }
 
-    private func total(_ total: FormCardTotal) -> some View {
+    /// - Parameter wraps: Whether the texts may take another line; side by side they keep their width, so that
+    ///   `ViewThatFits` sees when they don't fit.
+    private func total(_ total: FormCardTotal, wraps: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             caption(total.title)
             Text(total.doneText())
                 .font(.title3.bold().monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
+                .fixedSize(horizontal: !wraps, vertical: false)
             caption(total.plannedText())
-                .lineLimit(1)
-                .fixedSize()
+                .fixedSize(horizontal: !wraps, vertical: false)
             bar(total.fraction)
                 .padding(.top, 4)
         }

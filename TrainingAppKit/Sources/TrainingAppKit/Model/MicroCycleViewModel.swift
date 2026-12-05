@@ -358,7 +358,8 @@ public final class MicroCycleViewModel {
         return previousPeriod(of: period).start...nextPeriod(of: period).lastDay(calendar: calendar)
     }
 
-    /// The range ``load(asOf:)`` actually fetches from the stores: wide enough to cover not just
+    /// The range the week screen's charts need loaded, which ``load(asOf:)`` fetches as part of
+    /// ``screenRange(asOf:)``: wide enough to cover not just
     /// `periodStart`'s own ``chartRange(for:)``, but its immediate neighbors' as well (MVP1-32) — so
     /// `MicroCycleView`'s carousel can render each neighbor page's own complete, correct three-period chart
     /// continuously (not just after actually navigating there), and a swipe or button navigation

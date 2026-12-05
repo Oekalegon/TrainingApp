@@ -285,4 +285,45 @@ struct FormGraphDrawingTests {
         #expect(labeled(today: 100) == [day(7), day(14), day(21), day(28)])
         #expect(labeled(today: 100, isLargeText: true) == [day(7), day(21)])
     }
+
+    @Test("a date near the window's end gives way to a Today that is kept inside the graph there")
+    func labelsBesideTodayAtTheEnd() {
+        // Today is at the window's start, so "Today" is moved in from 0 to 0.06. The next date line is 0.22 along from
+        // a Monday and keeps its date; from a Tuesday it is 0.18 along, too close only to the moved "Today".
+        let result = FormGraph.make(metrics: [], window: day(0)...day(30), asOf: day(0), calendar: calendar)
+        let shifted = FormGraph.make(metrics: [], window: day(1)...day(31), asOf: day(1), calendar: calendar)
+
+        #expect(result.labeledDateLines(isLargeText: false).map(\.day) == [day(7), day(14), day(21), day(28)])
+        #expect(shifted.labeledDateLines(isLargeText: false).map(\.day) == [day(14), day(21), day(28)])
+    }
+
+    @Test("VoiceOver hears the zones of the circles nearest today")
+    func spokenCircles() {
+        let metrics = (0...12).map {
+            FitnessMetrics(
+                day: day($0), load: 0, ctl: 50, atl: 55, tsb: 0, monotony: .nan, strain: .nan,
+                isProjected: false, isWarmingUp: false
+            )
+        }
+        let result = FormGraph.make(
+            metrics: metrics, window: day(1)...day(12), asOf: day(6), calendar: calendar,
+            circleDays: Set([1, 2, 3, 4, 8].map { day($0) })
+        )
+
+        #expect(result.spokenSummary(locale: locale).hasSuffix(
+            " Form on earlier training days: 3 June Recovery, 4 June Recovery, 5 June Recovery."
+                + " Expected on planned days: 9 June Recovery."
+        ))
+    }
+
+    @Test("on the default window every other week is dated, counted outwards from Today")
+    func labelsOnTheDefaultWindow() {
+        // 1 June is a Monday; the graph is made on the Saturday after it.
+        let result = FormGraph.make(
+            metrics: [], window: FormGraph.window(around: day(5), calendar: calendar), asOf: day(5), calendar: calendar
+        )
+
+        #expect(result.dateLines.count == 8)
+        #expect(result.labeledDateLines(isLargeText: false).map(\.day) == [day(-21), day(-7), day(14)])
+    }
 }

@@ -334,11 +334,22 @@ struct FormGraphTests {
         #expect(result.band(for: .detraining, on: point, in: domain) == 85...85)
     }
 
-    @Test("the default window is a month around today")
+    @Test("the default window reaches five weeks back and three ahead")
     func defaultWindow() {
         let window = FormGraph.window(around: day(40).addingTimeInterval(15 * 3600), calendar: calendar)
 
-        #expect(window == day(25)...day(55))
-        #expect(FormGraph.metricsRange(for: window, calendar: calendar) == day(11)...day(55))
+        #expect(window == day(5)...day(61))
+        #expect(FormGraph.metricsRange(for: window, calendar: calendar) == day(-9)...day(61))
+    }
+
+    @Test("the average across a missing day takes the days that have figures")
+    func smoothingAcrossAGap() throws {
+        // Day 2 shows day 1, which is missing: day 3 averages its own figures and those of day 1, two days back.
+        let result = graph([metrics(0, ctl: 40, atl: 40), metrics(2, ctl: 80, atl: 80)], window: 1...3, today: 3, before: 2)
+
+        #expect(result.days.map(\.day) == [day(1), day(3)])
+        let last = try #require(result.smoothed.last)
+        let weight = FormGraph.smoothingFade * FormGraph.smoothingFade
+        #expect(abs(last.fitness - (80 + weight * 40) / (1 + weight)) < 1e-9)
     }
 }

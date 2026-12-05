@@ -19,14 +19,14 @@ struct FormCardTests {
         return calendar.date(byAdding: .day, value: offset, to: first)!
     }
 
-    @Test("the window stays around today while it holds the whole period", arguments: [-15, -7, 0, 9])
+    @Test("the window stays around today while it holds the whole period", arguments: [-35, -7, 0, 15])
     func windowAroundToday(start: Int) {
         let window = FormCard.window(showing: day(start)...day(start + 6), asOf: day(0), calendar: calendar)
 
         #expect(window == FormGraph.window(around: day(0), calendar: calendar))
     }
 
-    @Test("a period outside it, also partly, gets the window around its first day", arguments: [-100, -16, 10, 300])
+    @Test("a period outside it, also partly, gets the window around its first day", arguments: [-100, -36, 16, 300])
     func windowAroundThePeriod(start: Int) {
         let window = FormCard.window(showing: day(start)...day(start + 6), asOf: day(0), calendar: calendar)
 
@@ -60,6 +60,55 @@ struct FormCardTests {
         #expect(FormCardTotal(kind: .distance, done: 0, planned: 0).doneText(locale: locale) == "0 m")
         #expect(FormCardTotal(kind: .load, done: 12, planned: 0).plannedText(locale: locale) == "none planned")
         #expect(FormCardTotal(kind: .load, done: 12, planned: 0).spokenText(locale: locale) == "Load: 12, none planned")
+    }
+
+    @Test("a period longer than the window's days after its first gets a window up to its last day")
+    func windowAroundALongPeriod() {
+        let window = FormCard.window(showing: day(100)...day(130), asOf: day(0), calendar: calendar)
+
+        #expect(window == day(65)...day(130))
+    }
+
+    @Test("a period of two weeks fits the window around its first day")
+    func windowAroundTwoWeeks() {
+        let window = FormCard.window(showing: day(100)...day(113), asOf: day(0), calendar: calendar)
+
+        #expect(window == FormGraph.window(around: day(100), calendar: calendar))
+    }
+
+    @Test("a day of another year is headed with its year")
+    func titleWithYear() {
+        let graph = FormGraph.make(
+            metrics: [], window: day(360)...day(370), asOf: day(0), calendar: calendar
+        )
+        let card = FormCard(
+            graph: graph, shownPeriod: day(360)...day(366), figuresDay: day(366),
+            totals: FormCardTotals(
+                distance: FormCardTotal(kind: .distance, done: 0, planned: 0),
+                time: FormCardTotal(kind: .time, done: 0, planned: 0),
+                load: FormCardTotal(kind: .load, done: 0, planned: 0)
+            )
+        )
+
+        #expect(card.title(locale: locale) == "Expected form on 2 Jun 2027")
+    }
+
+    @Test("the distance is headed and spoken with its sport")
+    func distanceNamesItsSport() {
+        let distance = FormCardTotal(kind: .distance, done: 0, planned: 0, sportName: "Cycling")
+
+        #expect(distance.title == "Cycling")
+        #expect(distance.spokenText(locale: locale).hasPrefix("Cycling distance: "))
+    }
+
+    @Test("a total that isn't loaded says so, rather than nothing done or planned")
+    func notLoadedTotal() {
+        let total = FormCardTotal(kind: .load, done: 0, planned: 500, isLoaded: false)
+
+        #expect(total.doneText(locale: locale) == "–")
+        #expect(total.plannedText(locale: locale) == "not loaded")
+        #expect(total.spokenText(locale: locale) == "Load: not loaded")
+        #expect(total.fraction == nil)
     }
 }
 
@@ -196,5 +245,67 @@ struct MicroCycleViewModelFormCardTests {
 
         try await model.add(Race(name: "Ten", date: day(3), priority: .secondary, distanceMeters: 10_000), asOf: today)
         #expect(viewModel.formCardTotals(for: start, asOf: today).distance.planned == 15_000)
+    }
+
+    @Test("today as the first or the last day of the week heads the card", arguments: [-2, 4])
+    func todayAtAnEnd(offset: Int) async throws {
+        let (viewModel, _) = try await makeViewModel(activities: [activity(-60)])
+
+        let card = viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: day(offset))
+
+        #expect(card.figuresDay == day(offset))
+        #expect(card.title() == "Form today")
+    }
+
+    @Test("a week the model doesn't hold shows as not loaded")
+    func weekNotLoaded() async throws {
+        let (viewModel, model) = try await makeViewModel(activities: [activity(-60), activity(-1)])
+
+        try await model.load(in: day(300)...day(306), asOf: today)
+        let card = viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today)
+
+        #expect(card.totals.all.map(\.isLoaded) == [false, false, false])
+        #expect(card.missingFiguresText == "Not loaded")
+    }
+
+    @Test("after a failed load the card shows as not loaded")
+    func failedLoad() async throws {
+        let store = InMemoryStore()
+        let activities = FailingActivityStore(base: store)
+        let stores = StoreSet(
+            activityStore: activities, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store
+        )
+        let viewModel = MicroCycleViewModel(
+            model: TrainingModel(stores: stores, athlete: athlete), refresher: FakeRefresher(), today: today
+        )
+        await activities.setFailsRangeReads(true)
+
+        await viewModel.load(asOf: today)
+        let card = viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today)
+
+        #expect(card.figures == nil)
+        #expect(card.totals.all.map(\.isLoaded) == [false, false, false])
+    }
+
+    @Test("an empty week that is loaded doesn't show as not loaded")
+    func emptyWeekIsLoaded() async throws {
+        let (viewModel, _) = try await makeViewModel()
+
+        let card = viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today)
+
+        #expect(card.totals.all.map(\.isLoaded) == [true, true, true])
+        #expect(card.missingFiguresText == "No figures")
+    }
+
+    @Test("a new day loads what the graph has moved on to")
+    func dayChanged() async throws {
+        let (viewModel, _) = try await makeViewModel(activities: [activity(-60)])
+        let start = viewModel.displayedPeriodStart
+        #expect(!viewModel.formCard(for: start, asOf: day(8)).graph.coversWindow)
+
+        await viewModel.dayChanged(asOf: day(8))
+
+        #expect(viewModel.formCard(for: start, asOf: day(8)).graph.coversWindow)
     }
 }

@@ -36,10 +36,10 @@ struct FormGraph: Equatable, Sendable {
     /// there is nothing to show.
     let coversWindow: Bool
 
-    /// How far the default window reaches back from today: with ``daysAfterToday``, a month around it.
-    static let daysBeforeToday = 15
+    /// How far the default window reaches back from today: with ``daysAfterToday``, eight weeks, about two months.
+    static let daysBeforeToday = 35
     /// How far the default window reaches beyond today.
-    static let daysAfterToday = 15
+    static let daysAfterToday = 21
     /// How many days before a day ``smoothed`` averages with it: with 13, two weeks ending on the day.
     static let smoothingDaysBefore = 13
     /// A day's weight in that average as a part of the weight of the day after it. With two weeks, the day itself is

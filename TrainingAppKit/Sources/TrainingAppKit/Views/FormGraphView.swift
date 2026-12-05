@@ -2,9 +2,9 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// The form graph of the iPhone's form card (IOS-103, see `docs/design/ios-redesign.md`): the fitness line in the
-/// colour of the zone the athlete is in, over zone bands that follow fatigue, both averaged over two weeks, and a
-/// circle for each day's own form.
+/// The form graph of the iPhone's form card (IOS-103, see `docs/design/ios-redesign.md`): fitness and the zone
+/// bands that follow fatigue, both averaged over two weeks, with the line in the colour of the zone of that average,
+/// and circles for the own form of today and of the days with something done or planned.
 ///
 /// After today the bands are fainter; the line and circles keep their colours. Today has a rule and a larger circle, and the
 /// micro-cycle shown can be marked. It draws what ``FormGraph`` holds and loads nothing; the card around it names the zone, since the colour
@@ -30,6 +30,8 @@ struct FormGraphView: View {
     private static let markerBorder: CGFloat = 0.75
     /// The colour inside a day's circle is as wide as the fitness line it sits on or beside; the border is around it.
     private static let markerSize = lineWidth
+    /// How far a day's circle reaches from its middle, with room for the smoothed edge.
+    private static let circleRoom = markerSize / 2 + markerBorder + 1
 
     @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 16
     /// How close a label's middle may come to the graph's ends: about half its width.
@@ -72,7 +74,7 @@ struct FormGraphView: View {
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
-        // The bands reach beyond the vertical range, which fits the fitness line alone.
+        // The bands reach beyond the vertical range, which fits the fitness line and the circles.
         .chartPlotStyle { $0.clipped() }
         .chartOverlay { proxy in
             GeometryReader { geometry in
@@ -119,7 +121,8 @@ struct FormGraphView: View {
 
     @ChartContentBuilder
     private var dateLines: some ChartContent {
-        ForEach(graph.dateLines) { line in
+        // Without figures the lines would only cross "No Form Data".
+        ForEach(graph.days.isEmpty ? [] : graph.dateLines) { line in
             dateLineMark(line)
         }
     }
@@ -151,7 +154,7 @@ struct FormGraphView: View {
             .lineStyle(Self.fitnessStyle)
     }
 
-    /// The marked micro-cycle, today's rule and the days' circles, drawn over the plot, where circles aren't clipped.
+    /// The marked micro-cycle, today's rule and the days' circles, drawn over the plot, whose clipping misses them.
     @ViewBuilder
     private func marks(proxy: ChartProxy, plotArea: CGRect) -> some View {
         // Without figures there is nothing to mark, and the highlight would cross "No Form Data".
@@ -176,7 +179,7 @@ struct FormGraphView: View {
             return CGPoint(x: plotArea.minX + x, y: plotArea.minY + y)
         }
         // The glow lies under the other circles, so that those close to today stay sharp.
-        if let today, let center {
+        if today != nil, let center {
             glow
                 .position(center)
         }
@@ -207,8 +210,9 @@ struct FormGraphView: View {
             .allowsHitTesting(false)
     }
 
-    /// A circle for each day but today, which has its larger one. Drawn on one canvas rather than as a view each:
-    /// there are some sixty, and the week swipe draws three graphs.
+    /// The circles of the days other than today, which has its larger one. Drawn on one canvas rather than as a view
+    /// each: there can be one for every day of the window, and the week swipe draws three graphs. The canvas reaches
+    /// ``circleRoom`` beyond the graph, or the circles of the first and last day would be cut in half.
     private func dayCircles(proxy: ChartProxy, plotArea: CGRect) -> some View {
         let circles: [(center: CGPoint, marker: FormGraphMarker)] = graph.markers
             .filter { $0.day != graph.today }
@@ -216,7 +220,7 @@ struct FormGraphView: View {
                 guard let x = proxy.position(forX: marker.day), let y = proxy.position(forY: marker.value) else {
                     return nil
                 }
-                return (CGPoint(x: plotArea.minX + x, y: plotArea.minY + y), marker)
+                return (CGPoint(x: plotArea.minX + x + Self.circleRoom, y: plotArea.minY + y + Self.circleRoom), marker)
             }
         return Canvas { context, _ in
             for (center, marker) in circles {
@@ -229,6 +233,7 @@ struct FormGraphView: View {
                 context.stroke(circle, with: .color(.black), lineWidth: Self.markerBorder)
             }
         }
+        .padding(-Self.circleRoom)
         .allowsHitTesting(false)
     }
 

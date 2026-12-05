@@ -128,4 +128,46 @@ struct MicroCycleViewModelFormGraphTests {
 
         #expect(!viewModel.formGraph(in: window, asOf: today).coversWindow)
     }
+
+    @Test("circles follow races and plans to come, not past ones without an activity, up to the window's ends")
+    func circleCases() async throws {
+        let (viewModel, model, _) = try await makeViewModel(runsDaysAgo: [60, 35, 10, 2])
+        let workout = StructuredWorkout(
+            id: UUID(), name: "Run", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(3600), target: .heartRateZone(4))])]
+        )
+        try await model.add(workout, asOf: today)
+        // Today's, one matched to an activity of a day that has its circle anyway, and one on the last day.
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(0)), asOf: today)
+        let matched = try #require(model.activities.first { calendar.isDate($0.start, inSameDayAs: day(-2)) })
+        try await model.add(
+            PlannedActivity(workoutID: workout.id, date: day(-4), completedActivityID: matched.id), asOf: today
+        )
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(21)), asOf: today)
+        try await model.add(Race(name: "Gone", date: day(-5), priority: .secondary, distanceMeters: 5000), asOf: today)
+        try await model.add(Race(name: "Ten", date: day(6), priority: .secondary, distanceMeters: 10_000), asOf: today)
+        await viewModel.loadFormGraph(asOf: today)
+
+        #expect(viewModel.formGraph(asOf: today).markers.map(\.day)
+            == [day(-35), day(-10), day(-2), day(0), day(6), day(21)])
+    }
+
+    @Test("weeks that start on Sunday get their date lines there")
+    func sundayWeeks() async throws {
+        var athlete = athlete
+        athlete.weekStartsOn = .sunday
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store
+        )
+        let viewModel = MicroCycleViewModel(
+            model: TrainingModel(stores: stores, athlete: athlete), refresher: FakeRefresher(), today: today
+        )
+
+        let weekStarts = viewModel.formGraph(asOf: today).weekStarts
+
+        #expect(!weekStarts.isEmpty)
+        #expect(weekStarts.allSatisfy { calendar.component(.weekday, from: $0) == 1 })
+    }
 }

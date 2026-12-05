@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import TrainingCore
 
@@ -260,6 +261,9 @@ public struct MicroCycleView: View {
                         }
                     }
                 }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+                Task { await viewModel.dayChanged() }
             }
             .task(id: viewModel.displayedPeriod) {
                 await viewModel.load()
@@ -604,7 +608,7 @@ public struct MicroCycleView: View {
     /// so the page that visibly became current after a swipe or button navigation genuinely hadn't
     /// been showing its own data until that flip actually landed. Scoping each page to its own
     /// `periodStart` means a neighbor page already shows its own correct, complete three-period chart
-    /// beforehand — `load(asOf:)` fetches a wide enough range (`MicroCycleViewModel.loadRange(for:calendar:)`)
+    /// beforehand — `load(asOf:)` fetches a wide enough range (`MicroCycleViewModel.screenRange(asOf:)`)
     /// for that to be true as soon as `displayedPeriodStart` last changed, not just after the page in
     /// question becomes current.
     @ViewBuilder
@@ -772,7 +776,7 @@ public struct MicroCycleView: View {
     /// recomputes to — so nothing visibly moves a second time.
     ///
     /// No preloading here (MVP1-32's actual fix lives in `graphPanel(periodStart:isCurrentPage:)`
-    /// and `MicroCycleViewModel.loadRange(for:calendar:)`, not in this method): the target week's own
+    /// and `MicroCycleViewModel.screenRange(asOf:)`, not in this method): the target week's own
     /// chart is already complete by the time this runs, because `chartMetrics(for:)` reads
     /// `model.metrics` scoped to *that* week, and `model.metrics` already reaches every immediate
     /// neighbor of `displayedPeriodStart` thanks to the widened range `load(asOf:)` fetches whenever
