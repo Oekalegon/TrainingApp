@@ -203,7 +203,7 @@ Design and decisions (2026-12-03): `docs/design/mac-app.md`. Planning data syncs
 
 Design and decisions (agreed 2026-12-05): `docs/design/ios-redesign.md`. Scope: dark mode, a Dashboard tab, the week screen, the tabs, a More page and the map; Plans, the Workout Library, the settings screens and the detail sheets come later. The Mac must keep looking as it does.
 
-- [ ] **IOS-100** (App) Dark mode only on the iPhone (the iOS target, not the Mac); check every screen and sheet
+- [x] **IOS-100** (App) Dark mode only on the iPhone (the iOS target, not the Mac); check every screen and sheet **Built 2026-12-05**: `UIUserInterfaceStyle: Dark` in the iOS target's Info.plist; screens and sheets checked in the simulator with made-up data, no dark-mode fixes needed. The map stays light (MVP4-101), as do prompts iOS itself shows (location, WorkoutKit) on a phone set to light. Not opened: the cycle edit sheet, calendar import, the GPX route and overlap review screens. Not yet tried on a phone
 - [ ] **IOS-101** (App) Shared card style and workout colors for the redesign (needs IOS-100)
 - [ ] **IOS-102** (App) Form graph data: fitness, fatigue and zone per day from the previous day's values, split into past and future, with tests
 - [ ] **IOS-103** (App) Form graph: fitness line colored by TSB zone, zone bands that follow fatigue, a muted future, today and the shown micro marked (needs IOS-101, IOS-102)

@@ -29,6 +29,9 @@ targets:
       properties:
         # The name the athlete sees; the targets keep their own names (also on the Watch and the Mac).
         CFBundleDisplayName: Training
+        # The iPhone app is dark whatever the system setting (IOS-100): set here, not per view, so sheets, alerts and
+        # the share sheet follow too. Only this target; the Mac follows the system.
+        UIUserInterfaceStyle: Dark
         # Lets CloudKit silent push notifications wake the app to sync while backgrounded.
         UIBackgroundModes:
           - remote-notification
