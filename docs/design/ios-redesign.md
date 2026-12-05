@@ -193,9 +193,11 @@ As built (IOS-106, `IntensityProfile` and `IntensityProfileView`):
 - The tallest bar (high) is 60% of the card's height, moderate two thirds of that and low 40% of it. A solid strip
   along the bottom edge shows the colours in full; above it the bars are mixed half towards grey, at 15% opacity for
   done runs and 9% for planned ones, to leave the figures their contrast (decided 2026-12-06). Increase Contrast
-  changes nothing in the profile.
+  changes nothing in the profile. With Differentiate Without Color on, the strip is 4, 6.7 and 10 pt high for low,
+  moderate and high instead of 5 pt for all.
 - Zones 1 and 2 (and below) are low, 3 moderate, 4 and 5 high.
-- A planned run's steps are as wide as they are expected to take, repetitions written out. Targets are read as for the
+- A planned run's steps are as wide as they are expected to take at the pace model's paces, repetitions written out;
+  where the card's duration is forecast from the pace history, a distance or open step's width can differ from it. Targets are read as for the
   badge's intensity, but a warm-up or cool-down with a hard target shows as hard; a step without a target is moderate
   if it is work and low otherwise.
 - A done run's time is cut into 60 equal stretches, each at the level of its average heart rate under the zones in

@@ -42,10 +42,10 @@ struct DayActivitiesSection: View {
     /// Races on this day, most important first — each renders as a `RaceCard` above the day's activities.
     let races: [Race]
     /// Everything an activity's card shows beyond the activity itself — TRIMP, overlap badge,
-    /// intensity, the linked plan's expected values — see `MicroCycleViewModel.activityCardContent(for:)`.
+    /// intensity, the linked plan's expected values, a run's intensity profile — see `MicroCycleViewModel.activityCardContent(for:)`.
     let activityCard: (Activity) -> MicroCycleViewModel.ActivityCardContent
     /// Everything a planned activity's card shows beyond the plan itself — its summary (MVP2-37),
-    /// intensity, and whether it was missed — see `MicroCycleViewModel.plannedCardContent(for:asOf:)`.
+    /// intensity, whether it was missed, a run's intensity profile — see `MicroCycleViewModel.plannedCardContent(for:asOf:)`.
     let plannedCard: (PlannedActivity) -> MicroCycleViewModel.PlannedCardContent
     /// The athlete's timezone — every date here is formatted with this, not the device's default,
     /// so the dates/times shown agree with how `MicroCycleViewModel` grouped them into this day in the

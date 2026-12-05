@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 import TrainingCore
@@ -123,5 +124,47 @@ struct IntensityProfileTests {
             .init(start: 0.999, width: 0.001, level: .moderate),
         ])
         #expect(profile.spokenSpread(locale: locale) == "Intensity profile: 70% low, 30% high")
+    }
+
+    @Test("a stray sample long after the run doesn't squeeze the bars")
+    func straySample() throws {
+        var run = activity([(600, 130)])
+        run.heartRate.append(HeartRateSample(time: start.addingTimeInterval(7200), bpm: 90))
+        let bar = try #require(IntensityProfile.performed(run, athlete: athlete)?.bars.last)
+        #expect(bar.start + bar.width > 0.98)
+    }
+
+    @Test("pace, effort and heart-rate targets set a warm-up's level too")
+    func targets() {
+        func level(_ target: IntensityTarget, athlete: AthleteProfile) -> [WorkoutIntensityLevel] {
+            levels(IntensityProfile.planned(run([WorkoutBlock(steps: [step(.warmup, 300, target)])]), athlete: athlete))
+        }
+        let fast = athlete.paceModel.secondsPerMeter(atZone: 5) * 1000
+        #expect(level(.pace(fast...fast), athlete: athlete) == [.high])
+        #expect(level(.rpe(9), athlete: athlete) == [.high])
+        #expect(level(.heartRateRange(150, 158), athlete: athlete) == [.moderate])
+        #expect(level(.heartRateRange(175, 180), athlete: athlete) == [.high])
+    }
+
+    @Test("a heart-rate range that can't be read leaves the step its role's level")
+    func unreadableRange() {
+        var athlete = athlete
+        athlete.heartRateZoneHistory = [HeartRateZoneSettings(
+            effectiveDate: .distantPast, restingHeartRateBPM: 50, maxHeartRateBPM: 190, zoneMethod: .lactateThreshold
+        )]
+        let workout = run([WorkoutBlock(steps: [step(.warmup, 300, .heartRateRange(175, 180))])])
+        #expect(levels(IntensityProfile.planned(workout, athlete: athlete)) == [.low])
+    }
+
+    @Test("the strip is level unless colour mustn't be the only sign")
+    func strip() {
+        func heights(_ differentiate: Bool) -> [CGFloat] {
+            WorkoutIntensityLevel.allCases.map {
+                IntensityProfileView.stripHeight(of: $0, differentiateWithoutColor: differentiate)
+            }
+        }
+        #expect(Set(heights(false)).count == 1)
+        #expect(heights(true) == heights(true).sorted())
+        #expect(Set(heights(true)).count == 3)
     }
 }

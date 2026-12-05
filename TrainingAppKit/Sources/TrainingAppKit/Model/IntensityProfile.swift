@@ -39,9 +39,12 @@ struct IntensityProfile: Equatable, Sendable {
         return "Intensity profile: " + parts.joined(separator: ", ")
     }
 
-    /// The profile of a planned run: each step as long as it is expected to take, at the level
-    /// `PlannedIntensityClassifier` puts it in. Unlike for the card's badge, a warm-up or cool-down with a hard target
-    /// shows as hard. `nil` for another sport, or a workout without any time.
+    /// The profile of a planned run: each step as long as it is expected to take at the athlete's pace model, at the
+    /// level `PlannedIntensityClassifier` puts it in. Unlike for the card's badge, a warm-up or cool-down with a hard
+    /// target shows as hard. `nil` for another sport, or a workout without any time.
+    ///
+    /// The card's expected duration can be forecast from the athlete's pace history, which TrainingKit doesn't give
+    /// step by step: the width of a distance or open step can differ from its share of that duration.
     static func planned(_ workout: StructuredWorkout, athlete: AthleteProfile) -> IntensityProfile? {
         guard workout.sport == .running else { return nil }
         let estimator = WorkoutDurationEstimator()
@@ -82,16 +85,20 @@ struct IntensityProfile: Equatable, Sendable {
         guard let aerobic = zones.zoneRatioRange(2), let tempo = zones.zoneRatioRange(3) else { return nil }
 
         let samples = activity.heartRate.sorted { $0.time < $1.time }
-        guard let last = samples.last else { return nil }
-        // Samples can run on past the duration, which leaves pauses out.
+        // The pairs of samples that count: those closer together than a pause.
+        let pairs = zip(samples, samples.dropFirst()).filter { previous, current in
+            let gap = current.time.timeIntervalSince(previous.time)
+            return gap > 0 && gap <= gapThresholdSeconds
+        }
+        guard let last = pairs.last?.1 else { return nil }
+        // Heart rate can run on past the duration, which leaves pauses out. A stray sample long after the run, which
+        // is in no pair, doesn't count.
         let span = max(activity.duration, last.time.timeIntervalSince(activity.start))
         guard span > 0 else { return nil }
         let binLength = span / Double(activityBinCount)
         var seconds = [TimeInterval](repeating: 0, count: activityBinCount)
         var beats = [Double](repeating: 0, count: activityBinCount)
-        for (previous, current) in zip(samples, samples.dropFirst()) {
-            let gap = current.time.timeIntervalSince(previous.time)
-            guard gap > 0, gap <= gapThresholdSeconds else { continue }
+        for (previous, current) in pairs {
             let from = max(previous.time.timeIntervalSince(activity.start), 0)
             let to = min(current.time.timeIntervalSince(activity.start), span)
             guard to > from else { continue }
@@ -124,8 +131,9 @@ struct IntensityProfile: Equatable, Sendable {
         switch step.target {
         case .heartRateZone, .heartRateZoneRange, .pace, .rpe:
             probe.kind = .work
+        // In bpm, so only read with zone limits: settings alone can lack them (lactate threshold without its rate).
         case .heartRateRange:
-            if athlete.currentHeartRateZoneSettings != nil { probe.kind = .work }
+            if hasZoneLimits(athlete) { probe.kind = .work }
         // Nothing it can read: the classifier's default for the step's role.
         case .power, .phaseIntensity, nil:
             break
@@ -134,6 +142,13 @@ struct IntensityProfile: Equatable, Sendable {
         let assessment = PlannedIntensityClassifier().assess(workout, athlete: athlete)
         if assessment.hardSeconds > 0 { return .high }
         return assessment.moderateSeconds > 0 ? .moderate : .low
+    }
+
+    /// Whether the athlete's current settings give every zone's limits.
+    private static func hasZoneLimits(_ athlete: AthleteProfile) -> Bool {
+        guard let settings = athlete.currentHeartRateZoneSettings else { return false }
+        let zones = HeartRateZoneModel(settings: settings)
+        return (1...5).allSatisfy { zones.zoneRatioRange($0) != nil }
     }
 
     /// `bars` with touching neighbours of one level joined.

@@ -17,7 +17,7 @@ in MVP 2) and plan generation (MVP 5), a dedicated onboarding flow (shipped in M
 `AthleteProfile`, but nothing in this app builds a roster), iPad layouts and a watch UI inside this app (the Apple Watch recording app is its own target, `TrainingWatch`: `docs/design/watch-app.md`).
 
 A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05:
-[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). Dark mode (IOS-100), the shared card style and workout colours (IOS-101), the form card (IOS-104), the one workout card (IOS-105) and its intensity profile (IOS-106) are among what is built.
+[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). IOS-100 to IOS-106 are built so far: dark mode, the shared card style and workout colours, the form graph and its data, the form card, the one workout card and its intensity profile.
 
 ---
 
@@ -280,7 +280,8 @@ calendar week of the year.
 - **Intensity profile** (IOS-106). A run's card has bars along its bottom edge, behind the figures, over the full
   width: width as time, height and colour as intensity (`WorkoutIntensityLevel`: low green, moderate yellow, high
   red, each taller than the one below). A planned run's come from its steps, a done one's from its heart rate; other
-  sports, runs without the data and missed workouts have none. Faint, fainter when planned; see
+  sports, runs without the data and missed workouts have none. A solid strip along the bottom edge shows the colours; the bars above it are greyed and faint, fainter when
+  planned. With Differentiate Without Color on, the strip is also taller the harder it is. See
   [`ios-redesign.md`](ios-redesign.md) for the rules (`IntensityProfile`). Cached per activity and plan, like the
   cards' intensities. The Mac calendar's cards have no profile.
 - **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very
