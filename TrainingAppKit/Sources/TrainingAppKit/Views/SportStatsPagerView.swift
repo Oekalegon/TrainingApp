@@ -7,7 +7,7 @@ import TrainingCore
 /// trailing Distance/Time/Load/LIT figures page underneath, each followed by its percentage change
 /// versus the previous week (except LIT, which doesn't have one — see `StatsPageView`'s doc
 /// comment). Distance and time are omitted for a non-endurance sport (e.g. `.strength`), same rule
-/// `ActivityCard` uses for its own second line; Load is always the whole week's total across every
+/// ``WorkoutCard`` follows; Load is always the whole week's total across every
 /// sport (see `SportStatsPage`'s own doc comment), so it reads the same on every page. LIT (MVP1-48
 /// — "Low Intensity Training", the 80/20 polarized-training split) only appears for a sport where
 /// that guideline is a meaningful lens at all (``Sport/supportsLowIntensityTrainingSplit``) and
@@ -52,7 +52,7 @@ struct SportStatsPagerView: View {
                 Image(systemName: selectedSport.symbolName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    // No adjacent text names the sport here (icon-only, unlike `ActivityCard`'s
+                    // No adjacent text names the sport here (icon-only, unlike a workout card's
                     // icon+name pairing) — without an explicit label, VoiceOver would announce
                     // only the icon's own SF Symbol name instead of the sport it stands for.
                     .accessibilityLabel(selectedSport.displayName)
