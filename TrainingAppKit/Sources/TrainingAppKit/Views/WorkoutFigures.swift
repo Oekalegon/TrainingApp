@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A card's figures in columns (IOS-101): duration, distance, climb and then the load (TRIMP), all in the same
 /// bold font, a step below the workout's name. A linked plan's expected values make a second row in a tertiary colour, each directly under the
-/// value it compares with. Used by `ActivityCard` and `PlannedActivityCard`.
+/// value it compares with. Used by `ActivityCard`, `PlannedActivityCard` and the Mac calendar's cards, which leave
+/// columns out when a day is narrow.
 struct WorkoutFigures: View {
     /// One row's formatted values; `nil` where there is nothing to show.
     struct Row: Equatable {
@@ -53,6 +54,7 @@ struct WorkoutFigures: View {
     var isColored = true
     /// How far the figures start from the leading edge, to stand under the name. Given up before any size is.
     var indent: CGFloat = WorkoutCardStyle.secondLineIndent
+    var size: CardStyle.Size = .regular
 
     /// The columns either row has a value in; the others take no room.
     nonisolated static func columns(_ figures: Row, planned: Row?) -> [Column] {
@@ -60,17 +62,43 @@ struct WorkoutFigures: View {
     }
 
     var body: some View {
-        // A row with every figure can be wider than the space under the name, so it first gives up the indent and
-        // starts under the badge. On a narrow phone the figures then step down once, all together, so the columns
-        // stay aligned. At large text sizes they wrap onto further rows rather than shrink away what was asked for.
-        ViewThatFits(in: .horizontal) {
-            underName(grid(.headline))
-            grid(.headline)
-            underName(grid(.subheadline))
-            grid(.subheadline)
-            grid(.headline, columnsPerRow: 2)
-            grid(.headline, columnsPerRow: 1)
+        switch size {
+        case .regular:
+            // A row with every figure can be wider than the space under the name, so it first gives up the indent
+            // and starts under the badge. On a narrow phone the figures then step down once, all together, so the
+            // columns stay aligned. At large text sizes they wrap onto further rows rather than shrink away what
+            // was asked for.
+            ViewThatFits(in: .horizontal) {
+                underName(grid(.headline))
+                grid(.headline)
+                underName(grid(.subheadline))
+                grid(.subheadline)
+                grid(.headline, columnsPerRow: 2)
+                grid(.headline, columnsPerRow: 1)
+            }
+        case .compact:
+            // A day of the calendar can be very narrow. The figures then give up the indent, and after that columns
+            // are left out, one at a time, rather than wrapped or shrunk.
+            let columns = Self.columns(figures, planned: planned)
+            ViewThatFits(in: .horizontal) {
+                grid(.callout, showing: columns).padding(.leading, indent)
+                ForEach(0...Self.droppingOrder.count, id: \.self) { count in
+                    grid(.callout, showing: Self.columns(columns, dropping: count))
+                }
+            }
         }
+    }
+
+    /// The columns a narrow card of the calendar gives up, the first one first.
+    nonisolated static let droppingOrder: [Column] = [.climb, .distance, .load]
+
+    /// `columns` without the first `count` of ``droppingOrder``, though never without all of them.
+    nonisolated static func columns(_ columns: [Column], dropping count: Int) -> [Column] {
+        var shown = columns
+        for column in droppingOrder.prefix(count) where shown.count > 1 {
+            shown.removeAll { $0 == column }
+        }
+        return shown
     }
 
     /// The figures under the name, moved up toward it. Ones that start under the badge stay clear of it.
@@ -89,9 +117,10 @@ struct WorkoutFigures: View {
         }
     }
 
-    private func grid(_ style: Font.TextStyle, columnsPerRow: Int? = nil) -> some View {
-        let groups = Self.groups(Self.columns(figures, planned: planned), columnsPerRow: columnsPerRow)
-        return Grid(alignment: .leading, horizontalSpacing: WorkoutCardStyle.figureSpacing, verticalSpacing: 2) {
+    private func grid(_ style: Font.TextStyle, columnsPerRow: Int? = nil, showing: [Column]? = nil) -> some View {
+        let groups = Self.groups(showing ?? Self.columns(figures, planned: planned), columnsPerRow: columnsPerRow)
+        let spacing = size == .regular ? WorkoutCardStyle.figureSpacing : 8
+        return Grid(alignment: .leading, horizontalSpacing: spacing, verticalSpacing: 2) {
             ForEach(groups, id: \.self) { group in
                 GridRow {
                     ForEach(group, id: \.self) { column in

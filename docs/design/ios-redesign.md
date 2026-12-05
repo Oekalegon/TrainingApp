@@ -17,8 +17,9 @@ the form, what was just done, what comes next and the first race.
 - In: dark mode, a new Dashboard tab, the week screen, the form graph, the workout cards, the tabs, the More page and the
   map.
 - Later: Plans, the Workout Library, the settings screens and the detail sheets. They only get dark mode now.
-- Not touched: the Mac and Watch apps. The Mac shares TrainingAppKit but not the week screen or its cards; anything shared
-  that changes (card styles, colors) must leave the Mac looking as it does.
+- Not touched: the Watch app, and the Mac app apart from the cards in its calendar, which take the same design (decided
+  2026-12-05, see [`mac-app.md`](mac-app.md)). The Mac shares TrainingAppKit; anything else shared that changes must leave
+  the Mac looking as it does.
 
 ## Dark mode only
 

@@ -85,4 +85,15 @@ struct WorkoutFiguresTests {
         #expect(WorkoutFigures.groups([.duration, .distance, .load], columnsPerRow: 2) == [[.duration, .distance], [.load]])
         #expect(WorkoutFigures.groups([], columnsPerRow: 2).isEmpty)
     }
+
+    @Test("a narrow card of the calendar leaves out the climb first, then the distance, then the load")
+    func dropping() {
+        let columns: [WorkoutFigures.Column] = [.duration, .distance, .climb, .load]
+        #expect(WorkoutFigures.columns(columns, dropping: 0) == columns)
+        #expect(WorkoutFigures.columns(columns, dropping: 1) == [.duration, .distance, .load])
+        #expect(WorkoutFigures.columns(columns, dropping: 2) == [.duration, .load])
+        #expect(WorkoutFigures.columns(columns, dropping: 3) == [.duration])
+        // Something always stays.
+        #expect(WorkoutFigures.columns([.load], dropping: 3) == [.load])
+    }
 }
