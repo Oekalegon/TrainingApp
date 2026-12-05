@@ -12,6 +12,17 @@ New todos take the next free ID in their project; new IDs start at 100 (e.g. MVP
 
 Nothing right now.
 
+## MVP2: Workout templates
+
+- [ ] **MVP2-162** (TrainingKit, App) A hierarchy for the workout templates (asked for 2026-12-05): group them in levels instead of one list per sport, in the libraries and template pickers on iPhone and Mac. The levels are still to be agreed.
+- [ ] **MVP2-163** (TrainingKit, App) Offer only sensible values for workout template parameters, on iPhone and Mac (asked for 2026-12-05): today they allow far too much detail (a long run of 12.32 km makes no sense; it is 12 or 13 km). The steps grow with the size of the value and depend on the kind of workout.
+  - Long run distance: a slider in whole kilometres, plus buttons for 10, 15, 20, 25, 30 and 35 km.
+  - Number of intervals: perhaps only buttons, for 4, 6, 8, 10, 15 and 20.
+  - Interval distances: fixed values with growing gaps, e.g. 50, 60, 100, 150, 200, 300, 400, 600, 800, 1200 m, …
+  - Easy run duration: steps of 5 min from 15 min up to 90 min (below 15 and above 90 min still to be decided).
+  - Very short intervals: fixed durations, 8, 10, 15 and 30 s, then 1, 2, 3, 4, 5 min, …
+  - To decide: whether the plan generator's values follow the same steps, what happens to values already saved between steps, and the steps in miles.
+
 ## MVP3: Calibration
 
 - [ ] Reconcile MVP numbering between `trainingKit-design.md` and the todo projects
