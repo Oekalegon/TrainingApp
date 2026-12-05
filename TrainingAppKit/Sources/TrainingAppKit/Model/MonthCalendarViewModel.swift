@@ -163,6 +163,16 @@ public final class MonthCalendarViewModel {
     var cycleEdit: CycleEdit?
     /// The training plan whose deletion awaits confirmation.
     var planToDelete: PlansViewModel.Entry?
+    /// What is wrong with what is planned, in date order (MAC-109); `nil` until the first check.
+    var planIssues: [PlanIssue]?
+    /// How many completed workouts the last check lacked.
+    var issueNotUploadedCount = 0
+    /// Why the last check failed.
+    var issueFailure: String?
+    /// The issue picked in the sidebar, whose days the calendar marks.
+    var selectedIssueID: PlanIssue.ID?
+    /// Counts the checks, so that an overtaken one doesn't report.
+    @ObservationIgnored var issueGeneration = 0
     /// The first day of the month shown.
     public private(set) var month: Date
     /// Why the last load or move failed.

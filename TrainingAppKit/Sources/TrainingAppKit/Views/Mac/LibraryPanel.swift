@@ -1,16 +1,18 @@
 #if os(macOS)
 import SwiftUI
 
-/// The sidebar left of the calendar: the races, goals, plans and phases (MAC-105, MAC-106), or the workout
-/// library (MAC-104), chosen with the icons at its top.
+/// The sidebar left of the calendar: the races, goals, plans and phases (MAC-105, MAC-106), the workout
+/// library (MAC-104), or the errors and warnings in what is planned (MAC-109), chosen with the icons at its
+/// top.
 struct LibraryPanel: View {
     enum Tab: String, CaseIterable {
-        case plans, workouts
+        case plans, workouts, issues
 
         var title: String {
             switch self {
             case .plans: "Plans"
             case .workouts: "Workouts"
+            case .issues: "Issues"
             }
         }
 
@@ -18,6 +20,7 @@ struct LibraryPanel: View {
             switch self {
             case .plans: "list.bullet.rectangle"
             case .workouts: "figure.run"
+            case .issues: "exclamationmark.triangle"
             }
         }
     }
@@ -36,6 +39,7 @@ struct LibraryPanel: View {
             switch tab {
             case .plans: PlansSidebar(viewModel: viewModel, showsOnlyCurrent: showsOnlyCurrent)
             case .workouts: WorkoutLibraryPanel(viewModel: viewModel, drag: $drag)
+            case .issues: PlanIssuesPanel(viewModel: viewModel)
             }
         }
         // One ground under the icons and whichever side is shown.
@@ -43,15 +47,17 @@ struct LibraryPanel: View {
         // Here, whichever side is shown: the inspector reads the library too. Again after a reload of the
         // calendar, since how often a workout is planned may have changed.
         .task(id: viewModel.revision) { await viewModel.reloadLibrary() }
+        // Also whichever side is shown: the Issues icon says whether there are any.
+        .task(id: viewModel.revision) { await viewModel.reloadIssues() }
     }
 
     private var toolbar: some View {
         HStack(spacing: 8) {
             Picker("Show", selection: $tab) {
                 ForEach(Tab.allCases, id: \.self) { tab in
-                    Image(systemName: tab.symbolName)
-                        .accessibilityLabel(tab.title)
-                        .help(tab.title)
+                    Image(systemName: symbolName(of: tab))
+                        .accessibilityLabel(label(of: tab))
+                        .help(label(of: tab))
                         .tag(tab)
                 }
             }
@@ -78,10 +84,25 @@ struct LibraryPanel: View {
                     .labelStyle(.iconOnly)
                     .imageScale(.large)
                     .help("Make a workout of your own (⇧⌘N)")
+            case .issues:
+                Text(viewModel.issueSummary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
         }
         // As high with the buttons as without.
         .frame(minHeight: 24)
+    }
+
+    /// The Issues icon is filled while there is something to see.
+    private func symbolName(of tab: Tab) -> String {
+        tab == .issues && viewModel.planIssues?.isEmpty == false ? tab.symbolName + ".fill" : tab.symbolName
+    }
+
+    private func label(of tab: Tab) -> String {
+        guard tab == .issues, !viewModel.issueSummary.isEmpty else { return tab.title }
+        return "\(tab.title): \(viewModel.issueSummary)"
     }
 
     private var newMenu: some View {

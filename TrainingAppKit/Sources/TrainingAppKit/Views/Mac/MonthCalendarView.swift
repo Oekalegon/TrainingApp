@@ -274,6 +274,7 @@ private struct MonthDayCell: View {
                     .padding(.horizontal, 6)
                     .background(day.isToday ? Color.accentColor : .clear, in: Capsule())
                     .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
+                    .accessibilityValue(viewModel.issueMark(on: day.date) == nil ? "" : "Has the selected issue")
                     .accessibilityActions {
                         if viewModel.canPlan(on: day.date) {
                             Button("Plan Workout") { plan() }
@@ -305,6 +306,14 @@ private struct MonthDayCell: View {
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(isTargeted ? Color.accentColor.opacity(0.15) : day.isInMonth ? .clear : Color.secondary.opacity(0.06))
+        // A day of the issue picked in the sidebar (MAC-109).
+        .overlay {
+            if let mark = viewModel.issueMark(on: day.date) {
+                Rectangle().fill(mark.tintColor.opacity(0.1))
+                    .overlay(Rectangle().strokeBorder(mark.tintColor, lineWidth: 2))
+                    .allowsHitTesting(false)
+            }
+        }
         // The day a workout is being chosen for.
         .overlay {
             if viewModel.isPlanningDay(day.date) {

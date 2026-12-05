@@ -1,4 +1,4 @@
-# The Mac planning app (MAC-100 to MAC-108, MVP4-106)
+# The Mac planning app (MAC-100 to MAC-109, MVP4-106)
 
 **Status:** proposed 2026-12-03; the choices under "Decided" were made on that day. Being built: the calendar and the direct link
 work (see "Built").
@@ -97,8 +97,8 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
   control at its top, on the same ground and with no divider under it: **Plans** (first) and **Workouts**. A third side for
   races and goals was dropped on 2026-12-05, as the races are on the Plans side. On the Plans side a button at the end of
   that row leaves only current and coming plans and races: no past races, and no archived, cancelled or finished plans.
-- The Plans side has, under larger headers, **Races**, **Goals**, **Training Plans** and **Phases in** the picked plan,
-  without dividers between them (2026-12-05).
+- The Plans side has, under larger headers, **Races**, **Goals**, **Training Plans** and the picked plan's phases under
+  its name, without dividers between them (2026-12-05).
 - A plan's first division is its **phases** (conditioning, base, structural, specific, …), then **meso**-cycles, then
   **micro**-cycles. A numbered micro-cycle is called a "Week" only when it has seven days, and a "Micro" otherwise.
 - A micro-cycle's row and its band name its load after its name, except build, which is the usual one. A recovery micro-cycle's icon, figures and
@@ -339,6 +339,22 @@ All three apps are called **Training** where the athlete sees them; targets, sch
 a real encrypted connection on one computer (a wrong key is turned away), and Bonjour discovery on one computer (a one-off check). **Seen working:** a real iPhone paired with a real Mac (2026-12-03), with the iPhone advertising, and the uploaded
 workouts showed in the Mac calendar. **Not measured:** how long the first upload of a whole history takes, and the comparison on
 later openings.
+
+**Issues** (MAC-109, 2026-12-05). A third side of the sidebar, like Xcode's issue navigator, lists what TrainingKit's
+`PlanEvaluator` finds in what is planned, from today to the last planned workout (and a race within a week after it), whatever
+month is shown: errors (its risks) first, then warnings, each in date order. Days in a row with the same problem are one entry
+("22–29 Dec, Form too low") with the value furthest past the limit; form too low and too high are different problems. The
+icon is filled while there is anything listed, and the counts stand beside the icons. A click marks the entry's days in the
+calendar in its colour, and goes to the month it starts in when none of them is in view; leaving
+the side removes the marks. Form on race day is an entry for each race. Checked again after every change and download. The fitness before today comes from the metrics cache, as the graphs' does. Rest after the plan's
+end isn't reported as lost fitness, so the workout inspector, which looks two weeks past a workout, can warn about days the
+list leaves out. A run done but not uploaded counts as planned for the longest-run rule, and a note at the bottom says the
+check may be off. The paradigm rules (hard-session spacing and count, intensity distribution) aren't run: a stored plan
+doesn't say which paradigm made it.
+
+**Seen working** (a copy of the debug build on made-up data, 2026-12-05): the empty side with the upload note, a block of hard
+days listed as three grouped errors, and a click marking its days. **Not tried here:** warnings beside errors, an issue in
+another month in the running app (tested), light appearance.
 
 ## Build order
 
