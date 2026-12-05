@@ -24,7 +24,9 @@ struct WorkoutCardModelTests {
         )
     }
 
-    private func done(_ content: MicroCycleViewModel.ActivityCardContent, in timeZone: TimeZone? = nil) -> WorkoutCardModel {
+    private func done(
+        _ content: MicroCycleViewModel.ActivityCardContent, in timeZone: TimeZone? = nil
+    ) -> WorkoutCardModel {
         .done(activity(), content: content, timeZone: timeZone ?? utc, locale: locale)
     }
 
@@ -85,7 +87,7 @@ struct WorkoutCardModelTests {
         #expect(card.timeOfDay == nil)
         #expect(card.figures.load == "70")
         #expect(card.plannedFigures == nil)
-        #expect(card.accessibilityLabel.hasPrefix("Planned: Tempo, load 70, "))
+        #expect(card.accessibilityLabel.hasPrefix("Planned: Tempo, \(Sport.running.displayName), load 70, "))
         #expect(card.accessibilityLabel.hasSuffix("not yet done"))
         #expect(card.accessibilityHint == "Shows the workout's details")
     }
@@ -97,9 +99,49 @@ struct WorkoutCardModelTests {
         #expect(card.cardKind == .missed)
         #expect(card.timeOfDay == nil)
         #expect(card.figures.load == nil)
-        #expect(card.accessibilityLabel.hasPrefix("Missed: Tempo, "))
+        #expect(card.accessibilityLabel.hasPrefix("Missed: Tempo, \(Sport.running.displayName), "))
         #expect(card.accessibilityLabel.hasSuffix("not done"))
         #expect(!card.accessibilityLabel.contains("load"))
+    }
+
+    private func summary(name: String, venue: Venue? = nil) -> MicroCycleViewModel.PlannedCardContent {
+        let workout = StructuredWorkout(
+            name: name, sport: .running, venue: venue,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(1200), target: .heartRateZone(2))])]
+        )
+        let summary = MicroCycleViewModel.PlannedCardSummary.make(
+            plan: PlannedActivity(workoutID: workout.id, date: start), workout: workout, athlete: .fixture(),
+            calculator: StatisticsCalculator(estimator: TRIMPPlanEstimator())
+        )
+        return .init(summary: summary, intensity: nil, isMissed: false, watchStatus: nil)
+    }
+
+    @Test("a plan named after its sport doesn't say it twice")
+    func spokenSport() {
+        let card = WorkoutCardModel.planned(summary(name: Sport.running.displayName))
+        let sport = Sport.running.displayName
+        #expect(!card.accessibilityLabel.hasPrefix("Planned: \(sport), \(sport)"))
+    }
+
+    @Test("a plan whose workout is gone has a stand-in name, no figures and no sport said")
+    func workoutGone() {
+        let summary = MicroCycleViewModel.PlannedCardSummary.make(
+            plan: PlannedActivity(workoutID: UUID(), date: start), workout: nil, athlete: .fixture(),
+            calculator: StatisticsCalculator(estimator: TRIMPPlanEstimator())
+        )
+        let card = WorkoutCardModel.planned(.init(summary: summary, intensity: nil, isMissed: false, watchStatus: nil))
+        #expect(card.title == "Planned workout")
+        #expect(card.figures.isEmpty)
+        #expect(card.accessibilityLabel == "Planned: Planned workout, not yet done")
+    }
+
+    @Test("a done workout opens its details; without a load or a plan none is said")
+    func bareDone() {
+        let card = done(content(load: nil))
+        #expect(card.figures.load == nil)
+        #expect(!card.accessibilityLabel.contains("Load"))
+        #expect(!card.accessibilityLabel.contains("Planned"))
+        #expect(card.accessibilityHint == "Shows the activity's details")
     }
 
     @Test("a plan on the Watch has the mark; one that can't go there says why")

@@ -64,11 +64,12 @@ struct WorkoutCardModel: Equatable {
             overlapWarning: content.overlapWarning,
             isOnWatch: false,
             watchProblem: nil,
-            accessibilityLabel: [content.title, content.overlapWarning?.warningLabel, time, spokenFigures(activity, content)]
-                .compactMap { $0 }.joined(separator: ", "),
+            accessibilityLabel: [
+                content.title, content.overlapWarning?.warningLabel, time, spokenFigures(activity, content)
+            ].compactMap { $0 }.joined(separator: ", "),
             accessibilityValue: [sport, content.intensity?.accessibilityDescription]
                 .compactMap { $0 }.joined(separator: ", "),
-            accessibilityHint: ""
+            accessibilityHint: "Shows the activity's details"
         )
     }
 
@@ -106,7 +107,9 @@ struct WorkoutCardModel: Equatable {
     }
 
     /// A completed activity's figures in words: duration, distance, climb and load, then what was planned.
-    private static func spokenFigures(_ activity: Activity, _ content: MicroCycleViewModel.ActivityCardContent) -> String {
+    private static func spokenFigures(
+        _ activity: Activity, _ content: MicroCycleViewModel.ActivityCardContent
+    ) -> String {
         var parts = [WorkoutCardStyle.spokenDuration(activity.duration)]
         if let distanceMeters = activity.distanceMeters {
             parts.append(WorkoutCardStyle.spokenDistance(meters: distanceMeters))
@@ -134,11 +137,15 @@ struct WorkoutCardModel: Equatable {
         var plannedParts: [String] = []
         if let duration = planned?.duration {
             let spoken = WorkoutCardStyle.spokenDuration(duration)
-            plannedParts.append("duration " + EstimateMarker.spoken(spoken, isEstimated: planned?.isDurationEstimated ?? false))
+            plannedParts.append(
+                "duration " + EstimateMarker.spoken(spoken, isEstimated: planned?.isDurationEstimated ?? false)
+            )
         }
         if let distance = planned?.distanceMeters {
             let spoken = WorkoutCardStyle.spokenDistance(meters: distance)
-            plannedParts.append("distance " + EstimateMarker.spoken(spoken, isEstimated: planned?.isDistanceEstimated ?? false))
+            plannedParts.append(
+                "distance " + EstimateMarker.spoken(spoken, isEstimated: planned?.isDistanceEstimated ?? false)
+            )
         }
         if !plannedParts.isEmpty { label += ". Planned " + plannedParts.joined(separator: ", ") }
         return label
@@ -149,15 +156,22 @@ struct WorkoutCardModel: Equatable {
         let summary = content.summary
         let isMissed = content.isMissed
         var parts = ["\(isMissed ? "Missed" : "Planned"): \(summary.name ?? "Planned workout")"]
-        if let venue = summary.venue { parts.append(summary.sport.displayName(venue: venue)) }
+        // As on a done card: the sport's symbol is decorative, so a name that isn't the sport's leaves it to be said.
+        // Without a name the workout is gone, and its sport with it.
+        if let name = summary.name, name != summary.sport.displayName || summary.venue != nil {
+            parts.append(summary.sport.displayName(venue: summary.venue))
+        }
         if !isMissed, let load = WorkoutFigures.Row.shownLoad(summary.load) {
-            parts.append("load " + EstimateMarker.spoken(load.formatted(WorkoutCardStyle.loadFormat), isEstimated: summary.isLoadEstimated))
+            let spoken = load.formatted(WorkoutCardStyle.loadFormat)
+            parts.append("load " + EstimateMarker.spoken(spoken, isEstimated: summary.isLoadEstimated))
         }
         if let duration = summary.duration {
-            parts.append(EstimateMarker.spoken(WorkoutCardStyle.spokenDuration(duration), isEstimated: summary.isDurationEstimated))
+            let spoken = WorkoutCardStyle.spokenDuration(duration)
+            parts.append(EstimateMarker.spoken(spoken, isEstimated: summary.isDurationEstimated))
         }
         if let distance = summary.distanceMeters {
-            parts.append(EstimateMarker.spoken(WorkoutCardStyle.spokenDistance(meters: distance), isEstimated: summary.isDistanceEstimated))
+            let spoken = WorkoutCardStyle.spokenDistance(meters: distance)
+            parts.append(EstimateMarker.spoken(spoken, isEstimated: summary.isDistanceEstimated))
         }
         if let intensity = content.intensity, !isMissed {
             parts.append(intensity.category.displayName.lowercased() + " intensity")

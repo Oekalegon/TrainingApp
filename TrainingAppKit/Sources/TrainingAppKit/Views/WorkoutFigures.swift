@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// A card's figures in columns (IOS-101): duration, distance, climb and then the load (TRIMP), all in the same
-/// bold font, a step below the workout's name. A linked plan's expected values make a second row in a tertiary colour, each directly under the
-/// value it compares with. Used by ``WorkoutCard`` and the Mac calendar's cards, which leave
-/// columns out when a day is narrow.
+/// bold font, a step below the workout's name. A linked plan's expected values make a second row in a tertiary
+/// colour, each directly under the value it compares with. Used by ``WorkoutCard`` and the Mac calendar's cards,
+/// which leave columns out when a day is narrow.
 struct WorkoutFigures: View {
     /// One row's formatted values; `nil` where there is nothing to show.
     struct Row: Equatable {

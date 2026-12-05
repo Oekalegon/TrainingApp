@@ -167,7 +167,8 @@ planned values stand under the actual ones. A done workout shows its time of day
 card: the day's name heads the cards as a section header (decided 2026-12-05, instead of the mockup's day bottom right).
 
 A planned workout has a solid outline (decided 2026-12-05, instead of the mockup's dashed one) and a fainter profile,
-and no "Planned" label (decided 2026-12-05). Its estimates are written like any other value, without a "~" (decided 2026-12-05).
+and no "Planned" label (decided 2026-12-05). Its estimates are written like any other value, without a "~" (decided
+2026-12-05).
 
 As built (IOS-105, `WorkoutCard` and `WorkoutCardModel`):
 
@@ -179,7 +180,7 @@ As built (IOS-105, `WorkoutCard` and `WorkoutCardModel`):
 - Planned and missed workouts have no label: their outlines, badges and figures set them apart, and VoiceOver says
   "Planned" or "Missed".
 - VoiceOver hears each card as one button: the name, the time of day or whether it is planned or missed, and what the
-  figures are.
+  figures are. It also hears the sport when the name doesn't say it, and the intensity.
 
 Runs show an **intensity profile** as the card's background, since there isn't room for a separate one (decided
 2026-12-05): bars along the bottom edge over the full width, width as time, height and color as intensity (low green,

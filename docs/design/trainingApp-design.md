@@ -250,7 +250,8 @@ calendar week of the year.
   every week, which is noise, not signal) and for a sport with none of that data yet.
 - Each completed `Activity` renders as a card under its day (MVP1-41); planned workouts use the same card, `WorkoutCard`
   (IOS-105). A card's first line has the sport
-  badge, its top level with the name's, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
+  badge, its top level with the name's, the activity's name and, trailing-aligned, the time of day it started (IOS-101),
+  which goes under the name at accessibility text sizes (IOS-105). A name may take several lines. Below it are the
   card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then the distance when one was
   recorded and the climb (only over 50m, always in whole
   meters, without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
@@ -259,9 +260,8 @@ calendar week of the year.
   further rows instead of shrinking more, and a day's metrics stand two by two when four don't fit beside each other. A `PlannedActivity` with no matching
   `completedActivityID` renders as the same card on a darker surface inside a
   solid outline, which is what reads as "not done yet" at a glance. Its first line has the linked
-  workout's sport badge and the workout's name, with no "Planned" label (IOS-105; at accessibility text sizes a
-  done card's time goes under the name); below it are the expected duration and distance in the
-  same columns and monospaced digits as a completed card's, whichever the workout is defined by (what the
+  workout's sport badge and the workout's name, with no "Planned" label (IOS-105);
+  below it are the expected duration and distance in the same columns and monospaced digits as a completed card's, whichever the workout is defined by (what the
   steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated values"
   below), and the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The
   distance is left out when it can't be forecast (no zone settings recorded). Plans already matched to a

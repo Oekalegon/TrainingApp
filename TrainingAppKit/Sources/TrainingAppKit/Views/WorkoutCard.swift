@@ -4,9 +4,10 @@ import SwiftUI
 /// its day's header. Its content and words are a ``WorkoutCardModel``.
 ///
 /// Headline: the ``SportBadge`` (sport and intensity; filled when done, open when planned), the name, and at the
-/// trailing end the time of day a done workout started. Below, under the name (or under the badge when
-/// they need the room), the ``WorkoutFigures``: duration, distance when there is one, a climb of more than 50 m and the
-/// load (TRIMP), with a done workout's planned values under them.
+/// trailing end the time of day a done workout started; at accessibility text sizes the time goes under the name.
+/// Below, under the name (or under the badge when they need the room), the ``WorkoutFigures``: duration, distance
+/// when there is one, a climb of more than 50 m and the load (TRIMP), with a done workout's planned values under
+/// them. A planned workout has no label saying so (IOS-105): its outline and open badge do.
 ///
 /// A planned workout stands inside a solid outline; one whose day passed without it (missed) has only a thin one,
 /// secondary text, a grey badge and no load (``CardStyle``). A plan the Watch sync sent to the Apple Watch has a Watch

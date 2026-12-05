@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The layout and formatters shared by the day list's ``WorkoutCard`` and `RaceCard` (design
-/// doc §2.1, MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
+/// The layout and formatters shared by the day list's ``WorkoutCard`` and `RaceCard` (design doc §2.1,
+/// MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
 enum WorkoutCardStyle {
     /// Between the ``SportBadge`` and the name beside it.
     static let iconSpacing: CGFloat = 10
@@ -21,8 +21,8 @@ enum WorkoutCardStyle {
 
     /// How far the badge, whose top is level with the name's, reaches below a name of one line. The title row of a
     /// ``WorkoutCard`` is only as tall as its name, so that the figures stand right under it, however many lines it
-    /// takes; what starts under the badge moves down by this. Nothing once large text makes the name as tall as the
-    /// badge.
+    /// takes; what starts under the badge moves down by this, also under a name of two lines, where it leaves a little
+    /// more room than needed. Nothing once large text makes the name as tall as the badge.
     ///
     /// - Parameters:
     ///   - capHeight: ``titleCapHeight`` at the current text size.
