@@ -45,11 +45,12 @@ struct PlannedActivityCard: View {
         if plan.completedActivityID == nil {
             Button(action: onSelect) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: WorkoutCardStyle.iconSpacing) {
+                    HStack(alignment: .firstTextBaseline, spacing: WorkoutCardStyle.iconSpacing) {
                         SportBadge(
                             symbolName: summary.sport.symbolName(venue: summary.venue),
                             kind: isMissed ? .missed : .planned, tint: intensity?.tint
                         )
+                        .topLevelWithTitle()
                         Text(summary.name ?? "Planned workout")
                             .bold()
                             .foregroundStyle(isMissed ? .secondary : .primary)
@@ -58,7 +59,7 @@ struct PlannedActivityCard: View {
                     .font(WorkoutCardStyle.titleFont)
                     // The duration, distance and expected load, with the Watch mark at the trailing end.
                     if !figures.isEmpty || isOnWatch {
-                        HStack(alignment: .firstTextBaseline) {
+                        HStack(alignment: .bottom) {
                             WorkoutFigures(figures: figures, isColored: !isMissed)
                             Spacer(minLength: 0)
                             if isOnWatch {
@@ -66,6 +67,9 @@ struct PlannedActivityCard: View {
                                 Image(systemName: "applewatch")
                                     .accessibilityHidden(true)
                                     .font(WorkoutCardStyle.detailFont)
+                                    // Takes no height beside figures: they close up under the name, and a taller
+                                    // mark would hold them down.
+                                    .frame(height: figures.isEmpty ? nil : 0, alignment: .bottom)
                             }
                         }
                         .foregroundStyle(.secondary)

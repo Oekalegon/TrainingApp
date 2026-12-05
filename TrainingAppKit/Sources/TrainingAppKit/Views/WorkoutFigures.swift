@@ -54,6 +54,9 @@ struct WorkoutFigures: View {
     /// How far the figures start from the leading edge, to stand under the name. Given up before any size is.
     var indent: CGFloat = WorkoutCardStyle.secondLineIndent
 
+    @ScaledMetric(relativeTo: .body) private var titleCapHeight = WorkoutCardStyle.titleCapHeight
+    @ScaledMetric(relativeTo: .body) private var titleDescent = WorkoutCardStyle.titleDescent
+
     /// The columns either row has a value in; the others take no room.
     nonisolated static func columns(_ figures: Row, planned: Row?) -> [Column] {
         Column.allCases.filter { figures[$0] != nil || planned?[$0] != nil }
@@ -77,7 +80,7 @@ struct WorkoutFigures: View {
     private func underName(_ figures: some View) -> some View {
         figures
             .padding(.leading, indent)
-            .padding(.top, -WorkoutCardStyle.secondLineLift)
+            .padding(.top, -WorkoutCardStyle.secondLineLift(capHeight: titleCapHeight, descent: titleDescent))
     }
 
     /// The columns in groups of at most `columnsPerRow` (all of them by default), each group a row of values with

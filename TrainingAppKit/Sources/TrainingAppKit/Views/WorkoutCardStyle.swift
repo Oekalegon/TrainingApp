@@ -14,9 +14,22 @@ enum WorkoutCardStyle {
     /// The lesser parts of a card: the time of day, the Watch mark and why a workout can't go on the Watch.
     static let detailFont = Font.subheadline
 
-    /// How far the second line moves up, toward the name: the badge is taller than the name beside it, which would
-    /// otherwise leave the two lines of one workout apart.
-    static let secondLineLift: CGFloat = 2
+    /// The height of the name's capitals and the room under its baseline, at the standard text size. They scale
+    /// with the name.
+    static let titleCapHeight: CGFloat = 12
+    static let titleDescent: CGFloat = 4
+
+    /// How far a second line standing under the name moves up toward it: the badge, whose top is level with the
+    /// name's, reaches below the name, which would otherwise leave the two lines of one workout apart. Nothing once
+    /// large text makes the name as tall as the badge.
+    ///
+    /// - Parameters:
+    ///   - capHeight: ``titleCapHeight`` at the current text size.
+    ///   - descent: ``titleDescent`` at the current text size.
+    static func secondLineLift(capHeight: CGFloat, descent: CGFloat) -> CGFloat {
+        // The lines keep the card's own spacing of 2 points between them.
+        max(0, SportBadge.size - capHeight - descent - 2)
+    }
 
     /// The gap between the columns of ``WorkoutFigures``.
     static let figureSpacing: CGFloat = 12

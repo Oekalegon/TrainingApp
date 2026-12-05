@@ -73,9 +73,8 @@ struct DayActivitiesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 12) {
                 DayHeaderTitle(date: date, isToday: isToday, timeZone: timeZone)
-                Spacer()
                 Button(action: onAddEntry) {
                     Image(systemName: "plus.circle")
                         .font(.title3)
@@ -123,26 +122,43 @@ struct DayActivitiesSection: View {
     }
 }
 
-/// The section header of one day of the list: its name and day of the month, "Friday 4", in the accent colour when
-/// it's today.
+/// The section header of one day of the list: the day's name, in the accent colour when it's today, and at the
+/// trailing end its date, "4 December", in the secondary colour.
 struct DayHeaderTitle: View {
     let date: Date
     let isToday: Bool
     let timeZone: TimeZone
 
-    private static func format(timeZone: TimeZone) -> Date.FormatStyle {
-        var format = Date.FormatStyle.dateTime.weekday(.wide).day()
-        format.timeZone = timeZone
-        return format
+    /// "Friday".
+    static func nameText(_ date: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+        date.formatted(format(timeZone: timeZone, locale: locale).weekday(.wide))
+    }
+
+    /// "4 December", or "December 4" where the locale writes it so.
+    static func dateText(_ date: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+        date.formatted(format(timeZone: timeZone, locale: locale).day().month(.wide))
+    }
+
+    private static func format(timeZone: TimeZone, locale: Locale) -> Date.FormatStyle {
+        Date.FormatStyle(locale: locale, timeZone: timeZone)
     }
 
     var body: some View {
-        Text(date, format: Self.format(timeZone: timeZone))
-            .font(.title3.bold())
-            .foregroundStyle(isToday ? Color.accentColor : Color.primary)
-            .accessibilityAddTraits(.isHeader)
-            // The colour alone would not say it.
-            .accessibilityValue(isToday ? "Today" : "")
+        HStack(alignment: .firstTextBaseline) {
+            Text(Self.nameText(date, timeZone: timeZone))
+                .font(.title3.bold())
+                .foregroundStyle(isToday ? Color.accentColor : Color.primary)
+            Spacer()
+            Text(Self.dateText(date, timeZone: timeZone))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        // One header: "Friday, 4 December".
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        // The colour alone would not say it.
+        .accessibilityValue(isToday ? "Today" : "")
     }
 }
 
