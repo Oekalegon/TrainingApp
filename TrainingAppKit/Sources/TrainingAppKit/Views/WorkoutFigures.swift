@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A card's figures in columns (IOS-101): duration, distance, climb and then the load (TRIMP), all in the same
-/// large font. A linked plan's expected values make a second row in a tertiary colour, each directly under the
+/// bold font, a step below the workout's name. A linked plan's expected values make a second row in a tertiary colour, each directly under the
 /// value it compares with. Used by `ActivityCard` and `PlannedActivityCard`.
 struct WorkoutFigures: View {
     /// One row's formatted values; `nil` where there is nothing to show.
@@ -64,12 +64,12 @@ struct WorkoutFigures: View {
         // starts under the badge. Only on a narrow phone, or at large text sizes, do the figures step down, all
         // together, so the columns stay aligned and no single value shrinks on its own.
         ViewThatFits(in: .horizontal) {
-            underName(grid(.title3))
-            grid(.title3)
             underName(grid(.headline))
             grid(.headline)
+            underName(grid(.subheadline))
             grid(.subheadline)
             grid(.footnote)
+            grid(.caption)
         }
     }
 

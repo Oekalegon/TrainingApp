@@ -145,8 +145,9 @@ struct DayHeaderTitle: View {
     }
 }
 
-/// Load, Fitness, Fatigue and Form (TRIMP/CTL/ATL/TSB) under a day's name (design doc §2.1, MVP1-40, IOS-101): four
-/// equal columns, each its name above its value, so a metric stands in the same place on every day.
+/// Load, Fitness, Fatigue and Form (TRIMP/CTL/ATL/TSB) under a day's name (design doc §2.1, MVP1-40, IOS-101),
+/// each its name above its value. They spread over the whole width with equal gaps, Load against the leading edge and
+/// Form against the trailing one. The names set the widths, so a metric stands in the same place on every day.
 private struct DayMetricsRow: View {
     let metrics: FitnessMetrics
     /// Whether Form is an estimate: it follows the previous day's metrics, not this day's (MVP2-8).
@@ -154,7 +155,7 @@ private struct DayMetricsRow: View {
     /// Whether Load is an estimate although the day isn't projected: an activity was scored from
     /// perceived effort (MVP2-127). Fitness and Fatigue follow from Load, but only Load is marked.
     let isLoadEstimated: Bool
-    /// `false` leaves the other columns empty beside Form.
+    /// `false` leaves the places of the other three empty beside Form.
     let showsAll: Bool
     /// Called with the tapped value's metric (MVP1-45).
     let onSelectMetric: (TrainingMetricKind) -> Void
@@ -166,32 +167,34 @@ private struct DayMetricsRow: View {
         .sign(strategy: .always()).precision(.fractionLength(0))
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            column(.load, metrics.load, Self.unsignedFormat, isShown: showsAll, isEstimated: metrics.isProjected || isLoadEstimated)
-            column(.fitness, metrics.ctl, Self.unsignedFormat, isShown: showsAll)
-            column(.fatigue, metrics.atl, Self.unsignedFormat, isShown: showsAll)
-            column(.form, metrics.tsb, Self.signedFormat, isShown: true, isEstimated: isFormProjected)
+        HStack(alignment: .top, spacing: 0) {
+            column(.load, metrics.load, Self.unsignedFormat, .leading, isShown: showsAll, isEstimated: metrics.isProjected || isLoadEstimated)
+            Spacer(minLength: Self.minimumGap)
+            column(.fitness, metrics.ctl, Self.unsignedFormat, .center, isShown: showsAll)
+            Spacer(minLength: Self.minimumGap)
+            column(.fatigue, metrics.atl, Self.unsignedFormat, .center, isShown: showsAll)
+            Spacer(minLength: Self.minimumGap)
+            column(.form, metrics.tsb, Self.signedFormat, .trailing, isShown: true, isEstimated: isFormProjected)
         }
     }
 
-    @ViewBuilder
+    /// The least room between two metrics, on a narrow phone or at large text sizes.
+    private static let minimumGap: CGFloat = 8
+
     private func column(
-        _ kind: TrainingMetricKind, _ value: Double, _ format: FloatingPointFormatStyle<Double>, isShown: Bool,
-        isEstimated: Bool? = nil
+        _ kind: TrainingMetricKind, _ value: Double, _ format: FloatingPointFormatStyle<Double>,
+        _ alignment: HorizontalAlignment, isShown: Bool, isEstimated: Bool? = nil
     ) -> some View {
-        if isShown {
-            // A projected day's figures come from planned workouts' estimated load rather than completed
-            // activities (MVP2-8).
-            DayMetricView(
-                kind: kind, value: value.formatted(format), isEstimated: isEstimated ?? metrics.isProjected,
-                onSelect: onSelectMetric
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Color.clear
-                .frame(maxWidth: .infinity)
-                .frame(height: 0)
-        }
+        // A projected day's figures come from planned workouts' estimated load rather than completed
+        // activities (MVP2-8).
+        DayMetricView(
+            kind: kind, value: value.formatted(format), isEstimated: isEstimated ?? metrics.isProjected,
+            alignment: alignment, onSelect: onSelectMetric
+        )
+        // Hidden rather than left out, so it keeps its room; hidden views take no taps and VoiceOver skips them.
+        .opacity(isShown ? 1 : 0)
+        .disabled(!isShown)
+        .accessibilityHidden(!isShown)
     }
 }
 
@@ -201,13 +204,15 @@ private struct DayMetricView: View {
     let kind: TrainingMetricKind
     let value: String
     let isEstimated: Bool
+    /// How the name and value stand over each other: as their column does.
+    let alignment: HorizontalAlignment
     let onSelect: (TrainingMetricKind) -> Void
 
     var body: some View {
         Button {
             onSelect(kind)
         } label: {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: alignment, spacing: 1) {
                 Text(kind.name)
                     .font(.caption)
                     .foregroundStyle(.secondary)

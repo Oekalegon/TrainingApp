@@ -147,9 +147,10 @@ calendar week of the year.
   that ran down the left, with each activity's time of day on it, was removed (IOS-101); the time is on the
   card.
 - Under its header each day also shows that day's Load, Fitness, Fatigue and Form (TRIMP / CTL / ATL / TSB)
-  in four equal columns, each name above its value, without icons (MVP1-40, IOS-101). Today and later days show
+  each name above its value, spread over the whole width with equal gaps, without icons, in a smaller font
+  than a card's name (MVP1-40, IOS-101). Today and later days show
   all four, the forecast; so does a past day with a completed activity. A past day without one shows only
-  Form, in its own column — Load/Fitness/Fatigue describe that day's training input, which has nothing to say
+  Form, in its own place — Load/Fitness/Fatigue describe that day's training input, which has nothing to say
   on a day nothing happened, while Form is a trend that moves whether or not the athlete trained
   (`MicroCycleViewModel.showsAllDayMetrics(on:asOf:)`). Tapping any value
   (MVP1-45) pushes `MetricDetailView` onto the micro-cycle view's own `NavigationStack`
@@ -252,7 +253,7 @@ calendar week of the year.
   card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then for endurance sports (running,
   cycling, swimming, walking, rowing, hiking) the distance and the climb (only over 50m, always in whole
   meters, without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
-  are in the same large font. They start under the name; a row too wide for that starts under the badge, and
+  are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under the badge, and
   only when that is still too wide do all the figures step down in size together. A `PlannedActivity` with no matching
   `completedActivityID` renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a
   dashed outline, which is what reads as "not done yet" at a glance. Its first line has the linked
@@ -273,8 +274,8 @@ calendar week of the year.
   (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
   dashed outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
   card's figures the duration is yellow, the distance blue and the climb dark green (`WorkoutColors`), and the
-  Load is in the text colour; a missed workout's are all grey. The figures are large and bold, and the name is
-  larger still (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come
+  Load is in the text colour; a missed workout's are all grey. The figures are bold, and the name is larger than
+  them (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come
   (IOS-106): low green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is
   to use the same style.
 - **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very
