@@ -47,8 +47,9 @@ struct ActivityCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: WorkoutCardStyle.iconSpacing) {
+                HStack(alignment: .firstTextBaseline, spacing: WorkoutCardStyle.iconSpacing) {
                     SportBadge(symbolName: activity.sport.symbolName(venue: activity.venue), kind: .done, tint: intensity?.tint)
+                        .topLevelWithTitle()
                     Text(content.title)
                         .bold()
                         .foregroundStyle(.primary)

@@ -140,8 +140,9 @@ calendar week of the year.
   description row for each of the five zones — and, below that, "About Heart Rate Zones", a short
   general paragraph on what heart-rate zones are and why the 80/20 split matters, rather than
   repeating the same five zones a third time.
-- **Below**: one section per day of the displayed week (MVP1-39), headed by the day's name and number
-  ("Friday 4", `DayHeaderTitle`, in the accent colour for today) with the add button trailing (IOS-101), and
+- **Below**: one section per day of the displayed week (MVP1-39), headed by the day's name
+  ("Friday", in the accent colour for today) and, trailing in the secondary colour, its date ("4 December",
+  `DayHeaderTitle`), followed by the add button (IOS-101), and
   that day's `Activity`s and `PlannedActivity`s as cards below it across the full width. Every day gets a
   section, whether or not it has activities; a day with neither shows no "rest day" placeholder. The timeline
   that ran down the left, with each activity's time of day on it, was removed (IOS-101); the time is on the
@@ -246,7 +247,7 @@ calendar week of the year.
   week; it's omitted for every other sport (walking's own split would trivially read near 100% low
   every week, which is noise, not signal) and for a sport with none of that data yet.
 - Each completed `Activity` renders as a card under its day (MVP1-41). A card's first line has the sport
-  badge, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
+  badge, its top level with the name's, the activity's name and, trailing-aligned, the time of day it started (IOS-101). Below it are the
   card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then the distance when one was
   recorded and the climb (only over 50m, always in whole
   meters, without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
@@ -272,7 +273,7 @@ calendar week of the year.
   (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
   solid outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
   card's figures the duration is yellow, the distance blue and the climb dark green (`WorkoutColors`), and the
-  Load is in the text colour; a missed workout's are all grey. The figures are bold, and the name is larger than
+  Load is in the text colour; a missed workout's are all grey. The name is in bold body size; the figures are bold and a step smaller, so the name is larger than
   them (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come
   (IOS-106): low green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is
   to use the same style.
