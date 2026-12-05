@@ -16,8 +16,8 @@ Explicitly **not** MVP 1: manual activity entry (still open, MVP 4), planning wo
 in MVP 2) and plan generation (MVP 5), a dedicated onboarding flow (shipped in MVP 2), multi-athlete switching UI (the data layer supports it per
 `AthleteProfile`, but nothing in this app builds a roster), iPad layouts and a watch UI inside this app (the Apple Watch recording app is its own target, `TrainingWatch`: `docs/design/watch-app.md`).
 
-A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05 and is not
-built yet: [`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113).
+A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05:
+[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). Only dark mode (IOS-100) is built yet.
 
 ---
 
@@ -76,6 +76,10 @@ noisy diffs/merge conflicts, and `project.yml` is a much smaller surface to revi
 ---
 
 ## 2. Screens
+
+**Dark only** (IOS-100). The iPhone app is dark whatever the system setting, set once as `UIUserInterfaceStyle` in the
+iOS target's Info.plist (`project.yml`), not per view. The Mac follows the system. The map has no dark style yet
+(MVP4-101), and prompts that iOS itself shows follow the system setting.
 
 ### 2.0 Top-level navigation
 
@@ -343,7 +347,8 @@ calendar week of the year.
   the metric detail charts (Load, Fitness, Fatigue, Form) mark each race in their window with a solid
   vertical rule and an outlined A/B/C circle at the top of the plot, drawn in the chart overlay so the
   rule stops at the circle (`RaceChartMarkers`; `MicroCycleViewModel.chartRaces(in:)` gives one race per
-  day, the most important). On the daily-load bars the rule sits in the middle of the race day's bar.
+  day, the most important). On the daily-load bars the rule sits in the middle of the race day's bar. On the Form
+  charts a zone name that would run into a race's circle moves to the left of it (`ZoneBandLabels`, IOS-100).
   The heart-rate page has none, since its x-axis isn't a date.
 - `DayActivitiesSection` takes one closure per card kind (`MicroCycleViewModel.activityCardContent(for:)`,
   `plannedCardContent(for:asOf:)`) returning everything the card shows. Those values are cached per
@@ -352,12 +357,10 @@ calendar week of the year.
   forecast from — and dropped when the athlete or intensity thresholds change, because the
   list re-renders on every frame of the week-swipe drag and an id- or count-keyed cache would go
   stale on an in-place edit.
-- The micro-cycle view sits on its own light (dark in dark mode) grey background, distinct from the plain
-  system background: the weekday pills, metric pills, and the timeline line itself are recessed
-  relative to it (a `Color.primary`-based translucent overlay, so "slightly darker in light mode,
-  slightly lighter in dark mode" falls out automatically rather than needing two authored values),
-  while `ActivityCard` is elevated relative to it (white in light mode, a dark elevated grey in
-  dark mode) — the most visually prominent surface in the list, per its "most important" content.
+- The micro-cycle view sits on its own grey background, distinct from the plain system background: the
+  weekday pills, metric pills, and the timeline line itself stand off it as a `Color.primary`-based
+  translucent overlay (slightly lighter on the dark iPhone, IOS-100), while `ActivityCard` is an elevated
+  grey — the most visually prominent surface in the list, per its "most important" content.
 - **Gestures**: horizontal swipe moves the displayed week by ±1 week (re-centers the chart,
   reloads the day list). Both the chart and the day list scroll together — the displayed week is
   one piece of state, not two.
@@ -630,7 +633,7 @@ Delete button at the bottom behind a confirmation alert removes only the plan
 
 The Name field of `PlannedWorkoutSheet` (MVP2-110) is a default title the athlete can always change. When creating, it starts as the template's generated title ("40min Easy Run", "23 km Long Run", "10x8sec Hill Sprints", from TrainingKit's `WorkoutTemplate.defaultTitle`; a steady run's time includes its warmup and cooldown) and follows the parameter controls until the athlete edits it by hand; picking another template starts over; a cleared field saves the generated title. When editing, the field starts as the saved name and follows parameter changes only if that name is still exactly the generated title. A new name saves as a new workout, like a parameter change, so a workout shared with other plans is never renamed under them; a cleared field keeps the saved name. Distances are written in km/m or miles/yards by the device's measurement system (`PlannedWorkoutSheetViewModel.distanceSystem`).
 
-**Choosing from a ranked list (MVP5-156).** The planned-workout sheet can list every workout for its day, best fit first, instead of a plain template picker. "Find the Best Workout…" (creating) and "Replace Workout…" (editing a plan whose workout is in the library) open `WorkoutSuggestionsView`: a search bar narrowing the list by name, and one row per workout, titled as the sheet would name it ("40min Easy Run", so variants of a template tell apart), with its duration and load, what it does to the plan (the form at the end of the micro-cycle and the micro-cycle's planned time against the typical one) and, in orange, why it ranks lower (a risk the plan did not have, such as monotony or strain, too few free days around it, a session the phase does not ask for, or the micro-cycle's time exceeded). A workout that does not suit stays in the list and can be picked. `WorkoutSuggestionsViewModel` runs TrainingKit's `WorkoutRanker` off the main actor and cancels it when the sheet closes. It reads its own inputs from the stores, not the calendar's loaded window (a few weeks, which would under-count chronic load and make the form look worse than it is): 180 days of activities before the day, and the active plan, its cycles and the races around it. Replacing, the ranker aims at the load of the workout that goes; adding, at the time the micro-cycle has left, for which the app takes the median planned time of the plan's other micro-cycles with the same phase and role (the app keeps no volume per micro-cycle); with none, or when the day's micro-cycle already has that much planned, every variant is ranked, which takes longer, and the sheet says so. The plan's paradigm and target race are not stored with a plan, so the ranker applies no paradigm rules. Picking a workout (`PlannedWorkoutSheetViewModel.choose(_:)`) selects its template with exactly the values that were ranked, not moved onto the slider's notches, since the load and form shown are those of those values; editing, saving repoints the plan at a new workout as for a parameter change and drops the plan's own load override.
+**Choosing from a ranked list (MVP5-156).** The planned-workout sheet can list every workout for its day, best fit first, instead of a plain template picker. "Find the Best Workout…" (creating) and "Replace Workout…" (editing a plan whose workout is in the library) open `WorkoutSuggestionsView` (presented from the button itself: on the form section the iPhone's add sheet closed instead, fixed with IOS-100): a search bar narrowing the list by name, and one row per workout, titled as the sheet would name it ("40min Easy Run", so variants of a template tell apart), with its duration and load, what it does to the plan (the form at the end of the micro-cycle and the micro-cycle's planned time against the typical one) and, in orange, why it ranks lower (a risk the plan did not have, such as monotony or strain, too few free days around it, a session the phase does not ask for, or the micro-cycle's time exceeded). A workout that does not suit stays in the list and can be picked. `WorkoutSuggestionsViewModel` runs TrainingKit's `WorkoutRanker` off the main actor and cancels it when the sheet closes. It reads its own inputs from the stores, not the calendar's loaded window (a few weeks, which would under-count chronic load and make the form look worse than it is): 180 days of activities before the day, and the active plan, its cycles and the races around it. Replacing, the ranker aims at the load of the workout that goes; adding, at the time the micro-cycle has left, for which the app takes the median planned time of the plan's other micro-cycles with the same phase and role (the app keeps no volume per micro-cycle); with none, or when the day's micro-cycle already has that much planned, every variant is ranked, which takes longer, and the sheet says so. The plan's paradigm and target race are not stored with a plan, so the ranker applies no paradigm rules. Picking a workout (`PlannedWorkoutSheetViewModel.choose(_:)`) selects its template with exactly the values that were ranked, not moved onto the slider's notches, since the load and form shown are those of those values; editing, saving repoints the plan at a new workout as for a parameter change and drops the plan's own load override.
 
 **Sport and venue (MVP2-151).** A plan's sport is its template's, and it is shown read-only in `PlannedWorkoutSheet`; the athlete chooses only the **venue** (indoors or outdoors, with a surface: treadmill, track, road, trail, off-trail for a run), which TrainingKit's `Venue` models separately from `Sport` and which is sent in the WorkoutKit workout so starting it on the Watch doesn't ask "Indoor or Outdoor?". Creating, the picker starts at `WorkoutTemplate.defaultVenue(for: athlete)` (the athlete's usual venue, §2.3, when the template allows it) whenever a template is picked. A template that fixes its venue (the track session is outdoors on a track) shows a read-only row instead; a sport without venue variants shows none. Editing starts at the workout's own venue and, if it isn't one of the template's choices (a plan made before venues), the picker offers it too (`venueOptions`). A new venue makes a new workout, like a parameter change. The planned card, its detail sheet, the library and the template editor show the sport with its venue ("Running · Treadmill") and a symbol that follows it (`Sport.symbolName(venue:)`: treadmill, track, indoor bike). A template of the athlete's own can fix a venue in the editor ("Chosen when planning" leaves it to the plan).
 

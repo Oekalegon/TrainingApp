@@ -4,8 +4,8 @@ import SwiftUI
 /// (MVP2-117, MVP2-147): an icon, a title, a sentence, a text button for the main action and a close
 /// button.
 ///
-/// Yellow with black content in both light and dark mode, so it stands out from the grey week
-/// background behind it. ``WatchPermissionBanner``, ``HealthConnectBanner``, ``HealthDistanceBanner`` and
+/// Yellow with black content whatever the color scheme (the iPhone is always dark, IOS-100), so it stands out
+/// from the grey week background behind it. ``WatchPermissionBanner``, ``HealthConnectBanner``, ``HealthDistanceBanner`` and
 /// ``ICloudUnavailableBanner`` are this with their own words. The week view shows one at a time
 /// (``MicroCycleViewModel/bottomBanner``).
 struct PermissionBanner: View {

@@ -30,17 +30,22 @@ struct RaceChartMarkers: View {
 
     var body: some View {
         ForEach(races) { race in
-            if let x = proxy.position(forX: race.date.addingTimeInterval(dayOffset)),
-               x >= 0, x <= plotArea.width {
-                marker(for: race, x: x)
+            if let centerX = Self.centerX(for: race, proxy: proxy, plotWidth: plotArea.width, dayOffset: dayOffset) {
+                marker(for: race, centerX: plotArea.minX + centerX)
             }
         }
     }
 
+    /// The horizontal centre of a race's circle in the plot's own coordinates, kept wholly inside the plot, or `nil`
+    /// when the race is outside the plot's x-range. Also where ``ZoneBandLabels`` finds the circles to keep clear of.
+    static func centerX(for race: Race, proxy: ChartProxy, plotWidth: CGFloat, dayOffset: TimeInterval = 0) -> CGFloat? {
+        guard let x = proxy.position(forX: race.date.addingTimeInterval(dayOffset)), x >= 0, x <= plotWidth else { return nil }
+        return min(max(x, markerSize / 2), plotWidth - markerSize / 2)
+    }
+
     @ViewBuilder
-    private func marker(for race: Race, x: CGFloat) -> some View {
+    private func marker(for race: Race, centerX: CGFloat) -> some View {
         let size = Self.markerSize
-        let centerX = min(max(plotArea.minX + x, plotArea.minX + size / 2), plotArea.maxX - size / 2)
         Path { path in
             path.move(to: CGPoint(x: centerX, y: plotArea.minY + size))
             path.addLine(to: CGPoint(x: centerX, y: plotArea.maxY))

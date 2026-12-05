@@ -156,16 +156,7 @@ struct FitnessChartView: View {
                 if let plotFrame = proxy.plotFrame {
                     let plotArea = geometry[plotFrame]
                     RaceChartMarkers(races: races, proxy: proxy, plotArea: plotArea)
-                    ForEach(TSBZoneBand.all, id: \.label) { band in
-                        let midValue = (band.lowerBound + band.upperBound) / 2
-                        if let y = proxy.position(forY: midValue) {
-                            Text(band.label)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 70, alignment: .trailing)
-                                .position(x: plotArea.maxX - 38, y: plotArea.minY + y)
-                        }
-                    }
+                    ZoneBandLabels(races: races, proxy: proxy, plotArea: plotArea)
                 }
             }
         }

@@ -181,36 +181,47 @@ func activityTimeAxis(duration: TimeInterval) -> some AxisContent {
     }
 }
 
-/// What the coloured bands mean: one dot and name for each role the steps have.
+/// What the coloured bands mean: one dot and name for each role the steps have, or one line saying they are steps when
+/// none has a role. Nothing for an activity without steps, which has no bands.
 struct ActivityStepLegend: View {
     let steps: [ActivityChartData.StepSpan]
 
     var body: some View {
         let kinds = Self.kinds(in: steps)
         let hasAfterPlan = steps.contains { $0.isOutsidePlan }
+        if !steps.isEmpty {
+            Group {
+                if kinds.isEmpty && !hasAfterPlan {
+                    // Outside the grid, whose narrow columns would wrap the sentence.
+                    Text("Bands show the recorded steps.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    grid(kinds: kinds, hasAfterPlan: hasAfterPlan)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func grid(kinds: [StepKind], hasAfterPlan: Bool) -> some View {
         // A grid that wraps whole entries onto the next row, so five of them (every role and the time
         // after the plan) don't break a name across lines.
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 4) {
-            if kinds.isEmpty && !hasAfterPlan {
-                Text("Bands show the recorded steps.")
-            } else {
-                ForEach(kinds, id: \.self) { kind in
-                    HStack(spacing: 4) {
-                        Circle().fill(Optional(kind).chartColor(index: 0)).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text(kind.displayName).lineLimit(1)
-                    }
+            ForEach(kinds, id: \.self) { kind in
+                HStack(spacing: 4) {
+                    Circle().fill(Optional(kind).chartColor(index: 0)).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(kind.displayName).lineLimit(1)
                 }
-                if hasAfterPlan {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.gray).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text("After the plan").lineLimit(1)
-                    }
+            }
+            if hasAfterPlan {
+                HStack(spacing: 4) {
+                    Circle().fill(Color.gray).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text("After the plan").lineLimit(1)
                 }
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
     }
 
     /// The roles present, in the order a workout has them.
