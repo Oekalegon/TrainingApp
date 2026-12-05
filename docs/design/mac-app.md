@@ -65,8 +65,9 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
   workout has its time of day, and its plan's expected values under its own. The figures wrap onto more rows in a narrow day.
   A completed workout is on a filled card, a planned one on a fainter one with a solid outline, a missed one has only a thin
   outline. The Mac follows the system's appearance, so the surfaces are tints of the text colour and the figure colours are
-  darker in light mode. The planned values are forecast without the athlete's paces or the refined load estimate the iPhone
-  uses, as the calendar's figures were before, so they can differ from the iPhone's.
+  darker in light mode. Planned loads are estimated as in the inspector and the graphs, with the estimate refined by the
+  completed plans (a done workout's expected load only by those before it). Planned durations and distances are forecast
+  without the athlete's paces, as the calendar's figures were before, so they can differ from the iPhone's.
 - The workout search fields, in the library and when choosing a workout for a day, are rounded, lighter than what they
   stand on, with an x that clears them (`MacSearchField`; the app's own, since the system's field is darker than the sidebar
   in dark mode, 2026-12-05).

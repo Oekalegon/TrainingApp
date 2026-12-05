@@ -53,7 +53,7 @@ struct WorkoutFigures: View {
     /// `false` on a missed workout, whose figures stay in the surrounding secondary colour, as nothing was done.
     var isColored = true
     /// How far the figures start from the leading edge, to stand under the name. Given up before any size is.
-    var indent: CGFloat = TimelineCardStyle.secondLineIndent
+    var indent: CGFloat = WorkoutCardStyle.secondLineIndent
     var size: CardStyle.Size = .regular
 
     /// The columns either row has a value in; the others take no room.
@@ -65,15 +65,16 @@ struct WorkoutFigures: View {
         switch size {
         case .regular:
             // A row with every figure can be wider than the space under the name, so it first gives up the indent
-            // and starts under the badge. Only on a narrow phone, or at large text sizes, do the figures step down,
-            // all together, so the columns stay aligned and no single value shrinks on its own.
+            // and starts under the badge. On a narrow phone the figures then step down once, all together, so the
+            // columns stay aligned. At large text sizes they wrap onto further rows rather than shrink away what
+            // was asked for.
             ViewThatFits(in: .horizontal) {
                 underName(grid(.headline))
                 grid(.headline)
                 underName(grid(.subheadline))
                 grid(.subheadline)
-                grid(.footnote)
-                grid(.caption)
+                grid(.headline, columnsPerRow: 2)
+                grid(.headline, columnsPerRow: 1)
             }
         case .compact:
             // A day of the calendar can be very narrow: the columns wrap rather than shrink.
@@ -89,7 +90,7 @@ struct WorkoutFigures: View {
     private func underName(_ figures: some View) -> some View {
         figures
             .padding(.leading, indent)
-            .padding(.top, -TimelineCardStyle.secondLineLift)
+            .padding(.top, -WorkoutCardStyle.secondLineLift)
     }
 
     /// The columns in groups of at most `columnsPerRow` (all of them by default), each group a row of values with
@@ -103,7 +104,7 @@ struct WorkoutFigures: View {
 
     private func grid(_ style: Font.TextStyle, columnsPerRow: Int? = nil) -> some View {
         let groups = Self.groups(Self.columns(figures, planned: planned), columnsPerRow: columnsPerRow)
-        let spacing = size == .regular ? TimelineCardStyle.figureSpacing : 8
+        let spacing = size == .regular ? WorkoutCardStyle.figureSpacing : 8
         return Grid(alignment: .leading, horizontalSpacing: spacing, verticalSpacing: 2) {
             ForEach(groups, id: \.self) { group in
                 GridRow {

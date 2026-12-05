@@ -58,6 +58,11 @@ public final class MonthCalendarViewModel {
         public let duration: TimeInterval?
         public let distanceMeters: Double?
         public let load: Double?
+        /// Whether each is an estimate rather than what the workout or the athlete set, which VoiceOver says
+        /// (MVP2-8).
+        public let isDurationEstimated: Bool
+        public let isDistanceEstimated: Bool
+        public let isLoadEstimated: Bool
     }
 
     /// One day of the grid.
@@ -121,6 +126,11 @@ public final class MonthCalendarViewModel {
     /// What the cards' intensities and loads were computed from: scoring a workout walks its heart-rate samples,
     /// and the grid is read on every redraw.
     @ObservationIgnored var cardCaches = CardCaches()
+    /// What the cards' planned loads are estimated with: the refined estimator the graphs and the inspector use,
+    /// so that one plan doesn't show two loads. Replaced when the graphs are made.
+    var cardEstimator: any PlannedLoadEstimator = TRIMPPlanEstimator()
+    /// Counts the changes of the references ``cardEstimator`` is refined with.
+    @ObservationIgnored var cardEstimatorGeneration = 0
     /// The completed workouts this device has that plans point at, wherever in time they were done: their
     /// plans aren't "not yet uploaded".
     var uploaded: Set<UUID> = []
@@ -307,9 +317,7 @@ public final class MonthCalendarViewModel {
             let status: Status = plan.completedActivityID != nil ? .doneNotUploaded
                 : calendar.startOfDay(for: plan.date) < todayStart ? .missed : .planned
             let workout = workouts[plan.workoutID]
-            let summary = MicroCycleViewModel.PlannedCardSummary.make(
-                plan: plan, workout: workout, athlete: model.athlete, calculator: statistics
-            )
+            let summary = cardSummary(of: plan, workout: workout)
             var entry = Entry(
                 id: plan.id, planID: plan.id, status: status, title: summary.name ?? "Workout",
                 symbolName: summary.sport.symbolName(venue: summary.venue),
@@ -333,19 +341,14 @@ public final class MonthCalendarViewModel {
                 symbolName: activity.sport.symbolName(venue: activity.venue),
                 duration: activity.duration, distanceMeters: activity.distanceMeters, isEstimated: false
             )
-            entry.intensity = intensity(of: activity, plan: plan, workout: workout)
+            entry.intensity = intensity(of: activity)
             entry.start = activity.start
-            entry.climbMeters = activity.elevation.flatMap { $0.gainMeters > 50 ? $0.gainMeters : nil }
+            entry.climbMeters = activity.significantClimbMeters
             let load = load(of: activity, calculator: statistics)
             entry.load = load?.value
             entry.isLoadEstimated = load?.method.isEstimate ?? false
             if let plan, let workout {
-                let summary = MicroCycleViewModel.PlannedCardSummary.make(
-                    plan: plan, workout: workout, athlete: model.athlete, calculator: statistics
-                )
-                entry.planned = Expectation(
-                    duration: summary.duration, distanceMeters: summary.distanceMeters, load: summary.load
-                )
+                entry.planned = expectation(of: plan, workout: workout, before: activity)
             }
             return entry
         }

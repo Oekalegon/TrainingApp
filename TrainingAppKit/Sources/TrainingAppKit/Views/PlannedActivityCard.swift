@@ -45,7 +45,7 @@ struct PlannedActivityCard: View {
         if plan.completedActivityID == nil {
             Button(action: onSelect) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: TimelineCardStyle.iconSpacing) {
+                    HStack(spacing: WorkoutCardStyle.iconSpacing) {
                         SportBadge(
                             symbolName: summary.sport.symbolName(venue: summary.venue),
                             kind: isMissed ? .missed : .planned, tint: intensity?.tint
@@ -55,7 +55,7 @@ struct PlannedActivityCard: View {
                             .foregroundStyle(isMissed ? .secondary : .primary)
                         Spacer()
                     }
-                    .font(TimelineCardStyle.titleFont)
+                    .font(WorkoutCardStyle.titleFont)
                     // The duration, distance and expected load, with the Watch mark at the trailing end.
                     if !figures.isEmpty || isOnWatch {
                         HStack(alignment: .firstTextBaseline) {
@@ -65,7 +65,7 @@ struct PlannedActivityCard: View {
                                 // Spoken in `accessibilityLabel` below.
                                 Image(systemName: "applewatch")
                                     .accessibilityHidden(true)
-                                    .font(TimelineCardStyle.detailFont)
+                                    .font(WorkoutCardStyle.detailFont)
                             }
                         }
                         .foregroundStyle(.secondary)
@@ -79,8 +79,8 @@ struct PlannedActivityCard: View {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
                         }
-                        .font(TimelineCardStyle.detailFont)
-                        .padding(.leading, TimelineCardStyle.secondLineIndent)
+                        .font(WorkoutCardStyle.detailFont)
+                        .padding(.leading, WorkoutCardStyle.secondLineIndent)
                     }
                 }
                 .cardStyle(isMissed ? .missed : .planned)
@@ -94,28 +94,20 @@ struct PlannedActivityCard: View {
         }
     }
 
-    /// The expected duration, distance and load. The distance is left out when it can't be forecast, and the load
-    /// on a missed workout, which never became training load.
-    private var figures: WorkoutFigures.Row {
-        let load = isMissed ? nil : summary.load.flatMap { $0.rounded() > 0 ? $0 : nil }
-        return .init(
-            duration: summary.duration.map { TimelineCardStyle.durationText($0) },
-            distance: summary.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
-            load: load.map { $0.formatted(TimelineCardStyle.loadFormat) }
-        )
-    }
+    /// The figures of the plan's card — see ``WorkoutFigures/Row/upcoming(_:isMissed:)``.
+    private var figures: WorkoutFigures.Row { .upcoming(summary, isMissed: isMissed) }
 
     private var accessibilityLabel: String {
         var parts = ["\(isMissed ? "Missed" : "Planned"): \(summary.name ?? "Planned workout")"]
         if let venue = summary.venue { parts.append(summary.sport.displayName(venue: venue)) }
         if !isMissed, let load = summary.load, load.rounded() > 0 {
-            parts.append("load " + EstimateMarker.spoken(load.formatted(TimelineCardStyle.loadFormat), isEstimated: summary.isLoadEstimated))
+            parts.append("load " + EstimateMarker.spoken(load.formatted(WorkoutCardStyle.loadFormat), isEstimated: summary.isLoadEstimated))
         }
         if let duration = summary.duration {
-            parts.append(EstimateMarker.spoken(TimelineCardStyle.spokenDuration(duration), isEstimated: summary.isDurationEstimated))
+            parts.append(EstimateMarker.spoken(WorkoutCardStyle.spokenDuration(duration), isEstimated: summary.isDurationEstimated))
         }
         if let distance = summary.distanceMeters {
-            parts.append(EstimateMarker.spoken(TimelineCardStyle.spokenDistance(meters: distance), isEstimated: summary.isDistanceEstimated))
+            parts.append(EstimateMarker.spoken(WorkoutCardStyle.spokenDistance(meters: distance), isEstimated: summary.isDistanceEstimated))
         }
         if let intensity, !isMissed {
             parts.append(intensity.category.displayName.lowercased() + " intensity")

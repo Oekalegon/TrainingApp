@@ -47,7 +47,7 @@ struct ActivityCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: TimelineCardStyle.iconSpacing) {
+                HStack(spacing: WorkoutCardStyle.iconSpacing) {
                     SportBadge(symbolName: activity.sport.symbolName(venue: activity.venue), kind: .done, tint: intensity?.tint)
                     Text(content.title)
                         .bold()
@@ -59,11 +59,17 @@ struct ActivityCard: View {
                     }
                     Spacer()
                     Text(activity.start, format: Self.timeFormat(timeZone: timeZone))
-                        .font(TimelineCardStyle.detailFont.monospacedDigit())
+                        .font(WorkoutCardStyle.detailFont.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        // At large text sizes the name wraps, not the time.
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                .font(TimelineCardStyle.titleFont)
-                WorkoutFigures(figures: figures, planned: plannedFigures)
+                .font(WorkoutCardStyle.titleFont)
+                WorkoutFigures(
+                    figures: .completed(activity, load: trainingLoad, planned: planned),
+                    planned: planned.map(WorkoutFigures.Row.expected)
+                )
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Spelled out: the figures and symbols alone don't say what they are.
                     .accessibilityElement(children: .ignore)
@@ -90,47 +96,11 @@ struct ActivityCard: View {
         return format
     }
 
-    /// The actual TRIMP, or `nil` when it couldn't be scored or rounds to nothing — the same rule as
-    /// the planned one.
-    private var actualLoad: Double? {
-        guard let trainingLoad, trainingLoad.rounded() > 0 else { return nil }
-        return trainingLoad
-    }
+    /// The actual TRIMP as the card shows it — see ``WorkoutFigures/Row/shownLoad(_:)``.
+    private var actualLoad: Double? { WorkoutFigures.Row.shownLoad(trainingLoad) }
 
-    /// The linked plan's expected TRIMP, under the same rounds-to-nothing rule.
-    private var plannedLoad: Double? {
-        guard let load = planned?.load, load.rounded() > 0 else { return nil }
-        return load
-    }
-
-    /// The actual values. With a planned load but no actual one, a dash stands in for the actual.
-    private var figures: WorkoutFigures.Row {
-        .init(
-            duration: TimelineCardStyle.durationText(activity.duration),
-            distance: activity.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
-            climb: shownClimbMeters.map { TimelineCardStyle.ascentText(meters: $0) },
-            // Rounds first, then checks that against zero (``actualLoad``): the format rounds to the nearest whole
-            // number, so a raw value like 0.3 is `> 0` but would still display as "0".
-            load: actualLoad.map { $0.formatted(TimelineCardStyle.loadFormat) } ?? (plannedLoad == nil ? nil : "–")
-        )
-    }
-
-    /// The linked plan's expected values: duration and distance, whichever the workout is defined by (the other
-    /// is projected from the athlete's pace), and the load.
-    private var plannedFigures: WorkoutFigures.Row? {
-        guard let planned else { return nil }
-        return .init(
-            duration: planned.duration.map { TimelineCardStyle.durationText($0) },
-            distance: planned.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
-            load: plannedLoad.map { $0.formatted(TimelineCardStyle.loadFormat) }
-        )
-    }
-
-    /// The climb, when it is significant: more than 50 m.
-    private var shownClimbMeters: Double? {
-        guard let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 else { return nil }
-        return gainMeters
-    }
+    /// The linked plan's expected TRIMP, under the same rule.
+    private var plannedLoad: Double? { WorkoutFigures.Row.shownLoad(planned?.load) }
 
     private var figuresAccessibilityLabel: String {
         var label = extentAccessibilityLabel
@@ -140,7 +110,7 @@ struct ActivityCard: View {
     }
 
     private var loadAccessibilityLabel: String {
-        let format = TimelineCardStyle.loadFormat
+        let format = WorkoutCardStyle.loadFormat
         var label = actualLoad.map {
             "Load " + EstimateMarker.spoken($0.formatted(format), isEstimated: content.isTrainingLoadEstimated)
         } ?? "Load not scored"
@@ -151,12 +121,12 @@ struct ActivityCard: View {
     }
 
     private var extentAccessibilityLabel: String {
-        var parts = [TimelineCardStyle.spokenDuration(activity.duration)]
+        var parts = [WorkoutCardStyle.spokenDuration(activity.duration)]
         if let distanceMeters = activity.distanceMeters {
-            parts.append(TimelineCardStyle.spokenDistance(meters: distanceMeters))
+            parts.append(WorkoutCardStyle.spokenDistance(meters: distanceMeters))
         }
-        if let gainMeters = shownClimbMeters {
-            parts.append("climb " + TimelineCardStyle.spokenAscent(meters: gainMeters))
+        if let gainMeters = activity.significantClimbMeters {
+            parts.append("climb " + WorkoutCardStyle.spokenAscent(meters: gainMeters))
         }
         return parts.joined(separator: ", ")
     }
@@ -164,11 +134,11 @@ struct ActivityCard: View {
     private var plannedExtentAccessibilityLabel: String {
         var parts: [String] = []
         if let duration = planned?.duration {
-            let spoken = TimelineCardStyle.spokenDuration(duration)
+            let spoken = WorkoutCardStyle.spokenDuration(duration)
             parts.append("duration " + EstimateMarker.spoken(spoken, isEstimated: planned?.isDurationEstimated ?? false))
         }
         if let distance = planned?.distanceMeters {
-            let spoken = TimelineCardStyle.spokenDistance(meters: distance)
+            let spoken = WorkoutCardStyle.spokenDistance(meters: distance)
             parts.append("distance " + EstimateMarker.spoken(spoken, isEstimated: planned?.isDistanceEstimated ?? false))
         }
         return "Planned " + parts.joined(separator: ", ")

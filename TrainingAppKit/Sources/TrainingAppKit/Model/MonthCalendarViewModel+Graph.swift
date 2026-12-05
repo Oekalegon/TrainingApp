@@ -35,7 +35,9 @@ extension MonthCalendarViewModel {
 
     func makeGraph(in range: ClosedRange<Date>, history: LinkedHistory, asOf today: Date) async -> FitnessGraph {
         let calendar = self.calendar
-        let calculator = StatisticsCalculator(estimator: await model.refinedEstimator())
+        let estimator = await model.refinedEstimator()
+        useForCards(estimator)
+        let calculator = StatisticsCalculator(estimator: estimator)
         let week = MicroCycleViewModel.weekStart(containing: today, calendar: calendar)
         let weekEnd = calendar.date(byAdding: .day, value: 7, to: week) ?? week
         return FitnessGraph(

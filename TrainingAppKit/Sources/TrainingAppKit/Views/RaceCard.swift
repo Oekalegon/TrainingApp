@@ -8,7 +8,7 @@ struct RaceCard: View {
     let race: Race
 
     var body: some View {
-        HStack(spacing: TimelineCardStyle.iconSpacing) {
+        HStack(spacing: WorkoutCardStyle.iconSpacing) {
             SportBadge(symbolName: "flag.checkered", kind: .done)
             Text(race.name)
                 .bold()
@@ -18,7 +18,7 @@ struct RaceCard: View {
                 .foregroundStyle(.primary)
                 .accessibilityHidden(true)
         }
-        .font(TimelineCardStyle.titleFont)
+        .font(WorkoutCardStyle.titleFont)
         .cardStyle(.filled)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(race.priority.displayName) race: \(race.name)")

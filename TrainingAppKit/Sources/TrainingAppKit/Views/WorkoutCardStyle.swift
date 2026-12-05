@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The layout and formatters shared by the day list's `ActivityCard`, `PlannedActivityCard` and `RaceCard` (design
 /// doc §2.1, MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
-enum TimelineCardStyle {
+enum WorkoutCardStyle {
     /// Between the ``SportBadge`` and the name beside it.
     static let iconSpacing: CGFloat = 10
     /// Where the lines under the name indent to: past the badge. ``WorkoutFigures`` gives it up when it needs

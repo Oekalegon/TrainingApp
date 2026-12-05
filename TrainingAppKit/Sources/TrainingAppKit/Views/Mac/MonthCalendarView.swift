@@ -698,9 +698,9 @@ extension MonthCalendarViewModel.Entry {
     /// The card's figures, written as on the iPhone's cards.
     var cardFigures: WorkoutFigures.Row {
         .init(
-            duration: duration.flatMap { $0 > 0 ? TimelineCardStyle.durationText($0) : nil },
-            distance: distanceMeters.flatMap { $0 > 0 ? TimelineCardStyle.distanceText(meters: $0) : nil },
-            climb: climbMeters.map { TimelineCardStyle.ascentText(meters: $0) },
+            duration: duration.flatMap { $0 > 0 ? WorkoutCardStyle.durationText($0) : nil },
+            distance: distanceMeters.flatMap { $0 > 0 ? WorkoutCardStyle.distanceText(meters: $0) : nil },
+            climb: climbMeters.map { WorkoutCardStyle.ascentText(meters: $0) },
             load: Self.loadText(load)
         )
     }
@@ -709,34 +709,43 @@ extension MonthCalendarViewModel.Entry {
     var plannedCardFigures: WorkoutFigures.Row? {
         guard let planned else { return nil }
         return .init(
-            duration: planned.duration.map { TimelineCardStyle.durationText($0) },
-            distance: planned.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
+            duration: planned.duration.map { WorkoutCardStyle.durationText($0) },
+            distance: planned.distanceMeters.map { WorkoutCardStyle.distanceText(meters: $0) },
             load: Self.loadText(planned.load)
         )
     }
 
     /// The load as written, or `nil` when there is none or it rounds to nothing.
     private static func loadText(_ load: Double?) -> String? {
-        guard let load, load.rounded() > 0 else { return nil }
-        return load.formatted(TimelineCardStyle.loadFormat)
+        WorkoutFigures.Row.shownLoad(load).map { $0.formatted(WorkoutCardStyle.loadFormat) }
     }
 
     /// The whole card in words: the figures and the badge's colour don't say what they are.
     var cardAccessibilityLabel: String {
         var parts = [title]
         if let duration, duration > 0 {
-            parts.append(EstimateMarker.spoken(TimelineCardStyle.spokenDuration(duration), isEstimated: isEstimated))
+            parts.append(EstimateMarker.spoken(WorkoutCardStyle.spokenDuration(duration), isEstimated: isEstimated))
         }
         if let distanceMeters, distanceMeters > 0 {
-            parts.append(EstimateMarker.spoken(TimelineCardStyle.spokenDistance(meters: distanceMeters), isEstimated: isEstimated))
+            parts.append(EstimateMarker.spoken(WorkoutCardStyle.spokenDistance(meters: distanceMeters), isEstimated: isEstimated))
         }
-        if let climbMeters { parts.append("climb " + TimelineCardStyle.spokenAscent(meters: climbMeters)) }
+        if let climbMeters { parts.append("climb " + WorkoutCardStyle.spokenAscent(meters: climbMeters)) }
         if let load = Self.loadText(load) { parts.append("load " + EstimateMarker.spoken(load, isEstimated: isLoadEstimated)) }
         if let planned {
             var expected: [String] = []
-            if let duration = planned.duration { expected.append(TimelineCardStyle.spokenDuration(duration)) }
-            if let distance = planned.distanceMeters { expected.append(TimelineCardStyle.spokenDistance(meters: distance)) }
-            if let load = Self.loadText(planned.load) { expected.append("load " + load) }
+            if let duration = planned.duration {
+                expected.append(EstimateMarker.spoken(
+                    WorkoutCardStyle.spokenDuration(duration), isEstimated: planned.isDurationEstimated
+                ))
+            }
+            if let distance = planned.distanceMeters {
+                expected.append(EstimateMarker.spoken(
+                    WorkoutCardStyle.spokenDistance(meters: distance), isEstimated: planned.isDistanceEstimated
+                ))
+            }
+            if let load = Self.loadText(planned.load) {
+                expected.append("load " + EstimateMarker.spoken(load, isEstimated: planned.isLoadEstimated))
+            }
             if !expected.isEmpty { parts.append("planned " + expected.joined(separator: ", ")) }
         }
         if let intensity { parts.append(intensity.accessibilityDescription) }

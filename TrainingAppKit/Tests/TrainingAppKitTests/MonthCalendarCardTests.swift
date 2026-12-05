@@ -70,13 +70,66 @@ struct MonthCalendarCardTests {
         #expect(missed.cardFigures.duration != nil)
     }
 
-    @Test("narrow cards wrap their figure columns")
-    func wrapping() {
-        let columns: [WorkoutFigures.Column] = [.duration, .distance, .climb, .load]
-        #expect(WorkoutFigures.groups(columns, columnsPerRow: nil) == [columns])
-        #expect(WorkoutFigures.groups(columns, columnsPerRow: 2) == [[.duration, .distance], [.climb, .load]])
-        #expect(WorkoutFigures.groups([.duration, .distance, .load], columnsPerRow: 2) == [[.duration, .distance], [.load]])
-        #expect(WorkoutFigures.groups([], columnsPerRow: 2).isEmpty)
+    @Test("a plan's card expects the load the inspector shows for it")
+    func loadAgreesWithInspector() async throws {
+        let start = today.addingTimeInterval(-3 * 86400)
+        // A hard hour where the plan was easy.
+        let done = Activity(
+            source: .manual, sport: .running, start: start, duration: 3600,
+            heartRate: stride(from: 0.0, through: 3600, by: 5).map {
+                HeartRateSample(time: start.addingTimeInterval($0), bpm: 175)
+            }
+        )
+        let athlete = AthleteProfile.fixture(restingHeartRateBPM: 50, maxHeartRateBPM: 190)
+        let linked = PlannedActivity(workoutID: steady.id, date: done.start, completedActivityID: done.id)
+        let coming = PlannedActivity(workoutID: steady.id, date: today.addingTimeInterval(86400))
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, trainingPlanStore: store
+        )
+        var completed = done
+        completed.linkedPlanID = linked.id
+        try await store.upsert([steady])
+        try await store.upsert([linked, coming])
+        try await store.upsert([completed])
+        let viewModel = MonthCalendarViewModel(model: TrainingModel(stores: stores, athlete: athlete), today: today)
+        await viewModel.load(asOf: today)
+        let entry = try #require(
+            viewModel.weeks(asOf: today).flatMap(\.days).flatMap(\.entries).first { $0.status == .planned }
+        )
+
+        let details = try #require(await viewModel.details(of: entry))
+        guard case .planned(let planned) = details.content else {
+            Issue.record("not a planned workout")
+            return
+        }
+        #expect(entry.load == planned.load)
+        // Refined by the completed plan, so not the plain estimate.
+        let plain = TRIMPPlanEstimator().estimatedLoad(for: steady, athlete: athlete).value
+        #expect(entry.load != plain)
+    }
+
+    @Test("a changed load override or workout refreshes a cached card")
+    func summaryCache() async throws {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, trainingPlanStore: store
+        )
+        var plan = PlannedActivity(workoutID: steady.id, date: today.addingTimeInterval(86400), expectedLoadOverride: 70)
+        try await store.upsert([steady])
+        try await store.upsert([plan])
+        let viewModel = MonthCalendarViewModel(model: TrainingModel(stores: stores, athlete: .fixture()), today: today)
+        await viewModel.load(asOf: today)
+        let before = viewModel.weeks(asOf: today).flatMap(\.days).flatMap(\.entries).first
+        #expect(before?.load == 70)
+
+        plan.expectedLoadOverride = 90
+        try await store.upsert([plan])
+        await viewModel.load(asOf: today)
+
+        #expect(viewModel.weeks(asOf: today).flatMap(\.days).flatMap(\.entries).first?.load == 90)
     }
 }
 #endif
