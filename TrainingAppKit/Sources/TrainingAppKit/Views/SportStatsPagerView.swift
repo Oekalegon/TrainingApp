@@ -173,18 +173,22 @@ private struct StatsPageView: View {
                 statItem(
                     actualValue: page.distanceMeters, actualText: distanceString,
                     changeFraction: page.distanceChangeFraction, label: "Distance", expectedText: expectedDistanceString,
-                    expectedChangeFraction: page.expectedDistanceChangeFraction
+                    expectedChangeFraction: page.expectedDistanceChangeFraction,
+                    isExpectedEstimated: page.isExpectedDistanceEstimated
                 )
                 statItem(
                     actualValue: page.time, actualText: durationString,
                     changeFraction: page.timeChangeFraction, label: "Time", expectedText: expectedDurationString,
-                    expectedChangeFraction: page.expectedTimeChangeFraction
+                    expectedChangeFraction: page.expectedTimeChangeFraction,
+                    isExpectedEstimated: page.isExpectedTimeEstimated
                 )
             }
             statItem(
                 actualValue: page.load, actualText: loadString,
                 changeFraction: page.loadChangeFraction, label: "Load", expectedText: expectedLoadString,
-                expectedChangeFraction: page.expectedLoadChangeFraction
+                expectedChangeFraction: page.expectedLoadChangeFraction,
+                isEstimated: page.isLoadEstimated,
+                isExpectedEstimated: page.isExpectedLoadEstimated
             )
             if page.sport.supportsLowIntensityTrainingSplit, page.polarizedSplit.total > 0 || page.plannedPolarizedSplit.total > 0 {
                 litItem
@@ -201,32 +205,26 @@ private struct StatsPageView: View {
         Duration.seconds(page.time).formatted(.time(pattern: .hourMinuteSecond))
     }
 
-    /// "~" when the week's load includes one scored from perceived effort (MVP2-8).
     private var loadString: String {
-        EstimateMarker.text(page.load.formatted(Self.loadFormat), isEstimated: page.isLoadEstimated)
+        page.load.formatted(Self.loadFormat)
     }
 
     /// `nil` when nothing's still planned for this figure (expected == performed already), so
     /// `statItem` falls back to its plain "–" placeholder instead of showing the same number twice.
-    /// Each expected figure carries a "~" when a plan's part of it is an estimate rather than
-    /// something the workout sets (MVP2-8).
     private var expectedDistanceString: String? {
         guard page.plannedDistanceMeters > 0 else { return nil }
         let expected = page.distanceMeters + page.plannedDistanceMeters
-        let text = Measurement(value: expected, unit: UnitLength.meters).formatted(Self.distanceFormat)
-        return EstimateMarker.text(text, isEstimated: page.isExpectedDistanceEstimated)
+        return Measurement(value: expected, unit: UnitLength.meters).formatted(Self.distanceFormat)
     }
 
     private var expectedDurationString: String? {
         guard page.plannedTime > 0 else { return nil }
-        let text = Duration.seconds(page.time + page.plannedTime).formatted(.time(pattern: .hourMinuteSecond))
-        return EstimateMarker.text(text, isEstimated: page.isExpectedTimeEstimated)
+        return Duration.seconds(page.time + page.plannedTime).formatted(.time(pattern: .hourMinuteSecond))
     }
 
     private var expectedLoadString: String? {
         guard page.plannedLoad > 0 else { return nil }
-        let text = (page.load + page.plannedLoad).formatted(Self.loadFormat)
-        return EstimateMarker.text(text, isEstimated: page.isExpectedLoadEstimated)
+        return (page.load + page.plannedLoad).formatted(Self.loadFormat)
     }
 
     private var lowIntensityFractionString: String {
@@ -297,13 +295,13 @@ private struct StatsPageView: View {
     /// can end up truncated ("3:00:…") or wrapped instead of both segments shrinking uniformly.
     /// Shared by both the performed and the expected row -- each carries its own percentage change
     /// vs. the previous week.
-    private func valueWithPercent(_ value: String, changeFraction: Double) -> Text {
+    private func valueWithPercent(_ value: String, changeFraction: Double, isEstimated: Bool) -> Text {
         let percentText = Text(percentString(changeFraction))
             .font(.caption2)
             .foregroundStyle(.secondary)
-        // Spoken with "estimated" rather than "tilde" (MVP2-8).
+        // VoiceOver says which figures are estimates (MVP2-8).
         return Text("\(value) \(percentText)")
-            .accessibilityLabel(Text("\(EstimateMarker.spokenForm(of: value)) \(percentString(changeFraction))"))
+            .accessibilityLabel(Text("\(EstimateMarker.spoken(value, isEstimated: isEstimated)) \(percentString(changeFraction))"))
     }
 
     /// - Parameters:
@@ -318,7 +316,7 @@ private struct StatsPageView: View {
     ///     number with no year-over-year-style context.
     private func statItem(
         actualValue: Double, actualText: String, changeFraction: Double, label: String,
-        expectedText: String?, expectedChangeFraction: Double
+        expectedText: String?, expectedChangeFraction: Double, isEstimated: Bool = false, isExpectedEstimated: Bool
     ) -> some View {
         VStack(alignment: .trailing, spacing: 0) {
             // `.footnote`, not `.subheadline`, for whichever value row(s) end up shown: a fixed,
@@ -332,7 +330,7 @@ private struct StatsPageView: View {
             // `.minimumScaleFactor` stays only as a safety net for the rare value that's still too
             // wide even at this smaller base.
             if actualValue > 0 {
-                valueWithPercent(actualText, changeFraction: changeFraction)
+                valueWithPercent(actualText, changeFraction: changeFraction, isEstimated: isEstimated)
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -346,7 +344,7 @@ private struct StatsPageView: View {
                 // font as the performed value above, so the two numbers line up as a column instead
                 // of the second one reading as an afterthought.
                 if let expectedText {
-                    valueWithPercent(expectedText, changeFraction: expectedChangeFraction)
+                    valueWithPercent(expectedText, changeFraction: expectedChangeFraction, isEstimated: isExpectedEstimated)
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -358,7 +356,7 @@ private struct StatsPageView: View {
                 // plan, not something that actually happened, so it stays in `.secondary` the same
                 // as it would be if a performed row were also present above it, rather than
                 // reading as equivalent to a real performed figure.
-                valueWithPercent(expectedText, changeFraction: expectedChangeFraction)
+                valueWithPercent(expectedText, changeFraction: expectedChangeFraction, isEstimated: isExpectedEstimated)
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -366,7 +364,7 @@ private struct StatsPageView: View {
             } else {
                 // Nothing performed and nothing planned -- the zero-filled fallback this view had
                 // before MVP2-31 (e.g. the main sport's page in a week with no activity at all).
-                valueWithPercent(actualText, changeFraction: changeFraction)
+                valueWithPercent(actualText, changeFraction: changeFraction, isEstimated: isEstimated)
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)

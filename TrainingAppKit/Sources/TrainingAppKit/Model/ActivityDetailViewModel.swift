@@ -12,13 +12,13 @@ public struct ActivityDetailViewModel {
     public let activity: Activity
     public let summary: ActivitySummary
 
-    /// Whether the load is an estimate rather than measured, shown with a "~" (MVP2-8).
+    /// Whether the load is an estimate rather than measured (MVP2-8).
     public var isLoadEstimated: Bool {
         summary.load.method.isEstimate
     }
 
     /// Whether the load was scored from perceived effort rather than heart rate — the sheet says so
-    /// under the load, explaining its "~" (MVP2-8).
+    /// under the load (MVP2-8).
     public var isLoadFromPerceivedEffort: Bool {
         summary.load.method == .durationRPE
     }

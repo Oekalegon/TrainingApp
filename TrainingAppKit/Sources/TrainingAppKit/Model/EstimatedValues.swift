@@ -1,8 +1,8 @@
 import Foundation
 import TrainingCore
 
-// Which of the numbers the app shows are estimates (MVP2-8). Only estimates are marked, with a
-// "~"; measured values and the targets a plan sets are shown plainly.
+// Which of the numbers the app shows are estimates (MVP2-8), for what VoiceOver says and what detail
+// views caption; measured values and the targets a plan sets are not estimates.
 
 extension LoadMethod {
     /// Whether a load computed this way is an estimate: one from a planned workout, or from

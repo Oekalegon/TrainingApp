@@ -251,7 +251,7 @@ struct MonthCalendarViewModelTests {
         let activity = Activity(source: .manual, sport: .running, start: day(-1), duration: 1800, perceivedExertion: 5)
         let detail = ActivityDetailViewModel(activity: activity, athlete: .fixture())
 
-        #expect(detail.loadText.hasPrefix("~"))
+        #expect(detail.isLoadEstimated)
         #expect(detail.zoneText(zone: 2).contains("("))
         #expect(detail.polarizedText.contains("moderate-to-high"))
     }
@@ -796,8 +796,8 @@ struct MonthCalendarViewModelTests {
 
     @Test("Figures are written with a mark for forecasts")
     func figures() {
-        #expect(MonthCalendarFormat.figures(duration: 2700, distanceMeters: 8000, isEstimated: true, distanceSystem: .metric) == "~45 min · 8 km")
-        #expect(MonthCalendarFormat.figures(duration: 0, distanceMeters: nil, isEstimated: true) == "–")
+        #expect(MonthCalendarFormat.figures(duration: 2700, distanceMeters: 8000, distanceSystem: .metric) == "45 min · 8 km")
+        #expect(MonthCalendarFormat.figures(duration: 0, distanceMeters: nil) == "–")
     }
 
     @Test("Only a finished, successful import brings changes")

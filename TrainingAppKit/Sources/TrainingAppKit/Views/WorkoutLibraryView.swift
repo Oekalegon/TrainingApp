@@ -223,7 +223,7 @@ struct WorkoutTemplateDetailView: View {
                                 Image(systemName: TrainingMetricKind.load.icon)
                                 // Always the estimator's figure (MVP2-8).
                                 let text = "\(load.formatted(Self.loadFormat)) TRIMP"
-                                Text(EstimateMarker.text(text, isEstimated: true))
+                                Text(text)
                                     .accessibilityLabel(EstimateMarker.spoken(text, isEstimated: true))
                             }
                         }

@@ -71,7 +71,7 @@ extension MicroCycleViewModel {
     /// A calculator whose planned loads are those the athlete could have expected before `date`: the
     /// refinement without the completed plans done on or after it. A completed plan's own activity is
     /// among the references, so estimating the plan with it would compare the activity with itself;
-    /// the linked activity's card ("85 / ~90") uses this to keep its expectation honest. The same
+    /// the linked activity's card ("85 / 90") uses this to keep its expectation honest. The same
     /// calculator as ``statisticsCalculator`` while nothing refines the estimate.
     ///
     /// - Parameter date: References dated on or after this instant are left out.

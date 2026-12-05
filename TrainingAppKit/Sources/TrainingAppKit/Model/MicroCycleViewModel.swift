@@ -560,7 +560,7 @@ public final class MicroCycleViewModel {
     public struct PlannedCardSummary: Equatable, Sendable {
         /// The one measure a workout is defined by, for places with room for a single figure (the
         /// activity sheet's plan-link options). The card shows both ``duration`` and
-        /// ``distanceMeters``, the forecast one marked with a "~".
+        /// ``distanceMeters``.
         public enum Extent: Equatable, Sendable {
             case duration(TimeInterval)
             case distance(meters: Double)
@@ -575,7 +575,7 @@ public final class MicroCycleViewModel {
         /// ``PlannedActivity/expectedLoadOverride``, else the estimator's figure; `nil` when the
         /// workout is missing.
         public let load: Double?
-        /// Whether ``load`` is the estimator's figure, shown with a "~" (MVP2-8); `false` for the
+        /// Whether ``load`` is the estimator's figure (MVP2-8); `false` for the
         /// athlete's own override, which is a target.
         public let isLoadEstimated: Bool
         public let extent: Extent?
@@ -586,10 +586,10 @@ public final class MicroCycleViewModel {
         /// else forecast from the athlete's paces. `nil` when the workout is missing, when it can't be
         /// forecast (no heart-rate zone settings recorded) or when it comes to nothing.
         public let distanceMeters: Double?
-        /// Whether ``duration`` is a forecast, shown with a "~" (MVP2-8): the workout has a distance
+        /// Whether ``duration`` is a forecast (MVP2-8): the workout has a distance
         /// or open step (`StructuredWorkout.isDurationForecast`).
         public let isDurationEstimated: Bool
-        /// Whether ``distanceMeters`` is a forecast, shown with a "~" (MVP2-8): the workout isn't made
+        /// Whether ``distanceMeters`` is a forecast (MVP2-8): the workout isn't made
         /// solely of distance steps (`StructuredWorkout.isDistanceForecast`).
         public let isDistanceEstimated: Bool
         /// How many earlier activities the forecast came from; `0` for the pace model alone. The

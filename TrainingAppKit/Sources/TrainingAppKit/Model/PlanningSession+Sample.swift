@@ -66,13 +66,22 @@ extension PlanningSession {
                 Race(name: "Park 10K", date: calendar.startOfDay(for: day(6)), priority: .secondary, distanceMeters: 10_000),
                 asOf: today
             )
-            try await model.add(
-                Race(
-                    name: "Spring Marathon", date: calendar.startOfDay(for: day(100)), priority: .primary,
-                    distanceMeters: Race.marathonDistanceMeters, specificPhaseTarget: .pace(secondsPerKilometer: 300)
-                ),
-                asOf: today
+            let marathon = Race(
+                name: "Spring Marathon", date: calendar.startOfDay(for: day(100)), priority: .primary,
+                distanceMeters: Race.marathonDistanceMeters, specificPhaseTarget: .pace(secondsPerKilometer: 300)
             )
+            try await model.add(marathon, asOf: today)
+            // A season towards the marathon for the plan in use, and an empty draft beside it.
+            let season = CycleLayoutBuilder().layout(
+                from: day(-24), to: marathon,
+                macro: MacroTemplate(name: "Spring Marathon", mesoBlocks: [
+                    .init(phase: .base, microCount: 8), .init(phase: .build, microCount: 6),
+                    .init(phase: .peak, microCount: 2), .init(phase: .taper, microCount: 2)
+                ]),
+                meso: .threeToOne, athlete: model.athlete
+            )
+            try await model.add(season, asOf: today)
+            try await model.createTrainingPlan(named: "Autumn Marathon", asOf: today)
             try await model.add(
                 Race(name: "Autumn Half", date: calendar.startOfDay(for: day(-60)), priority: .tertiary, distanceMeters: 21_097.5),
                 asOf: today

@@ -3,7 +3,7 @@ import Testing
 import TrainingCore
 @testable import TrainingAppKit
 
-/// Which shown values count as estimates and get a "~" (MVP2-8): planned loads the athlete didn't
+/// Which shown values count as estimates (MVP2-8): planned loads the athlete didn't
 /// set, durations and distances forecast from the athlete's paces, loads scored from perceived
 /// effort, and projected days' fitness figures. Measured values and a plan's targets don't.
 @MainActor
@@ -49,14 +49,10 @@ struct EstimatedValuesTests {
 
     // MARK: - Marker
 
-    @Test("the marker goes in front of an estimate only, and VoiceOver says \"estimated\" instead")
+    @Test("VoiceOver says \"estimated\" before an estimate only")
     func marker() {
-        #expect(EstimateMarker.text("65", isEstimated: true) == "~65")
-        #expect(EstimateMarker.text("65", isEstimated: false) == "65")
         #expect(EstimateMarker.spoken("65", isEstimated: true) == "estimated 65")
         #expect(EstimateMarker.spoken("65", isEstimated: false) == "65")
-        #expect(EstimateMarker.spokenForm(of: "~8.2 km") == "estimated 8.2 km")
-        #expect(EstimateMarker.spokenForm(of: "8.2 km") == "8.2 km")
     }
 
     // MARK: - Sources

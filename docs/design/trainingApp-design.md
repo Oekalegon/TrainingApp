@@ -252,8 +252,8 @@ calendar week of the year.
   the workout's name, and the expected Load (the plan's `expectedLoadOverride`, else the estimator's
   figure); its second line shows the expected duration and distance in the same layout and
   monospaced digits as a completed card's, whichever the workout is defined by: what the steps
-  don't set is forecast from the athlete's paces (see "Pace forecasts" below) and marked with a "~"
-  (see "Estimated values" below), so a guess next to a real figure stays recognisable as one. The
+  don't set is forecast from the athlete's paces (see "Pace forecasts" and "Estimated values"
+  below). The
   distance is left out when it can't be forecast (no zone settings recorded). Plans already matched to a completed activity get no row at all
   (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the planned-workout detail sheet (below).
 - **Linked activity title** (MVP2-152). An activity matched to a plan is titled by the plan's workout name (e.g.
@@ -272,30 +272,26 @@ calendar week of the year.
   to a plan is classified against that plan (heart rate checks whether the planned hard steps were
   performed); any other activity from its heart rate alone. VoiceOver announces the category.
 - **Planned vs. actual on a linked activity's card.** Its TRIMP is followed by the plan's expected
-  TRIMP after a slash in a tertiary colour ("85 / ~90", the "~" marking an estimate, see
-  "Estimated values" below), and a third line under the duration/distance
+  TRIMP after a slash in a tertiary colour ("85 / 90"), and a third line under the duration/distance
   line shows the plan's expected duration and distance in the same layout, so each sits directly
   under the actual value it compares with. Both are shown whichever the workout is defined by: the
   other is forecast from the athlete's earlier workouts (see "Pace forecasts" below; only
-  activities before this one count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns aligned, and both lines reserve a marker slot in front
-  of each column, clear unless the value is estimated, so a "~" never shifts a planned value off the
-  actual one above it.
+  activities before this one count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns aligned.
 - **Missed plans.** A plan on a day before today that no completed activity matched is drawn as an
   outline only: the plain view background, a hairline secondary border, secondary text, no expected
   Load (it never became training load) and no intensity colour. A plan for today stays hatched until
   the day ends. This deliberately adds a third card state to the two above.
-- **Estimated values** (MVP2-8). A value a model made up carries a "~" directly in front of it
-  ("~65"); a measured value and a target a plan sets are shown plainly, so the marker stays rare
-  and means one thing. Three kinds of number, then: *measured* (an activity's duration, distance,
+- **Estimated values** (MVP2-8). Three kinds of number: *measured* (an activity's duration, distance,
   heart-rate TRIMP), *target* (a time-step workout's duration, a distance-step workout's distance,
   a load the athlete typed in as `expectedLoadOverride`) and *estimated* (the estimator's planned
   load, a duration or distance forecast from the athlete's paces, a load scored from perceived
-  effort — `LoadMethod.durationRPE` — and a projected day's fitness figures). A planned card
-  already reads as planned, so a target needs no marker there. Where it applies:
+  effort — `LoadMethod.durationRPE` — and a projected day's fitness figures). All are written alike:
+  estimates carried a "~" until 2026-12-05, which the athlete didn't like. VoiceOver says "estimated"
+  before one, and the detail sheets caption them. Where a value can be estimated:
   - Planned card: the expected Load unless overridden; the duration when the workout has distance
     or open steps, the distance unless it's made solely of distance steps
     (`PlannedCardSummary.isLoadEstimated`/`isDurationEstimated`/`isDistanceEstimated`).
-  - Linked activity's card: "85 / ~90", and whichever of the planned duration and distance is the
+  - Linked activity's card: the expected load, and whichever of the planned duration and distance is the
     forecast one (`LinkedPlanExpectation`'s `is…Estimated` flags); the actual TRIMP too when it was
     scored from perceived effort (`ActivityCardContent.isTrainingLoadEstimated`).
   - Stats bar: the performed Load when an activity that week was scored from perceived effort; each
@@ -304,27 +300,27 @@ calendar week of the year.
     `StatisticsCalculator.periodStatsSplit` counts). The stats and daily-load caches are keyed on each
     plan's id, date, workout and override and on each activity's sport, start, duration, distance,
     effort and plan link, as well as the counts, so editing an override or resyncing an activity in
-    place (same count) updates the totals and their marks at once (MVP2-54).
+    place (same count) updates the totals and their estimate flags at once (MVP2-54).
   - Day-row pills and the metric detail header: a projected day's values
     (`FitnessMetrics.isProjected`). Form follows the *previous* day instead, since TSB is yesterday's
     CTL minus ATL: today's Form is known before today's workout is done
     (`FitnessMetrics.isFormProjected(on:in:calendar:)`).
-    A performed day's Load pill is marked too (MVP2-127) when one of that day's activities was scored
+    A performed day's Load pill counts as estimated too (MVP2-127) when one of that day's activities was scored
     from perceived effort rather than heart rate, as its card is (`MicroCycleViewModel.dayMetrics(on:)`'s
     `isLoadEstimated`); one such activity is enough, since the day's total then includes an estimate.
-    Fitness and Fatigue aren't marked for it. Each activity's score is cached per activity
+    Fitness and Fatigue don't count as estimated for it. Each activity's score is cached per activity
     (`scoredLoad(for:)`, MVP2-128), keyed on its sport, start, duration, effort and heart-rate sample
     count and cleared when the athlete changes, so the card, the stats bar's flags and the pill share
     one statistics pass on the swipe path.
-  - Detail sheets: the planned-workout sheet takes its duration, distance and marks from the same
+  - Detail sheets: the planned-workout sheet takes its duration, distance and estimate flags from the same
     `PlannedCardSummary` as the card (`PlannedWorkoutDetailViewModel.expected(from:)`), keeps its "Forecast" captions and adds "Estimate" under
     an estimated load; the activity sheet explains a perceived-effort load in a footnote; the plan
-    editor's "Expected Load" carries the marker unless overridden; plan-link options mark a forecast
-    duration.
+    editor's "Expected Load" is an estimate unless overridden, as is a forecast duration in a
+    plan-link option.
   - Charts are left as they are: planned load bars are already muted and projected Form lines dashed.
 
-  VoiceOver says "estimated" instead of the "~" (`EstimateMarker.spoken`/`spokenForm(of:)`), or reads
-  the "Forecast"/"Estimate" caption where there is one.
+  VoiceOver says "estimated" (`EstimateMarker.spoken`), or reads the "Forecast"/"Estimate" caption
+  where there is one.
 - **Apple Watch status on planned cards** (MVP2-119, `PlannedCardContent.watchStatus`). A plan the
   Watch sync sent (§3.5) shows a small Watch symbol at the trailing end of the second row, under
   the expected Load. A plan whose workout can't go
@@ -622,8 +618,7 @@ Tapping a *planned* (not-yet-completed) activity (MVP2-38) opens a small read-on
 with the reason its workout can't go on the Watch, when the plan's card shows that warning
 (MVP2-122, `PlannedWorkoutDetailViewModel.watchIncompatibility`, from the same
 `MicroCycleViewModel.watchStatus(for:asOf:)` as the card, so the two always agree); its expected duration,
-distance and load, a forecast value marked with a "~" and "Forecast" (an estimated load with a "~"
-and "Estimate", MVP2-8) and the section's footer saying how many
+distance and load, a forecast value captioned "Forecast" (an estimated load "Estimate", MVP2-8) and the section's footer saying how many
 similar workouts it came from (see "Pace forecasts" below); and the workout's steps as the same step cards the Library's template detail uses (a "Repeat N" card around a repeating block).
 Each card shows the step's target and zone, and a repeat shows its resolved count (the plan's values, not the parameter names of the template detail) (MVP2-144). A pencil in the toolbar opens `PlannedWorkoutSheet` in
 edit mode (date, load override, and — for a workout built from a template, which records its template id and parameter values — those parameters, e.g. an easy run's duration; changing one instantiates a new workout for this plan and removes the old one if no other plan uses it, so a workout shared with other plans is never altered; a workout without a recorded template keeps a read-only definition), and a
@@ -912,7 +907,7 @@ browsing. MVP 5's plan builder will live in this tab too.
   (MVP2-110, e.g. "40min Easy Run") and, once used, "Planned N times".
 - **Detail** (pushed): the parameters with their defaults and ranges, the steps at the default
   values (the same step lines as the planned-workout detail sheet), the estimated load at the
-  default values, marked "~" (MVP2-8), and "In Your Plan": how many plans use the template and
+  default values, and "In Your Plan": how many plans use the template and
   the next one due that isn't done yet.
 - **Plan This Workout** opens the "Create Planned Workout" sheet (§2.1) with the template already
   picked and today as the date. It uses the Watch setting at that moment (MVP2-118) and runs the

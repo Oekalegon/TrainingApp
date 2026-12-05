@@ -120,7 +120,7 @@ public final class PlannedWorkoutSheetViewModel {
         }
     }
 
-    /// Whether ``expectedLoad`` is the estimator's figure, shown with a "~" (MVP2-8): `false` only
+    /// Whether ``expectedLoad`` is the estimator's figure (MVP2-8): `false` only
     /// while editing with ``loadOverride`` set, when it's the athlete's own target.
     public var isExpectedLoadEstimated: Bool {
         !(isEditing && loadOverride != nil)
