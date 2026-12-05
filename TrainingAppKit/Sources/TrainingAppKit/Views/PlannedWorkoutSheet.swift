@@ -105,6 +105,15 @@ struct PlannedWorkoutFormFields: View {
     fileprivate static let loadFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
     fileprivate static let dayRangeFormat = Date.FormatStyle.dateTime.month(.abbreviated).day()
 
+    /// The sheet with the ranked workouts. It goes on the button that opens it, never on the `Section`: a modifier on a
+    /// section is applied to every row, and several rows presenting one sheet closed the iPhone's add sheet instead.
+    private var suggestionsSheet: SuggestionsSheet {
+        SuggestionsSheet(suggestions: $suggestions) {
+            viewModel.choose($0)
+            commit?()
+        }
+    }
+
     /// The venue (MVP2-151): a picker when the template leaves it open, a read-only row when it fixes
     /// it, nothing for a sport without venues. The sport is the template's, shown read-only.
     @ViewBuilder
@@ -150,9 +159,11 @@ struct PlannedWorkoutFormFields: View {
                 }
                 if viewModel.canReplaceWorkout {
                     Button("Replace Workout…", systemImage: "arrow.triangle.2.circlepath") { suggestions = viewModel.makeSuggestions() }
+                        .modifier(suggestionsSheet)
                 }
             } else {
                 Button("Find the Best Workout…", systemImage: "list.number") { suggestions = viewModel.makeSuggestions() }
+                    .modifier(suggestionsSheet)
                 Picker("Template", selection: $viewModel.selectedTemplate) {
                     Text("Select a template").tag(nil as WorkoutTemplate?)
                     ForEach(viewModel.templates) { template in
@@ -166,18 +177,6 @@ struct PlannedWorkoutFormFields: View {
             // `DayActivitiesSection`'s "+" enforces at the entry point -- without this, a
             // sheet opened for today could still be scrolled back to yesterday from here.
             DatePicker("Date", selection: $viewModel.date, in: viewModel.minimumDate()..., displayedComponents: .date)
-        }
-        .sheet(isPresented: Binding(get: { suggestions != nil }, set: { if !$0 { suggestions = nil } })) {
-            if let suggestions {
-                WorkoutSuggestionsView(viewModel: suggestions) {
-                    viewModel.choose($0)
-                    commit?()
-                }
-                    #if os(macOS)
-                    // A sheet on the Mac takes its content's size, and a list has none of its own.
-                    .frame(width: 520, height: 600)
-                    #endif
-            }
         }
 
         if viewModel.isEditing, !viewModel.editableParameters.isEmpty {
@@ -285,6 +284,24 @@ struct PlannedWorkoutFormFields: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Presents ``WorkoutSuggestionsView`` while `suggestions` is set (MVP5-156).
+private struct SuggestionsSheet: ViewModifier {
+    @Binding var suggestions: WorkoutSuggestionsViewModel?
+    let choose: (RankedWorkout) -> Void
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(get: { suggestions != nil }, set: { if !$0 { suggestions = nil } })) {
+            if let suggestions {
+                WorkoutSuggestionsView(viewModel: suggestions, onPick: choose)
+                    #if os(macOS)
+                    // A sheet on the Mac takes its content's size, and a list has none of its own.
+                    .frame(width: 520, height: 600)
+                    #endif
             }
         }
     }

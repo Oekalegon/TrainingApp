@@ -316,16 +316,7 @@ struct FitnessTrendDetailChartView: View {
                     // own Form chart, so the same zone reads the same way in both places. Only for
                     // Form: Fitness/Fatigue show no zone bands, so there's nothing to name here.
                     if emphasized == .form {
-                        ForEach(TSBZoneBand.all, id: \.label) { band in
-                            let midValue = (band.lowerBound + band.upperBound) / 2
-                            if let y = proxy.position(forY: midValue) {
-                                Text(band.label)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 70, alignment: .trailing)
-                                    .position(x: plotArea.maxX - 38, y: plotArea.minY + y)
-                            }
-                        }
+                        ZoneBandLabels(races: races, proxy: proxy, plotArea: plotArea)
                     }
                 }
             }
