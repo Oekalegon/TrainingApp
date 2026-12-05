@@ -1115,7 +1115,7 @@ public final class MicroCycleViewModel {
     }
 
     /// `true` if `day` is `today`'s calendar day in the athlete's timezone — used by the day
-    /// list's weekday pills (MVP1-39) to highlight today's row.
+    /// list's day headers (MVP1-39) to highlight today's.
     public func isToday(_ day: Date, asOf today: Date = .now) -> Bool {
         calendar.isDate(day, inSameDayAs: today)
     }

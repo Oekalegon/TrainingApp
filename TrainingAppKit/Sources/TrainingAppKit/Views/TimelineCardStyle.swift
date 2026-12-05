@@ -14,7 +14,7 @@ enum TimelineCardStyle {
     /// A card's duration and distance, the figures read first. A linked plan's expected ones take it too, so each
     /// stays under the value it compares with.
     static let figureFont = Font.title3.bold().monospacedDigit()
-    /// The lesser parts of a card: the climb, the Watch mark and why a workout can't go on the Watch.
+    /// The lesser parts of a card: the load, the climb, the time of day, the Watch mark and why a workout can't go on the Watch.
     static let detailFont = Font.subheadline
     /// How far a line of figures may shrink before it is cut off, on a narrow phone or at large text sizes.
     static let figureScale: CGFloat = 0.7
@@ -55,6 +55,15 @@ enum TimelineCardStyle {
         case (nil, nil):
             return nil
         }
+    }
+
+    /// A card's whole second line as one text: the figures large, then each detail there is (load, climb) in the
+    /// smaller ``detailFont``. `nil` details are left out.
+    static func figureLine(_ figures: Text?, details: [Text?]) -> Text {
+        var parts = details.compactMap { $0?.font(detailFont) }
+        if let figures { parts.insert(figures.font(figureFont), at: 0) }
+        guard let first = parts.first else { return Text(verbatim: "") }
+        return parts.dropFirst().reduce(first) { Text("\($0)\(partSpacing)\($1)") }
     }
 
     /// "1 hour, 30 minutes" — for VoiceOver.

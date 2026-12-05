@@ -679,7 +679,7 @@ public struct MicroCycleView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: max(0, pageHeight - statsBarHeight), alignment: .top)
                 .padding(.horizontal)
-                // Without this, the first weekday pill sits flush against the divider at the
+                // Without this, the first day header sits flush against the divider at the
                 // bottom of the pinned stats bar (MVP1-52) — everything below the first row
                 // already has this same breathing room via each `DayActivitiesSection`'s own
                 // `.padding(.bottom, 20)`.

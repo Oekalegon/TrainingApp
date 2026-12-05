@@ -16,24 +16,24 @@ extension OverlapRecommendation {
     }
 }
 
-/// A completed activity, rendered as a filled card under its day's weekday pill (design
+/// A completed activity, rendered as a filled card under its day's header (design
 /// doc §2.1, MVP1-41) rather than a plain list row — tapping it presents `ActivityDetailView` in a
 /// sheet (see `MicroCycleView`'s `.sheet(item: $selectedActivity)`), so this is a plain `Button` rather
 /// than a `NavigationLink(value:)`/`navigationDestination` push.
 ///
-/// Headline line: the ``SportBadge`` (sport and intensity), sport name, and — trailing-aligned, same font as the name but secondary —
-/// a bolt icon plus the activity's Load (TRIMP), the single most important number here. Second
-/// line (endurance sports only): duration, distance, and climb (if over 50m, marked with a
-/// mountain icon), in large figures, indented to align with the name above it. The time of day isn't shown
-/// here; the activity's detail sheet has it.
+/// Headline line: the ``SportBadge`` (sport and intensity), the name, and at the trailing end the time of day it
+/// started. Second line: duration and, when recorded, distance in large figures, then the Load (TRIMP) behind a
+/// bolt icon, and the climb (if over 50m, marked with a mountain icon), indented to align with the name above.
 struct ActivityCard: View {
     let activity: Activity
     /// Everything the card shows beyond the activity itself — TRIMP, overlap badge, intensity tint and
     /// the linked plan's expected values — from `MicroCycleViewModel.activityCardContent(for:)`.
     let content: MicroCycleViewModel.ActivityCardContent
+    /// The athlete's time zone, in which the time of day is shown.
+    let timeZone: TimeZone
     let onSelect: () -> Void
 
-    /// The headline line omits the number entirely when this is `nil` (couldn't be computed) or
+    /// The second line omits the load entirely when this is `nil` (couldn't be computed) or
     /// rounds to `0` (nothing worth showing).
     private var trainingLoad: Double? { content.trainingLoad }
     /// `nil` when the activity isn't part of any overlap worth flagging, in which case no badge shows.
@@ -58,38 +58,29 @@ struct ActivityCard: View {
                             .accessibilityLabel(overlapWarning.warningLabel)
                     }
                     Spacer()
-                    // Rounds first, then checks that against zero — `loadFormat` itself rounds to
-                    // the nearest whole number, so a raw value like 0.3 is `> 0` but would still
-                    // display as "0" if the raw (unrounded) value were what got checked here.
-                    if actualLoad != nil || plannedLoad != nil {
-                        HStack(spacing: 2) {
-                            Image(systemName: TrainingMetricKind.load.icon)
-                            loadText
-                        }
+                    Text(activity.start, format: Self.timeFormat(timeZone: timeZone))
+                        .font(TimelineCardStyle.detailFont.monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(loadAccessibilityLabel)
-                    }
                 }
                 .font(TimelineCardStyle.titleFont)
-                if activity.sport.isEndurance {
-                    secondLineText
+                // One `Text`, so that on a narrow phone the whole line shrinks alike rather than one part of it.
+                TimelineCardStyle.figureLine(extentText, details: [shownLoadText, climbText])
+                    .lineLimit(1)
+                    .minimumScaleFactor(TimelineCardStyle.figureScale)
+                    // Shrinks only for want of width: short of height it would shrink a line that fits.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, TimelineCardStyle.secondLineIndent)
+                    .padding(.top, -TimelineCardStyle.secondLineLift)
+                    // Spelled out: the figures and symbols alone don't say what they are.
+                    .accessibilityLabel(figureLineAccessibilityLabel)
+                if let plannedExtentText {
+                    plannedExtentText
                         .font(TimelineCardStyle.figureFont)
                         .lineLimit(1)
                         .minimumScaleFactor(TimelineCardStyle.figureScale)
-                        .foregroundStyle(.secondary)
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
-                        .padding(.top, -TimelineCardStyle.secondLineLift)
-                        // Spelled out, so the clear marker slots aren't read as "tilde".
-                        .accessibilityLabel(secondLineAccessibilityLabel)
-                    if let plannedExtentText {
-                        plannedExtentText
-                            .font(TimelineCardStyle.figureFont)
-                            .lineLimit(1)
-                            .minimumScaleFactor(TimelineCardStyle.figureScale)
-                            .padding(.leading, TimelineCardStyle.secondLineIndent)
-                            .accessibilityLabel(plannedExtentAccessibilityLabel)
-                    }
+                        .accessibilityLabel(plannedExtentAccessibilityLabel)
                 }
             }
             .cardStyle(.filled)
@@ -106,20 +97,21 @@ struct ActivityCard: View {
         )
     }
 
-    /// "1:30:00   8 km   🏔120 m" — duration always shown as H:MM:SS, distance/climb omitted
-    /// entirely (not shown as "0 km"/"0 m") when the source doesn't report one. No separator
-    /// character between parts, just extra spacing (rather than a single plain space) to visually
-    /// group each part's own text/icon without implying they're one continuous phrase; climb alone
-    /// also gets a leading mountain icon (via `Text(Image(...))` concatenation) to set it apart
-    /// from the plain duration/distance numbers next to it.
     private static let partSpacing = TimelineCardStyle.partSpacing
+
+    /// Hour and minute.
+    private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
+        var format = Date.FormatStyle.dateTime.hour().minute()
+        format.timeZone = timeZone
+        return format
+    }
 
     private var durationString: String {
         TimelineCardStyle.durationText(activity.duration)
     }
 
     /// The actual TRIMP, or `nil` when it couldn't be scored or rounds to nothing — the same rule as
-    /// the headline's original number.
+    /// the planned one.
     private var actualLoad: Double? {
         guard let trainingLoad, trainingLoad.rounded() > 0 else { return nil }
         return trainingLoad
@@ -145,6 +137,19 @@ struct ActivityCard: View {
         return Text("\(actual)\(expected)")
     }
 
+    /// The load behind a bolt icon, or `nil` with neither an actual nor a planned one.
+    private var shownLoadText: Text? {
+        // Rounds first, then checks that against zero (``actualLoad``) — `loadFormat` itself rounds to the nearest
+        // whole number, so a raw value like 0.3 is `> 0` but would still display as "0".
+        guard actualLoad != nil || plannedLoad != nil else { return nil }
+        return Text("\(Image(systemName: TrainingMetricKind.load.icon)) \(loadText)")
+    }
+
+    private var figureLineAccessibilityLabel: String {
+        guard actualLoad != nil || plannedLoad != nil else { return secondLineAccessibilityLabel }
+        return secondLineAccessibilityLabel + ", " + loadAccessibilityLabel
+    }
+
     private var loadAccessibilityLabel: String {
         let format = TimelineCardStyle.loadFormat
         var label = actualLoad.map {
@@ -158,7 +163,7 @@ struct ActivityCard: View {
 
     /// The linked plan's expected duration and distance — both, whichever the workout is defined by (the
     /// other is projected from the athlete's pace) — in the same "duration   distance" layout as
-    /// `secondLineText`, so each lands under the actual value it compares with. Monospaced digits keep a
+    /// `extentText`, so each lands under the actual value it compares with. Monospaced digits keep a
     /// duration's width equal to the actual duration's.
     private var plannedExtentText: Text? {
         let duration = planned?.duration.map {
@@ -203,16 +208,17 @@ struct ActivityCard: View {
         return "Planned " + parts.joined(separator: ", ")
     }
 
-    /// The activity's own duration, distance and climb.
-    private var secondLineText: Text {
+    /// "1:30:00   8 km" — duration always shown as H:MM:SS, the distance left out entirely (not shown as "0 km")
+    /// when the source doesn't report one.
+    private var extentText: Text {
         let distance = activity.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) }
-        var text = TimelineCardStyle.extentText(duration: durationString, distance: distance, isColored: true)
+        return TimelineCardStyle.extentText(duration: durationString, distance: distance, isColored: true)
             ?? Text(durationString)
-        if let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 {
-            let gainString = TimelineCardStyle.distanceText(meters: gainMeters)
-            let climb = Text("\(Image(systemName: "mountain.2")) \(gainString)").font(TimelineCardStyle.detailFont)
-            text = Text("\(text)\(Self.partSpacing)\(climb)")
-        }
-        return text
+    }
+
+    /// The climb behind a mountain icon, when it is more than 50 m.
+    private var climbText: Text? {
+        guard let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 else { return nil }
+        return Text("\(Image(systemName: "mountain.2")) \(TimelineCardStyle.distanceText(meters: gainMeters))")
     }
 }

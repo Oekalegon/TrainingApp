@@ -2,7 +2,7 @@ import SwiftUI
 import TrainingCore
 
 /// A planned activity that hasn't been reconciled to a completed one yet (MVP2-37) — same layout
-/// and silhouette as `ActivityCard` (sport icon, name, expected load, then duration and distance), on
+/// and silhouette as `ActivityCard` (sport badge and name, then duration, distance and expected load), on
 /// the planned surface inside a dashed outline (``CardStyle``, IOS-101), with an open ``SportBadge``
 /// instead of `ActivityCard`'s filled one, so it reads as "not done yet" at a glance (design doc §2.1). One already matched to a completed activity
 /// (`completedActivityID != nil`) is skipped: the completed activity's own card above already
@@ -14,7 +14,7 @@ import TrainingCore
 /// not something still to do.
 ///
 /// A plan the Watch sync sent to the Apple Watch shows a small Watch symbol at the trailing end of
-/// the second row, under the expected load, and one
+/// the second line, and one
 /// whose workout can't go on the Watch shows a warning line with the reason (MVP2-119,
 /// `PlannedCardContent.watchStatus`). Neither shows on a missed plan or while sending is off.
 ///
@@ -38,7 +38,7 @@ struct PlannedActivityCard: View {
     /// was planned but didn't happen, not something still to do. Ignores `intensity`.
     private var isMissed: Bool { content.isMissed }
     /// Whether the Watch sync sent this plan to the Apple Watch (MVP2-119): a Watch symbol at the
-    /// trailing end of the second row.
+    /// trailing end of the second line.
     private var isOnWatch: Bool { content.watchStatus == .onWatch }
 
     var body: some View {
@@ -54,25 +54,17 @@ struct PlannedActivityCard: View {
                             .bold()
                             .foregroundStyle(isMissed ? .secondary : .primary)
                         Spacer()
-                        // No expected load on a missed workout: it never became training load.
-                        if !isMissed, let load = summary.load, load.rounded() > 0 {
-                            HStack(spacing: 2) {
-                                Image(systemName: TrainingMetricKind.load.icon)
-                                Text(load.formatted(TimelineCardStyle.loadFormat))
-                            }
-                            .foregroundStyle(.secondary)
-                        }
                     }
                     .font(TimelineCardStyle.titleFont)
-                    // The duration and distance, with the Watch mark at the trailing end, under the
-                    // expected load.
-                    if extentText != nil || isOnWatch {
-                        HStack {
-                            extentText
-                                .font(TimelineCardStyle.figureFont)
+                    // The duration, distance and expected load, with the Watch mark at the trailing end.
+                    if extentText != nil || expectedLoadText != nil || isOnWatch {
+                        HStack(alignment: .firstTextBaseline) {
+                            TimelineCardStyle.figureLine(extentText, details: [expectedLoadText])
                                 .lineLimit(1)
                                 .minimumScaleFactor(TimelineCardStyle.figureScale)
-                            Spacer()
+                                // Shrinks only for want of width, as on `ActivityCard`.
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
                             if isOnWatch {
                                 // Spoken in `accessibilityLabel` below.
                                 Image(systemName: "applewatch")
@@ -116,6 +108,12 @@ struct PlannedActivityCard: View {
             distance: summary.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
             isColored: !isMissed
         )
+    }
+
+    /// The expected load behind a bolt icon; none on a missed workout, which never became training load.
+    private var expectedLoadText: Text? {
+        guard !isMissed, let load = summary.load, load.rounded() > 0 else { return nil }
+        return Text("\(Image(systemName: TrainingMetricKind.load.icon)) \(load.formatted(TimelineCardStyle.loadFormat))")
     }
 
     private var accessibilityLabel: String {

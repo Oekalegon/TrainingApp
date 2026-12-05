@@ -1,8 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// Background for every un-highlighted pill/badge on the day list — `WeekdayPillView`'s own pill and each
-/// `MetricPillView`'s label, so they read as one consistent pill style rather than two independently-tuned ones.
+/// Background for every un-highlighted pill/badge on the day list — each `MetricPillView`'s label.
 ///
 /// `Color.primary.opacity(_:)`, not a fixed grey, so it is "slightly lighter than whatever's behind it" on the dark
 /// iPhone without a colour of its own to keep in step.
@@ -18,13 +17,12 @@ let microCycleViewBackground = Color(.systemGroupedBackground)
 let microCycleViewBackground = Color(white: 0.93)
 #endif
 
-/// Renders one day in the week view's day list (design doc §2.1, MVP1-39/MVP1-40/MVP1-41): a weekday pill with that
-/// day's Load/Fitness/Fatigue/Form pills, and below it the day's races, completed activities and planned workouts as
-/// cards across the full width. There is no timeline beside them (removed with IOS-101): the order of the days, each
-/// under its pill, says when.
+/// Renders one day in the week view's day list (design doc §2.1, MVP1-39/MVP1-40/MVP1-41): a section header with
+/// the day's name, its Load/Fitness/Fatigue/Form pills below that, and then the day's races, completed activities and
+/// planned workouts as cards across the full width.
 ///
-/// Every day in the displayed week gets a row, whether or not it has activities: a day with nothing shows its pill
-/// alone, with no "rest day" text.
+/// Every day in the displayed week gets a section, whether or not it has activities: a day with nothing shows its
+/// header and pills alone, with no "rest day" text.
 ///
 /// Deliberately holds no local `@State`: `MicroCycleView` recreates the scroll view a given week's rows
 /// live in (via `.id(...)` on that week's first date) whenever the displayed week changes, so a
@@ -33,9 +31,9 @@ let microCycleViewBackground = Color(white: 0.93)
 /// type ever needs its own state, that interaction needs accounting for first.
 struct DayActivitiesSection: View {
     let date: Date
-    /// Whether `date` is today, in the athlete's calendar — highlights the weekday pill.
+    /// Whether `date` is today, in the athlete's calendar — highlights the day's header.
     let isToday: Bool
-    /// This day's CTL/ATL/TSB, shown as pills beside the weekday pill (MVP1-40) — `nil` before
+    /// This day's CTL/ATL/TSB, shown as pills under the day's name (MVP1-40) — `nil` before
     /// the first load, in which case no pill row renders (rather than a row of placeholder zeros).
     let metrics: FitnessMetrics?
     /// Whether this day's Form is an estimate (MVP2-8) — see
@@ -81,25 +79,24 @@ struct DayActivitiesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                WeekdayPillView(date: date, isToday: isToday, timeZone: timeZone)
-                if let metrics {
-                    DayMetricsPillRow(
-                        metrics: metrics, isFormProjected: isFormProjected, isLoadEstimated: isLoadEstimated,
-                        showsOnlyForm: activities.isEmpty, onSelectMetric: onSelectMetric
-                    )
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                } else {
-                    Spacer()
-                }
+            HStack {
+                DayHeaderTitle(date: date, isToday: isToday, timeZone: timeZone)
+                Spacer()
                 Button(action: onAddEntry) {
                     Image(systemName: "plus.circle")
+                        .font(.title3)
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .disabled(!canAddWorkout)
                 .opacity(canAddWorkout ? 1 : 0.35)
                 .accessibilityLabel("Add")
+            }
+            if let metrics {
+                DayMetricsPillRow(
+                    metrics: metrics, isFormProjected: isFormProjected, isLoadEstimated: isLoadEstimated,
+                    showsOnlyForm: activities.isEmpty, onSelectMetric: onSelectMetric
+                )
             }
 
             ForEach(races) { race in
@@ -110,6 +107,7 @@ struct DayActivitiesSection: View {
                 ActivityCard(
                     activity: activity,
                     content: activityCard(activity),
+                    timeZone: timeZone,
                     onSelect: { onSelectActivity(activity) }
                 )
             }
@@ -127,43 +125,30 @@ struct DayActivitiesSection: View {
     }
 }
 
-/// A weekday + day-of-month badge heading one day of the list (MVP1-39). Highlighted when it's today, so "today"
-/// reads at a glance while scrolling.
-struct WeekdayPillView: View {
+/// The section header of one day of the list: its name and day of the month, "Friday 4", in the accent colour when
+/// it's today.
+struct DayHeaderTitle: View {
     let date: Date
     let isToday: Bool
     let timeZone: TimeZone
 
-    /// Weekday abbreviation + day-of-month, e.g. "Mon 9" — kept as one `Text` (rather than two
-    /// stacked) so it fits on a single line at a small enough size to still read clearly inside
-    /// the pill.
     private static func format(timeZone: TimeZone) -> Date.FormatStyle {
-        var format = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
+        var format = Date.FormatStyle.dateTime.weekday(.wide).day()
         format.timeZone = timeZone
         return format
     }
 
     var body: some View {
         Text(date, format: Self.format(timeZone: timeZone))
-            .font(.system(size: 11, weight: .regular, design: .default))
-            .textCase(.uppercase)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .foregroundStyle(isToday ? Color.white : Color.primary)
-            .background {
-                Capsule().fill(isToday ? Color.accentColor : unhighlightedPillBackground)
-            }
-            // This pill is deliberately fixed-size (it's a small badge, not body text), so it
-            // doesn't scale with the rest of the row at larger accessibility text sizes — capped
-            // rather than left unbounded, so a maxed-out Dynamic Type setting can't blow the
-            // pill's small footprint out to something that no longer reads as a compact badge.
-            .dynamicTypeSize(.large)
+            .font(.title3.bold())
+            .foregroundStyle(isToday ? Color.accentColor : Color.primary)
+            .accessibilityAddTraits(.isHeader)
+            // The colour alone would not say it.
+            .accessibilityValue(isToday ? "Today" : "")
     }
 }
 
-/// Load/CTL/ATL/TSB shown as compact value+icon pills beside a weekday row (design doc §2.1,
+/// Load/CTL/ATL/TSB shown as compact value+icon pills under a day's name (design doc §2.1,
 /// MVP1-40) — each metric's `TrainingMetricKind` icon rather than the raw abbreviations, matching
 /// how `FitnessChartView`'s legend pairs the same icons with each series' name.
 private struct DayMetricsPillRow: View {
@@ -220,7 +205,7 @@ private struct DayMetricsPillRow: View {
 }
 
 /// One metric's plain value followed by its icon pill, e.g. "42" then a "battery.100" pill — only
-/// the icon sits in a pill (grey, matching `WeekdayPillView`'s own). The icon is plain `.primary`,
+/// the icon sits in a grey pill. The icon is plain `.primary`,
 /// not tinted per metric — matching `FitnessChartView`'s legend (which pairs the same icon with
 /// its series color) would need the value's own color scale threaded down here for no real gain,
 /// since the icon shape alone already disambiguates Load/Fitness/Fatigue/Form at this size. The
@@ -248,7 +233,7 @@ private struct MetricPillView: View {
                     }
             }
             .font(.system(size: 11, weight: .regular, design: .default))
-            // Same reasoning as `WeekdayPillView`: the icon pill is a small fixed-size badge, capped
+            // The icon pill is a small fixed-size badge, capped
             // rather than unbounded, so it stays compact even at large accessibility text sizes.
             .dynamicTypeSize(.large)
         }
