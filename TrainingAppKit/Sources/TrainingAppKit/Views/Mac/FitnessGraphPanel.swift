@@ -5,8 +5,13 @@ import TrainingCore
 
 /// The graphs above the Mac's calendar (MAC-101), over its weeks and two on either side: form against its
 /// zones, monotony against its own, and daily load with fitness and fatigue, each on an axis of its own.
-/// The three share their days. Dashed lines are projected from the plans.
+/// The three share their days. Dashed lines are projected from the plans. The days selected in the calendar
+/// and those of the issue picked in the sidebar are marked in all three, and the selected workout has a dot
+/// on its day in each (MAC-111).
 struct FitnessGraphPanel: View {
+    /// For the marked days and the selected workout only, read here so that selecting draws the graphs anew
+    /// without their caller having to.
+    let viewModel: MonthCalendarViewModel
     let graph: FitnessGraph
     /// The day the figures are of, when not today.
     let figuresDate: String?
@@ -14,6 +19,12 @@ struct FitnessGraphPanel: View {
 
     /// The height of the three charts together.
     let chartsHeight: CGFloat
+
+    /// What the calendar's selection and the picked issue mark on the charts.
+    private struct Marked {
+        let days: [MonthCalendarViewModel.DayMark]
+        let workout: MonthCalendarViewModel.WorkoutDot?
+    }
 
     private static let formShare = 0.34
     private static let monotonyShare = 0.24
@@ -26,6 +37,8 @@ struct FitnessGraphPanel: View {
         // Also without figures, for a month to come: they are the charts' key.
         let current = graph.current
         let split = FitnessMetricsSplit.pastAndFuture(graph.metrics, today: graph.today)
+        // Once for the three charts.
+        let marked = Marked(days: viewModel.dayMarks(in: graph.days), workout: viewModel.workoutDot(in: graph))
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 16) {
                 if let figuresDate {
@@ -43,17 +56,17 @@ struct FitnessGraphPanel: View {
             }
             .font(.caption.weight(.semibold))
             title("Form")
-            formChart(split)
+            formChart(split, marked)
                 .frame(height: chartsHeight * Self.formShare)
             title("Monotony")
-            monotonyChart
+            monotonyChart(marked)
                 .frame(height: chartsHeight * Self.monotonyShare)
             HStack {
                 title("Daily load (TRIMP)")
                 Spacer()
                 title("Fitness and fatigue")
             }
-            trainingChart(split)
+            trainingChart(split, marked)
                 .frame(height: chartsHeight * Self.trainingShare)
         }
         .padding(.horizontal)
@@ -89,13 +102,15 @@ struct FitnessGraphPanel: View {
     /// Load as bars against the left axis, fitness and fatigue as lines against the right one. Swift Charts
     /// has one y-scale per chart, so the bars are drawn scaled to the lines' and the left axis says what
     /// they stand for.
-    private func trainingChart(_ split: (past: [FitnessMetrics], future: [FitnessMetrics])) -> some View {
+    private func trainingChart(
+        _ split: (past: [FitnessMetrics], future: [FitnessMetrics]), _ marked: Marked
+    ) -> some View {
         let top = graph.trainingTop
         let loadTop = graph.loadTop
         let factor = top / loadTop
         let loadTicks = ActivityChartData.niceTicks(in: 0...loadTop, steps: Self.loadTickSteps, maximumCount: 4)
         return Chart {
-            background
+            background(marked.days)
             // The planned bar wide and muted, the performed one narrow inside it.
             ForEach(graph.loads.planned, id: \.day) { point in
                 BarMark(
@@ -117,6 +132,11 @@ struct FitnessGraphPanel: View {
             lines(.fitness, split.future, dashed: true) { $0.ctl }
             lines(.fatigue, split.past, dashed: false) { $0.atl }
             lines(.fatigue, split.future, dashed: true) { $0.atl }
+            if let selected = marked.workout {
+                dot(selected.day, selected.load.map { $0 * factor }, "load")
+                dot(selected.day, selected.fitness, "fitness")
+                dot(selected.day, selected.fatigue, "fatigue")
+            }
         }
         .chartXScale(domain: xDomain)
         .chartYScale(domain: 0...top)
@@ -146,7 +166,9 @@ struct FitnessGraphPanel: View {
         .chartLegend(.hidden)
     }
 
-    private func formChart(_ split: (past: [FitnessMetrics], future: [FitnessMetrics])) -> some View {
+    private func formChart(
+        _ split: (past: [FitnessMetrics], future: [FitnessMetrics]), _ marked: Marked
+    ) -> some View {
         let domain = graph.formDomain
         return Chart {
             ForEach(TSBZoneBand.all, id: \.label) { band in
@@ -158,10 +180,13 @@ struct FitnessGraphPanel: View {
                 .foregroundStyle(band.color.opacity(0.12))
                 .accessibilityHidden(true)
             }
-            background
+            background(marked.days)
             // The primary colour: white in dark mode, and still to be seen in light mode.
             lines(.form, split.past, dashed: false, color: .primary) { $0.tsb }
             lines(.form, split.future, dashed: true, color: .primary) { $0.tsb }
+            if let selected = marked.workout {
+                dot(selected.day, selected.form, "form")
+            }
         }
         .chartXScale(domain: xDomain)
         .chartYScale(domain: domain)
@@ -201,7 +226,7 @@ struct FitnessGraphPanel: View {
         .chartLegend(.hidden)
     }
 
-    private var monotonyChart: some View {
+    private func monotonyChart(_ marked: Marked) -> some View {
         let top = graph.monotonyTop
         let points = graph.monotonyPoints
         return Chart {
@@ -214,7 +239,7 @@ struct FitnessGraphPanel: View {
                 .foregroundStyle(zone == .monotonous ? Color.red.opacity(0.18) : .clear)
                 .accessibilityHidden(true)
             }
-            background
+            background(marked.days)
             ForEach(points, id: \.self) { point in
                 LineMark(
                     x: .value("Day", point.day), y: .value("Monotony", point.monotony),
@@ -228,6 +253,10 @@ struct FitnessGraphPanel: View {
                 PointMark(x: .value("Day", point.day), y: .value("Monotony", point.monotony))
                     .foregroundStyle(Color.red)
                     .symbolSize(12)
+            }
+            if let selected = marked.workout {
+                // At the top edge when the week is beyond the axis.
+                dot(selected.day, selected.monotony.map { min($0, top) }, "monotony")
             }
         }
         .chartXScale(domain: xDomain)
@@ -275,14 +304,31 @@ struct FitnessGraphPanel: View {
             .position(x: plotArea.maxX - 43, y: plotArea.minY + y)
     }
 
-    /// This week and the incomplete days, the same on every chart.
-    @ChartContentBuilder private var background: some ChartContent {
+    /// This week, the incomplete days and the marked ones, the same on every chart.
+    @ChartContentBuilder private func background(_ marks: [MonthCalendarViewModel.DayMark]) -> some ChartContent {
         if let week = graph.currentWeek {
             RectangleMark(xStart: .value("Week start", week.lowerBound), xEnd: .value("Week end", week.upperBound))
                 .foregroundStyle(Color.primary.opacity(0.1))
                 .accessibilityHidden(true)
         }
         IncompleteMarks(range: graph.incompleteRange)
+        ForEach(marks) { mark in
+            RectangleMark(
+                xStart: .value("First marked day", mark.span.lowerBound),
+                xEnd: .value("Last marked day", mark.span.upperBound)
+            )
+            .foregroundStyle(mark.kind.color.opacity(0.22))
+            .accessibilityHidden(true)
+            // Edged like the issue's days in the calendar, to tell it from selected ones.
+            if case .issue = mark.kind {
+                ForEach([mark.span.lowerBound, mark.span.upperBound], id: \.self) { edge in
+                    RuleMark(x: .value("Issue edge", edge))
+                        .foregroundStyle(mark.kind.color)
+                        .lineStyle(StrokeStyle(lineWidth: 1.5))
+                        .accessibilityHidden(true)
+                }
+            }
+        }
     }
 
     /// Half a day more on either side, for the bars of the first and last day.
@@ -293,6 +339,21 @@ struct FitnessGraphPanel: View {
     private func axisText(_ value: Double?, alignment: Alignment) -> some View {
         Text(value.map { "\(Int($0.rounded()))" } ?? "")
             .frame(width: Self.axisWidth, alignment: alignment)
+    }
+
+    /// The selected workout's day on one series, ringed to stand out from its line or bar. Nothing without a
+    /// figure for the day.
+    @ChartContentBuilder private func dot(_ day: Date, _ value: Double?, _ series: String) -> some ChartContent {
+        if let value {
+            PointMark(x: .value("Day", day), y: .value("Selected workout's \(series)", value))
+                .symbolSize(110)
+                .foregroundStyle(Color(nsColor: .windowBackgroundColor))
+                .accessibilityHidden(true)
+            PointMark(x: .value("Day", day), y: .value("Selected workout's \(series)", value))
+                .symbolSize(50)
+                .foregroundStyle(Color.accentColor)
+                .accessibilityLabel("Selected workout's \(series)")
+        }
     }
 
     /// A line per series key: Swift Charts joins marks of one series, and would lose the dashes.
@@ -307,6 +368,15 @@ struct FitnessGraphPanel: View {
             )
             .foregroundStyle(color ?? kind.color)
             .lineStyle(StrokeStyle(lineWidth: 2, dash: dashed ? [5, 4] : []))
+        }
+    }
+}
+
+private extension MonthCalendarViewModel.DayMark.Kind {
+    var color: Color {
+        switch self {
+        case .selection: .accentColor
+        case .issue(let severity): severity.tintColor
         }
     }
 }

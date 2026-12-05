@@ -1,4 +1,4 @@
-# The Mac planning app (MAC-100 to MAC-109, MVP4-106)
+# The Mac planning app (MAC-100 to MAC-111, MVP4-106)
 
 **Status:** proposed 2026-12-03; the choices under "Decided" were made on that day. Being built: the calendar and the direct link
 work (see "Built").
@@ -355,6 +355,35 @@ doesn't say which paradigm made it.
 **Seen working** (a copy of the debug build on made-up data, 2026-12-05): the empty side with the upload note, a block of hard
 days listed as three grouped errors, and a click marking its days. **Not tried here:** warnings beside errors, an issue in
 another month in the running app (tested), light appearance.
+
+**Selected and marked days** (MAC-111, asked for 2026-12-05). A click on a day selects it (shaded in the accent colour); Shift
+selects from the day clicked before to this one, Command adds or takes out a day. A click on a week's totals selects its seven
+days, with Shift and Command likewise; Command on a week that is selected in part first selects all of it. Esc clears the
+selection. Days are selected *instead of* a workout, race, goal, plan or cycle, never together with one, so the inspector and
+the Delete key always mean one thing: Delete does nothing to selected days, and their workouts are left alone. Planning on a
+day, or picking anything else, takes the day selection away; it survives going to another month. The graphs shade the selected
+days across all three charts. The days of the issue picked in the Issues side are shaded there too, in its colour with a line
+at either end; as before, leaving that side removes that issue's marks. The workout shown in the inspector has a dot on its day
+on the form line, the monotony line, the fitness and fatigue lines and the day's load bar (performed for a done workout,
+planned for one to come; the bar holds all of the day's workouts). A figure the graphs lack for that day has no dot, and a
+workout outside the weeks shown, as after going to another month, has none at all.
+
+A selected meso- or micro-cycle has its days shaded as selected ones, in the calendar and the graphs, and the totals of the
+weeks it covers whole with them. The inspector and the Delete key still act on the cycle. Shift and Command on a day or week go
+on from the cycle's days, which makes them an ordinary day selection. The shading stays within the calendar: it does not run
+on under the sidebar or the inspector.
+
+Every day with an error or warning has an icon beside its date, whichever side of the sidebar is shown, also when it is put
+away: a red octagon for an error, a yellow triangle for a warning only. Its tooltip and VoiceOver label list the issues. They
+are those of the Issues side, so only from today on, and the tooltip ends with that side's note when the check may be off. A
+check that fails is said in the status bar, since days without icons would read as nothing being wrong. A week's totals name
+their week in the tooltip and to VoiceOver.
+
+**Seen working** (a copy of the debug build on made-up data, with heavy weeks added for the check, 2026-12-05): selecting a day
+and a week with their shading in the graphs, Esc, a workout's dots, the red icons with the sidebar on Plans and put away, and a
+picked error shaded in the graphs; a micro-cycle picked in the calendar and a meso-cycle picked in the sidebar shaded in the
+calendar and the graphs, and a selected week ending at the calendar's edge. **Not tried in the running app:** Shift- and Command-clicks (tested), a yellow icon, the
+tooltip, selection by VoiceOver, light appearance, a window at its smallest.
 
 ## Build order
 

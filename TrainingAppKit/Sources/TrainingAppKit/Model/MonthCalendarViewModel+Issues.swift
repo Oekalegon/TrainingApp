@@ -25,6 +25,10 @@ extension MonthCalendarViewModel {
         return "\(workouts) not uploaded from your iPhone: this check may be off."
     }
 
+    /// What the status bar says went wrong: also a failed check, since the days then have no icons, which
+    /// would read as nothing being wrong, and the Issues side may not be in view.
+    var statusError: String? { errorMessage ?? issueFailure }
+
     /// Checks what is planned again. A check overtaken by a later one is dropped.
     func reloadIssues(asOf today: Date = .now) async {
         issueGeneration += 1
@@ -38,7 +42,7 @@ extension MonthCalendarViewModel {
             // The marks of an issue that is gone don't come back with a later one.
             if !found.issues.contains(where: { $0.id == selectedIssueID }) { selectedIssueID = nil }
         } catch {
-            // A check given up, as when the sidebar closes, says nothing about the plan.
+            // A check given up, as when the calendar closes or reloads, says nothing about the plan.
             guard generation == issueGeneration, !(error is CancellationError) else { return }
             planIssues = nil
             selectedIssueID = nil
@@ -64,8 +68,13 @@ extension MonthCalendarViewModel {
 
     /// How a day of the calendar is marked for the issue picked in the sidebar; `nil` for no mark.
     func issueMark(on date: Date) -> Severity? {
-        guard let selectedIssueID, let issue = planIssues?.first(where: { $0.id == selectedIssueID }),
-              issue.covers(date, calendar: calendar) else { return nil }
+        guard let issue = shownIssue, issue.covers(date, calendar: calendar) else { return nil }
         return issue.severity
+    }
+
+    /// The issue picked in the sidebar.
+    var shownIssue: PlanIssue? {
+        guard let selectedIssueID else { return nil }
+        return planIssues?.first { $0.id == selectedIssueID }
     }
 }
