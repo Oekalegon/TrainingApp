@@ -58,6 +58,13 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 **The calendar**
 
 - The main view is a monthly calendar, with weekly totals and the load and form graphs above it.
+- The calendar's text is in the system's normal and title sizes, not its caption sizes (2026-12-05).
+- The workout search fields, in the library and when choosing a workout for a day, are rounded, lighter than what they
+  stand on, with an x that clears them (`MacSearchField`; the app's own, since the system's field is darker than the sidebar
+  in dark mode, 2026-12-05).
+- One **+** menu adds things: **Plan Workout**, **New Race**, **New Goal** and **New Training Plan**. It sits in the row of
+  icons atop the sidebar, next to the filter button, on the Plans side (not in the window's toolbar); the sidebar's headers
+  have no buttons of their own (2026-12-05).
 - Planned workouts move by drag and drop. With **Option** held the drop plans the workout again instead, and only then does the
   cursor show a "+". A plan that is done can't be moved, so dragging it always copies.
 - A completed workout **that is linked to a planned workout** can be dragged to a future date. That adds a new planned workout with
@@ -72,7 +79,8 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 
 **Races and goals** (MAC-105, decided 2026-12-04)
 
-- The panel left of the calendar switches between **Workouts** and **Races & Goals**. A race is also selectable on its calendar
+- The panel left of the calendar switches between **Workouts** and **Races & Goals** (since 2026-12-05 races and goals are on
+  its Plans side, see MAC-106). A race is also selectable on its calendar
   day, and dragged to today or later to move it.
 - A new race or goal is stored at once and then changed in the inspector, like a dropped workout. A race starts as a 10K of
   secondary (B) priority, so it counts in the load graph straight away; a goal starts in the athlete's own words.
@@ -85,9 +93,19 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 - A season is a training plan with its cycles; there is no record of its own.
 - In the calendar a thin band in the phase's colour runs over the days of each micro-cycle of the plan in use, labelled where
   it starts, so that 10- and 14-day micro-cycles show too. A click selects the micro-cycle.
-- The panel left of the calendar gets a third side, **Season**: the training plans, the one in use first, and the picked plan's
-  cycles as an outline. A click on a cycle shows its first month. A plan's context menu has Activate, Rename, Duplicate,
-  Archive and Delete.
+- The panel left of the calendar is a sidebar with the look of Apple Mail's, with two sides chosen by icons in a segmented
+  control at its top, on the same ground and with no divider under it: **Plans** (first) and **Workouts**. A third side for
+  races and goals was dropped on 2026-12-05, as the races are on the Plans side. On the Plans side a button at the end of
+  that row leaves only current and coming plans and races: no past races, and no archived, cancelled or finished plans.
+- The Plans side has, under larger headers, **Races**, **Goals**, **Training Plans** and **Phases in** the picked plan,
+  without dividers between them (2026-12-05).
+- A plan's first division is its **phases** (conditioning, base, structural, specific, …), then **meso**-cycles, then
+  **micro**-cycles. A numbered micro-cycle is called a "Week" only when it has seven days, and a "Micro" otherwise.
+- A micro-cycle's row and its band name its load after its name, except build, which is the usual one. A recovery micro-cycle's icon, figures and
+  band in the calendar are in the secondary colour instead of its phase's; its title stays primary (2026-12-05).
+- Phases, meso- and micro-cycles have their dates on a second line. Today's phase, meso-cycle and micro-cycle are highlighted, and
+  each row ends with the time and distance done and planned, the time above the distance (dates and stacking 2026-12-05).
+  A click on a cycle shows its first month. A plan's context menu has Activate, Rename, Duplicate, Archive and Delete.
 - The inspector on a plan has its name, status, dates, target race and projected form, as on the iPhone. On a cycle: name,
   phase, load role and length, saved as they are chosen, with undo and redo.
 - A changed length moves the boundary with the next micro-cycle, so the season's end and race day stay. Planned workouts keep
@@ -212,7 +230,7 @@ sent in the first version).
   overwritten, and the fields then show what is stored. **Delete** is in the workout's context menu and on the Delete key,
   and keeps the workout in the library. Nothing is sent to the Watch from the Mac (MAC-104).
 - A workout is planned for today or later from the "+" a day shows under the pointer, a day's context menu, or the
-  toolbar (Command-N: today, or the first day of a month ahead). The inspector then offers the date, the best workouts for
+  sidebar's "+" menu (Command-N, which works with the sidebar hidden too: today, or the first day of a month ahead). The inspector then offers the date, the best workouts for
   the day and the library with a search field, and the calendar outlines the day. Picking a workout plans it at once with
   its values and selects it, going to its month if needed (MAC-104).
 - The workout library (`WorkoutLibraryPanel`, toolbar button or Option-Command-L to hide) lists the built-in workouts and
@@ -255,18 +273,20 @@ uses CloudKit's development environment, so it shows an iPhone's data only if th
 **The step builder** (MAC-104) makes and changes the athlete's own workouts. It is the iPhone's creator
 (`trainingApp-design.md`, "Structured Workout creator") in a sheet, with the same fields, step cards, parameters and "To Fix"
 list, and it saves with a **Save** button, unlike the inspector; **Cancel** (or Esc) asks before discarding changes. It opens
-from the "+" beside the library's search field (⇧⌘N), and from a workout's context menu in the library or its inspector:
+from the "+" in the sidebar's icon row on its Workouts side (⇧⌘N; beside the search field until
+2026-12-05), and from a workout's context menu in the library or its inspector:
 **Edit…** for the athlete's own, **Duplicate…** for any (built-in workouts can only be copied). The saved workout is selected in
 the library. **Delete…** is in the context menu of the athlete's own workouts and asks first, since it can't be undone; plans
 made from a deleted workout keep it. Deleting a workout that no plan uses also clears the undo history, so that an earlier
 deleted plan can't come back without it. What differs from the iPhone: steps and repeats are reordered by dragging them straight
 away, Control-click gives Move Up, Move Down and Delete, and a number being typed is taken over when Save is clicked.
 
-**Races and goals** (MAC-105, 2026-12-04). The Races & Goals side of the left panel lists the races to come with the time left
-(nearest first), the past ones folded away (latest first) and the goals by name, each with a "+". A click on a race shows its
+**Races and goals** (MAC-105, 2026-12-04; moved to the Plans side on 2026-12-05). The Races & Goals side of the left panel listed the races to come with the time left
+(nearest first), the past ones folded away (latest first) and the goals by name. A click on a race shows its
 month and the race in the inspector. A day shows each race with its A, B or C mark, the most important first. **New Race** is in
-a day's context menu (today or later), in the toolbar's "+" menu (with **New Goal**) and above the list; the cursor goes to the
-name. The inspector saves each change when it is finished, as for a plan. What can't be read (an unfinished target, a past date
+a day's context menu (today or later) and, with **New Goal** and **New Training Plan**, in the sidebar's "+" menu; the cursor
+goes to the name. A new training plan is an empty draft without phases or cycles, and making it isn't undone: it can be
+deleted. The inspector saves each change when it is finished, as for a plan. What can't be read (an unfinished target, a past date
 for a race) is left as it was and listed under "Not Saved Yet", and the rest is saved. A past race can be changed and deleted;
 its date can only become today or later. A second click while one is being made makes nothing. Delete is in the context menus and on the Delete key, without a question, and making,
 changing, moving and deleting are undone and redone. A race or goal changed elsewhere is not overwritten. "Predicted from
@@ -278,19 +298,27 @@ its name saved, Command-N, and deleting a goal and undoing it. The athlete then 
 **Not tried here:** dragging a race, the context menus, the target and load fields, and races and goals through iCloud. Goals need their CloudKit schema deployed to production before a release build
 syncs them (MVP2-139).
 
-**Season and cycles** (MAC-106, 2026-12-04). As decided above, with these details. The switch above the left panel reads
-**Workouts**, **Races** (races and goals) and **Season**, short enough for the narrowest panel. Cycle names are shown without the
-macro-cycle's name they begin with. A meso-cycle's new phase also goes to the micro-cycles in it that had its old one. Only a
-micro-cycle with another starting the day after it can change length, from one day up to both lengths less one; meso- and
-macro-cycles whose own boundary lies there move with it, and planned workouts that name one of the two micro-cycles
-(`PlannedActivity.cycleID`) then name the one their day is in. Cycles of a plan not in use can be changed from the outline, but
+**Season and cycles** (MAC-106, 2026-12-04). As decided above, with these details. A phase isn't a stored record: it is the
+meso-cycles of one phase that follow each other, so it opens and shows its first month on a click, but has no inspector. The
+macro-cycle, the plan's own span, isn't listed. Cycle names are shown without the macro-cycle's name they begin with, and
+"Week"/"Micro" is only how they are shown: the stored name stays. A row's figures count the shown plan's planned workouts in
+its days, done ones included, and for the plan in use the completed activities (marked ✓), done and planned side by side; a
+narrow sidebar leaves out the planned figures beside done ones before it cuts a name short. Only the plan in use highlights today. The filter keeps drafts without workouts. The
+sidebar's default width went from 230 to 290 points. A meso-cycle's new phase also goes to the micro-cycles in it that had its
+old one. Only a micro-cycle with another starting the day after it can change length, from one day up to both lengths less one;
+meso- and macro-cycles whose own boundary lies there move with it, and planned workouts that name one of the two micro-cycles
+(`PlannedActivity.cycleID`) then name the one their day is in. Cycles of a plan not in use can be changed from the sidebar, but
 have no band. Renaming a plan is undone and redone; activating, archiving and duplicating are not, and activating a plan while
 the one in use has completed workouts cancels that one, as on the iPhone. Deleting a plan clears the undo history.
 
-**Seen working** (a copy of the debug build on made-up data, 2026-12-04): the band, the Season side, a micro-cycle made a day
-longer and undone, both plans' inspectors with the projected form, and the delete question (cancelled). **Not tried here:** the
-context menus, renaming, activating, archiving and duplicating in the running app (their logic is tested), a window at its
-smallest with the graphs shown, and cycles through iCloud.
+**Seen working** (a copy of the debug build on made-up data, 2026-12-04): the first version's band, a micro-cycle made a day
+longer and undone, and the delete question (cancelled); then the Mail-style sidebar: its sections, highlight and figures,
+picking a race, a plan and a week, opening a phase and its month, and the filter turned on; on 2026-12-05 the dates, the
+stacked figures and the one background under all three sides. **Not tried here:** the context
+menus, the Delete key in the sidebar, renaming, activating, archiving and duplicating in the running app (their logic is
+tested), light appearance, a window at its smallest with the graphs shown, and cycles through iCloud.
+The larger calendar fonts and the sidebar without its other dividers were seen on made-up data (2026-12-05); the sidebar's
+"+" menu was seen but not opened, and a new training plan not made, in the running app.
 
 **Not yet:** the athlete's synced
 preferences before the first upload: without a local profile TrainingKit's `athleteProfile()` returns nothing, so until the

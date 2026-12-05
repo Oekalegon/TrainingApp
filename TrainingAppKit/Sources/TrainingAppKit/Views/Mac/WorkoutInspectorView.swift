@@ -81,8 +81,8 @@ struct WorkoutInspectorView: View {
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
             row("Planned", entry.figures)
             if let load = planned.load {
-                let text = EstimateMarker.text("\(Int(load.rounded()))", isEstimated: planned.isLoadEstimated)
-                row("Training Load (TRIMP)", text, spoken: EstimateMarker.spokenForm(of: text))
+                let text = "\(Int(load.rounded()))"
+                row("Training Load (TRIMP)", text, spoken: EstimateMarker.spoken(text, isEstimated: planned.isLoadEstimated))
             }
         }
         if entry.status == .doneNotUploaded {
@@ -115,7 +115,10 @@ struct WorkoutInspectorView: View {
                 row("Average Heart Rate", "\(Int(heartRate.rounded())) bpm")
             }
             if activity.summary.load.confidence > 0 {
-                row("Training Load (TRIMP)", activity.loadText, spoken: EstimateMarker.spokenForm(of: activity.loadText))
+                row(
+                    "Training Load (TRIMP)", activity.loadText,
+                    spoken: EstimateMarker.spoken(activity.loadText, isEstimated: activity.isLoadEstimated)
+                )
             }
         }
         if activity.summary.load.confidence <= 0 {

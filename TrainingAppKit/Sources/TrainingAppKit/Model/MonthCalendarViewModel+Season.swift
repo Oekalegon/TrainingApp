@@ -16,12 +16,22 @@ extension MonthCalendarViewModel {
         public let column: Int
         /// How many days of the week it covers.
         public let days: Int
-        /// "Base · Week 11 · Recovery", where the micro-cycle starts or the grid does; `nil` where it goes on.
+        /// "Base · Week 11 · Recovery" (a build week has no third part), where the micro-cycle starts or the grid does; `nil` where it goes on.
         public let label: String?
         /// The label in full, for the pointer and VoiceOver.
         public let description: String
         public let phase: CyclePhase
+        /// Its band is in the secondary colour rather than the phase's.
+        public let isRecovery: Bool
         public var id: UUID { cycleID }
+    }
+
+    /// One planned or completed workout, as counted into the cycles' figures.
+    struct CycleWork: Equatable, Sendable {
+        let date: Date
+        let isDone: Bool
+        let duration: TimeInterval?
+        let distanceMeters: Double?
     }
 
     /// What a cycle holds, in its training plan.
@@ -78,7 +88,7 @@ extension MonthCalendarViewModel {
 
     // MARK: - Reading
 
-    /// Reads the training plans, and the cycles of the one the Season side shows.
+    /// Reads the training plans, and the cycles of the one the Plans side shows.
     func reloadSeason() async {
         await seasonPlans.reload()
         if let error = seasonPlans.loadError { errorMessage = error }
@@ -93,46 +103,155 @@ extension MonthCalendarViewModel {
     private func reloadSeasonCycles() async throws {
         guard let id = shownPlanID else {
             seasonCycles = []
+            seasonWork = []
             return
         }
         let cycles = try await model.cycles(ofPlan: id, in: Date.distantPast...Date.distantFuture)
+            .sorted { ($0.dateRange.lowerBound, $0.name) < ($1.dateRange.lowerBound, $1.name) }
+        var work: [CycleWork] = []
+        if let first = cycles.map(\.dateRange.lowerBound).min(), let last = cycles.map(\.dateRange.upperBound).max() {
+            work = try await self.work(ofPlan: id, in: days(first...last))
+        }
         guard id == shownPlanID else { return }
-        seasonCycles = cycles.sorted { ($0.dateRange.lowerBound, $0.name) < ($1.dateRange.lowerBound, $1.name) }
+        seasonCycles = cycles
+        seasonWork = work
     }
 
-    /// The training plan the Season side shows the cycles of.
+    /// The training plan the Plans side shows the cycles of.
     var shownPlan: PlansViewModel.Entry? {
         shownPlanID.flatMap { seasonPlans.entry(id: $0) }
     }
 
-    /// One cycle of the shown plan with those inside it.
+    /// The plans listed: all, or with `currentOnly` the one in use and the drafts still to come.
+    func listedPlans(currentOnly: Bool, asOf today: Date = .now) -> [PlansViewModel.Entry] {
+        guard currentOnly else { return seasonPlans.entries }
+        let start = calendar.startOfDay(for: today)
+        return seasonPlans.entries.filter { entry in
+            switch entry.plan.status {
+            case .active: true
+            case .draft: entry.dateSpan.map { $0.upperBound >= start } ?? true
+            case .archived, .cancelled: false
+            }
+        }
+    }
+
+    /// Shows the phases of a listed plan, when the shown one isn't listed.
+    func showListedPlan(currentOnly: Bool, asOf today: Date = .now) async {
+        let listed = listedPlans(currentOnly: currentOnly, asOf: today)
+        guard !listed.contains(where: { $0.id == shownPlanID }) else { return }
+        if selectedPlanID != nil || selectedCycleID != nil { deselect() }
+        shownPlanID = (listed.first(where: \.isActive) ?? listed.first)?.id
+        await readSeasonCycles()
+    }
+
+    /// One meso- or micro-cycle in the outline with those inside it.
     struct CycleNode: Identifiable, Equatable {
         let cycle: TrainingCycle
         let name: String
-        /// How far inside other cycles it is.
-        let depth: Int
-        let hasChildren: Bool
+        let children: [CycleNode]
         var id: UUID { cycle.id }
     }
 
-    /// The shown plan's cycles as an outline, those inside a cycle of `collapsed` left out.
-    func cycleOutline(collapsed: Set<UUID> = []) -> [CycleNode] {
-        let ids = Set(seasonCycles.map(\.id))
-        let children = Dictionary(grouping: seasonCycles) { $0.parentID.flatMap { ids.contains($0) ? $0 : nil } }
-        var nodes: [CycleNode] = []
+    /// Meso-cycles of one phase that follow each other: the first division of a plan. Not stored.
+    struct PhaseNode: Identifiable, Equatable {
+        /// The id of its first cycle.
+        let id: UUID
+        let phase: CyclePhase
+        let dateRange: ClosedRange<Date>
+        let cycles: [CycleNode]
+    }
+
+    /// The shown plan's cycles by phase, then meso-cycle, then micro-cycle. A macro-cycle is the plan's
+    /// own span and isn't listed, unless there is nothing inside it.
+    func phaseOutline() -> [PhaseNode] {
+        let byID = Dictionary(seasonCycles.map { ($0.id, $0) }, uniquingKeysWith: { one, _ in one })
+        let children = Dictionary(grouping: seasonCycles) { $0.parentID.flatMap { byID[$0]?.id } }
         var seen: Set<UUID> = []
-        func add(_ parent: UUID?, depth: Int) {
-            for cycle in children[parent] ?? [] where seen.insert(cycle.id).inserted {
-                let hasChildren = children[cycle.id] != nil
-                nodes.append(CycleNode(
-                    cycle: cycle, name: CycleSchedule.shortName(of: cycle, in: seasonCycles), depth: depth,
-                    hasChildren: hasChildren
-                ))
-                if !collapsed.contains(cycle.id) { add(cycle.id, depth: depth + 1) }
+        func node(_ cycle: TrainingCycle) -> CycleNode {
+            let inside = (children[cycle.id] ?? []).filter { seen.insert($0.id).inserted }
+            return CycleNode(
+                cycle: cycle, name: CycleSchedule.displayName(of: cycle, in: seasonCycles, calendar: calendar),
+                children: inside.map(node)
+            )
+        }
+        var top: [TrainingCycle] = []
+        for cycle in children[nil] ?? [] {
+            if cycle.level == .macro, let inside = children[cycle.id] {
+                top += inside
+            } else {
+                top.append(cycle)
             }
         }
-        add(nil, depth: 0)
-        return nodes
+        top.sort { ($0.dateRange.lowerBound, $0.name) < ($1.dateRange.lowerBound, $1.name) }
+        seen = Set(top.map(\.id))
+        var groups: [[TrainingCycle]] = []
+        for cycle in top {
+            if let last = groups.last?.last, last.phase == cycle.phase, last.parentID == cycle.parentID {
+                groups[groups.count - 1].append(cycle)
+            } else {
+                groups.append([cycle])
+            }
+        }
+        return groups.map { group in
+            let end = group.map(\.dateRange.upperBound).max() ?? group[0].dateRange.upperBound
+            return PhaseNode(
+                id: group[0].id, phase: group[0].phase, dateRange: group[0].dateRange.lowerBound...end,
+                cycles: group.map(node)
+            )
+        }
+    }
+
+    /// What the shown plan has planned, and when it is in use what was done, in the days of `range`.
+    func figures(in range: ClosedRange<Date>) -> CycleFigures {
+        Self.figures(of: seasonWork, in: days(range), isInUse: shownPlan?.isActive == true)
+    }
+
+    private static func figures(of work: [CycleWork], in range: ClosedRange<Date>, isInUse: Bool) -> CycleFigures {
+        var figures = CycleFigures()
+        var done = Totals()
+        for item in work where range.contains(item.date) {
+            if item.isDone {
+                done.add(duration: item.duration, distanceMeters: item.distanceMeters)
+            } else {
+                figures.planned.add(duration: item.duration, distanceMeters: item.distanceMeters)
+            }
+        }
+        if isInUse { figures.done = done }
+        return figures
+    }
+
+    /// From the start of the first day of `range` to the end of its last.
+    private func days(_ range: ClosedRange<Date>) -> ClosedRange<Date> {
+        let start = calendar.startOfDay(for: range.lowerBound)
+        let last = calendar.startOfDay(for: range.upperBound)
+        let after = calendar.date(byAdding: .day, value: 1, to: last) ?? last
+        return start...after.addingTimeInterval(-1)
+    }
+
+    /// The plan's planned workouts in `range`, done or not, and when it is the one in use the completed ones.
+    private func work(ofPlan planID: UUID?, in range: ClosedRange<Date>) async throws -> [CycleWork] {
+        let statistics = StatisticsCalculator(estimator: libraryEstimate.estimator)
+        let workouts = Dictionary(
+            try await model.stores.workoutStore.workouts().map { ($0.id, $0) }, uniquingKeysWith: { one, _ in one }
+        )
+        var work = try await model.stores.planStore.plans(in: range)
+            .filter { $0.planID == planID }
+            .map { plan in
+                let summary = MicroCycleViewModel.PlannedCardSummary.make(
+                    plan: plan, workout: workouts[plan.workoutID], athlete: model.athlete, calculator: statistics
+                )
+                return CycleWork(
+                    date: plan.date, isDone: false, duration: summary.duration, distanceMeters: summary.distanceMeters
+                )
+            }
+        if planID == nil || planID == model.activeTrainingPlan?.id {
+            work += try await model.stores.activityStore.activityListItems(in: range).map {
+                CycleWork(
+                    date: $0.start, isDone: true, duration: $0.duration, distanceMeters: $0.distanceMeters
+                )
+            }
+        }
+        return work
     }
 
     /// "3 Nov 2026 – 9 Nov 2026".
@@ -140,10 +259,10 @@ extension MonthCalendarViewModel {
         dates(cycle.dateRange)
     }
 
-    /// "3 Nov – 9 Nov", for the narrow Season side.
-    func shortDates(of cycle: TrainingCycle) -> String {
+    /// "30 Nov – 6 Dec", under a cycle's name in the sidebar.
+    func shortDates(_ range: ClosedRange<Date>) -> String {
         let format = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
-        return "\(cycle.dateRange.lowerBound.formatted(format)) – \(cycle.dateRange.upperBound.formatted(format))"
+        return "\(range.lowerBound.formatted(format)) – \(range.upperBound.formatted(format))"
     }
 
     func dates(_ range: ClosedRange<Date>) -> String {
@@ -178,14 +297,15 @@ extension MonthCalendarViewModel {
             let column = max(from, taken + 1)
             guard column <= to else { continue }
             taken = to
-            var parts = [micro.phase.title, CycleSchedule.shortName(of: micro, in: model.cycles)]
+            var parts = [micro.phase.title, CycleSchedule.displayName(of: micro, in: model.cycles, calendar: calendar)]
             // A legacy recovery micro has the recovery phase and role both; say it once.
-            if let role = micro.loadRole, role.rawValue != micro.phase.id { parts.append(role.rawValue.capitalized) }
+            // Nor is build named: it is what a micro-cycle usually is.
+            if let role = micro.loadRole, role != .build, role.rawValue != micro.phase.id { parts.append(role.rawValue.capitalized) }
             let text = parts.joined(separator: " · ")
             let isLabelled = start >= first || (isFirstWeek && column == 0)
             segments.append(CycleSegment(
                 cycleID: micro.id, column: column, days: to - column + 1, label: isLabelled ? text : nil,
-                description: "\(text), \(dates(of: micro))", phase: micro.phase
+                description: "\(text), \(dates(of: micro))", phase: micro.phase, isRecovery: micro.isRecoveryMicro
             ))
         }
         return segments
@@ -193,7 +313,7 @@ extension MonthCalendarViewModel {
 
     // MARK: - Selecting
 
-    /// Selects a training plan: the Season side shows its cycles, the inspector the plan.
+    /// Selects a training plan: the Plans side shows its cycles, the inspector the plan.
     func select(trainingPlanID id: UUID) async {
         deselect()
         selectedPlanID = id
@@ -202,7 +322,7 @@ extension MonthCalendarViewModel {
         await readSeasonCycles()
     }
 
-    /// Selects a cycle, and has the Season side show its plan.
+    /// Selects a cycle, and has the Plans side show its plan.
     func select(cycleID id: UUID) async {
         deselect()
         selectedCycleID = id
@@ -214,6 +334,12 @@ extension MonthCalendarViewModel {
         }
     }
 
+    /// Shows the first month of a phase's days.
+    func showMonth(of range: ClosedRange<Date>, asOf today: Date = .now) async {
+        guard !calendar.isDate(range.lowerBound, equalTo: month, toGranularity: .month) else { return }
+        await showMonth(containing: range.lowerBound, asOf: today)
+    }
+
     /// Selects the cycle and shows its first month, as a click in the outline does.
     func show(cycleID id: UUID, asOf today: Date = .now) async {
         await select(cycleID: id)
@@ -223,7 +349,7 @@ extension MonthCalendarViewModel {
         await showMonth(containing: start, asOf: today)
     }
 
-    private func readSeasonCycles() async {
+    func readSeasonCycles() async {
         do {
             try await reloadSeasonCycles()
         } catch {
@@ -231,11 +357,9 @@ extension MonthCalendarViewModel {
         }
     }
 
-    /// Whether today lies in the cycle.
-    func isCurrent(_ cycle: TrainingCycle, asOf today: Date = .now) -> Bool {
-        let day = calendar.startOfDay(for: today)
-        return calendar.startOfDay(for: cycle.dateRange.lowerBound) <= day
-            && day <= calendar.startOfDay(for: cycle.dateRange.upperBound)
+    /// Whether today lies in these days of the plan in use.
+    func isCurrent(_ range: ClosedRange<Date>, asOf today: Date = .now) -> Bool {
+        shownPlan?.isActive == true && days(range).contains(today)
     }
 
     // MARK: - Training plans
@@ -252,6 +376,28 @@ extension MonthCalendarViewModel {
 
     func archive(trainingPlanID id: UUID) async {
         await changeTrainingPlan(id) { await $0.archive($1) }
+    }
+
+    /// Stores an empty draft plan, to be named in the inspector, and selects it. Like a copy, it isn't
+    /// undone: it can be deleted.
+    func newTrainingPlan() async {
+        guard !isCreating else { return }
+        isCreating = true
+        defer { isCreating = false }
+        let plan: TrainingPlan? = await enqueue { [self] in
+            errorMessage = nil
+            let plan = await seasonPlans.create(named: "New Plan")
+            if let error = seasonPlans.actionError {
+                errorMessage = error
+                seasonPlans.actionError = nil
+            }
+            return plan
+        }.value
+        guard let plan else { return }
+        // The cursor goes to its name, not the calendar.
+        keepsSidebarFocus = true
+        await select(trainingPlanID: plan.id)
+        newItemID = plan.id
     }
 
     /// Makes a draft copy of the plan, and selects it.
@@ -398,7 +544,7 @@ extension MonthCalendarViewModel {
 
     private func breadcrumb(of cycle: TrainingCycle, in cycles: [TrainingCycle]) -> String {
         let byID = Dictionary(cycles.map { ($0.id, $0) }, uniquingKeysWith: { one, _ in one })
-        var names = [CycleSchedule.shortName(of: cycle, in: cycles)]
+        var names = [CycleSchedule.displayName(of: cycle, in: cycles, calendar: calendar)]
         var parent = cycle.parentID.flatMap { byID[$0] }
         var seen: Set<UUID> = [cycle.id]
         while let current = parent, seen.insert(current.id).inserted {
@@ -409,34 +555,10 @@ extension MonthCalendarViewModel {
     }
 
     private func figures(of cycle: TrainingCycle) async throws -> CycleFigures {
-        let calendar = self.calendar
-        let start = calendar.startOfDay(for: cycle.dateRange.lowerBound)
-        let last = calendar.startOfDay(for: cycle.dateRange.upperBound)
-        let after = calendar.date(byAdding: .day, value: 1, to: last) ?? last
-        let range = start...after.addingTimeInterval(-1)
-        let statistics = StatisticsCalculator(estimator: libraryEstimate.estimator)
-        let workouts = Dictionary(
-            try await model.stores.workoutStore.workouts().map { ($0.id, $0) }, uniquingKeysWith: { one, _ in one }
-        )
-        var figures = CycleFigures()
-        for plan in try await model.stores.planStore.plans(in: range) where plan.planID == cycle.planID {
-            let summary = MicroCycleViewModel.PlannedCardSummary.make(
-                plan: plan, workout: workouts[plan.workoutID], athlete: model.athlete, calculator: statistics
-            )
-            figures.planned.add(
-                duration: summary.duration, distanceMeters: summary.distanceMeters,
-                isEstimated: summary.isDurationEstimated || summary.isDistanceEstimated
-            )
-        }
+        let range = days(cycle.dateRange)
+        let work = try await work(ofPlan: cycle.planID, in: range)
         let isInUse = cycle.planID == nil || cycle.planID == model.activeTrainingPlan?.id
-        if isInUse {
-            var done = Totals()
-            for activity in try await model.stores.activityStore.activityListItems(in: range) {
-                done.add(duration: activity.duration, distanceMeters: activity.distanceMeters, isEstimated: false)
-            }
-            figures.done = done
-        }
-        return figures
+        return Self.figures(of: work, in: range, isInUse: isInUse)
     }
 
     /// Saves what was changed in the cycle's editor, unless the cycle changed elsewhere in the meantime. A

@@ -30,7 +30,11 @@ private struct CycleForm: View {
     var body: some View {
         Form {
             Section {
-                Label(edit.base.name, systemImage: "calendar.day.timeline.left").font(.headline)
+                Label(
+                    CycleSchedule.unitNamed(edit.base.name, for: edit.base, calendar: viewModel.calendar),
+                    systemImage: "calendar.day.timeline.left"
+                )
+                .font(.headline)
                 Text(edit.breadcrumb).foregroundStyle(.secondary)
                 if edit.base.planID != nil, edit.base.planID != viewModel.model.activeTrainingPlan?.id {
                     Text("This plan isn't in use, so its cycles don't show in the calendar.")
@@ -109,7 +113,7 @@ private struct CycleForm: View {
     private func figures(_ totals: MonthCalendarViewModel.Totals) -> String {
         guard totals.count > 0 else { return "None" }
         let figures = MonthCalendarFormat.figures(
-            duration: totals.duration, distanceMeters: totals.distanceMeters, isEstimated: totals.isEstimated
+            duration: totals.duration, distanceMeters: totals.distanceMeters
         )
         return "\(totals.count) · \(figures)"
     }

@@ -199,12 +199,10 @@ struct PlannedWorkoutFormFields: View {
                 if let expectedLoad = viewModel.expectedLoad {
                     HStack {
                         Image(systemName: TrainingMetricKind.load.icon)
-                        // "~" unless the athlete set the load (MVP2-8).
-                        let text = EstimateMarker.text(
-                            "\(expectedLoad.value.formatted(Self.loadFormat)) TRIMP", isEstimated: viewModel.isExpectedLoadEstimated
-                        )
+                        let text = "\(expectedLoad.value.formatted(Self.loadFormat)) TRIMP"
                         Text(text)
-                            .accessibilityLabel(EstimateMarker.spokenForm(of: text))
+                            // An estimate unless the athlete set the load (MVP2-8).
+                            .accessibilityLabel(EstimateMarker.spoken(text, isEstimated: viewModel.isExpectedLoadEstimated))
                     }
                 }
                 Toggle("Override estimate", isOn: Binding(
@@ -239,12 +237,10 @@ struct PlannedWorkoutFormFields: View {
                 if let expectedLoad = viewModel.expectedLoad {
                     HStack {
                         Image(systemName: TrainingMetricKind.load.icon)
-                        // "~" unless the athlete set the load (MVP2-8).
-                        let text = EstimateMarker.text(
-                            "\(expectedLoad.value.formatted(Self.loadFormat)) TRIMP", isEstimated: viewModel.isExpectedLoadEstimated
-                        )
+                        let text = "\(expectedLoad.value.formatted(Self.loadFormat)) TRIMP"
                         Text(text)
-                            .accessibilityLabel(EstimateMarker.spokenForm(of: text))
+                            // An estimate unless the athlete set the load (MVP2-8).
+                            .accessibilityLabel(EstimateMarker.spoken(text, isEstimated: viewModel.isExpectedLoadEstimated))
                     }
                 } else {
                     Text("Not available")

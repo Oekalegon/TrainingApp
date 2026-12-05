@@ -83,6 +83,12 @@ extension MonthCalendarViewModel {
         return left.map { "\(date) · \($0)" } ?? date
     }
 
+    /// "in 14 weeks"; a past race has its date.
+    func countdown(to race: Race, asOf today: Date = .now) -> String {
+        let timing = timing(of: race, asOf: today)
+        return timing.components(separatedBy: " · ").last ?? timing
+    }
+
     // MARK: - Selecting
 
     func select(raceID: UUID) {

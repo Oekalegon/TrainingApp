@@ -22,10 +22,9 @@ import TrainingCore
 ///
 /// Tapping it (MVP2-38) presents the planned-workout detail sheet — see `MicroCycleView`'s
 /// `.sheet(item: $selectedPlan)`. A value the workout sets (a target duration or distance, a load
-/// the athlete typed in) is shown plainly, since the marker already says "planned"; only an
-/// estimate — the estimator's load, a duration or distance forecast from the athlete's paces —
-/// carries a "~" (MVP2-8). Both duration and distance are shown, as on `ActivityCard`, whichever
-/// the workout is defined by.
+/// the athlete typed in) and an estimate (the estimator's load, a duration or distance forecast from
+/// the athlete's paces) are written alike; VoiceOver says which is estimated (MVP2-8). Both duration and
+/// distance are shown, as on `ActivityCard`, whichever the workout is defined by.
 struct PlannedActivityCard: View {
     let plan: PlannedActivity
     /// The card's summary, intensity and missed state, from `MicroCycleViewModel.plannedCardContent(for:)`.
@@ -75,9 +74,7 @@ struct PlannedActivityCard: View {
                         if !isMissed, let load = summary.load, load.rounded() > 0 {
                             HStack(spacing: 2) {
                                 Image(systemName: TrainingMetricKind.load.icon)
-                                Text(EstimateMarker.text(
-                                    load.formatted(TimelineCardStyle.loadFormat), isEstimated: summary.isLoadEstimated
-                                ))
+                                Text(load.formatted(TimelineCardStyle.loadFormat))
                             }
                             .foregroundStyle(.secondary)
                         }
@@ -138,15 +135,11 @@ struct PlannedActivityCard: View {
         }
     }
 
-    /// "45:00   ~8.2 km": the expected duration and distance in `ActivityCard`'s second-line layout,
-    /// the forecast one marked. The distance is left out when it can't be forecast.
+    /// "45:00   8.2 km": the expected duration and distance in `ActivityCard`'s second-line layout. The
+    /// distance is left out when it can't be forecast.
     private var extentText: Text? {
-        let duration = summary.duration.map {
-            EstimateMarker.text(TimelineCardStyle.durationText($0), isEstimated: summary.isDurationEstimated)
-        }
-        let distance = summary.distanceMeters.map {
-            EstimateMarker.text(TimelineCardStyle.distanceText(meters: $0), isEstimated: summary.isDistanceEstimated)
-        }
+        let duration = summary.duration.map { TimelineCardStyle.durationText($0) }
+        let distance = summary.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) }
         switch (duration, distance) {
         case (let duration?, let distance?):
             return Text("\(duration)\(TimelineCardStyle.partSpacing)\(distance)")

@@ -31,8 +31,7 @@ struct WorkoutChooserView: View {
                 Button("Cancel") { viewModel.cancelPlanning() }
                     .keyboardShortcut(.cancelAction)
             }
-            TextField("Search Workouts", text: $query)
-                .textFieldStyle(.roundedBorder)
+            MacSearchField(prompt: "Search Workouts", text: $query)
         }
         .padding([.horizontal, .top])
         .frame(maxWidth: .infinity, alignment: .leading)

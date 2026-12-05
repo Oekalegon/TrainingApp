@@ -12,7 +12,7 @@ public struct PlanLinkContext: Equatable {
         public let title: String
         /// The workout's headline figure (duration or distance), if known.
         public let extent: MicroCycleViewModel.PlannedCardSummary.Extent?
-        /// Whether ``extent`` is forecast from the athlete's paces, shown with a "~" (MVP2-8).
+        /// Whether ``extent`` is forecast from the athlete's paces (MVP2-8).
         public let isExtentEstimated: Bool
     }
 

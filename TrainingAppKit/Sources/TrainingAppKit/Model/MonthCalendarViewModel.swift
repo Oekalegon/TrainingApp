@@ -32,8 +32,6 @@ public final class MonthCalendarViewModel {
         /// Seconds, planned or done; `nil` when the plan's workout is gone.
         public let duration: TimeInterval?
         public let distanceMeters: Double?
-        /// Whether ``duration`` or ``distanceMeters`` is a forecast, written with a "~".
-        public let isEstimated: Bool
         /// Only a plan that isn't linked to a completed workout can be moved.
         public var isMovable: Bool { status == .planned || status == .missed }
         /// Anything with a plan behind it can be dragged: to move it, or to plan it again.
@@ -58,17 +56,15 @@ public final class MonthCalendarViewModel {
         public var count = 0
         public var duration: TimeInterval = 0
         public var distanceMeters: Double = 0
-        public var isEstimated = false
 
         mutating func add(_ entry: Entry) {
-            add(duration: entry.duration, distanceMeters: entry.distanceMeters, isEstimated: entry.isEstimated)
+            add(duration: entry.duration, distanceMeters: entry.distanceMeters)
         }
 
-        mutating func add(duration: TimeInterval?, distanceMeters: Double?, isEstimated: Bool) {
+        mutating func add(duration: TimeInterval?, distanceMeters: Double?) {
             count += 1
             self.duration += duration ?? 0
             self.distanceMeters += distanceMeters ?? 0
-            self.isEstimated = self.isEstimated || isEstimated
         }
     }
 
@@ -144,11 +140,15 @@ public final class MonthCalendarViewModel {
     /// The race or goal just made, or the training plan to be renamed, whose name the inspector puts the
     /// cursor in.
     var newItemID: UUID?
-    /// The training plans and their statuses, for the Season side and the plan inspector (MAC-106).
+    /// The training plans and their statuses, for the Plans side and the plan inspector (MAC-106).
     let seasonPlans: PlansViewModel
-    /// The training plan whose cycles the Season side shows, and those cycles.
+    /// The training plan whose cycles the Plans side shows, and those cycles.
     var shownPlanID: UUID?
     var seasonCycles: [TrainingCycle] = []
+    /// The planned and completed workouts in the days of those cycles.
+    var seasonWork: [CycleWork] = []
+    /// Set by a selection made in the sidebar, which keeps the keyboard for its own list.
+    @ObservationIgnored var keepsSidebarFocus = false
     /// The training plan or cycle selected for the inspector; never together with another selection.
     var selectedPlanID: UUID?
     var selectedCycleID: UUID?
@@ -267,8 +267,7 @@ public final class MonthCalendarViewModel {
             return Entry(
                 id: plan.id, planID: plan.id, status: status, title: summary.name ?? "Workout",
                 symbolName: summary.sport.symbolName(venue: summary.venue),
-                duration: summary.duration, distanceMeters: summary.distanceMeters,
-                isEstimated: summary.isDurationEstimated || summary.isDistanceEstimated
+                duration: summary.duration, distanceMeters: summary.distanceMeters
             )
         }
 
@@ -278,7 +277,7 @@ public final class MonthCalendarViewModel {
                 id: activity.id, planID: plan?.id, status: .completed,
                 title: plan.flatMap { workouts[$0.workoutID]?.name } ?? activity.sport.displayName,
                 symbolName: activity.sport.symbolName(venue: activity.venue),
-                duration: activity.duration, distanceMeters: activity.distanceMeters, isEstimated: false
+                duration: activity.duration, distanceMeters: activity.distanceMeters
             )
         }
 

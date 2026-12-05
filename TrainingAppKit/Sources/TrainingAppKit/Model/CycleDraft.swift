@@ -121,6 +121,22 @@ enum CycleSchedule {
         return cycle.name
     }
 
+    /// ``shortName(of:in:)`` as shown: a numbered micro-cycle is a "Week" when it has 7 days, and a
+    /// "Micro" otherwise, whatever it was named.
+    static func displayName(of cycle: TrainingCycle, in cycles: [TrainingCycle], calendar: Calendar) -> String {
+        unitNamed(shortName(of: cycle, in: cycles), for: cycle, calendar: calendar)
+    }
+
+    /// `name` with a "Week 3" or "Micro 3" at its end worded by the micro-cycle's length.
+    static func unitNamed(_ name: String, for cycle: TrainingCycle, calendar: Calendar) -> String {
+        var words = name.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard cycle.level == .micro, words.count >= 2, Int(words[words.count - 1]) != nil,
+              ["Week", "Micro"].contains(words[words.count - 2])
+        else { return name }
+        words[words.count - 2] = lengthInDays(of: cycle, calendar: calendar) == 7 ? "Week" : "Micro"
+        return words.joined(separator: " ")
+    }
+
     /// The phases offered in the inspector: the built-in ones, those of the triphasic approach, and any
     /// other the plan already uses.
     static func phases(in cycles: [TrainingCycle]) -> [CyclePhase] {
@@ -137,4 +153,9 @@ enum CycleSchedule {
 extension CyclePhase {
     /// The phase as shown to the athlete: "Base".
     var title: String { id.capitalized }
+}
+
+extension TrainingCycle {
+    /// A micro-cycle for recovery, by its load or, as older plans have it, by its phase.
+    var isRecoveryMicro: Bool { level == .micro && (loadRole == .recovery || phase == .recovery) }
 }

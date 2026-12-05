@@ -12,10 +12,8 @@ extension ActivityDetailViewModel {
         Measurement(value: meters, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated))
     }
 
-    /// The load, with a "~" when it is an estimate (MVP2-8).
     var loadText: String {
-        let text = summary.load.value.formatted(.number.precision(.fractionLength(0)))
-        return EstimateMarker.text(text, isEstimated: isLoadEstimated)
+        summary.load.value.formatted(.number.precision(.fractionLength(0)))
     }
 
     /// "12 min (27%)": the time in `zone` and its share.

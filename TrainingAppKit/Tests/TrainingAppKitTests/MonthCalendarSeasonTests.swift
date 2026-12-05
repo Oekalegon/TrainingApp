@@ -99,20 +99,113 @@ struct MonthCalendarSeasonTests {
         try #require(try await store.cycle(id: id))
     }
 
-    @Test("The plan in use is shown with its cycles as an outline, named without the macro's name")
+    @Test("The plan in use is shown by phase, meso-cycle and micro-cycle, named without the macro's name")
     func outline() async throws {
         let draft = season("Autumn", status: .draft)
         let live = season()
         let (_, viewModel) = try await makeViewModel([draft, live])
 
         #expect(viewModel.shownPlanID == live.plan.id)
-        let outline = viewModel.cycleOutline()
-        #expect(outline.map(\.name) == ["Spring", "Meso 1", "Week 1", "Week 2", "Meso 2", "Week 3", "Week 4"])
-        #expect(outline.map(\.depth) == [0, 1, 2, 2, 1, 2, 2])
-        #expect(viewModel.cycleOutline(collapsed: [live.base.id]).map(\.name) == ["Spring", "Meso 1", "Meso 2", "Week 3", "Week 4"])
+        let outline = viewModel.phaseOutline()
+        #expect(outline.map(\.phase) == [.base, .build])
+        #expect(outline.map(\.dateRange) == [days(0, 13), days(14, 27)])
+        #expect(outline.flatMap(\.cycles).map(\.name) == ["Meso 1", "Meso 2"])
+        #expect(outline.flatMap(\.cycles).flatMap(\.children).map(\.name) == ["Week 1", "Week 2", "Week 3", "Week 4"])
 
         await viewModel.select(trainingPlanID: draft.plan.id)
-        #expect(viewModel.cycleOutline().first?.name == "Autumn")
+        #expect(viewModel.phaseOutline().first?.id == draft.base.id)
+    }
+
+    @Test("Meso-cycles of one phase that follow each other make one phase")
+    func onePhase() async throws {
+        var live = season()
+        live.build.phase = .base
+        let (_, viewModel) = try await makeViewModel([live])
+
+        let outline = viewModel.phaseOutline()
+        #expect(outline.count == 1)
+        #expect(outline.first?.dateRange == days(0, 27))
+        #expect(outline.first?.cycles.map(\.id) == [live.base.id, live.build.id])
+    }
+
+    @Test("A micro-cycle is a week only when it has seven days")
+    func weekOrMicro() async throws {
+        var live = season()
+        live.weeks[0].dateRange = days(0, 4)
+        live.weeks[1].dateRange = days(5, 13)
+        live.weeks[2].name = "Spring Micro 3"
+        live.weeks[3].name = "Taper week"
+        let (_, viewModel) = try await makeViewModel([live])
+
+        let names = viewModel.phaseOutline().flatMap(\.cycles).flatMap(\.children).map(\.name)
+        #expect(names == ["Micro 1", "Micro 2", "Week 3", "Taper week"])
+        let edit = try await editor(viewModel, live.weeks[0].id)
+        #expect(edit.breadcrumb == "Spring › Meso 1 › Micro 1")
+    }
+
+    @Test("A phase or cycle has what is planned in it, and what was done when its plan is in use")
+    func figures() async throws {
+        let live = season()
+        let draft = season("Autumn", status: .draft)
+        let (store, viewModel) = try await makeViewModel([live, draft])
+        let workout = StructuredWorkout(name: "Steady", sport: .running, blocks: [])
+        try await store.upsert([workout])
+        // Late on the last day of the first phase, and in the second.
+        try await store.upsert([
+            PlannedActivity(workoutID: workout.id, date: day(13).addingTimeInterval(20 * 3600), planID: live.plan.id),
+            PlannedActivity(workoutID: workout.id, date: day(15), planID: live.plan.id)
+        ])
+        let activity = Activity(source: .manual, sport: .running, start: day(2), duration: 3600, distanceMeters: 10_000)
+        try await store.upsert([activity])
+        await viewModel.load(asOf: today)
+
+        let base = viewModel.figures(in: live.base.dateRange)
+        #expect(base.planned.count == 1)
+        #expect(base.done?.count == 1)
+        #expect(base.done?.duration == 3600)
+        #expect(base.done?.distanceMeters == 10_000)
+        #expect(viewModel.figures(in: live.macro.dateRange).planned.count == 2)
+        #expect(viewModel.isCurrent(live.base.dateRange, asOf: today))
+        #expect(!viewModel.isCurrent(live.build.dateRange, asOf: today))
+
+        await viewModel.select(trainingPlanID: draft.plan.id)
+        #expect(viewModel.figures(in: draft.base.dateRange).done == nil)
+        #expect(!viewModel.isCurrent(draft.base.dateRange, asOf: today))
+    }
+
+    @Test("The filter leaves out archived, cancelled and finished plans")
+    func filter() async throws {
+        let live = season()
+        let draft = season("Autumn", status: .draft)
+        let old = season("Old", status: .archived)
+        let dropped = season("Dropped", status: .cancelled)
+        let (store, viewModel) = try await makeViewModel([live, draft, old, dropped])
+        let workout = StructuredWorkout(name: "Steady", sport: .running, blocks: [])
+        try await store.upsert([workout])
+        try await store.upsert([PlannedActivity(workoutID: workout.id, date: day(20), planID: draft.plan.id)])
+        await viewModel.load(asOf: today)
+
+        #expect(viewModel.listedPlans(currentOnly: false, asOf: today).count == 4)
+        #expect(Set(viewModel.listedPlans(currentOnly: true, asOf: today).map(\.id)) == [live.plan.id, draft.plan.id])
+        // The draft's last workout is past.
+        #expect(viewModel.listedPlans(currentOnly: true, asOf: day(40)).map(\.id) == [live.plan.id])
+
+        await viewModel.select(trainingPlanID: old.plan.id)
+        await viewModel.showListedPlan(currentOnly: true, asOf: today)
+        #expect(viewModel.shownPlanID == live.plan.id)
+        #expect(viewModel.selectedPlanID == nil)
+    }
+
+    @Test("The sidebar's figures are written short")
+    func compactFigures() {
+        let text = MonthCalendarFormat.compactFigures(
+            duration: 3 * 3600 + 5 * 60, distanceMeters: 18_200, distanceSystem: .metric
+        )
+        #expect(text == "3h05 · 18 km")
+        let parts = MonthCalendarFormat.compactFigureParts(duration: 3600, distanceMeters: 10_000, distanceSystem: .metric)
+        #expect(parts == ["1h00", "10 km"])
+        #expect(MonthCalendarFormat.compactFigures(duration: 2700, distanceMeters: 0) == "45 min")
+        #expect(MonthCalendarFormat.compactFigures(duration: 0, distanceMeters: 0).isEmpty)
     }
 
     @Test("Each week has the micro-cycles of the plan in use over its days, labelled where they start")
@@ -124,7 +217,7 @@ struct MonthCalendarSeasonTests {
         let first = try #require(weeks.first)
         #expect(first.cycles.map(\.column) == [2])
         #expect(first.cycles.map(\.days) == [5])
-        #expect(first.cycles.first?.label == "Base · Week 1 · Build")
+        #expect(first.cycles.first?.label == "Base · Week 1")
         let second = weeks[1]
         #expect(second.cycles.map(\.column) == [0, 2])
         #expect(second.cycles.map(\.days) == [2, 5])
@@ -308,6 +401,24 @@ struct MonthCalendarSeasonTests {
         #expect(viewModel.errorMessage == nil)
     }
 
+    @Test("A new plan is an empty draft, selected with the cursor in its name")
+    func newPlan() async throws {
+        let live = season()
+        let (store, viewModel) = try await makeViewModel([live])
+
+        await viewModel.newTrainingPlan()
+
+        let id = try #require(viewModel.selectedPlanID)
+        let stored = try #require(try await store.trainingPlan(id: id))
+        #expect(stored.name == "New Plan")
+        #expect(stored.status == .draft)
+        #expect(viewModel.newItemID == id)
+        #expect(viewModel.shownPlanID == id)
+        #expect(viewModel.phaseOutline().isEmpty)
+        #expect(viewModel.seasonPlans.activeEntry?.id == live.plan.id)
+        #expect(viewModel.listedPlans(currentOnly: true, asOf: today).contains { $0.id == id })
+    }
+
     @Test("A copy of a plan is selected")
     func duplicate() async throws {
         let live = season()
@@ -317,7 +428,7 @@ struct MonthCalendarSeasonTests {
 
         let copy = try #require(viewModel.seasonPlans.entries.first { $0.plan.name == "Spring copy" })
         #expect(viewModel.selectedPlanID == copy.id)
-        #expect(viewModel.cycleOutline().count == 7)
+        #expect(viewModel.phaseOutline().flatMap(\.cycles).flatMap(\.children).count == 4)
     }
 
     @Test("Only a plan that isn't in use is deleted, after asking, and the undo history goes with it")
