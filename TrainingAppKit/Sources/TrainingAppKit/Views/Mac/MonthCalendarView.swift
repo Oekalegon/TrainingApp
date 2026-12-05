@@ -441,7 +441,7 @@ private struct MonthRaceView: View {
     var body: some View {
         HStack(spacing: MonthCard.badgeSpacing) {
             SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize)
-            Text(race.name).font(.body.bold()).lineLimit(2)
+            Text(race.name).font(.body.bold()).lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
         }
@@ -502,22 +502,12 @@ private struct MonthEntryView: View {
 
     private var chip: some View {
         VStack(alignment: .leading, spacing: 3) {
-            // The time of day stands at the end of the name's line; in a day too narrow for that, under the name.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: MonthCard.badgeSpacing) {
-                    badge
-                    title.lineLimit(1)
-                    Spacer(minLength: 0)
-                    time
-                }
-                HStack(spacing: MonthCard.badgeSpacing) {
-                    badge
-                    VStack(alignment: .leading, spacing: 0) {
-                        title.lineLimit(2)
-                        time
-                    }
-                    Spacer(minLength: 0)
-                }
+            HStack(spacing: MonthCard.badgeSpacing) {
+                badge
+                // In a narrow day the name is cut short, so that the time of day stays on its line.
+                title.lineLimit(1)
+                Spacer(minLength: 0)
+                time.layoutPriority(1)
             }
             if !entry.cardFigures.isEmpty {
                 WorkoutFigures(
@@ -538,6 +528,8 @@ private struct MonthEntryView: View {
         .overlay { MonthCard.selection(isSelected) }
         .onTapGesture { select() }
         .contextMenu { menu }
+        // The name can be cut short.
+        .help(entry.title)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.cardAccessibilityLabel)
         // Planned and completed differ only in looks.
@@ -567,6 +559,7 @@ private struct MonthEntryView: View {
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .fixedSize()
         }
     }
 

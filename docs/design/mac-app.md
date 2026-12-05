@@ -62,8 +62,9 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 - The workouts and races in the days are the cards of the [iPhone redesign](ios-redesign.md), smaller (IOS-101, asked for
   2026-12-05): a badge with the sport that also shows the intensity (filled when done, an open circle when planned, grey
   when missed), the name in bold beside it, and the duration (H:MM:SS), distance, climb (over 50 m, in meters) and training
-  load. A done workout has its time of day, and its plan's expected values under its own. The figures wrap onto more rows in
-  a narrow day. A completed workout is on a filled card, a planned one on a fainter one with a solid outline, a missed one
+  load. A done workout has its time of day, and its plan's expected values under its own. In a narrow day the name is cut
+  short, with the time of day kept on its line, and figures that don't fit are left out: the climb first, then the distance,
+  then the load. A completed workout is on a filled card, a planned one on a fainter one with a solid outline, a missed one
   has only a thin outline. The Mac follows the system's appearance, so the surfaces are tints of the text colour and the
   figure colours are darker in light mode. Planned loads are estimated as in the inspector and the graphs, with the estimate
   refined by the completed plans (a done workout's expected load only by those before it). Planned durations and distances

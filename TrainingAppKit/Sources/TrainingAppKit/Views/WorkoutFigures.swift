@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A card's figures in columns (IOS-101): duration, distance, climb and then the load (TRIMP), all in the same
 /// bold font, a step below the workout's name. A linked plan's expected values make a second row in a tertiary colour, each directly under the
-/// value it compares with. Used by `ActivityCard`, `PlannedActivityCard` and the Mac calendar's cards, where the
-/// columns wrap onto further rows when a day is narrow.
+/// value it compares with. Used by `ActivityCard`, `PlannedActivityCard` and the Mac calendar's cards, which leave
+/// columns out when a day is narrow.
 struct WorkoutFigures: View {
     /// One row's formatted values; `nil` where there is nothing to show.
     struct Row: Equatable {
@@ -77,15 +77,28 @@ struct WorkoutFigures: View {
                 grid(.headline, columnsPerRow: 1)
             }
         case .compact:
-            // Under the name when there is room. A day of the calendar can be very narrow: the figures then start
-            // under the badge, and wrap rather than shrink.
+            // A day of the calendar can be very narrow. The figures then give up the indent, and after that columns
+            // are left out, one at a time, rather than wrapped or shrunk.
+            let columns = Self.columns(figures, planned: planned)
             ViewThatFits(in: .horizontal) {
-                grid(.callout).padding(.leading, indent)
-                grid(.callout)
-                grid(.callout, columnsPerRow: 2)
-                grid(.callout, columnsPerRow: 1)
+                grid(.callout, showing: columns).padding(.leading, indent)
+                ForEach(0...Self.droppingOrder.count, id: \.self) { count in
+                    grid(.callout, showing: Self.columns(columns, dropping: count))
+                }
             }
         }
+    }
+
+    /// The columns a narrow card of the calendar gives up, the first one first.
+    nonisolated static let droppingOrder: [Column] = [.climb, .distance, .load]
+
+    /// `columns` without the first `count` of ``droppingOrder``, though never without all of them.
+    nonisolated static func columns(_ columns: [Column], dropping count: Int) -> [Column] {
+        var shown = columns
+        for column in droppingOrder.prefix(count) where shown.count > 1 {
+            shown.removeAll { $0 == column }
+        }
+        return shown
     }
 
     /// The figures under the name, moved up toward it. Ones that start under the badge stay clear of it.
@@ -104,8 +117,8 @@ struct WorkoutFigures: View {
         }
     }
 
-    private func grid(_ style: Font.TextStyle, columnsPerRow: Int? = nil) -> some View {
-        let groups = Self.groups(Self.columns(figures, planned: planned), columnsPerRow: columnsPerRow)
+    private func grid(_ style: Font.TextStyle, columnsPerRow: Int? = nil, showing: [Column]? = nil) -> some View {
+        let groups = Self.groups(showing ?? Self.columns(figures, planned: planned), columnsPerRow: columnsPerRow)
         let spacing = size == .regular ? WorkoutCardStyle.figureSpacing : 8
         return Grid(alignment: .leading, horizontalSpacing: spacing, verticalSpacing: 2) {
             ForEach(groups, id: \.self) { group in
