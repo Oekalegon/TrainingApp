@@ -107,6 +107,11 @@ public final class MonthCalendarViewModel {
     var revision = 0
     /// The ``Entry/id`` of the workout selected in the calendar, whose details the inspector shows.
     public private(set) var selectedEntryID: UUID?
+    /// The days selected in the calendar, each at its start (MAC-111); never together with another
+    /// selection.
+    var selectedDays: Set<Date> = []
+    /// The days clicked last without Shift: where a Shift-click's range starts.
+    @ObservationIgnored var dayAnchor: ClosedRange<Date>?
     /// Counts the requests to see something in the inspector, so that selecting the selected workout again
     /// still brings it up.
     public private(set) var inspectorRequests = 0
@@ -371,6 +376,8 @@ public final class MonthCalendarViewModel {
         selectedCycleID = nil
         newItemID = nil
         planningDay = nil
+        selectedDays = []
+        dayAnchor = nil
     }
 
     /// Whether `entry` is the selected one. A selected plan stays selected when its workout arrives and

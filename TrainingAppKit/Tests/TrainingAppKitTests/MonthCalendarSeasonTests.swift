@@ -99,6 +99,57 @@ struct MonthCalendarSeasonTests {
         try #require(try await store.cycle(id: id))
     }
 
+    @Test("A selected meso- or micro-cycle has its days selected in the calendar and marked in the graphs")
+    func selectedCycleDays() async throws {
+        let live = season()
+        let (_, viewModel) = try await makeViewModel([live])
+        viewModel.select(days: [day(20)])
+
+        await viewModel.select(cycleID: live.base.id)
+
+        #expect(viewModel.selectedDays.isEmpty)
+        #expect(viewModel.isSelected(day: day(0)))
+        #expect(viewModel.isSelected(day: day(13)))
+        #expect(!viewModel.isSelected(day: day(14)))
+        #expect(!viewModel.isSelected(day: day(20)))
+        #expect(viewModel.dayMarks(in: days(-7, 34)).map(\.days) == [days(0, 13)])
+        // Cut off where the graphs begin.
+        #expect(viewModel.dayMarks(in: days(10, 34)).map(\.days) == [days(10, 13)])
+
+        await viewModel.select(cycleID: live.weeks[2].id)
+
+        #expect(viewModel.dayMarks(in: days(-7, 34)).map(\.days) == [days(14, 20)])
+        let shown = viewModel.weeks(asOf: today).flatMap(\.days).map(\.date).filter { viewModel.isSelected(day: $0) }
+        #expect(shown == (14...20).map(day))
+
+        viewModel.deselect()
+
+        #expect(!viewModel.isSelected(day: day(14)))
+        #expect(viewModel.dayMarks(in: days(-7, 34)).isEmpty)
+    }
+
+    @Test("Shift and Command go on from the days of a selected cycle")
+    func changeCycleDays() async throws {
+        let live = season()
+        let (_, viewModel) = try await makeViewModel([live])
+
+        await viewModel.select(cycleID: live.weeks[1].id)
+        viewModel.select(days: [day(15)], mode: .extend)
+
+        #expect(viewModel.selectedCycleID == nil)
+        #expect(viewModel.selectedDays == Set((7...15).map(day)))
+
+        await viewModel.select(cycleID: live.weeks[1].id)
+        viewModel.select(days: [day(8)], mode: .toggle)
+
+        #expect(viewModel.selectedDays == Set([7, 9, 10, 11, 12, 13].map(day)))
+
+        await viewModel.select(cycleID: live.weeks[1].id)
+        viewModel.select(days: [day(2)])
+
+        #expect(viewModel.selectedDays == [day(2)])
+    }
+
     @Test("The plan in use is shown by phase, meso-cycle and micro-cycle, named without the macro's name")
     func outline() async throws {
         let draft = season("Autumn", status: .draft)

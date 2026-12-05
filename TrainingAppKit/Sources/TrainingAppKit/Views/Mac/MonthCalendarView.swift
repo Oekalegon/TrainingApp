@@ -8,7 +8,9 @@ import UniformTypeIdentifiers
 /// dragged to another day is moved, or planned again with Option held; one dragged from the library is
 /// planned there (MAC-104); a click selects a workout, and the inspector shows everything about it. The
 /// athlete's own workouts are made and changed in a sheet over it. The micro-cycles of the plan in use run
-/// as a band over their days (MAC-106).
+/// as a band over their days (MAC-106). Days and weeks can be selected, which the graphs mark, as are the
+/// days of a selected meso- or micro-cycle, and a day with an error or warning in what is planned has an
+/// icon (MAC-111).
 struct MonthCalendarView: View {
     let viewModel: MonthCalendarViewModel
     let download: CloudDownloadStatus
@@ -66,6 +68,8 @@ struct MonthCalendarView: View {
             if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil
                 || viewModel.selectedPlanID != nil) { viewModel.deselect() }
         }
+        // Here, not in the sidebar, which can be put away: the days have icons for what is found (MAC-111).
+        .task(id: viewModel.revision) { await viewModel.reloadIssues() }
         // Selecting a workout is asking to see it.
         .onChange(of: viewModel.inspectorRequests) {
             showsInspector = true
@@ -213,8 +217,8 @@ struct MonthCalendarView: View {
         VStack(spacing: 0) {
             if showsGraph, let graph = viewModel.graph {
                 FitnessGraphPanel(
-                    graph: graph, figuresDate: viewModel.graphFiguresDate, note: viewModel.graphNote,
-                    chartsHeight: graphsHeight
+                    viewModel: viewModel, graph: graph, figuresDate: viewModel.graphFiguresDate,
+                    note: viewModel.graphNote, chartsHeight: graphsHeight
                 )
                 Divider()
             }
@@ -237,19 +241,35 @@ struct MonthCalendarView: View {
                 }
                 HStack(spacing: 0) {
                     ForEach(week.days) { day in
-                        MonthDayCell(viewModel: viewModel, day: day, drag: $drag)
+                        MonthDayCell(viewModel: viewModel, day: day, drag: $drag) {
+                            select([day.date])
+                        }
                         Divider()
                     }
-                    WeekTotalsView(week: week)
-                        .frame(width: Self.totalsWidth)
+                    WeekTotalsView(
+                        week: week, isSelected: viewModel.isSelected(week), hint: viewModel.selectionHint(for: week)
+                    ) {
+                        select(week.days.map(\.date))
+                    }
+                    .frame(width: Self.totalsWidth)
                 }
                 .frame(maxHeight: .infinity)
                 Divider()
             }
             CalendarStatusBar(
-                isDownloading: showsDownload, receiving: link?.receiving, errorMessage: viewModel.errorMessage
+                isDownloading: showsDownload, receiving: link?.receiving, errorMessage: viewModel.statusError
             )
         }
+    }
+
+    /// A click on a day or a week's totals: Shift extends the selected days, Command adds or takes away.
+    private func select(_ days: [Date]) {
+        let keys = NSEvent.modifierFlags
+        let mode: MonthCalendarViewModel.DaySelectionMode =
+            keys.contains(.command) ? .toggle : keys.contains(.shift) ? .extend : .replace
+        viewModel.select(days: days, mode: mode)
+        // For Escape, which takes the selection away.
+        isCalendarFocused = true
     }
 
     private func reload() {
@@ -257,17 +277,22 @@ struct MonthCalendarView: View {
     }
 }
 
-/// One day: its date, its races and its workouts, and a place to drop a workout.
+/// One day: its date, an icon when something is wrong on it, its races and its workouts, and a place to
+/// drop a workout.
 private struct MonthDayCell: View {
     let viewModel: MonthCalendarViewModel
     let day: MonthCalendarViewModel.Day
     @Binding var drag: CalendarDrag?
+    /// A click on the day beside its races and workouts.
+    let select: () -> Void
     @State private var isTargeted = false
     @State private var isHovered = false
 
+    private var isSelected: Bool { viewModel.isSelected(day: day.date) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            HStack(spacing: 4) {
                 Text(day.date, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone).day())
                     .font(.title3.weight(day.isToday ? .bold : .regular))
                     .foregroundStyle(day.isToday ? AnyShapeStyle(.white) : AnyShapeStyle(day.isInMonth ? .primary : .tertiary))
@@ -275,13 +300,22 @@ private struct MonthDayCell: View {
                     .background(day.isToday ? Color.accentColor : .clear, in: Capsule())
                     .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
                     .accessibilityValue(viewModel.issueMark(on: day.date) == nil ? "" : "Has the selected issue")
+                    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { select() }
                     .accessibilityActions {
                         if viewModel.canPlan(on: day.date) {
                             Button("Plan Workout") { plan() }
                             Button("New Race") { newRace() }
                         }
                     }
-                Spacer()
+                if let issues = viewModel.dayIssues(on: day.date) {
+                    // The shape differs besides the colour, and the words are in the tooltip.
+                    Image(systemName: issues.severity.symbolName)
+                        .foregroundStyle(issues.severity == .risk ? Color.red : .yellow)
+                        .help(issues.description)
+                        .accessibilityLabel(issues.description)
+                }
+                Spacer(minLength: 0)
                 if isHovered, viewModel.canPlan(on: day.date) {
                     Button("Plan Workout", systemImage: "plus") { plan() }
                         .labelStyle(.iconOnly)
@@ -305,7 +339,13 @@ private struct MonthDayCell: View {
         }
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isTargeted ? Color.accentColor.opacity(0.15) : day.isInMonth ? .clear : Color.secondary.opacity(0.06))
+        // Kept to the day: a background otherwise runs on under the sidebars beside the calendar.
+        .background(
+            isTargeted ? Color.accentColor.opacity(0.15)
+                : isSelected ? Color.accentColor.opacity(0.22)
+                : day.isInMonth ? .clear : Color.secondary.opacity(0.06),
+            ignoresSafeAreaEdges: []
+        )
         // A day of the issue picked in the sidebar (MAC-109).
         .overlay {
             if let mark = viewModel.issueMark(on: day.date) {
@@ -323,7 +363,7 @@ private struct MonthDayCell: View {
         }
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        .onTapGesture { viewModel.deselect() }
+        .onTapGesture { select() }
         .contextMenu {
             Button("Plan Workout…") { plan() }
                 .disabled(!viewModel.canPlan(on: day.date))
@@ -540,12 +580,23 @@ private struct MonthEntryView: View {
     }
 }
 
-/// A week's totals: what is still planned, what was done, and what hasn't been uploaded yet.
+/// A week's totals: what is still planned, what was done, and what hasn't been uploaded yet. A click
+/// selects the week's days.
 private struct WeekTotalsView: View {
     let week: MonthCalendarViewModel.Week
+    let isSelected: Bool
+    /// What a click does, for the tooltip and VoiceOver.
+    let hint: String
+    let select: () -> Void
+
+    private var isEmpty: Bool { week.completed.count == 0 && week.planned.count == 0 && !week.isIncomplete }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if isEmpty {
+                // Something for VoiceOver to land on.
+                Color.clear.frame(height: 1).accessibilityLabel("No workouts")
+            }
             if week.completed.count > 0 {
                 totals("Done", week.completed)
             }
@@ -562,7 +613,15 @@ private struct WeekTotalsView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Kept to the column: a background otherwise runs on under the inspector.
+        .background(isSelected ? Color.accentColor.opacity(0.22) : .clear, ignoresSafeAreaEdges: [])
+        .contentShape(Rectangle())
+        .onTapGesture { select() }
+        .help(hint)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(hint)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { select() }
     }
 
     private func totals(_ label: String, _ totals: MonthCalendarViewModel.Totals) -> some View {

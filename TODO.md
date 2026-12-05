@@ -197,6 +197,7 @@ Design and decisions (2026-12-03): `docs/design/mac-app.md`. Planning data syncs
 - [ ] **MAC-108** (TrainingKit, App) Routes and courses: import `HKWorkoutRoute` (new read permission, a pass over imported workouts, `Activity.geographicBounds`), send routes to the Mac, ask on a drag-copy whether to copy the course, keep courses out of iCloud and send them to the iPhone over the direct link; after MAC-103
 - [x] **MAC-109** (App) Errors and warnings in the plan on the Mac (asked for 2026-12-05): a third side of the sidebar lists what the guardrails find from today to the last planned workout, days in a row with the same problem as one entry; a click marks them in the calendar **Built 2026-12-05** (TrainingApp#238)
 - [ ] **MAC-110** (TrainingKit, App) Store the paradigm a plan was made with, so that the Issues list can also check hard-session spacing, hard sessions per week and intensity distribution
+- [x] **MAC-111** (App) Selected and marked days on the Mac (asked for 2026-12-05): select days (Shift, Command) and weeks in the calendar; mark them, and a picked issue's days, in the graphs; a dot in the graphs for the selected workout; a red or yellow icon on days with errors or warnings; a selected meso- or micro-cycle shaded as selected days; selection shading kept out from under the inspector **Built 2026-12-05** (TrainingApp#239)
 
 ## FIT: Garmin/COROS import
 

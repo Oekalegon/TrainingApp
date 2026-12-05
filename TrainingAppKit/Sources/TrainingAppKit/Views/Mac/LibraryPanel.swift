@@ -47,8 +47,6 @@ struct LibraryPanel: View {
         // Here, whichever side is shown: the inspector reads the library too. Again after a reload of the
         // calendar, since how often a workout is planned may have changed.
         .task(id: viewModel.revision) { await viewModel.reloadLibrary() }
-        // Also whichever side is shown: the Issues icon says whether there are any.
-        .task(id: viewModel.revision) { await viewModel.reloadIssues() }
     }
 
     private var toolbar: some View {
