@@ -64,12 +64,12 @@ struct WorkoutFigures: View {
         // starts under the badge. On a narrow phone the figures then step down once, all together, so the columns
         // stay aligned. At large text sizes they wrap onto further rows rather than shrink away what was asked for.
         ViewThatFits(in: .horizontal) {
-            underName(grid(.headline))
-            grid(.headline)
             underName(grid(.subheadline))
             grid(.subheadline)
-            grid(.headline, columnsPerRow: 2)
-            grid(.headline, columnsPerRow: 1)
+            underName(grid(.footnote))
+            grid(.footnote)
+            grid(.subheadline, columnsPerRow: 2)
+            grid(.subheadline, columnsPerRow: 1)
         }
     }
 

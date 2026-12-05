@@ -9,14 +9,14 @@ enum WorkoutCardStyle {
     /// the room.
     static let secondLineIndent: CGFloat = SportBadge.size + iconSpacing
 
-    /// The workout's or race's name, the largest text on a card.
-    static let titleFont = Font.title2.bold()
+    /// The workout's or race's name: body size, the largest text on a card.
+    static let titleFont = Font.body.bold()
     /// The lesser parts of a card: the time of day, the Watch mark and why a workout can't go on the Watch.
     static let detailFont = Font.subheadline
 
-    /// How far the second line moves up, toward the name: the headline is as tall as the badge, which would
+    /// How far the second line moves up, toward the name: the badge is taller than the name beside it, which would
     /// otherwise leave the two lines of one workout apart.
-    static let secondLineLift: CGFloat = 4
+    static let secondLineLift: CGFloat = 2
 
     /// The gap between the columns of ``WorkoutFigures``.
     static let figureSpacing: CGFloat = 12

@@ -26,9 +26,9 @@ struct SportBadge: View {
     var tint: Color? = nil
 
     /// The circle's diameter. Fixed, so the cards' second lines can indent past it.
-    nonisolated static let size: CGFloat = 36
+    nonisolated static let size: CGFloat = 28
     static let ringWidth: CGFloat = 1.5
-    private static let symbolSize: CGFloat = 17
+    private static let symbolSize: CGFloat = 14
     private static let neutralFill = Color(red: 58 / 255, green: 58 / 255, blue: 62 / 255)
 
     static func colors(for kind: Kind, tint: Color?) -> Colors {

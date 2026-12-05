@@ -244,7 +244,7 @@ private struct DayMetricView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(value)
-                    .font(.headline.monospacedDigit())
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                 // No height, only width: every metric takes that of the longest name.
                 ZStack {
