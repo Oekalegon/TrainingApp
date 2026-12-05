@@ -56,6 +56,9 @@ struct WorkoutFigures: View {
     var indent: CGFloat = WorkoutCardStyle.secondLineIndent
     var size: CardStyle.Size = .regular
 
+    @ScaledMetric(relativeTo: .body) private var titleCapHeight = WorkoutCardStyle.titleCapHeight
+    @ScaledMetric(relativeTo: .body) private var titleDescent = WorkoutCardStyle.titleDescent
+
     /// The columns either row has a value in; the others take no room.
     nonisolated static func columns(_ figures: Row, planned: Row?) -> [Column] {
         Column.allCases.filter { figures[$0] != nil || planned?[$0] != nil }
@@ -69,12 +72,12 @@ struct WorkoutFigures: View {
             // columns stay aligned. At large text sizes they wrap onto further rows rather than shrink away what
             // was asked for.
             ViewThatFits(in: .horizontal) {
-                underName(grid(.headline))
-                grid(.headline)
                 underName(grid(.subheadline))
                 grid(.subheadline)
-                grid(.headline, columnsPerRow: 2)
-                grid(.headline, columnsPerRow: 1)
+                underName(grid(.footnote))
+                grid(.footnote)
+                grid(.subheadline, columnsPerRow: 2)
+                grid(.subheadline, columnsPerRow: 1)
             }
         case .compact:
             // A day of the calendar can be very narrow. The figures then give up the indent, and after that columns
@@ -105,7 +108,7 @@ struct WorkoutFigures: View {
     private func underName(_ figures: some View) -> some View {
         figures
             .padding(.leading, indent)
-            .padding(.top, -WorkoutCardStyle.secondLineLift)
+            .padding(.top, -WorkoutCardStyle.secondLineLift(capHeight: titleCapHeight, descent: titleDescent))
     }
 
     /// The columns in groups of at most `columnsPerRow` (all of them by default), each group a row of values with

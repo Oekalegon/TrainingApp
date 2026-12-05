@@ -86,6 +86,12 @@ struct WorkoutFiguresTests {
         #expect(WorkoutFigures.groups([], columnsPerRow: 2).isEmpty)
     }
 
+    @Test("the figures close up under the name by as far as the badge reaches below it, never over the name")
+    func lift() {
+        #expect(WorkoutCardStyle.secondLineLift(capHeight: 12, descent: 4) == 10)
+        #expect(WorkoutCardStyle.secondLineLift(capHeight: 28, descent: 9) == 0)
+    }
+
     @Test("a narrow card of the calendar leaves out the climb first, then the distance, then the load")
     func dropping() {
         let columns: [WorkoutFigures.Column] = [.duration, .distance, .climb, .load]
