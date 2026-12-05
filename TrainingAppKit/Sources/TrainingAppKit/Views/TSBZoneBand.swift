@@ -20,17 +20,16 @@ struct TSBZoneBand {
 
     /// The zone boundary values, in ascending order — also where a Form chart's horizontal
     /// gridlines and leading axis labels sit, instead of an arbitrary evenly-spaced stride.
-    static let boundaries: [Double] = [-30, -10, 5, 25]
+    static let boundaries: [Double] = TSBZone.allCases.compactMap { FormZoneLimits.standard.lowerLimit(of: $0) }
 
-    /// Mirrors `TSBZone`'s own (internal-to-TrainingKit) boundaries with `PlanGuardrails()`'s
-    /// defaults (`minTSBOnRaceDay: 5`, `maxTSBOnRaceDay: 25`) — `AthleteProfile` doesn't carry its
-    /// own tuned guardrails yet, so those defaults are the only ones any athlete in this app
-    /// actually has.
-    static let all: [TSBZoneBand] = [
-        TSBZoneBand(lowerBound: domain.lowerBound, upperBound: -30, zone: .injuryRisk),
-        TSBZoneBand(lowerBound: -30, upperBound: -10, zone: .training),
-        TSBZoneBand(lowerBound: -10, upperBound: 5, zone: .recovery),
-        TSBZoneBand(lowerBound: 5, upperBound: 25, zone: .race),
-        TSBZoneBand(lowerBound: 25, upperBound: domain.upperBound, zone: .detraining),
-    ]
+    /// One band per zone, between ``FormZoneLimits/standard``'s limits and, for the outermost two, the
+    /// ``domain``'s edge. `AthleteProfile` doesn't carry its own tuned guardrails yet, so the defaults are
+    /// the only ones any athlete in this app actually has.
+    static let all: [TSBZoneBand] = TSBZone.allCases.map { zone in
+        TSBZoneBand(
+            lowerBound: FormZoneLimits.standard.lowerLimit(of: zone) ?? domain.lowerBound,
+            upperBound: FormZoneLimits.standard.upperLimit(of: zone) ?? domain.upperBound,
+            zone: zone
+        )
+    }
 }
