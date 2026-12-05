@@ -16,6 +16,9 @@ Explicitly **not** MVP 1: manual activity entry (still open, MVP 4), planning wo
 in MVP 2) and plan generation (MVP 5), a dedicated onboarding flow (shipped in MVP 2), multi-athlete switching UI (the data layer supports it per
 `AthleteProfile`, but nothing in this app builds a roster), iPad layouts and a watch UI inside this app (the Apple Watch recording app is its own target, `TrainingWatch`: `docs/design/watch-app.md`).
 
+A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05 and is not
+built yet: [`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113).
+
 ---
 
 ## 1. Repo & project structure

@@ -1,0 +1,120 @@
+# The iPhone redesign (IOS-100 to IOS-113)
+
+**Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
+Nothing is built yet.
+
+Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
+Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
+
+## Need
+
+On today's week screen the graph, the plan strip and the statistics fill about two thirds of the first view, the athlete's form
+zone is never named, and today can be a scroll away. There is no place that shows where the athlete stands right now: the plan,
+the form, what was just done, what comes next and the first race.
+
+## Scope
+
+- In: dark mode, a new Dashboard tab, the week screen, the form graph, the workout cards, the tabs, the More page and the
+  map.
+- Later: Plans, the Workout Library, the settings screens and the detail sheets. They only get dark mode now.
+- Not touched: the Mac and Watch apps. The Mac shares TrainingAppKit but not the week screen or its cards; anything shared
+  that changes (card styles, colors) must leave the Mac looking as it does.
+
+## Dark mode only
+
+The iPhone app is always dark. This is set for the iOS target only. The map stays light until it has a dark style (MVP4-101).
+
+## Tabs
+
+Dashboard, Week, Map, More. Plans, the library and what was the Athlete tab are reached from More.
+
+## The More page
+
+The athlete's picture, or initials, in a circle, with the name below it. While overlapping activities need a review, the
+warning stays under the name. Then:
+
+| Section | Items |
+| --- | --- |
+| Training | Plans, Workout Library |
+| General | Personal Information (name, sex, age, picture, main sport, usual venue), Heart Rate Zones, Pace Zones, Calendar |
+| Integrations | Apple Health, Apple Watch, Mac |
+| (none) | Developer |
+
+- Icons are in the primary color, without tinted tiles.
+- "Library" is now called "Workout Library", on the row and as the screen's title.
+- The heart-rate and pace zones move up out of Personal Information.
+- Integrations replaces the Connected Services screen.
+- The badge of the Athlete tab and the Watch permission banner of the week screen lead here.
+
+## The map
+
+Maps are managed from the Mac. The iPhone shows them as one map: detailed where it has the blocks, and where it lacks them the
+low-resolution world map, as today (MVP4-104). The iPhone no longer lists, adds or deletes maps; "Show a GPX Route" moves to
+Developer. The Mac cannot send maps yet (MVP4-106), so the map management is only removed after that is built.
+
+## The form card
+
+Used on the Dashboard and the week screen. From top to bottom:
+
+1. Today's form: the zone name in the zone's color and the TSB value, with fitness and fatigue beside it.
+2. The form graph.
+3. On the week screen only: distance, time and load of the micro-cycle shown, each as done against planned with a bar.
+
+### The form graph
+
+- The line is **fitness**. Each part takes the color of the TSB zone the athlete is in there, changing where the zone changes.
+- Behind it, transparent **zone bands follow fatigue**: since form = fitness − fatigue, a zone boundary lies at fatigue plus
+  the zone's TSB limit (Risk, below −30, is where fitness < fatigue − 30). The limits come from `TSBZone` and
+  `PlanGuardrails`; the app does not repeat them.
+- A faint dashed line shows fatigue itself (form 0).
+- TrainingKit computes `tsb(d)` from the previous day's fitness and fatigue (`FitnessMetricsCalculator`). The graph plots
+  those same previous-day values for day d, so that the line's color always matches the zone shown for that day. The card's
+  fitness and fatigue are these values too, so they can differ from a day's end values shown elsewhere.
+- Today has a vertical rule and a dot. After today the line is less saturated and the bands are fainter.
+- The week screen highlights the micro-cycle shown. The mockups show five weeks before today and three after.
+- The vertical range fits the fitness line with some room around it; bands are clipped to it.
+- Zone colors stay as in `TSBZone+Display.swift`: Risk red, Training orange, Recovery yellow, Race green, Detraining blue.
+  Color is never the only signal: the zone is also named.
+- The bands are jagged, because fatigue changes quickly. They are not smoothed: a smoothed band could disagree with the zone
+  shown.
+
+## Workout cards
+
+One card for activities and planned workouts: sport icon, name, duration in yellow, distance in blue (when there is one) and
+the day bottom right ("Today", "Yesterday", "Tomorrow", else the weekday or date).
+
+A planned workout has a dashed outline, a "Planned" label, "~" before its estimates and a muted profile.
+
+Runs show a small **intensity profile**: bars whose width is time, and whose height and color are intensity (low green,
+moderate yellow, high red). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without that
+data, and for strength, the card has no profile. (This is our reading of the colored pattern in the sketch.)
+
+## The week screen
+
+- Top: previous and next buttons, and "+" to add a workout or activity.
+- Title: "Week 49" (the calendar week) for 7-day micro-cycles, "Micro N" for 10 and 14 days; then the dates, then
+  "plan › phase › meso". When scrolling, only the title stays, small, between the buttons.
+- The form card.
+- "Workouts": activities and planned workouts of the micro-cycle in order of date. The day rows with their load, fitness,
+  fatigue and form pills are gone, and with them empty days.
+- Daily load, time in zone and the values per day move behind a tap on the form graph.
+- Search stays.
+
+## The Dashboard
+
+1. The current plan: name, phase › meso, week x of y with a progress bar.
+2. The form card, without the micro-cycle totals.
+3. The next planned workout, only if there is one within the next seven days.
+4. The three latest activities.
+5. The first race: the next upcoming race of any priority, with date, priority, distance and days to go.
+
+## Not designed yet
+
+To settle in the tickets that need them:
+
+- Where search sits on the new week screen (IOS-107).
+- What the tap on the form graph opens (IOS-108).
+- What "Form today" shows when another week than the current one is open, and where the graph's window then lies (IOS-103,
+  IOS-104).
+- 10 and 14-day micro-cycles in the title and totals (IOS-107).
+- Empty states: no plan, no race, no workout coming up, no history (IOS-107, IOS-110, IOS-111).
