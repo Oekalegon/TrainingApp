@@ -1,15 +1,8 @@
 import SwiftUI
 
-/// Constants and formatters shared by `ActivityCard` and `PlannedActivityCard` (design doc §2.1,
-/// MVP1-41/MVP2-37), so a completed activity's filled card and a planned one's hatched card stay the
-/// same shape and layout, distinguished by fill rather than by silhouette.
+/// The layout and formatters shared by the timeline's `ActivityCard`, `PlannedActivityCard` and `RaceCard` (design
+/// doc §2.1, MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
 enum TimelineCardStyle {
-    /// Corner radius of both cards.
-    static let cornerRadius: CGFloat = 12
-    /// Inner padding of both cards. Also the padding `DayActivitiesSection`'s time label matches, so
-    /// the label and a card's headline line land at the same y (deterministic matched offsets, not
-    /// `.firstTextBaseline`, given the card's own padding/background/Button nesting).
-    static let contentPadding: CGFloat = 12
     /// Fixed so the icon's actual glyph width (which varies per sport) doesn't change where the
     /// second line's indent lands — the second line aligns to this width plus `iconSpacing`, not to
     /// the icon's own measured size.
@@ -41,6 +34,23 @@ enum TimelineCardStyle {
         Measurement(value: meters, unit: UnitLength.meters).formatted(measurementFormat)
     }
 
+    /// A card's second line: the duration and then the distance, each in its ``WorkoutColors`` colour. A missed
+    /// workout's are left in the line's own colour, as nothing was done. `nil` with neither.
+    static func extentText(duration: String?, distance: String?, isColored: Bool) -> Text? {
+        let duration = duration.map { isColored ? Text($0).foregroundStyle(WorkoutColors.duration) : Text($0) }
+        let distance = distance.map { isColored ? Text($0).foregroundStyle(WorkoutColors.distance) : Text($0) }
+        switch (duration, distance) {
+        case (let duration?, let distance?):
+            return Text("\(duration)\(partSpacing)\(distance)")
+        case (let duration?, nil):
+            return duration
+        case (nil, let distance?):
+            return distance
+        case (nil, nil):
+            return nil
+        }
+    }
+
     /// "1 hour, 30 minutes" — for VoiceOver.
     static func spokenDuration(_ seconds: TimeInterval) -> String {
         Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .wide))
@@ -50,13 +60,4 @@ enum TimelineCardStyle {
     static func spokenDistance(meters: Double) -> String {
         Measurement(value: meters, unit: UnitLength.meters).formatted(.measurement(width: .wide))
     }
-
-    /// The cards' own background — "elevated" relative to `microCycleViewBackground` (white in light mode,
-    /// a dark elevated grey in dark mode), the opposite direction from `unhighlightedPillBackground`'s
-    /// "recessed" pills/timeline, so a card reads as the most prominent surface in the day list.
-    #if os(iOS)
-    static let background = Color(.secondarySystemGroupedBackground)
-    #else
-    static let background = Color.white
-    #endif
 }

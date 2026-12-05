@@ -24,10 +24,7 @@ struct RaceCard: View {
             Spacer()
         }
         .font(.subheadline)
-        .padding(TimelineCardStyle.contentPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TimelineCardStyle.background)
-        .clipShape(RoundedRectangle(cornerRadius: TimelineCardStyle.cornerRadius, style: .continuous))
+        .cardStyle(.filled)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(race.priority.displayName) race: \(race.name)")
     }

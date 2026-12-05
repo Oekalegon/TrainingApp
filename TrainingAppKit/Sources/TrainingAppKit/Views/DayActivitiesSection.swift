@@ -156,7 +156,7 @@ struct DayActivitiesSection: View {
                         // through the label — same reasoning as `WeekdayPillView`'s own backing.
                         .background(microCycleViewBackground)
                         .frame(width: WeekdayPillView.columnWidth)
-                        .padding(.top, TimelineCardStyle.contentPadding)
+                        .padding(.top, CardStyle.verticalPadding)
                     ActivityCard(
                         activity: activity,
                         content: activityCard(activity),

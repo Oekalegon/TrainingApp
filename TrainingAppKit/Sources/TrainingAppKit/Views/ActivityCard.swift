@@ -104,10 +104,7 @@ struct ActivityCard: View {
                     }
                 }
             }
-            .padding(TimelineCardStyle.contentPadding)
-            .background(TimelineCardStyle.background)
-            .clipShape(RoundedRectangle(cornerRadius: TimelineCardStyle.cornerRadius, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: TimelineCardStyle.cornerRadius, style: .continuous))
+            .cardStyle(.filled)
         }
         .buttonStyle(.plain)
         // The marker is visual only; say what it means.
@@ -220,11 +217,9 @@ struct ActivityCard: View {
 
     /// The activity's own duration, distance and climb.
     private var secondLineText: Text {
-        var text = Text(durationString)
-        if let distanceMeters = activity.distanceMeters {
-            let distanceString = TimelineCardStyle.distanceText(meters: distanceMeters)
-            text = Text("\(text)\(Self.partSpacing)\(distanceString)")
-        }
+        let distance = activity.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) }
+        var text = TimelineCardStyle.extentText(duration: durationString, distance: distance, isColored: true)
+            ?? Text(durationString)
         if let gainMeters = activity.elevation?.gainMeters, gainMeters > 50 {
             let gainString = TimelineCardStyle.distanceText(meters: gainMeters)
             text = Text("\(text)\(Self.partSpacing)\(Image(systemName: "mountain.2")) \(gainString)")

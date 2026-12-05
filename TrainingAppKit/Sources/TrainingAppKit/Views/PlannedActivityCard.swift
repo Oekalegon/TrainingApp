@@ -2,16 +2,15 @@ import SwiftUI
 import TrainingCore
 
 /// A planned activity that hasn't been reconciled to a completed one yet (MVP2-37) — same layout
-/// and silhouette as `ActivityCard` (sport icon, name, expected load, then duration and distance),
-/// over a plain fill like a completed card, distinguished by its intensity marker being an unfilled
-/// "circle.circle" (MVP2-51) instead of `ActivityCard`'s solid filled circle — a small difference
-/// that's what keeps it reading as "not done yet" at a glance (design doc §2.1) rather than a
-/// second kind of completed activity. One already matched to a completed activity
+/// and silhouette as `ActivityCard` (sport icon, name, expected load, then duration and distance), on
+/// the planned surface inside a dashed outline (``CardStyle``, IOS-101), with its intensity marker an
+/// unfilled "circle.circle" (MVP2-51) instead of `ActivityCard`'s solid filled circle, so it reads as
+/// "not done yet" at a glance (design doc §2.1). One already matched to a completed activity
 /// (`completedActivityID != nil`) is skipped: the completed activity's own card above already
 /// represents it.
 ///
 /// On a day that has already passed (`isMissed`), a plan still without a completed activity was
-/// missed, and the card is drawn differently: the plain view background with a secondary outline,
+/// missed, and the card is drawn differently: the plain view background with a thin solid outline,
 /// secondary text, no expected load, and no intensity marker — what was planned but didn't happen,
 /// not something still to do.
 ///
@@ -98,8 +97,7 @@ struct PlannedActivityCard: View {
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
                     }
                     if case .unsupported(let reason) = content.watchStatus {
-                        // Orange only on the symbol: orange caption text is too faint on the card's
-                        // light background.
+                        // Orange only on the symbol: the reason is read as ordinary secondary text.
                         Label {
                             Text(reason)
                                 .foregroundStyle(.secondary)
@@ -111,20 +109,7 @@ struct PlannedActivityCard: View {
                         .padding(.leading, TimelineCardStyle.secondLineIndent)
                     }
                 }
-                .padding(TimelineCardStyle.contentPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    if isMissed {
-                        RoundedRectangle(cornerRadius: TimelineCardStyle.cornerRadius, style: .continuous)
-                            .fill(microCycleViewBackground)
-                        RoundedRectangle(cornerRadius: TimelineCardStyle.cornerRadius, style: .continuous)
-                            .strokeBorder(Color.secondary, lineWidth: 0.5)
-                    } else {
-                        RoundedRectangle(cornerRadius: TimelineCardStyle.cornerRadius, style: .continuous)
-                            .fill(TimelineCardStyle.background)
-                    }
-                }
-                .contentShape(RoundedRectangle(cornerRadius: TimelineCardStyle.cornerRadius, style: .continuous))
+                .cardStyle(isMissed ? .missed : .planned)
             }
             .buttonStyle(.plain)
             // One element with the "planned" state spelled out — the marker is visual only.
@@ -138,18 +123,11 @@ struct PlannedActivityCard: View {
     /// "45:00   8.2 km": the expected duration and distance in `ActivityCard`'s second-line layout. The
     /// distance is left out when it can't be forecast.
     private var extentText: Text? {
-        let duration = summary.duration.map { TimelineCardStyle.durationText($0) }
-        let distance = summary.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) }
-        switch (duration, distance) {
-        case (let duration?, let distance?):
-            return Text("\(duration)\(TimelineCardStyle.partSpacing)\(distance)")
-        case (let duration?, nil):
-            return Text(duration)
-        case (nil, let distance?):
-            return Text(distance)
-        case (nil, nil):
-            return nil
-        }
+        TimelineCardStyle.extentText(
+            duration: summary.duration.map { TimelineCardStyle.durationText($0) },
+            distance: summary.distanceMeters.map { TimelineCardStyle.distanceText(meters: $0) },
+            isColored: !isMissed
+        )
     }
 
     private var accessibilityLabel: String {

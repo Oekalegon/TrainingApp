@@ -17,7 +17,7 @@ in MVP 2) and plan generation (MVP 5), a dedicated onboarding flow (shipped in M
 `AthleteProfile`, but nothing in this app builds a roster), iPad layouts and a watch UI inside this app (the Apple Watch recording app is its own target, `TrainingWatch`: `docs/design/watch-app.md`).
 
 A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05:
-[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). Only dark mode (IOS-100) is built yet.
+[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). Dark mode (IOS-100) and the shared card style and workout colours (IOS-101) are built so far.
 
 ---
 
@@ -253,9 +253,8 @@ calendar week of the year.
   zero or couldn't be computed. Endurance sports (running, cycling, swimming, walking, rowing,
   hiking — not strength) get a second line: duration (H:MM:SS), distance, and climb (only over
   50m, marked with a mountain icon). A `PlannedActivity` with no matching `completedActivityID`
-  renders as a same-shaped card (`PlannedActivityCard`) over a diagonal hatch on top of
-  `ActivityCard`'s own elevated fill, with no border — the hatch is what reads as "not done yet" at
-  a glance, not a separate muted color scheme. Its headline has the linked workout's sport icon,
+  renders as a same-shaped card (`PlannedActivityCard`) on a darker surface inside a dashed outline,
+  which is what reads as "not done yet" at a glance. Its headline has the linked workout's sport icon,
   the workout's name, and the expected Load (the plan's `expectedLoadOverride`, else the estimator's
   figure); its second line shows the expected duration and distance in the same layout and
   monospaced digits as a completed card's, whichever the workout is defined by: what the steps
@@ -269,13 +268,19 @@ calendar week of the year.
   workout is gone or its name is empty. The card also says the sport to VoiceOver. A plan saved before titles
   carried their parameters keeps its old plain name (e.g. "Long Run") until renamed. Activities carry no name of their own yet,
   so there is no manual name to protect; a rename feature would have to take precedence here.
-- **Intensity** (MVP2-43). Each card is tinted by the session's intensity — very low, low, medium or
-  high, from `TrainingModel.intensity(of:)`, which classifies from sustained time in heart-rate zones
-  rather than from TRIMP or the highest zone reached (see TrainingKit's
-  `docs/design/intensity-classification-design.md`). A completed card's whole background takes the
-  category's colour, subdued (very low blue, low green, medium yellow, high red — the heart-rate
-  zone colours) and fainter when the classification is low-confidence; a planned card keeps its plain
-  fill and tints only its hatch stripes, so it still reads as "not done yet" first. An activity linked
+- **Card style and workout colours** (IOS-101). The timeline's cards share one shape and set of surfaces
+  (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
+  dashed outline for a workout still to do, a thin solid outline and no surface for a missed one). On a card's
+  second line the duration is yellow and the distance blue (`WorkoutColors`), except on a missed workout; the
+  climb stays grey. `WorkoutIntensityLevel` holds the three intensities of the profile to come (IOS-106): low
+  green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is to use the same
+  style.
+- **Intensity** (MVP2-43). Each card shows the session's intensity as a small marker leading its headline — very
+  low, low, medium or high, from `TrainingModel.intensity(of:)`, which classifies from sustained time in
+  heart-rate zones rather than from TRIMP or the highest zone reached (see TrainingKit's
+  `docs/design/intensity-classification-design.md`). The marker takes the category's colour (very low blue, low
+  green, medium yellow, high red — the heart-rate zone colours): a filled circle on a completed card, a ringed
+  one on a planned card (MVP2-51). An activity linked
   to a plan is classified against that plan (heart rate checks whether the planned hard steps were
   performed); any other activity from its heart rate alone. VoiceOver announces the category.
 - **Planned vs. actual on a linked activity's card.** Its TRIMP is followed by the plan's expected
@@ -286,8 +291,8 @@ calendar week of the year.
   activities before this one count), so a distance is absent when no zone settings are recorded. Monospaced digits keep the columns aligned.
 - **Missed plans.** A plan on a day before today that no completed activity matched is drawn as an
   outline only: the plain view background, a hairline secondary border, secondary text, no expected
-  Load (it never became training load) and no intensity colour. A plan for today stays hatched until
-  the day ends. This deliberately adds a third card state to the two above.
+  Load (it never became training load), no intensity marker and no workout colours. A plan for today keeps the
+  planned card until the day ends. This deliberately adds a third card state to the two above.
 - **Estimated values** (MVP2-8). Three kinds of number: *measured* (an activity's duration, distance,
   heart-rate TRIMP), *target* (a time-step workout's duration, a distance-step workout's distance,
   a load the athlete typed in as `expectedLoadOverride`) and *estimated* (the estimator's planned
