@@ -199,6 +199,23 @@ Design and decisions (2026-12-03): `docs/design/mac-app.md`. Planning data syncs
 - [ ] **MAC-110** (TrainingKit, App) Store the paradigm a plan was made with, so that the Issues list can also check hard-session spacing, hard sessions per week and intensity distribution
 - [x] **MAC-111** (App) Selected and marked days on the Mac (asked for 2026-12-05): select days (Shift, Command) and weeks in the calendar; mark them, and a picked issue's days, in the graphs; a dot in the graphs for the selected workout; a red or yellow icon on days with errors or warnings; a selected meso- or micro-cycle shaded as selected days; selection shading kept out from under the inspector **Built 2026-12-05** (TrainingApp#239)
 
+## IOS: iPhone redesign
+
+Design and decisions (agreed 2026-12-05): `docs/design/ios-redesign.md`. Scope: dark mode, a Dashboard tab, the week screen and the tabs; Plans, Library, Athlete and the detail sheets come later. The Mac must keep looking as it does.
+
+- [ ] **IOS-100** (App) Dark mode only on the iPhone (the iOS target, not the Mac); check every screen and sheet
+- [ ] **IOS-101** (App) Shared card style and workout colors for the redesign (needs IOS-100)
+- [ ] **IOS-102** (App) Form graph data: fitness, fatigue and zone per day from the previous day's values, split into past and future, with tests
+- [ ] **IOS-103** (App) Form graph: fitness line colored by TSB zone, zone bands that follow fatigue, a muted future, today and the shown micro marked (needs IOS-101, IOS-102)
+- [ ] **IOS-104** (App) Form card: today's zone, TSB, fitness and fatigue, the graph, and the micro's distance, time and load against the plan (needs IOS-103)
+- [ ] **IOS-105** (App) One workout card for activities and planned workouts: icon, name, duration, distance, day (needs IOS-101)
+- [ ] **IOS-106** (App) Intensity profile on run cards: planned from the steps, activities from heart-rate zones (needs IOS-105)
+- [ ] **IOS-107** (App) New week screen: title that shrinks on scroll, plan › phase › meso, form card, a Workouts list instead of the day rows, search (needs IOS-104, IOS-105)
+- [ ] **IOS-108** (App) Daily load, time in zone and the values per day behind a tap on the form graph (needs IOS-107)
+- [ ] **IOS-109** (App) Tabs: Dashboard, Week, Plans, Library, Athlete, with Map moved under Athlete
+- [ ] **IOS-110** (App) Dashboard: the current plan and the form card (needs IOS-104, IOS-109)
+- [ ] **IOS-111** (App) Dashboard: the next planned workout within seven days, the three latest activities and the first race (needs IOS-105, IOS-110)
+
 ## FIT: Garmin/COROS import
 
 - [ ] **FIT-1** FIT/TCX activity import
