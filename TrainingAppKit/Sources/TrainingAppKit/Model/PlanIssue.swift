@@ -39,6 +39,7 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
     public var severity: Severity { kind.severity }
 
     /// `findings` as issues, in date order: one for each run of days in a row with the same problem.
+    /// Form on race day is never run together over days: each day is another race.
     static func group(_ findings: [PlanFinding], races: [Race], calendar: Calendar) -> [PlanIssue] {
         var issues: [PlanIssue] = []
         for (kind, found) in Dictionary(grouping: findings, by: Kind.init) {
@@ -60,7 +61,7 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
                     let gap = calendar.dateComponents(
                         [.day], from: calendar.startOfDay(for: previous.day), to: calendar.startOfDay(for: finding.day)
                     ).day ?? 0
-                    if gap > 1 { close() }
+                    if gap > (kind.rule == .raceDayTSB ? 0 : 1) { close() }
                 }
                 run.append(finding)
             }
@@ -94,8 +95,8 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
         case .tsbBand: "TSB \(extreme) \(number(worstValue)), limit \(number(limit))"
         case .raceDayTSB: "TSB \(number(worstValue)), aim for \(kind.isAboveLimit ? "at most" : "at least") \(number(limit))"
         case .monotony: "Monotony \(extreme) \(decimal(worstValue)), limit \(decimal(limit))"
-        case .strain: "Higher than \(percent(worstValue)) of the weeks before, limit \(percent(limit))"
-        case .longestRun: "\(percent(worstValue)) longer than any run of the weeks before, limit \(percent(limit))"
+        case .strain: "Above \(percent(worstValue)) of the days before it, limit \(percent(limit))"
+        case .longestRun: "\(percent(worstValue)) longer than the longest run before it, limit \(percent(limit))"
         case .intensityDistribution, .hardSessionSpacing, .hardSessionsPerMicro:
             "\(decimal(worstValue)), limit \(decimal(limit))"
         }

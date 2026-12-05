@@ -35,20 +35,24 @@ extension MonthCalendarViewModel {
             planIssues = found.issues
             issueNotUploadedCount = found.notUploadedCount
             issueFailure = nil
+            // The marks of an issue that is gone don't come back with a later one.
+            if !found.issues.contains(where: { $0.id == selectedIssueID }) { selectedIssueID = nil }
         } catch {
-            guard generation == issueGeneration else { return }
+            // A check given up, as when the sidebar closes, says nothing about the plan.
+            guard generation == issueGeneration, !(error is CancellationError) else { return }
             planIssues = nil
+            selectedIssueID = nil
             issueFailure = "The plan couldn't be checked: \(error.localizedDescription)"
         }
     }
 
-    /// Marks the issue's days in the calendar and shows the month it starts in.
+    /// Marks the issue's days in the calendar. When none of them is in view, shows the month it starts in.
     func show(issueID: PlanIssue.ID, asOf today: Date = .now) async {
         guard let issue = planIssues?.first(where: { $0.id == issueID }) else { return }
         selectedIssueID = issueID
-        // Days of the neighbouring months that fill the grid are in view already.
+        // Days of the neighbouring months that fill the grid are in view too.
         let grid = gridRange()
-        if issue.firstDay < grid.lowerBound || issue.firstDay >= grid.upperBound {
+        if issue.lastDay < grid.lowerBound || issue.firstDay >= grid.upperBound {
             await showMonth(containing: issue.firstDay, asOf: today)
         }
     }

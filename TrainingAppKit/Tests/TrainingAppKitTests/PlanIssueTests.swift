@@ -69,6 +69,19 @@ struct PlanIssueTests {
         #expect(Set(issues.map(\.id)).count == 3)
     }
 
+    @Test("Races on days in a row are two issues, each with its race")
+    func raceDays() {
+        let races = [
+            Race(name: "Relay", date: day(12, 19), priority: .primary),
+            Race(name: "Egmond", date: day(12, 20), priority: .primary),
+        ]
+        let issues = PlanIssue.group(
+            races.map { finding($0.date, rule: .raceDayTSB, severity: .warning, value: -4, threshold: 5) },
+            races: races, calendar: calendar
+        )
+        #expect(issues.map(\.title) == ["Form low on the day of Relay", "Form low on the day of Egmond"])
+    }
+
     @Test("Form on race day names the race")
     func raceDay() throws {
         let race = Race(name: "Egmond", date: day(12, 20), priority: .primary)
@@ -140,6 +153,86 @@ struct PlanIssueTests {
 
         #expect(viewModel.planIssues?.contains { $0.rule == .longestRun } == false)
         #expect(viewModel.issueNote?.hasPrefix("1 workout not uploaded") == true)
+    }
+
+    // With the cache, as the app runs: without it the model's own series starts at the loaded range.
+    @Test("The check agrees with the fitness the graphs show")
+    func agreesWithGraph() async throws {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store,
+            fitnessMetricsCacheStore: store, templateStore: store, trainingPlanStore: store
+        )
+        try await store.upsert((1...60).map {
+            Activity(
+                source: .manual, sport: .running, start: day(12, 1).addingTimeInterval(Double(-$0) * 86_400 + 36_000),
+                duration: 3600, perceivedExertion: 4
+            )
+        })
+        let viewModel = MonthCalendarViewModel(model: TrainingModel(stores: stores, athlete: .fixture()), today: day(12, 1))
+        await viewModel.load(asOf: day(12, 1))
+        try await plan((2...12).map { day(12, $0) }, in: viewModel)
+        await viewModel.reloadIssues(asOf: day(12, 1))
+
+        let low = try #require(viewModel.planIssues?.first { $0.rule == .tsbBand && $0.severity == .risk })
+        let shown = viewModel.model.metrics.filter { low.covers($0.day, calendar: viewModel.calendar) }.map(\.tsb)
+        let lowest = try #require(shown.min())
+        #expect(abs(lowest - low.worstValue) < 0.5)
+    }
+
+    @Test("A race soon after the last planned workout is checked; one long after isn't")
+    func raceAfterPlan() async throws {
+        let viewModel = await makeViewModel()
+        try await plan([day(12, 2)], in: viewModel)
+        try await viewModel.model.add(Race(name: "Soon", date: day(12, 4), priority: .primary), asOf: day(12, 1))
+        try await viewModel.model.add(Race(name: "Later", date: day(12, 30), priority: .primary), asOf: day(12, 1))
+        await viewModel.reloadIssues(asOf: day(12, 1))
+
+        let issues = try #require(viewModel.planIssues)
+        #expect(issues.contains { $0.title == "Form low on the day of Soon" })
+        #expect(!issues.contains { $0.title.hasSuffix("Later") })
+        #expect(issues.allSatisfy { $0.lastDay <= day(12, 4) })
+    }
+
+    @Test("A failed read is said, and takes the list and the marks away")
+    func failure() async throws {
+        let store = InMemoryStore()
+        let races = FailingRaceReadStore(base: store)
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: races, athleteStore: store, templateStore: store, trainingPlanStore: store
+        )
+        let viewModel = MonthCalendarViewModel(model: TrainingModel(stores: stores, athlete: .fixture()), today: day(12, 1))
+        await viewModel.load(asOf: day(12, 1))
+        try await plan((2...12).map { day(12, $0) }, in: viewModel)
+        await viewModel.reloadIssues(asOf: day(12, 1))
+        let issue = try #require(viewModel.planIssues?.first)
+        await viewModel.show(issueID: issue.id, asOf: day(12, 1))
+
+        await races.setFailsReads(true)
+        await viewModel.reloadIssues(asOf: day(12, 1))
+
+        #expect(viewModel.issueFailure != nil)
+        #expect(viewModel.planIssues == nil)
+        #expect(viewModel.selectedIssueID == nil)
+    }
+
+    @Test("An issue that goes takes its marks with it")
+    func gone() async throws {
+        let viewModel = await makeViewModel()
+        try await plan((2...12).map { day(12, $0) }, in: viewModel)
+        await viewModel.reloadIssues(asOf: day(12, 1))
+        let issue = try #require(viewModel.planIssues?.first)
+        await viewModel.show(issueID: issue.id, asOf: day(12, 1))
+
+        for planned in viewModel.model.plans {
+            try await viewModel.model.deletePlan(id: planned.id, asOf: day(12, 1))
+        }
+        await viewModel.reloadIssues(asOf: day(12, 1))
+
+        #expect(viewModel.planIssues == [])
+        #expect(viewModel.selectedIssueID == nil)
     }
 
     @Test("Picking an issue shows its month and marks its days")

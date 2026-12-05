@@ -118,7 +118,7 @@ struct PlansSidebar: View {
             if outline.isEmpty, viewModel.seasonCyclesPlanID == viewModel.shownPlanID { empty("This plan has no cycles") }
             ForEach(outline) { phaseRow($0) }
         } header: {
-            header("Phases in \(shown.plan.name)")
+            header(shown.plan.name)
         }
     }
 

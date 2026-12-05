@@ -97,8 +97,8 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
   control at its top, on the same ground and with no divider under it: **Plans** (first) and **Workouts**. A third side for
   races and goals was dropped on 2026-12-05, as the races are on the Plans side. On the Plans side a button at the end of
   that row leaves only current and coming plans and races: no past races, and no archived, cancelled or finished plans.
-- The Plans side has, under larger headers, **Races**, **Goals**, **Training Plans** and **Phases in** the picked plan,
-  without dividers between them (2026-12-05).
+- The Plans side has, under larger headers, **Races**, **Goals**, **Training Plans** and the picked plan's phases under
+  its name, without dividers between them (2026-12-05).
 - A plan's first division is its **phases** (conditioning, base, structural, specific, …), then **meso**-cycles, then
   **micro**-cycles. A numbered micro-cycle is called a "Week" only when it has seven days, and a "Micro" otherwise.
 - A micro-cycle's row and its band name its load after its name, except build, which is the usual one. A recovery micro-cycle's icon, figures and
@@ -345,8 +345,8 @@ later openings.
 month is shown: errors (its risks) first, then warnings, each in date order. Days in a row with the same problem are one entry
 ("22–29 Dec, Form too low") with the value furthest past the limit; form too low and too high are different problems. The
 icon is filled while there is anything listed, and the counts stand beside the icons. A click marks the entry's days in the
-calendar in its colour and goes to its month if they aren't in view; leaving the side removes the marks. Checked again after
-every change and download. The fitness before today comes from the metrics cache, as the graphs' does. Rest after the plan's
+calendar in its colour, and goes to the month it starts in when none of them is in view; leaving
+the side removes the marks. Form on race day is an entry for each race. Checked again after every change and download. The fitness before today comes from the metrics cache, as the graphs' does. Rest after the plan's
 end isn't reported as lost fitness, so the workout inspector, which looks two weeks past a workout, can warn about days the
 list leaves out. A run done but not uploaded counts as planned for the longest-run rule, and a note at the bottom says the
 check may be off. The paradigm rules (hard-session spacing and count, intensity distribution) aren't run: a stored plan

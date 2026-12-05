@@ -42,7 +42,6 @@ struct PlanIssueFinder {
         let tail = calendar.date(byAdding: .day, value: Self.raceTail, to: end) ?? end
         end = allRaces.map(\.date).filter { $0 > end && $0 <= tail }.max() ?? end
         let races = allRaces.filter { $0.date <= end }
-        let endOfLastDay = (calendar.date(byAdding: .day, value: 1, to: end) ?? end).addingTimeInterval(-1)
 
         let past = try await cachedMetrics(from: day(-Self.cachedDays), before: start)
         // Where the series has to be computed from: after what is cached, or far enough back to settle.
@@ -75,10 +74,16 @@ struct PlanIssueFinder {
             recentLoads: past.map(\.load)
         )
 
-        let cycles = try await stores.activeCycles(in: day(-Self.cachedDays)...endOfLastDay)
-        let notUploaded = try await notUploaded(from: day(-Self.cachedDays), before: start)
-        let sessions = try await runs(planned: pending + notUploaded, workouts: workoutsByID, from: start, calendar: calendar)
-        let findings = PlanEvaluator().evaluate(metrics, races: races, cycles: cycles, sessions: sessions)
+        // The list reads no samples. Taken a week further back than the plans, for one done ahead of its day.
+        let done = try await stores.activityStore.activityListItems(
+            in: day(-Self.cachedDays - 7)...start.addingTimeInterval(-1)
+        )
+        let notUploaded = try await notUploaded(from: day(-Self.cachedDays), before: start, listed: Set(done.map(\.id)))
+        let sessions = runs(
+            done: done, planned: pending + notUploaded, workouts: workoutsByID, from: start, calendar: calendar
+        )
+        // No cycles: only the paradigm rules read them.
+        let findings = PlanEvaluator().evaluate(metrics, races: races, sessions: sessions)
             .findings.filter { $0.day >= start && $0.day <= end }
         return Check(
             issues: PlanIssue.group(findings, races: races, calendar: calendar),
@@ -87,11 +92,13 @@ struct PlanIssueFinder {
     }
 
     /// The plans before `start` linked to a completed workout that hasn't been uploaded here.
-    private func notUploaded(from: Date, before start: Date) async throws -> [PlannedActivity] {
+    /// - Parameter listed: The completed workouts already known to be here.
+    private func notUploaded(from: Date, before start: Date, listed: Set<UUID>) async throws -> [PlannedActivity] {
         let linked = try await model.stores.activePlannedActivities(in: from...start.addingTimeInterval(-1))
-            .filter { $0.date < start && $0.completedActivityID != nil }
-        let here = try await model.stores.activityStore.activities(ids: linked.compactMap(\.completedActivityID))
-        return linked.filter { plan in plan.completedActivityID.map { here[$0] == nil } ?? false }
+            .filter { plan in plan.date < start && plan.completedActivityID.map { !listed.contains($0) } ?? false }
+        // Only a workout done well away from its plan is fetched whole.
+        let elsewhere = try await model.stores.activityStore.activities(ids: linked.compactMap(\.completedActivityID))
+        return linked.filter { plan in plan.completedActivityID.map { elsewhere[$0] == nil } ?? false }
     }
 
     /// The settled days of the fitness cache before `start`, up to where it is waiting to be recomputed.
@@ -106,18 +113,19 @@ struct PlanIssueFinder {
     /// length. A planned run done but not uploaded counts as planned: leaving it out would make the next
     /// long run look like a jump. The paradigm rules aren't run: a stored plan doesn't say which paradigm made it.
     private func runs(
-        planned: [PlannedActivity], workouts: [UUID: StructuredWorkout], from start: Date, calendar: Calendar
-    ) async throws -> [PlanSession] {
+        done: [ActivityListItem], planned: [PlannedActivity], workouts: [UUID: StructuredWorkout], from start: Date,
+        calendar: Calendar
+    ) -> [PlanSession] {
         let lookBack = PlanGuardrails().longestRunLookBackDays
         let since = calendar.date(byAdding: .day, value: -lookBack, to: start) ?? start
-        let done = try await model.stores.activityStore.activityListItems(in: since...start.addingTimeInterval(-1))
-            .filter { $0.sport == .running && $0.start < start }
+        let recent = done
+            .filter { $0.sport == .running && $0.start >= since && $0.start < start }
             .map { PlanSession(day: calendar.startOfDay(for: $0.start), seconds: $0.duration, intensity: .low, speed: .slow) }
         let classifier = PlannedIntensityClassifier()
         let coming = planned.compactMap { plan -> PlanSession? in
             guard let workout = workouts[plan.workoutID], workout.sport == .running else { return nil }
             return classifier.session(on: calendar.startOfDay(for: plan.date), for: workout, athlete: model.athlete)
         }
-        return done + coming
+        return recent + coming
     }
 }
