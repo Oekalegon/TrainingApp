@@ -1,0 +1,123 @@
+import Foundation
+import TrainingCore
+
+/// One problem ``PlanEvaluator`` finds in what is planned, over the days in a row it holds for
+/// (MAC-109): the same rule broken from 8 to 15 December is one issue, not eight.
+public struct PlanIssue: Identifiable, Equatable, Sendable {
+    /// What makes two findings the same problem. Form too low and form too high are the same rule but
+    /// not the same problem, so the side of the limit counts too.
+    struct Kind: Hashable, Sendable {
+        let rule: PlanRule
+        let severity: Severity
+        let isAboveLimit: Bool
+        let subject: String?
+
+        init(_ finding: PlanFinding) {
+            rule = finding.rule
+            severity = finding.severity
+            isAboveLimit = finding.value > finding.threshold
+            subject = finding.subject
+        }
+    }
+
+    public struct ID: Hashable, Sendable {
+        let kind: Kind
+        let firstDay: Date
+    }
+
+    let kind: Kind
+    public let firstDay: Date
+    public let lastDay: Date
+    /// The value furthest past the limit in these days.
+    let worstValue: Double
+    let limit: Double
+    /// The race, for the form on race day.
+    let raceName: String?
+
+    public var id: ID { ID(kind: kind, firstDay: firstDay) }
+    public var rule: PlanRule { kind.rule }
+    public var severity: Severity { kind.severity }
+
+    /// `findings` as issues, in date order: one for each run of days in a row with the same problem.
+    static func group(_ findings: [PlanFinding], races: [Race], calendar: Calendar) -> [PlanIssue] {
+        var issues: [PlanIssue] = []
+        for (kind, found) in Dictionary(grouping: findings, by: Kind.init) {
+            var run: [PlanFinding] = []
+            func close() {
+                guard let first = run.first, let last = run.last else { return }
+                let values = run.map(\.value)
+                let worst = (kind.isAboveLimit ? values.max() : values.min()) ?? first.value
+                let race = kind.rule == .raceDayTSB
+                    ? races.first { calendar.isDate($0.date, inSameDayAs: first.day) }?.name : nil
+                issues.append(PlanIssue(
+                    kind: kind, firstDay: first.day, lastDay: last.day, worstValue: worst,
+                    limit: first.threshold, raceName: race
+                ))
+                run = []
+            }
+            for finding in found.sorted(by: { $0.day < $1.day }) {
+                if let previous = run.last {
+                    let gap = calendar.dateComponents(
+                        [.day], from: calendar.startOfDay(for: previous.day), to: calendar.startOfDay(for: finding.day)
+                    ).day ?? 0
+                    if gap > 1 { close() }
+                }
+                run.append(finding)
+            }
+            close()
+        }
+        return issues.sorted {
+            ($0.firstDay, $0.title, $0.lastDay) < ($1.firstDay, $1.title, $1.lastDay)
+        }
+    }
+
+    /// What is wrong, in a few words.
+    var title: String {
+        switch rule {
+        case .tsbBand: kind.isAboveLimit ? "Form high: fitness is being lost" : "Form too low"
+        case .monotony: "Training too monotonous"
+        case .strain: "Strain unusually high"
+        case .raceDayTSB:
+            "Form \(kind.isAboveLimit ? "high" : "low") on \(raceName.map { "the day of \($0)" } ?? "race day")"
+        case .longestRun: "Long run grows too fast"
+        case .intensityDistribution, .hardSessionSpacing, .hardSessionsPerMicro: rule.displayName
+        }
+    }
+
+    /// The value behind it, against its limit.
+    var detail: String {
+        func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0))) }
+        func decimal(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
+        func percent(_ value: Double) -> String { value.formatted(.percent.precision(.fractionLength(0))) }
+        let extreme = kind.isAboveLimit ? "up to" : "down to"
+        return switch rule {
+        case .tsbBand: "TSB \(extreme) \(number(worstValue)), limit \(number(limit))"
+        case .raceDayTSB: "TSB \(number(worstValue)), aim for \(kind.isAboveLimit ? "at most" : "at least") \(number(limit))"
+        case .monotony: "Monotony \(extreme) \(decimal(worstValue)), limit \(decimal(limit))"
+        case .strain: "Higher than \(percent(worstValue)) of the weeks before, limit \(percent(limit))"
+        case .longestRun: "\(percent(worstValue)) longer than any run of the weeks before, limit \(percent(limit))"
+        case .intensityDistribution, .hardSessionSpacing, .hardSessionsPerMicro:
+            "\(decimal(worstValue)), limit \(decimal(limit))"
+        }
+    }
+
+    /// "8 Dec", or "8 – 15 Dec" for days in a row.
+    func days(calendar: Calendar, locale: Locale = .current) -> String {
+        if calendar.isDate(firstDay, inSameDayAs: lastDay) {
+            return firstDay.formatted(
+                Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                    .day().month(.abbreviated)
+            )
+        }
+        return (firstDay..<lastDay).formatted(
+            Date.IntervalFormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                .day().month(.abbreviated)
+        )
+    }
+
+    /// Whether `date` is one of the issue's days.
+    func covers(_ date: Date, calendar: Calendar) -> Bool {
+        let day = calendar.startOfDay(for: date)
+        return day >= calendar.startOfDay(for: firstDay) && day <= calendar.startOfDay(for: lastDay)
+    }
+}
