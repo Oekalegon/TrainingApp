@@ -1,9 +1,10 @@
-# The iPhone redesign (IOS-100 to IOS-111)
+# The iPhone redesign (IOS-100 to IOS-113)
 
-**Status:** direction, scope and tickets agreed 2026-12-05. Nothing is built yet.
+**Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
+Nothing is built yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
-Week scrolled). They started from a handwritten sketch of the week screen.
+Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
 
 ## Need
 
@@ -13,8 +14,9 @@ the form, what was just done, what comes next and the first race.
 
 ## Scope
 
-- In: dark mode, a new Dashboard tab, the week screen, the form graph, the workout cards and the tabs.
-- Later: Plans, Library, Athlete and the detail sheets. They only get dark mode now.
+- In: dark mode, a new Dashboard tab, the week screen, the form graph, the workout cards, the tabs, the More page and the
+  map.
+- Later: Plans, the Workout Library, the settings screens and the detail sheets. They only get dark mode now.
 - Not touched: the Mac and Watch apps. The Mac shares TrainingAppKit but not the week screen or its cards; anything shared
   that changes (card styles, colors) must leave the Mac looking as it does.
 
@@ -24,8 +26,31 @@ The iPhone app is always dark. This is set for the iOS target only. The map stay
 
 ## Tabs
 
-Dashboard, Week, Plans, Library, Athlete. A sixth tab would end up under "More", so Map moves under Athlete, where the Maps row
-already is.
+Dashboard, Week, Map, More. Plans, the library and what was the Athlete tab are reached from More.
+
+## The More page
+
+The athlete's picture, or initials, in a circle, with the name below it. While overlapping activities need a review, the
+warning stays under the name. Then:
+
+| Section | Items |
+| --- | --- |
+| Training | Plans, Workout Library |
+| General | Personal Information (name, sex, age, picture, main sport, usual venue), Heart Rate Zones, Pace Zones, Calendar |
+| Integrations | Apple Health, Apple Watch, Mac |
+| (none) | Developer |
+
+- Icons are in the primary color, without tinted tiles.
+- "Library" is now called "Workout Library", on the row and as the screen's title.
+- The heart-rate and pace zones move up out of Personal Information.
+- Integrations replaces the Connected Services screen.
+- The badge of the Athlete tab and the Watch permission banner of the week screen lead here.
+
+## The map
+
+Maps are managed from the Mac. The iPhone shows them as one map: detailed where it has the blocks, and where it lacks them the
+low-resolution world map, as today (MVP4-104). The iPhone no longer lists, adds or deletes maps; "Show a GPX Route" moves to
+Developer. The Mac cannot send maps yet (MVP4-106), so the map management is only removed after that is built.
 
 ## The form card
 

@@ -201,7 +201,7 @@ Design and decisions (2026-12-03): `docs/design/mac-app.md`. Planning data syncs
 
 ## IOS: iPhone redesign
 
-Design and decisions (agreed 2026-12-05): `docs/design/ios-redesign.md`. Scope: dark mode, a Dashboard tab, the week screen and the tabs; Plans, Library, Athlete and the detail sheets come later. The Mac must keep looking as it does.
+Design and decisions (agreed 2026-12-05): `docs/design/ios-redesign.md`. Scope: dark mode, a Dashboard tab, the week screen, the tabs, a More page and the map; Plans, the Workout Library, the settings screens and the detail sheets come later. The Mac must keep looking as it does.
 
 - [ ] **IOS-100** (App) Dark mode only on the iPhone (the iOS target, not the Mac); check every screen and sheet
 - [ ] **IOS-101** (App) Shared card style and workout colors for the redesign (needs IOS-100)
@@ -212,9 +212,11 @@ Design and decisions (agreed 2026-12-05): `docs/design/ios-redesign.md`. Scope: 
 - [ ] **IOS-106** (App) Intensity profile on run cards: planned from the steps, activities from heart-rate zones (needs IOS-105)
 - [ ] **IOS-107** (App) New week screen: title that shrinks on scroll, plan › phase › meso, form card, a Workouts list instead of the day rows, search (needs IOS-104, IOS-105)
 - [ ] **IOS-108** (App) Daily load, time in zone and the values per day behind a tap on the form graph (needs IOS-107)
-- [ ] **IOS-109** (App) Tabs: Dashboard, Week, Plans, Library, Athlete, with Map moved under Athlete
+- [ ] **IOS-109** (App) Tabs: Dashboard, Week, Map, More (needs IOS-112)
 - [ ] **IOS-110** (App) Dashboard: the current plan and the form card (needs IOS-104, IOS-109)
 - [ ] **IOS-111** (App) Dashboard: the next planned workout within seven days, the three latest activities and the first race (needs IOS-105, IOS-110)
+- [ ] **IOS-112** (App) More page: picture or initials and name, overlap warning; Plans and Workout Library (renamed from Library); Personal Information, Heart Rate Zones, Pace Zones, Calendar; Apple Health, Apple Watch, Mac (replaces Connected Services); Developer; primary-color icons; the Athlete badge and the Watch permission banner lead here
+- [ ] **IOS-113** (App) Maps managed from the Mac: remove listing, adding and deleting maps from the iPhone, move "Show a GPX Route" to Developer, and show one map with the low-resolution world map where blocks are missing (needs MVP4-106)
 
 ## FIT: Garmin/COROS import
 
