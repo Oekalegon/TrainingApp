@@ -1,7 +1,8 @@
 # The iPhone redesign (IOS-100 to IOS-113)
 
 **Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
-IOS-100 (dark mode) and IOS-101 (card style and workout colors) are built; the rest is not yet.
+IOS-100 (dark mode), IOS-101 (card style and workout colors) and IOS-102 (the form graph's data) are built; the rest is
+not yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
 Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
@@ -78,6 +79,16 @@ Used on the Dashboard and the week screen. From top to bottom:
   Color is never the only signal: the zone is also named.
 - The bands are jagged, because fatigue changes quickly. They are not smoothed: a smoothed band could disagree with the zone
   shown.
+
+The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in TrainingAppKit):
+
+- `TrainingCore` keeps most zone limits to itself, so the app searches for them with `TSBZone(tsb:guardrails:)` instead of
+  writing them down. The guardrails are the defaults, as athletes have none of their own yet.
+- The window is 35 days before today and 21 after, counted in days, not calendar weeks.
+- A day has no figures when the day before it isn't in the metrics, or when nothing was trained or planned up to it (fitness
+  and fatigue both exactly zero). The first weeks of a short history are shown, although TrainingKit calls them warming up.
+- Past and future both hold today, so that the line has no gap there.
+- The "room around" the fitness line is 15% of its height, and at least 10 load points, above and below.
 
 ## Workout cards
 
