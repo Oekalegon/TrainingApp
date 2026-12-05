@@ -19,14 +19,14 @@ struct FormCardTests {
         return calendar.date(byAdding: .day, value: offset, to: first)!
     }
 
-    @Test("the window stays around today while it holds the whole period", arguments: [-35, -7, 0, 15])
+    @Test("the window stays around today while it holds the whole period", arguments: [-15, -7, 0, 9])
     func windowAroundToday(start: Int) {
         let window = FormCard.window(showing: day(start)...day(start + 6), asOf: day(0), calendar: calendar)
 
         #expect(window == FormGraph.window(around: day(0), calendar: calendar))
     }
 
-    @Test("a period outside it, also partly, gets the window around its first day", arguments: [-100, -36, 16, 300])
+    @Test("a period outside it, also partly, gets the window around its first day", arguments: [-100, -16, 10, 300])
     func windowAroundThePeriod(start: Int) {
         let window = FormCard.window(showing: day(start)...day(start + 6), asOf: day(0), calendar: calendar)
 

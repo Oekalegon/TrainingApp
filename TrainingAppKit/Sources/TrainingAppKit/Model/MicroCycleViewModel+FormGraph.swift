@@ -14,14 +14,27 @@ extension MicroCycleViewModel {
     ///   - today: Where past turns into future.
     func formGraph(in window: ClosedRange<Date>? = nil, asOf today: Date = .now) -> FormGraph {
         let calendar = self.calendar
+        let window = window ?? FormGraph.window(around: today, calendar: calendar)
         return FormGraph.make(
-            metrics: model.metrics, window: window ?? FormGraph.window(around: today, calendar: calendar),
-            asOf: today, calendar: calendar
+            metrics: model.metrics, window: window, asOf: today, calendar: calendar,
+            circleDays: activityDays(in: window, asOf: today)
         )
     }
 
-    /// Loads `window` and the day before it, whose figures the first day shows, unless the model holds them
-    /// already; ``metrics(in:asOf:)`` explains what else stays loaded.
+    /// The days of `window` with something done, and from `today` on those with a workout or race still to come: the
+    /// days the form graph gives a circle. A plan that was missed, or is matched to an activity, adds none of its own.
+    private func activityDays(in window: ClosedRange<Date>, asOf today: Date) -> Set<Date> {
+        let calendar = self.calendar
+        let todayStart = calendar.startOfDay(for: today)
+        let dayAfter = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: window.upperBound))!
+        let done = model.activities.map(\.start)
+        let toCome = (model.plans.filter { $0.completedActivityID == nil }.map(\.date) + model.races.map(\.date))
+            .filter { $0 >= todayStart }
+        return Set((done + toCome).filter { $0 >= window.lowerBound && $0 < dayAfter }.map { calendar.startOfDay(for: $0) })
+    }
+
+    /// Loads the days the graph of `window` is made from (``FormGraph/metricsRange(for:calendar:)``), unless the
+    /// model holds them already; ``metrics(in:asOf:)`` explains what else stays loaded.
     ///
     /// A load that fails, or one for a narrower range that finishes later, leaves ``FormGraph/coversWindow``
     /// `false`.
@@ -32,7 +45,6 @@ extension MicroCycleViewModel {
     func loadFormGraph(in window: ClosedRange<Date>? = nil, asOf today: Date = .now) async {
         let graph = formGraph(in: window, asOf: today)
         guard !graph.coversWindow else { return }
-        let first = FormGraph.firstMetricsDay(for: graph.window, calendar: calendar)
-        _ = await metrics(in: first...graph.window.upperBound, asOf: today)
+        _ = await metrics(in: FormGraph.metricsRange(for: graph.window, calendar: calendar), asOf: today)
     }
 }

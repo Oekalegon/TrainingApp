@@ -10,6 +10,12 @@ extension FormGraph {
     /// averages and can miss a limit by a hair, which would leave a part of no length.
     private static let leastShare = 1e-9
 
+    /// Half a day: a day's circle lies in the middle of its day, which reaches this far to either side.
+    private static let halfDay: TimeInterval = 12 * 60 * 60
+
+    /// How close to "Today" a date label may come, as a share of the window: about both labels' half widths.
+    private static let todayLabelRoom = 0.14
+
     /// `days` as unbroken stretches: a missing day ends one, so that nothing is drawn across it.
     static func runs(of days: [FormGraphDay]) -> [[FormGraphDay]] {
         var runs: [[FormGraphDay]] = []
@@ -45,6 +51,34 @@ extension FormGraph {
         return points
     }
 
+    /// The fade of `zone`'s band: Risk fades out downwards and Detraining upwards, since neither has an end.
+    ///
+    /// It is one for the whole graph, so that past and future fade alike. The colour is full where the zone's limit
+    /// reaches farthest towards the other zones' side of the plot (Risk's highest, Detraining's lowest), so that
+    /// the fade spans all that shows of the band. `nil` for the other zones, without figures, and for a band
+    /// that lies wholly beyond the vertical range.
+    ///
+    /// - Parameter domain: The vertical range, usually ``fitnessDomain``.
+    func bandFade(of zone: TSBZone, in domain: ClosedRange<Double>) -> FormGraphBandFade? {
+        let limit: Double?
+        let fatigue: Double?
+        let clear: Double
+        switch zone {
+        case .injuryRisk:
+            (limit, fatigue, clear) = (zoneLimits.upperLimit(of: zone), smoothed.map(\.fatigue).max(), domain.lowerBound)
+        case .detraining:
+            (limit, fatigue, clear) = (zoneLimits.lowerLimit(of: zone), smoothed.map(\.fatigue).min(), domain.upperBound)
+        default:
+            return nil
+        }
+        let height = domain.upperBound - domain.lowerBound
+        guard let limit, let fatigue, height > 0 else { return nil }
+        let solid = min(max(fatigue + limit, domain.lowerBound), domain.upperBound)
+        guard solid != clear else { return nil }
+        func fromTop(_ value: Double) -> Double { (domain.upperBound - value) / height }
+        return FormGraphBandFade(solid: fromTop(solid), clear: fromTop(clear))
+    }
+
     /// The fitness line in parts of one zone each, changing where the zone changes.
     ///
     /// Between two days fitness and fatigue run straight, as the line and the bands are drawn, so form does too: a
@@ -52,10 +86,9 @@ extension FormGraph {
     var lineParts: [FormGraphLinePart] {
         var parts: [FormGraphLinePart] = []
         let limits = TSBZone.allCases.compactMap { zoneLimits.lowerLimit(of: $0) }
-        for run in Self.runs(of: days) {
+        for run in Self.runs(of: smoothed) {
             var isNewRun = true
             for (from, to) in zip(run, run.dropFirst()) {
-                let isFuture = from.day >= today
                 let change = to.form - from.form
                 let crossings = limits
                     .filter { (from.form - $0) * (to.form - $0) < 0 }
@@ -71,13 +104,13 @@ extension FormGraph {
                         )
                     }
                     let zone = zoneLimits.zone(form: from.form + change * (start + end) / 2)
-                    if !isNewRun, let last = parts.last, last.zone == zone, last.isFuture == isFuture {
+                    if !isNewRun, let last = parts.last, last.zone == zone {
                         parts[parts.count - 1] = FormGraphLinePart(
-                            id: last.id, zone: zone, isFuture: isFuture, points: last.points + [point(end)]
+                            id: last.id, zone: zone, points: last.points + [point(end)]
                         )
                     } else {
                         parts.append(FormGraphLinePart(
-                            id: parts.count, zone: zone, isFuture: isFuture, points: [point(start), point(end)]
+                            id: parts.count, zone: zone, points: [point(start), point(end)]
                         ))
                     }
                     isNewRun = false
@@ -85,11 +118,6 @@ extension FormGraph {
             }
         }
         return parts
-    }
-
-    /// The days with no neighbour, drawn as dots: one day makes no line.
-    var loneDays: [FormGraphDay] {
-        Self.runs(of: days).filter { $0.count == 1 }.flatMap { $0 }
     }
 
     /// Where `date` lies along the window, from 0 at its start to 1 at its end; `nil` outside it.
@@ -102,9 +130,8 @@ extension FormGraph {
     /// The stretch of the x-axis to mark for the days of `period`, from its first day to its last: half a day to
     /// either side of their points, as far as the window reaches. `nil` when the period lies outside it.
     func highlight(of period: ClosedRange<Date>) -> ClosedRange<Date>? {
-        let halfDay: TimeInterval = 12 * 60 * 60
-        let start = max(period.lowerBound.addingTimeInterval(-halfDay), window.lowerBound)
-        let end = min(period.upperBound.addingTimeInterval(halfDay), window.upperBound)
+        let start = max(period.lowerBound.addingTimeInterval(-Self.halfDay), window.lowerBound)
+        let end = min(period.upperBound.addingTimeInterval(Self.halfDay), window.upperBound)
         return start < end ? start...end : nil
     }
 
@@ -113,14 +140,27 @@ extension FormGraph {
         date.formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated))
     }
 
-    /// Which of the window's two dates are written below the graph. One gives way when today's label comes close to
-    /// it, and with large text both give way to it.
+    /// The dashed date lines: one where each week begins, between its first day and the day before, as the marked
+    /// period begins. None on the window's edge or outside it.
+    var dateLines: [FormGraphDateLine] {
+        weekStarts.compactMap { day in
+            let date = day.addingTimeInterval(-Self.halfDay)
+            return date > window.lowerBound ? FormGraphDateLine(day: day, date: date) : nil
+        }
+    }
+
+    /// The date lines whose date is written below them. One gives way when "Today" comes close to it. With large
+    /// text there is no room beside "Today", so none is written; without today every other one is.
     ///
-    /// - Parameter isLargeText: Whether the text is larger than the three labels have room for.
-    func endDates(isLargeText: Bool) -> (showsFirst: Bool, showsLast: Bool) {
-        guard let today = position(of: today) else { return (true, true) }
-        guard !isLargeText else { return (false, false) }
-        return (today > 0.22, today < 0.78)
+    /// - Parameter isLargeText: Whether the text is larger than a week is wide.
+    func labeledDateLines(isLargeText: Bool) -> [FormGraphDateLine] {
+        guard let today = position(of: today) else {
+            return isLargeText ? dateLines.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) : dateLines
+        }
+        guard !isLargeText else { return [] }
+        return dateLines.filter { line in
+            position(of: line.date).map { abs($0 - today) >= Self.todayLabelRoom } ?? false
+        }
     }
 
     /// What VoiceOver says for the graph: its days, then fitness and zone today and at the last day with figures,

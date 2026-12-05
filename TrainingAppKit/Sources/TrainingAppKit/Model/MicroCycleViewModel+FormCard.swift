@@ -66,8 +66,8 @@ extension MicroCycleViewModel {
             let window = FormCard.window(
                 showing: period.start...period.lastDay(calendar: calendar), asOf: today, calendar: calendar
             )
-            let first = FormGraph.firstMetricsDay(for: window, calendar: calendar)
-            return min(range.lowerBound, first)...max(range.upperBound, window.upperBound)
+            let needed = FormGraph.metricsRange(for: window, calendar: calendar)
+            return min(range.lowerBound, needed.lowerBound)...max(range.upperBound, needed.upperBound)
         }
     }
 }

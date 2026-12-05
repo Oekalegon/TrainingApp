@@ -8,6 +8,7 @@ struct FormGraphDrawingTests {
     private let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        calendar.firstWeekday = 2
         return calendar
     }()
 
@@ -19,7 +20,7 @@ struct FormGraphDrawingTests {
         return calendar.date(byAdding: .day, value: offset, to: first)!
     }
 
-    /// A graph from day 1 whose days have these forms, at fitness 50 and up by one a day. `nil` leaves a day out.
+    /// A graph from day 1, drawn without smoothing, whose days have these forms, at fitness 50 and up by one a day. `nil` leaves a day out.
     private func graph(forms: [Double?], today: Int, window: Int? = nil) -> FormGraph {
         let metrics = forms.enumerated().compactMap { index, form in
             form.map {
@@ -30,7 +31,8 @@ struct FormGraphDrawingTests {
             }
         }
         return FormGraph.make(
-            metrics: metrics, window: day(1)...day(window ?? forms.count), asOf: day(today), calendar: calendar
+            metrics: metrics, window: day(1)...day(window ?? forms.count), asOf: day(today), calendar: calendar,
+            smoothingDaysBefore: 0
         )
     }
 
@@ -76,22 +78,20 @@ struct FormGraphDrawingTests {
         #expect(parts.first?.points.count == 2)
     }
 
-    @Test("the line is cut at today, and what follows it is future")
-    func futureParts() {
+    @Test("the line runs on through today in one part while the zone stays")
+    func throughToday() {
         let parts = graph(forms: [-5, -5, -5, -5], today: 2).lineParts
 
-        #expect(parts.map(\.isFuture) == [false, true])
-        #expect(parts.first?.points.last?.date == day(2))
-        #expect(parts.last?.points.first?.date == day(2))
+        #expect(parts.map(\.points.count) == [4])
     }
 
-    @Test("a missing day breaks the line, and a day alone is a dot")
+    @Test("a missing day breaks the line, and a day alone is only a circle")
     func gaps() {
         let result = graph(forms: [-5, -5, nil, -5, nil, -5, -5], today: 20)
 
         #expect(FormGraph.runs(of: result.days).map(\.count) == [2, 1, 2])
         #expect(result.lineParts.map { $0.points.count } == [2, 2])
-        #expect(result.loneDays.map(\.day) == [day(4)])
+        #expect(result.markers.map(\.day).contains(day(4)))
     }
 
     @Test("a day of 25 hours doesn't break the line")
@@ -128,6 +128,24 @@ struct FormGraphDrawingTests {
             #expect(fitness >= start.lowerBound + (end.lowerBound - start.lowerBound) * share - 0.001)
             #expect(fitness <= start.upperBound + (end.upperBound - start.upperBound) * share + 0.001)
         }
+    }
+
+    @Test("the line and the bands follow the smoothed days")
+    func smoothedDrawing() {
+        // One day deep in the Risk zone among days of Recovery.
+        let metrics = (-9...14).map {
+            FitnessMetrics(
+                day: day($0), load: 0, ctl: 50, atl: $0 == 7 ? 85 : 50, tsb: 0,
+                monotony: .nan, strain: .nan, isProjected: false, isWarmingUp: false
+            )
+        }
+        let result = FormGraph.make(metrics: metrics, window: day(5)...day(11), asOf: day(8), calendar: calendar)
+
+        #expect(result.lineParts.map(\.zone) == [.recovery])
+        let fatigues = Set(result.bandPoints(in: result.fitnessDomain).filter { $0.zone == .recovery }
+            .map { $0.range.lowerBound + 10 })
+        #expect(fatigues == Set(result.smoothed.map(\.fatigue)))
+        #expect(result.markers.first { $0.day == day(8) }?.zone == .injuryRisk)
     }
 
     @Test("each zone has an area per unbroken stretch, past and future, meeting at today")
@@ -201,20 +219,70 @@ struct FormGraphDrawingTests {
                 isProjected: false, isWarmingUp: false
             )
         }
-        let result = FormGraph.make(metrics: metrics, window: day(1)...day(3), asOf: day(2), calendar: calendar)
+        let result = FormGraph.make(
+            metrics: metrics, window: day(1)...day(3), asOf: day(2), calendar: calendar, smoothingDaysBefore: 0
+        )
 
         #expect(result.coversWindow)
         #expect(result.spokenSummary(locale: locale) == "From 2 June to 4 June. No figures.")
     }
 
-    @Test("an end date gives way when today is close to it, and both do to large text")
-    func endDates() {
-        let forms: [Double?] = Array(repeating: -5, count: 11)
+    @Test("Risk fades out downwards from its highest limit, Detraining upwards from its lowest")
+    func bandFades() throws {
+        // Fatigue 40 to 80: Risk reaches up to 50 at most, Detraining down to 65 at least.
+        let result = graph(forms: [10, -29], today: 10)
+        let domain = 0.0...100.0
+        #expect(result.smoothed.map(\.fatigue) == [40, 80])
 
-        #expect(graph(forms: forms, today: 6).endDates(isLargeText: false) == (true, true))
-        #expect(graph(forms: forms, today: 2).endDates(isLargeText: false) == (false, true))
-        #expect(graph(forms: forms, today: 10).endDates(isLargeText: false) == (true, false))
-        #expect(graph(forms: forms, today: 6).endDates(isLargeText: true) == (false, false))
-        #expect(graph(forms: forms, today: 20).endDates(isLargeText: true) == (true, true))
+        let risk = try #require(result.bandFade(of: .injuryRisk, in: domain))
+        let detraining = try #require(result.bandFade(of: .detraining, in: domain))
+
+        #expect(risk == FormGraphBandFade(solid: 0.5, clear: 1))
+        #expect(detraining == FormGraphBandFade(solid: 0.35, clear: 0))
+        #expect(result.bandFade(of: .training, in: domain) == nil)
+    }
+
+    @Test("a band beyond the vertical range, or a graph without figures, has no fade")
+    func noBandFade() {
+        #expect(graph(forms: [10, 10], today: 10).bandFade(of: .detraining, in: 0...50) == nil)
+        #expect(graph(forms: [nil, nil], today: 10).bandFade(of: .injuryRisk, in: 0...50) == nil)
+    }
+
+    @Test("a date line stands before each week's first day, within the window")
+    func dateLines() {
+        // 1 June 2026 is a Monday; the window runs from Tuesday 2 June to Monday 22 June.
+        let result = graph(forms: Array(repeating: -5, count: 21), today: 4)
+
+        #expect(result.weekStarts == [day(7), day(14), day(21)])
+        #expect(result.dateLines.map(\.day) == [day(7), day(14), day(21)])
+        #expect(result.dateLines.first?.date == day(7).addingTimeInterval(-12 * 3600))
+    }
+
+    @Test("a week beginning on the window's first day has no line on its edge")
+    func dateLineOnTheEdge() {
+        let metrics = (6...14).map {
+            FitnessMetrics(
+                day: day($0), load: 0, ctl: 50, atl: 55, tsb: 0, monotony: .nan, strain: .nan,
+                isProjected: false, isWarmingUp: false
+            )
+        }
+        let result = FormGraph.make(metrics: metrics, window: day(7)...day(15), asOf: day(8), calendar: calendar)
+
+        #expect(result.weekStarts == [day(7), day(14)])
+        #expect(result.dateLines.map(\.day) == [day(14)])
+    }
+
+    @Test("a date gives way when today is close to it, and all of them to large text")
+    func dateLabels() {
+        let forms: [Double?] = Array(repeating: -5, count: 29)
+        func labeled(today: Int, isLargeText: Bool = false) -> [Date] {
+            graph(forms: forms, today: today).labeledDateLines(isLargeText: isLargeText).map(\.day)
+        }
+
+        #expect(labeled(today: 18) == [day(7), day(14), day(28)])
+        #expect(labeled(today: 14) == [day(7), day(21), day(28)])
+        #expect(labeled(today: 14, isLargeText: true).isEmpty)
+        #expect(labeled(today: 100) == [day(7), day(14), day(21), day(28)])
+        #expect(labeled(today: 100, isLargeText: true) == [day(7), day(21)])
     }
 }

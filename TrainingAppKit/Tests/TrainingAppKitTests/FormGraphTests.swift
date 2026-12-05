@@ -69,11 +69,13 @@ struct FormGraphTests {
         )
     }
 
+    /// A graph without smoothing, unless days before are given.
     private func graph(
-        _ metrics: [FitnessMetrics], window: ClosedRange<Int>, today: Int
+        _ metrics: [FitnessMetrics], window: ClosedRange<Int>, today: Int, before: Int = 0
     ) -> FormGraph {
         FormGraph.make(
-            metrics: metrics, window: day(window.lowerBound)...day(window.upperBound), asOf: day(today), calendar: calendar
+            metrics: metrics, window: day(window.lowerBound)...day(window.upperBound), asOf: day(today),
+            calendar: calendar, smoothingDaysBefore: before
         )
     }
 
@@ -197,20 +199,103 @@ struct FormGraphTests {
         #expect(result.days.map(\.fitness) == (143...148).map(Double.init))
     }
 
-    @Test("the vertical range fits the fitness line, not fatigue")
+    @Test("the vertical range starts at zero and fits the fitness line, not fatigue")
     func fitnessDomain() {
         let flat = graph([metrics(0, ctl: 50, atl: 150)], window: 1...1, today: 1)
         let wide = graph([metrics(0, ctl: 20, atl: 5), metrics(1, ctl: 120, atl: 5)], window: 1...2, today: 1)
+        let low = graph([metrics(0, ctl: 2, atl: 12)], window: 1...1, today: 1)
 
-        #expect(flat.fitnessDomain == 40...60)
-        #expect(wide.fitnessDomain == 5...135)
+        #expect(flat.fitnessDomain == 0...60)
+        #expect(wide.fitnessDomain == 0...138)
+        #expect(low.fitnessDomain == 0...12)
     }
 
-    @Test("the vertical range doesn't go below zero")
-    func fitnessDomainStaysPositive() {
-        let result = graph([metrics(0, ctl: 2, atl: 12)], window: 1...1, today: 1)
+    @Test("the vertical range holds a circle above the averaged line")
+    func domainHoldsTheCircles() {
+        let series = [metrics(0, ctl: 40, atl: 40), metrics(1, ctl: 40, atl: 40), metrics(2, ctl: 100, atl: 40)]
 
-        #expect(result.fitnessDomain == 0...12)
+        let result = graph(series, window: 1...3, today: 3, before: 6)
+
+        // Days weighed 9/16, 3/4 and 1: the line ends well below the last day's circle.
+        #expect(abs(result.smoothed[2].fitness - 152.5 / 2.3125) < 1e-9)
+        #expect(result.fitnessDomain == 0...115)
+    }
+
+    @Test("the drawn days average the days up to each day, older days weighing less, and the days stay as they are")
+    func smoothing() {
+        let series = (-3...12).map { metrics($0, ctl: 50, atl: $0 == 6 ? 120 : 50) }
+
+        let result = graph(series, window: 4...10, today: 7, before: 6)
+
+        // Day 7 shows the hard day 6. Of the seven days weighed it is the newest that day, and a step older each day
+        // after, weighing three quarters of what it did the day before.
+        #expect(result.days.map(\.fatigue) == [50, 50, 50, 120, 50, 50, 50])
+        #expect(result.smoothed.map(\.day) == result.days.map(\.day))
+        let total = (0...6).reduce(0.0) { $0 + pow(0.75, Double($1)) }
+        let expected = [0, 0, 0] + (0...3).map { 70 * pow(0.75, Double($0)) / total }
+        for (drawn, more) in zip(result.smoothed, expected) {
+            #expect(abs(drawn.fatigue - (50 + more)) < 1e-9)
+            #expect(abs(drawn.fitness - 50) < 1e-9)
+        }
+        #expect(result.todayFigures?.zone == .injuryRisk)
+        #expect(result.smoothed[3].zone == .training)
+    }
+
+    @Test("what comes after a day doesn't move its place on the line")
+    func laterDaysDontCount() {
+        let planned = (-3...12).map { metrics($0, ctl: 50, atl: $0 >= 7 ? 150 : 50) }
+        let rest = (-3...12).map { metrics($0, ctl: 50, atl: 50) }
+
+        let hard = graph(planned, window: 4...10, today: 7, before: 6)
+        let easy = graph(rest, window: 4...10, today: 7, before: 6)
+
+        #expect(hard.past == easy.past)
+        #expect(hard.future != easy.future)
+    }
+
+    @Test("a circle shows its day's own fitness and zone, however far the line averages")
+    func circlesAreTheDays() {
+        let series = (0...12).map { metrics($0, ctl: 50 + Double($0), atl: $0 == 6 ? 120 : 50) }
+
+        let averaged = graph(series, window: 4...10, today: 7, before: 6)
+        let plain = graph(series, window: 4...10, today: 7, before: 0)
+
+        #expect(averaged.markers == plain.markers)
+        #expect(averaged.markers.map(\.value) == averaged.days.map(\.fitness))
+        #expect(averaged.markers.map(\.zone) == averaged.days.map(\.zone))
+    }
+
+    @Test("only today and the days asked for get a circle")
+    func circleDays() {
+        let series = (0...5).map { metrics($0, ctl: 30, atl: 30) }
+
+        let result = FormGraph.make(
+            metrics: series, window: day(1)...day(5), asOf: day(3), calendar: calendar, smoothingDaysBefore: 0,
+            circleDays: [day(2), day(5)]
+        )
+
+        #expect(result.markers.map(\.day) == [day(2), day(3), day(5)])
+        #expect(result.days.count == 5)
+    }
+
+    @Test("at the start of a history the average takes the days there are")
+    func smoothingAtAStart() {
+        let series = [metrics(0, ctl: 0, atl: 0), metrics(1, ctl: 10, atl: 40), metrics(2, ctl: 24, atl: 68)]
+
+        let result = graph(series, window: 1...3, today: 3, before: 6)
+
+        #expect(result.days.map(\.day) == [day(2), day(3)])
+        #expect(result.smoothed.map(\.fitness) == [10, 18])
+        #expect(result.smoothed.map(\.fatigue) == [40, 56])
+    }
+
+    @Test("with smoothing, a window is covered only with the days the average reaches before it")
+    func smoothedCoverage() {
+        let series = (-3...9).map { metrics($0, ctl: 30, atl: 30) }
+
+        #expect(graph(series, window: 4...10, today: 5, before: 6).coversWindow)
+        #expect(!graph(Array(series.dropFirst()), window: 4...10, today: 5, before: 6).coversWindow)
+        #expect(!graph(Array(series.dropLast()), window: 4...10, today: 5, before: 6).coversWindow)
     }
 
     @Test("a window is covered when the metrics hold every day it needs, also days without figures")
@@ -249,11 +334,11 @@ struct FormGraphTests {
         #expect(result.band(for: .detraining, on: point, in: domain) == 85...85)
     }
 
-    @Test("the default window runs from five weeks before today to three after")
+    @Test("the default window is a month around today")
     func defaultWindow() {
         let window = FormGraph.window(around: day(40).addingTimeInterval(15 * 3600), calendar: calendar)
 
-        #expect(window == day(5)...day(61))
-        #expect(FormGraph.firstMetricsDay(for: window, calendar: calendar) == day(4))
+        #expect(window == day(25)...day(55))
+        #expect(FormGraph.metricsRange(for: window, calendar: calendar) == day(11)...day(55))
     }
 }

@@ -24,11 +24,13 @@ struct MicroCycleViewModelFormGraphTests {
         return Activity(source: .healthKit(UUID()), sport: .running, start: start, duration: 3600, heartRate: samples)
     }
 
-    /// A loaded week view with one run 60 days back. With the metrics cache, as in the app: a workout before
+    /// A loaded week view with runs, by default one 60 days back. With the metrics cache, as in the app: a workout before
     /// the loaded days still counts.
-    private func makeViewModel() async throws -> (MicroCycleViewModel, TrainingModel, FailingActivityStore) {
+    private func makeViewModel(
+        runsDaysAgo: [Int] = [60]
+    ) async throws -> (MicroCycleViewModel, TrainingModel, FailingActivityStore) {
         let store = InMemoryStore()
-        try await store.upsert([run(daysAgo: 60)])
+        try await store.upsert(runsDaysAgo.map { run(daysAgo: $0) })
         let activities = FailingActivityStore(base: store)
         let stores = StoreSet(
             activityStore: activities, planStore: store, workoutStore: store,
@@ -98,6 +100,22 @@ struct MicroCycleViewModelFormGraphTests {
         let later = try #require(after.days.first { $0.day == day(2) })
         #expect(after.todayFigures == before.todayFigures)
         #expect(later.fatigue > earlier.fatigue)
+    }
+
+    @Test("circles stand on today, on days with an activity and on days with a workout to come")
+    func circles() async throws {
+        let (viewModel, model, _) = try await makeViewModel(runsDaysAgo: [60, 10])
+        let workout = StructuredWorkout(
+            id: UUID(), name: "Run", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(3600), target: .heartRateZone(4))])]
+        )
+        try await model.add(workout, asOf: today)
+        // One missed, one to come.
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(-3)), asOf: today)
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(2)), asOf: today)
+        await viewModel.loadFormGraph(asOf: today)
+
+        #expect(viewModel.formGraph(asOf: today).markers.map(\.day) == [day(-10), day(0), day(2)])
     }
 
     @Test("a load that fails leaves the window not covered")
