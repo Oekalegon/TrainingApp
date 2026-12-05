@@ -1,8 +1,8 @@
 # The iPhone redesign (IOS-100 to IOS-113)
 
 **Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
-IOS-100 (dark mode), IOS-101 (card style and workout colors) and IOS-102 (the form graph's data) are built; the rest is
-not yet.
+IOS-100 (dark mode), IOS-101 (card style and workout colors), IOS-102 (the form graph's data) and IOS-103 (the form
+graph) are built; the rest is not yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
 Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
@@ -94,6 +94,20 @@ The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in Training
   reach back five weeks: the graph says when its window isn't covered (`coversWindow`), and the card then loads it
   (`loadFormGraph`). IOS-104 decides whether the week screen should load that far by itself, so that moving between weeks
   doesn't leave the graph short for a moment.
+
+The graph itself (IOS-103, `FormGraphView`), after the mockup:
+
+- 170 points high, without a vertical axis or zone names: the card names the zone. Below it: the first day, "Today" under
+  its rule, and the last day; an end label gives way when today is close to it.
+- The line changes color where form crosses a limit between two days, not at the next day, so it changes where it enters
+  the next band.
+- Band limits keep their true place beyond the vertical range and the plot clips them; clipping them day by day could put
+  the line in a neighboring band.
+- Bands are at 24% opacity up to today and 10% after it; the line after today is mixed with grey.
+- The micro-cycle shown is a faint outlined box from half a day before its first day to half a day after its last.
+- A missing day breaks the line and the bands; a day on its own is a dot. "No Form Data" shows only when the window is
+  covered and still has no figures.
+- VoiceOver hears the graph's days and today's fitness and zone.
 
 ## Workout cards
 
