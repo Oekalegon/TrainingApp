@@ -271,7 +271,7 @@ calendar week of the year.
   (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
   dashed outline for a workout still to do, a thin solid outline and no surface for a missed one). On a card's
   second line the duration is yellow and the distance blue (`WorkoutColors`), except on a missed workout; the
-  Load and the climb stay grey and smaller. The figures are large and bold, the name a headline (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come (IOS-106): low
+  Load and the climb stay grey and smaller. The figures are large and bold, and the name is larger still (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come (IOS-106): low
   green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is to use the same
   style.
 - **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very

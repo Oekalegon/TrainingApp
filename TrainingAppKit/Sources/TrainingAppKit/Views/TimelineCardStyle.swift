@@ -9,8 +9,8 @@ enum TimelineCardStyle {
     /// badge, so it starts under the name.
     static let secondLineIndent: CGFloat = SportBadge.size + iconSpacing
 
-    /// The workout's name and load.
-    static let titleFont = Font.headline
+    /// The workout's or race's name, the largest text on a card.
+    static let titleFont = Font.title2.bold()
     /// A card's duration and distance, the figures read first. A linked plan's expected ones take it too, so each
     /// stays under the value it compares with.
     static let figureFont = Font.title3.bold().monospacedDigit()
