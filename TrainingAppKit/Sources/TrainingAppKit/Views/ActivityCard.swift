@@ -51,8 +51,10 @@ struct ActivityCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: TimelineCardStyle.iconSpacing) {
                     // Reserves `intensityMarkerWidth` whether or not `intensity` is set, so the
-                    // sport icon lands at the same x on every card.
-                    Group {
+                    // sport icon lands at the same x on every card and the second line starts under
+                    // the name. A `ZStack`, not a `Group`: an empty group takes no frame, and the slot
+                    // would close up.
+                    ZStack {
                         if let intensity {
                             Image(systemName: "circle.fill")
                                 .foregroundStyle(intensity.tint)

@@ -83,7 +83,8 @@ Used on the Dashboard and the week screen. From top to bottom:
 One card for activities and planned workouts: sport icon, name, duration in yellow, distance in blue (when there is one) and
 the day bottom right ("Today", "Yesterday", "Tomorrow", else the weekday or date).
 
-A planned workout has a dashed outline, a "Planned" label, "~" before its estimates and a muted profile.
+A planned workout has a dashed outline, a "Planned" label and a muted profile. Its estimates are written like any other
+value, without a "~" (decided 2026-12-05).
 
 Runs show a small **intensity profile**: bars whose width is time, and whose height and color are intensity (low green,
 moderate yellow, high red). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without that

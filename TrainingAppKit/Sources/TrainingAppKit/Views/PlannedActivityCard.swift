@@ -50,8 +50,9 @@ struct PlannedActivityCard: View {
                     HStack(spacing: TimelineCardStyle.iconSpacing) {
                         // Reserves `intensityMarkerWidth` whether or not `intensity` is set (and
                         // never on a missed plan), so the sport icon lands at the same x as on
-                        // `ActivityCard` and on a plan with no intensity yet.
-                        Group {
+                        // `ActivityCard` and on a plan with no intensity yet, and the second line starts
+                        // under the name. A `ZStack`, not a `Group`: an empty group takes no frame.
+                        ZStack {
                             if let intensity, !isMissed {
                                 Image(systemName: "circle.circle")
                                     .foregroundStyle(intensity.tint)
