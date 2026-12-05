@@ -1,8 +1,8 @@
 # The iPhone redesign (IOS-100 to IOS-113)
 
 **Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
-IOS-100 (dark mode), IOS-101 (card style and workout colors), IOS-102 (the form graph's data) and IOS-103 (the form
-graph) are built; the rest is not yet.
+IOS-100 (dark mode), IOS-101 (card style and workout colors), IOS-102 (the form graph's data), IOS-103 (the form
+graph) and IOS-104 (the form card) are built; the rest is not yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
 Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
@@ -62,6 +62,18 @@ Used on the Dashboard and the week screen. From top to bottom:
 2. The form graph.
 3. On the week screen only: distance, time and load of the micro-cycle shown, each as done against planned with a bar.
 
+As built (IOS-104, `FormCard` and `FormCardView`):
+
+- For now the card stands at the top of the current week screen, above the graph panel, which IOS-107 replaces.
+- The figures are today's while the week shown holds today; for another week they are its last day's, headed "Form on
+  29 Nov", or "Expected form on 13 Dec" when that day is still to come.
+- The graph's window stays around today while it holds the whole week shown; otherwise it lies the same way around
+  that week's first day.
+- Distance is the main sport's, since distances of different sports don't add up; time and load are of every sport.
+- "Planned" is everything planned for the week, races included, also what is done or was missed, so a past week shows
+  how much of its plan was done. The statistics bar instead adds only what is still to come to what was done.
+- A bar fills no further than the whole plan; with nothing planned it is empty and says "none planned".
+
 ### The form graph
 
 - The line is **fitness**. Each part takes the color of the TSB zone the athlete is in there, changing where the zone changes.
@@ -90,10 +102,9 @@ The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in Training
 - Past and future both hold today, so that the line has no gap there.
 - The "room around" the fitness line is 15% of its height, and at least 10 load points, above and below; the range
   doesn't go below zero.
-- The graph is made from the metrics the app holds, so it follows every change to them. The week screen's own load doesn't
-  reach back five weeks: the graph says when its window isn't covered (`coversWindow`), and the card then loads it
-  (`loadFormGraph`). IOS-104 decides whether the week screen should load that far by itself, so that moving between weeks
-  doesn't leave the graph short for a moment.
+- The graph is made from the metrics the app holds, so it follows every change to them. The week screen's own load
+  includes the cards of the week shown and its neighbors (IOS-104), so the graph doesn't fill in after a swipe. A graph
+  elsewhere says when its window isn't covered (`coversWindow`) and can load it (`loadFormGraph`).
 
 The graph itself (IOS-103, `FormGraphView`), after the mockup:
 
@@ -151,6 +162,5 @@ To settle in the tickets that need them:
 
 - Where search sits on the new week screen (IOS-107).
 - What the tap on the form graph opens (IOS-108).
-- What "Form today" shows when another week than the current one is open, and where the graph's window then lies (IOS-104).
 - 10 and 14-day micro-cycles in the title and totals (IOS-107).
 - Empty states: no plan, no race, no workout coming up, no history (IOS-107, IOS-110, IOS-111).

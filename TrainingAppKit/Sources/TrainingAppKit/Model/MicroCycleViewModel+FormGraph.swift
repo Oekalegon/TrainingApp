@@ -5,8 +5,9 @@ extension MicroCycleViewModel {
     /// The form graph (IOS-102) of `window`, or of ``FormGraph/window(around:calendar:)`` around `today`, from the
     /// metrics the model holds now. Loads nothing, so a view that reads it follows every change to them.
     ///
-    /// The model holds one range of days, which moving to another period replaces. When
-    /// ``FormGraph/coversWindow`` is `false`, ``loadFormGraph(in:asOf:)`` brings the window in.
+    /// The model holds one range of days, which moving to another period replaces. ``load(asOf:)`` includes the
+    /// windows of the displayed period's form card and its neighbors' (``screenRange(asOf:)``). When
+    /// ``FormGraph/coversWindow`` is `false` for another window, ``loadFormGraph(in:asOf:)`` brings it in.
     ///
     /// - Parameters:
     ///   - window: The days to show; `nil` for the window around `today`.

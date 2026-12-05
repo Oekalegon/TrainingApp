@@ -641,6 +641,12 @@ public struct MicroCycleView: View {
     private func periodPageContent(for dates: [Date], pageHeight: CGFloat, isCurrentPage: Bool) -> some View {
         let periodStart = dates.first ?? viewModel.displayedPeriodStart
         LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+            // IOS-104: above the graph panel until the new week screen (IOS-107) takes the panel's place.
+            FormCardView(card: viewModel.formCard(for: periodStart))
+                .padding(.horizontal)
+                .padding(.top, 8)
+                .frame(maxWidth: .infinity)
+                .background(chartSectionBackground)
             graphPanel(periodStart: periodStart, isCurrentPage: isCurrentPage)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)

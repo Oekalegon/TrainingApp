@@ -151,7 +151,8 @@ struct FormGraphView: View {
     /// The marked micro-cycle and today's rule and dot, drawn over the plot, where the dot isn't clipped.
     @ViewBuilder
     private func marks(proxy: ChartProxy, plotArea: CGRect) -> some View {
-        if let shownPeriod, let highlight = graph.highlight(of: shownPeriod),
+        // Without figures there is nothing to mark, and the box would cross "No Form Data".
+        if !graph.days.isEmpty, let shownPeriod, let highlight = graph.highlight(of: shownPeriod),
            let start = proxy.position(forX: highlight.lowerBound), let end = proxy.position(forX: highlight.upperBound) {
             RoundedRectangle(cornerRadius: 4)
                 .fill(Color.primary.opacity(0.05))

@@ -104,7 +104,9 @@ macro, for a 7-day micro too), the subtitle stays the date range, and a strip at
 phase and the load role, with an edit-plan button that is disabled until plan editing exists (and hidden from VoiceOver). The "N" counts from the macro-cycle's first micro, so it is read from the cycle store rather than from the cycles near the displayed period. Outside a plan the title is the
 calendar week of the year.
 
-- **Top**: a paged graph panel (Swift Charts, MVP1-55) — swipe between "Daily load" (each day's
+- **Top**: the form card (IOS-104, [`ios-redesign.md`](ios-redesign.md), "The form card"), scrolling with the
+  page. It stands above the graph panel until the new week screen replaces it (IOS-107).
+- **Below it**: a paged graph panel (Swift Charts, MVP1-55) — swipe between "Daily load" (each day's
   TRIMP as bars), "Form" (CTL/ATL/TSB lines), and "Time in zone" (a heart-rate histogram, binned
   every 5bpm, plotted as one smoothed line over muted zone-1-through-5 bands with a light-gray
   marker at the 80th percentile — Seiler's 80/20 polarized-training threshold, computed only from

@@ -40,12 +40,10 @@ struct MicroCycleViewModelFormGraphTests {
         return (viewModel, model, activities)
     }
 
-    @Test("the week view's own load doesn't cover the default window, and loading it does")
-    func loadsTheWindow() async throws {
+    @Test("the week view's own load covers the default window (IOS-104)")
+    func loadCoversTheWindow() async throws {
         let (viewModel, _, _) = try await makeViewModel()
-        #expect(!viewModel.formGraph(asOf: today).coversWindow)
 
-        await viewModel.loadFormGraph(asOf: today)
         let graph = viewModel.formGraph(asOf: today)
 
         #expect(graph.coversWindow)
@@ -61,6 +59,7 @@ struct MicroCycleViewModelFormGraphTests {
     func customWindow() async throws {
         let (viewModel, _, _) = try await makeViewModel()
         let window = day(360)...day(370)
+        #expect(!viewModel.formGraph(in: window, asOf: today).coversWindow)
 
         await viewModel.loadFormGraph(in: window, asOf: today)
         let graph = viewModel.formGraph(in: window, asOf: today)
@@ -72,10 +71,9 @@ struct MicroCycleViewModelFormGraphTests {
 
     @Test("a narrower load afterwards shows as a window that isn't covered, until it is loaded again")
     func narrowerLoad() async throws {
-        let (viewModel, _, _) = try await makeViewModel()
-        await viewModel.loadFormGraph(asOf: today)
+        let (viewModel, model, _) = try await makeViewModel()
 
-        await viewModel.load(asOf: today)
+        try await model.load(in: day(0)...day(6), asOf: today)
 
         #expect(!viewModel.formGraph(asOf: today).coversWindow)
         await viewModel.loadFormGraph(asOf: today)
@@ -106,9 +104,10 @@ struct MicroCycleViewModelFormGraphTests {
     func failedLoad() async throws {
         let (viewModel, _, activities) = try await makeViewModel()
         await activities.setFailsRangeReads(true)
+        let window = day(360)...day(370)
 
-        await viewModel.loadFormGraph(asOf: today)
+        await viewModel.loadFormGraph(in: window, asOf: today)
 
-        #expect(!viewModel.formGraph(asOf: today).coversWindow)
+        #expect(!viewModel.formGraph(in: window, asOf: today).coversWindow)
     }
 }
