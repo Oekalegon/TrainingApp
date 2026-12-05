@@ -1,8 +1,8 @@
 # The iPhone redesign (IOS-100 to IOS-113)
 
 **Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
-IOS-100 (dark mode), IOS-101 (card style and workout colors), IOS-102 (the form graph's data) and IOS-103 (the form
-graph) are built; the rest is not yet.
+IOS-100 (dark mode), IOS-101 (card style and workout colors), IOS-102 (the form graph's data), IOS-103 (the form
+graph) and IOS-104 (the form card) are built; the rest is not yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
 Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
@@ -62,23 +62,59 @@ Used on the Dashboard and the week screen. From top to bottom:
 2. The form graph.
 3. On the week screen only: distance, time and load of the micro-cycle shown, each as done against planned with a bar.
 
+As built (IOS-104, `FormCard` and `FormCardView`):
+
+- For now the card stands at the top of the current week screen, above the graph panel, which IOS-107 replaces.
+- The figures are today's while the week shown holds today; for another week they are its last day's, headed "Form on
+  29 Nov", or "Expected form on 13 Dec" when that day is still to come.
+- The graph's window stays around today while it holds the whole week shown; otherwise it lies the same way around
+  that week's first day, reaching on to its last day if the week is longer than that.
+- Distance is the main sport's, whose name heads it, since distances of different sports don't add up; time and load
+  are of every sport.
+- "Planned" is everything planned for the week, races included, also what is done or was missed, so a past week shows
+  how much of its plan was done. The statistics bar instead adds only what is still to come to what was done. A
+  completed plan counts what its activity's card says it expected; without that activity loaded, it is estimated as
+  before its day.
+- While the week's days aren't loaded, or their load failed, the totals say "not loaded" rather than nothing done.
+  The week screen loads again when a new day begins, since the graph moves with today.
+- At large text sizes the card's figures and totals stack and may wrap.
+- A bar fills no further than the whole plan; with nothing planned it is empty and says "none planned".
+
 ### The form graph
 
-- The line is **fitness**. Each part takes the color of the TSB zone the athlete is in there, changing where the zone changes.
+- The line is **fitness**, averaged over two weeks (below). Each part takes the color of the TSB zone of the averaged
+  form there, changing where that zone changes.
 - Behind it, transparent **zone bands follow fatigue**: since form = fitness − fatigue, a zone boundary lies at fatigue plus
   the zone's TSB limit (Risk, below −30, is where fitness < fatigue − 30). The limits come from `TSBZone` and
   `PlanGuardrails`; the app does not repeat them.
-- A faint dashed line shows fatigue itself (form 0).
-- TrainingKit computes `tsb(d)` from the previous day's fitness and fatigue (`FitnessMetricsCalculator`). The graph plots
-  those same previous-day values for day d, so that the line's color always matches the zone shown for that day. The card's
-  fitness and fatigue are these values too, so they can differ from a day's end values shown elsewhere.
-- Today has a vertical rule and a dot. After today the line is less saturated and the bands are fainter.
-- The week screen highlights the micro-cycle shown. The mockups show five weeks before today and three after.
-- The vertical range fits the fitness line with some room around it; bands are clipped to it.
+- Fatigue has no line of its own, only the bands that follow it (the dashed line of the mockup was dropped, 2026-12-05).
+- TrainingKit computes `tsb(d)` from the previous day's fitness and fatigue (`FitnessMetricsCalculator`). A day's
+  figures are those previous-day values, so that its form is exactly the zone shown for it: the card, the circles and
+  what the line and bands average. The card's fitness and fatigue can so differ from a day's end values shown elsewhere.
+- A day with an activity has a **circle** with a black border, its inside as wide as the line, filled with the color of
+  the zone of that day's own form; so has a day to come with a workout or race planned, and today always (decided
+  2026-12-05). A circle on a training day therefore shows how the athlete started that day, before its training.
+- Today has a vertical rule and a larger circle, black inside with a wide border in its zone's color, and a small white glow
+  around it, like a star. After today only the bands are fainter; the line and circles keep their colors (decided
+  2026-12-05).
+- The week screen highlights the micro-cycle shown. The graph shows about two months: five weeks before today and three
+  after, as the mockups did (decided 2026-12-05, after a month, 15 days either side, was tried).
+- The vertical axis starts at zero and reaches above the highest fitness of the year around today (half a year to
+  either side), so that the line's height means the same from week to week; a window away from today takes the year
+  around its week (decided 2026-12-05). The past comes from the fitness cache, without loading its activities; days
+  ahead count only as far as they are loaded. Bands are clipped to the axis.
 - Zone colors stay as in `TSBZone+Display.swift`: Risk red, Training orange, Recovery yellow, Race green, Detraining blue.
   Color is never the only signal: the zone is also named.
-- The bands are jagged, because fatigue changes quickly. They are not smoothed: a smoothed band could disagree with the zone
-  shown.
+- **The line and the bands are smoothed, the figures are not** (decided 2026-12-05, replacing the daily bands: fatigue
+  changes so quickly that they were jagged, while one day out of a zone matters little). Each day draws a weighted average
+  of the fitness and fatigue of itself and the thirteen days before it, each day weighing three quarters of the day after
+  it (the day itself is about a quarter of the average, the older week about an eighth),
+  so the line's color is the zone of that average. Nothing after a day counts: planned training doesn't move the line up
+  to today (this replaced a centered average, 2026-12-05).
+- A day's circle stands at the day's own fitness (decided 2026-12-05, replacing a height among the smoothed bands, which
+  moved with the averaging). Its color is the zone of the day's own form, so it can lie on a band of another color.
+- The card's zone, form, fitness and fatigue, and what VoiceOver says, are the day's own. The line near today can show
+  another zone than the card; today's circle always shows the card's.
 
 The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in TrainingAppKit):
 
@@ -88,28 +124,39 @@ The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in Training
 - A day has no figures when the day before it isn't in the metrics, or when nothing was trained or planned up to it (fitness
   and fatigue both exactly zero). The first weeks of a short history are shown, although TrainingKit calls them warming up.
 - Past and future both hold today, so that the line has no gap there.
-- The "room around" the fitness line is 15% of its height, and at least 10 load points, above and below; the range
-  doesn't go below zero.
-- The graph is made from the metrics the app holds, so it follows every change to them. The week screen's own load doesn't
-  reach back five weeks: the graph says when its window isn't covered (`coversWindow`), and the card then loads it
-  (`loadFormGraph`). IOS-104 decides whether the week screen should load that far by itself, so that moving between weeks
-  doesn't leave the graph short for a moment.
+- The range runs from zero to the highest fitness of the year, or of the line or a circle where higher, with 15% of
+  that and at least 10 load points above it.
+- The average takes the days of its two weeks that have figures, so at the start of a history it holds fewer. The graph needs
+  the metrics from fourteen days before its window (`FormGraph.metricsRange`).
+- The graph is made from the metrics the app holds, so it follows every change to them. The week screen's own load
+  includes the cards of the week shown and its neighbors (IOS-104), so the graph doesn't fill in after a swipe. A graph
+  elsewhere says when its window isn't covered (`coversWindow`) and can load it (`loadFormGraph`).
 
 The graph itself (IOS-103, `FormGraphView`), after the mockup:
 
-- 170 points high, without a vertical axis or zone names: the card names the zone. Below it: the first day, "Today" under
-  its rule, and the last day; an end label gives way when today is close to it, and above the XL text size both give way.
-  These labels stop growing at the first accessibility size.
+- 170 points high, without a vertical axis or zone names: the card names the zone. A dashed vertical line stands where
+  each calendar week begins, half a day before its first day, with that day's date below it; "Today" stands under its
+  rule. Dates keep apart, so about every other week is dated; a date gives way when today is close to it, also near an
+  end of the graph, where labels are kept inside it, and above the XL text size all do (without today in the window,
+  every other one stays). These labels stop growing at the first accessibility size.
 - The line changes color where form crosses a limit between two days, not at the next day, so it changes where it enters
   the next band.
 - Band limits keep their true place beyond the vertical range and the plot clips them; clipping them day by day could put
   the line in a neighboring band.
-- Bands are at 24% opacity up to today and 10% after it; the line after today is mixed with grey.
-- The micro-cycle shown is a faint outlined box from half a day before its first day to half a day after its last.
-- A missing day breaks the line and the bands; a day on its own is a dot. "No Form Data" shows only when the window is
-  covered and still has no figures.
+- Risk and Detraining, which have no end, fade to transparent: Risk downwards, Detraining upwards. The fade is the plot's
+  rather than each area's, so past and future fade alike; it starts where the zone's limit reaches farthest into the
+  plot, 1.7 times as strong as the other bands.
+- Bands are at 14% opacity up to today and 6% after it; the line is the same on both sides of today. With Increase
+  Contrast on, the bands are stronger and the days' circles larger.
+- A window away from today that reaches into another year writes the years under the graph; VoiceOver says the year
+  of every date that isn't in this one.
+- The micro-cycle shown is a faint shading without a border, from half a day before its first day to half a day after
+  its last.
+- A missing day breaks the line and the bands; a day on its own is only its circle. "No Form Data" shows only when the window is
+  covered and still has no figures, and then without date lines.
 - VoiceOver hears the graph's days, today's fitness and zone, and those of the last day with figures, so past and future
-  don't rest on colour. "No figures" is only said once the window is covered.
+  don't rest on colour, and the zones of the three circles nearest before and after today. "No figures" is only said
+  once the window is covered.
 
 ## Workout cards
 
@@ -151,6 +198,5 @@ To settle in the tickets that need them:
 
 - Where search sits on the new week screen (IOS-107).
 - What the tap on the form graph opens (IOS-108).
-- What "Form today" shows when another week than the current one is open, and where the graph's window then lies (IOS-104).
 - 10 and 14-day micro-cycles in the title and totals (IOS-107).
 - Empty states: no plan, no race, no workout coming up, no history (IOS-107, IOS-110, IOS-111).

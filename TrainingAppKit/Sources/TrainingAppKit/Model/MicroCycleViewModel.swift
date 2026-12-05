@@ -72,6 +72,11 @@ public final class MicroCycleViewModel {
     /// reads this indirectly through that method, and needs the read tracked the same way a plain
     /// stored property's would be.
     private var sportStatsPagesCaches: [DisplayPeriod: [SportStatsPage]] = [:]
+    /// The settled daily fitness of the years around the week screen's form cards, for their vertical range
+    /// (``refreshFitnessHistory(asOf:)``). Observed, so the graphs follow once it is read.
+    var fitnessHistory: [FitnessMetrics] = []
+    /// ``formCardTotals(for:asOf:)``, cached per period and cleared with ``sportStatsPagesCaches``.
+    var formCardTotalsCaches: [DisplayPeriod: FormCardTotals] = [:]
     /// `(model.activities.count, model.plans.count, model.workouts.count, today)` as of the last
     /// time ``sportStatsPagesCaches`` was populated — any changing invalidates the whole cache (an
     /// import/dedup could change any cached period's activities, not just the displayed one; a new
@@ -83,7 +88,7 @@ public final class MicroCycleViewModel {
     /// which of them are estimates (MVP2-8). And ``activitiesFingerprint()``: a resync can change an
     /// activity's sport, distance or effort without changing the count (MVP2-54).
     @ObservationIgnored
-    private var sportStatsPagesCachesKey: (activityCount: Int, planCount: Int, workoutCount: Int, athlete: AthleteProfile, today: Date, paceHistoryGeneration: Int, plannedLoadGeneration: Int, plans: Int, activities: Int)?
+    private var sportStatsPagesCachesKey: (activityCount: Int, planCount: Int, workoutCount: Int, athlete: AthleteProfile, today: Date, paceHistoryGeneration: Int, plannedLoadGeneration: Int, plans: Int, activities: Int, races: [Race])?
 
     /// Each period's heart-rate histogram, cached per period (keyed by that period's `periodStart`) — at
     /// most 3 entries (``displayedPeriodStart`` and its immediate neighbors) at any time, refreshed
@@ -187,7 +192,7 @@ public final class MicroCycleViewModel {
     }
     /// The period starting on `start`, resolved from the plan (see ``period(containing:)``): how the
     /// date-keyed APIs (``chartRange(for:)`` and the caches) turn a start date into a period.
-    private func period(startingAt start: Date) -> DisplayPeriod {
+    func period(startingAt start: Date) -> DisplayPeriod {
         period(containing: start)
     }
     /// `true` while a pull-to-refresh import is in flight.
@@ -356,7 +361,8 @@ public final class MicroCycleViewModel {
         return previousPeriod(of: period).start...nextPeriod(of: period).lastDay(calendar: calendar)
     }
 
-    /// The range ``load(asOf:)`` actually fetches from the stores: wide enough to cover not just
+    /// The range the week screen's charts need loaded, which ``load(asOf:)`` fetches as part of
+    /// ``screenRange(asOf:)``: wide enough to cover not just
     /// `periodStart`'s own ``chartRange(for:)``, but its immediate neighbors' as well (MVP1-32) — so
     /// `MicroCycleView`'s carousel can render each neighbor page's own complete, correct three-period chart
     /// continuously (not just after actually navigating there), and a swipe or button navigation
@@ -364,7 +370,7 @@ public final class MicroCycleViewModel {
     /// than ``chartRange(for:)`` itself, which stays exactly 3 weeks — that's still the range each
     /// page's own chart *displays*, just now backed by a `model.metrics` that already reaches far
     /// enough to cover its neighbors' displays too.
-    private func loadRange(for periodStart: Date) -> ClosedRange<Date> {
+    func loadRange(for periodStart: Date) -> ClosedRange<Date> {
         let period = period(startingAt: periodStart)
         let previous = previousPeriod(of: period)
         let next = nextPeriod(of: period)
@@ -757,12 +763,14 @@ public final class MicroCycleViewModel {
                 && $0.athlete == model.athlete && calendar.isDate($0.today, inSameDayAs: today)
                 && $0.paceHistoryGeneration == paceHistoryGeneration
                 && $0.plannedLoadGeneration == plannedLoadGeneration && $0.plans == plans
-                && $0.activities == activities
+                && $0.activities == activities && $0.races == model.races
         } ?? false
         if !keyIsCurrent {
             sportStatsPagesCaches.removeAll()
+            formCardTotalsCaches.removeAll()
             sportStatsPagesCachesKey = (
-                key.0, key.1, key.2, model.athlete, today, paceHistoryGeneration, plannedLoadGeneration, plans, activities
+                key.0, key.1, key.2, model.athlete, today, paceHistoryGeneration, plannedLoadGeneration, plans, activities,
+                model.races
             )
         }
         if let cached = sportStatsPagesCaches[period(startingAt: periodStart)] {
@@ -1057,6 +1065,7 @@ public final class MicroCycleViewModel {
             await cachePeriodGraph(periodStart: periodStart, priority: .utility)
         }
         await refreshMicroOrder()
+        await refreshFitnessHistory(asOf: today)
         await refreshPaceHistoryIfNeeded(asOf: today, force: activitiesChanged)
         await refreshPlannedLoadIfNeeded(force: activitiesChanged)
     }
@@ -1303,14 +1312,14 @@ public final class MicroCycleViewModel {
     /// A failed load leaves `model` as it was, and the sheet opens anyway.
     public func ensureLoaded(around date: Date, asOf today: Date = .now) async {
         let range = loadRange(for: period(containing: date).start)
-        let currentLoadRange = loadRange(for: displayedPeriodStart)
+        let currentLoadRange = screenRange(asOf: today)
         if currentLoadRange.contains(range.lowerBound), currentLoadRange.contains(range.upperBound) { return }
         let unionRange = min(range.lowerBound, currentLoadRange.lowerBound)...max(range.upperBound, currentLoadRange.upperBound)
         try? await model.load(in: unionRange, asOf: today)
         await refreshPeriodCachesIfNeeded(asOf: today)
     }
 
-    /// Loads ``loadRange(for:)`` for ``displayedPeriodStart`` from the stores into `model`
+    /// Loads ``screenRange(asOf:)`` from the stores into `model`
     /// — wider than ``chartRange`` itself, so `MicroCycleView`'s neighbor carousel pages already have
     /// their own complete chart data before the athlete ever swipes to them (MVP1-32). Errors are
     /// swallowed — a failed load leaves `model` exactly as it was (`TrainingModel.load(in:)`'s own
@@ -1320,7 +1329,7 @@ public final class MicroCycleViewModel {
         await peekCycles()
         refreshDisplayedPeriod()
         do {
-            try await model.load(in: loadRange(for: displayedPeriodStart), asOf: today)
+            try await model.load(in: screenRange(asOf: today), asOf: today)
             refreshDisplayedPeriod()
             // Only a load that worked says whether Health was ever imported (MVP2-147).
             onboarding.markLoaded()
@@ -1403,11 +1412,11 @@ public final class MicroCycleViewModel {
         return loadedMetrics(in: range)
     }
 
-    /// Loads the union of `range` and the displayed period's load window into `model` and refreshes the
+    /// Loads the union of `range` and ``screenRange(asOf:)`` into `model` and refreshes the
     /// period caches (see ``metrics(in:asOf:)`` for why the union): the single load every `…(in:)`
     /// chart-range read goes through.
     private func loadWindow(covering range: ClosedRange<Date>, asOf today: Date) async {
-        let currentLoadRange = loadRange(for: displayedPeriodStart)
+        let currentLoadRange = screenRange(asOf: today)
         let unionRange = min(range.lowerBound, currentLoadRange.lowerBound)...max(range.upperBound, currentLoadRange.upperBound)
         try? await model.load(in: unionRange, asOf: today)
         await refreshPeriodCachesIfNeeded(asOf: today)

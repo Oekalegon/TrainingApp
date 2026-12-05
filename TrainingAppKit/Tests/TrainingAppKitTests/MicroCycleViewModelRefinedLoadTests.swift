@@ -311,4 +311,34 @@ struct MicroCycleViewModelRefinedLoadTests {
 
         #expect(fixture.viewModel.plannedLoadGeneration == 2)
     }
+
+    @Test("the form card plans a completed plan as its activity's card expected it")
+    func formCardPlansACompletedPlanAsItsCardDoes() async throws {
+        let fixture = try await makeFixture()
+        let viewModel = fixture.viewModel
+        await viewModel.refreshPlannedLoadIfNeeded(force: true)
+        let expected = try #require(viewModel.linkedPlanExpectation(for: fixture.activity))
+        let start = viewModel.period(containing: day(-3)).start
+
+        let totals = viewModel.formCardTotals(for: start, asOf: day(0))
+
+        #expect(abs(totals.load.planned - (expected.load ?? 0)) < 1e-6)
+        #expect(abs(totals.load.planned - fixture.baseLoad) < 1e-6)
+        #expect(totals.time.planned == expected.duration)
+    }
+
+    @Test("a completed plan whose activity isn't loaded is planned as before its day")
+    func formCardPlansACompletedPlanWithoutItsActivity() async throws {
+        let fixture = try await makeFixture()
+        let viewModel = fixture.viewModel
+        // Done before the run that refines the estimate, by an activity the model doesn't have.
+        try await fixture.model.add(
+            PlannedActivity(workoutID: fixture.workout.id, date: day(-10), completedActivityID: UUID()), asOf: day(0)
+        )
+        await viewModel.refreshPlannedLoadIfNeeded(force: true)
+
+        let totals = viewModel.formCardTotals(for: viewModel.period(containing: day(-10)).start, asOf: day(0))
+
+        #expect(abs(totals.load.planned - fixture.baseLoad) < 1e-6)
+    }
 }

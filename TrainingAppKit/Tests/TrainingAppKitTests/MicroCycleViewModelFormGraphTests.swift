@@ -24,11 +24,13 @@ struct MicroCycleViewModelFormGraphTests {
         return Activity(source: .healthKit(UUID()), sport: .running, start: start, duration: 3600, heartRate: samples)
     }
 
-    /// A loaded week view with one run 60 days back. With the metrics cache, as in the app: a workout before
+    /// A loaded week view with runs, by default one 60 days back. With the metrics cache, as in the app: a workout before
     /// the loaded days still counts.
-    private func makeViewModel() async throws -> (MicroCycleViewModel, TrainingModel, FailingActivityStore) {
+    private func makeViewModel(
+        runsDaysAgo: [Int] = [60]
+    ) async throws -> (MicroCycleViewModel, TrainingModel, FailingActivityStore) {
         let store = InMemoryStore()
-        try await store.upsert([run(daysAgo: 60)])
+        try await store.upsert(runsDaysAgo.map { run(daysAgo: $0) })
         let activities = FailingActivityStore(base: store)
         let stores = StoreSet(
             activityStore: activities, planStore: store, workoutStore: store,
@@ -40,12 +42,10 @@ struct MicroCycleViewModelFormGraphTests {
         return (viewModel, model, activities)
     }
 
-    @Test("the week view's own load doesn't cover the default window, and loading it does")
-    func loadsTheWindow() async throws {
+    @Test("the week view's own load covers the default window (IOS-104)")
+    func loadCoversTheWindow() async throws {
         let (viewModel, _, _) = try await makeViewModel()
-        #expect(!viewModel.formGraph(asOf: today).coversWindow)
 
-        await viewModel.loadFormGraph(asOf: today)
         let graph = viewModel.formGraph(asOf: today)
 
         #expect(graph.coversWindow)
@@ -61,6 +61,7 @@ struct MicroCycleViewModelFormGraphTests {
     func customWindow() async throws {
         let (viewModel, _, _) = try await makeViewModel()
         let window = day(360)...day(370)
+        #expect(!viewModel.formGraph(in: window, asOf: today).coversWindow)
 
         await viewModel.loadFormGraph(in: window, asOf: today)
         let graph = viewModel.formGraph(in: window, asOf: today)
@@ -72,10 +73,9 @@ struct MicroCycleViewModelFormGraphTests {
 
     @Test("a narrower load afterwards shows as a window that isn't covered, until it is loaded again")
     func narrowerLoad() async throws {
-        let (viewModel, _, _) = try await makeViewModel()
-        await viewModel.loadFormGraph(asOf: today)
+        let (viewModel, model, _) = try await makeViewModel()
 
-        await viewModel.load(asOf: today)
+        try await model.load(in: day(0)...day(6), asOf: today)
 
         #expect(!viewModel.formGraph(asOf: today).coversWindow)
         await viewModel.loadFormGraph(asOf: today)
@@ -102,13 +102,115 @@ struct MicroCycleViewModelFormGraphTests {
         #expect(later.fatigue > earlier.fatigue)
     }
 
+    @Test("circles stand on today, on days with an activity and on days with a workout to come")
+    func circles() async throws {
+        let (viewModel, model, _) = try await makeViewModel(runsDaysAgo: [60, 10])
+        let workout = StructuredWorkout(
+            id: UUID(), name: "Run", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(3600), target: .heartRateZone(4))])]
+        )
+        try await model.add(workout, asOf: today)
+        // One missed, one to come.
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(-3)), asOf: today)
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(2)), asOf: today)
+        await viewModel.loadFormGraph(asOf: today)
+
+        #expect(viewModel.formGraph(asOf: today).markers.map(\.day) == [day(-10), day(0), day(2)])
+    }
+
     @Test("a load that fails leaves the window not covered")
     func failedLoad() async throws {
         let (viewModel, _, activities) = try await makeViewModel()
         await activities.setFailsRangeReads(true)
+        let window = day(360)...day(370)
 
+        await viewModel.loadFormGraph(in: window, asOf: today)
+
+        #expect(!viewModel.formGraph(in: window, asOf: today).coversWindow)
+    }
+
+    @Test("circles follow races and plans to come, not past ones without an activity, up to the window's ends")
+    func circleCases() async throws {
+        let (viewModel, model, _) = try await makeViewModel(runsDaysAgo: [60, 35, 10, 2])
+        let workout = StructuredWorkout(
+            id: UUID(), name: "Run", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(3600), target: .heartRateZone(4))])]
+        )
+        try await model.add(workout, asOf: today)
+        // Today's, one matched to an activity of a day that has its circle anyway, and one on the last day.
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(0)), asOf: today)
+        let matched = try #require(model.activities.first { calendar.isDate($0.start, inSameDayAs: day(-2)) })
+        try await model.add(
+            PlannedActivity(workoutID: workout.id, date: day(-4), completedActivityID: matched.id), asOf: today
+        )
+        try await model.add(PlannedActivity(workoutID: workout.id, date: day(21)), asOf: today)
+        try await model.add(Race(name: "Gone", date: day(-5), priority: .secondary, distanceMeters: 5000), asOf: today)
+        try await model.add(Race(name: "Ten", date: day(6), priority: .secondary, distanceMeters: 10_000), asOf: today)
         await viewModel.loadFormGraph(asOf: today)
 
-        #expect(!viewModel.formGraph(asOf: today).coversWindow)
+        #expect(viewModel.formGraph(asOf: today).markers.map(\.day)
+            == [day(-35), day(-10), day(-2), day(0), day(6), day(21)])
+    }
+
+    @Test("weeks that start on Sunday get their date lines there")
+    func sundayWeeks() async throws {
+        var athlete = athlete
+        athlete.weekStartsOn = .sunday
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store
+        )
+        let viewModel = MicroCycleViewModel(
+            model: TrainingModel(stores: stores, athlete: athlete), refresher: FakeRefresher(), today: today
+        )
+
+        let weekStarts = viewModel.formGraph(asOf: today).weekStarts
+
+        #expect(!weekStarts.isEmpty)
+        #expect(weekStarts.allSatisfy { calendar.component(.weekday, from: $0) == 1 })
+    }
+
+    /// Runs on every one of the thirty days from `daysAgo` days back, for a peak of fitness.
+    private func block(daysAgo: Int) -> [Int] {
+        Array((daysAgo - 29)...daysAgo)
+    }
+
+    @Test("the vertical range reaches the highest fitness of the past half year, beyond the loaded days")
+    func peakOfTheYear() async throws {
+        let (viewModel, model, _) = try await makeViewModel(runsDaysAgo: block(daysAgo: 150))
+
+        let graph = viewModel.formGraph(asOf: today)
+
+        let peak = try #require(graph.fitnessPeak)
+        #expect(peak > (graph.days.map(\.fitness).max() ?? 0) * 2)
+        #expect(graph.fitnessDomain.upperBound > peak)
+        #expect(!model.metrics.contains { $0.ctl == peak })
+    }
+
+    @Test("a peak more than half a year back doesn't count")
+    func olderPeak() async throws {
+        let (viewModel, _, _) = try await makeViewModel(runsDaysAgo: block(daysAgo: 400))
+
+        let graph = viewModel.formGraph(asOf: today)
+
+        let peak = try #require(graph.fitnessPeak)
+        let highestEver = try #require(await viewModel.model.stores.fitnessMetricsCacheStore?
+            .cachedMetrics(in: day(-500)...today).map(\.ctl).max())
+        #expect(peak < highestEver / 2)
+    }
+
+    @Test("the weeks around today share one vertical range")
+    func sharedRange() async throws {
+        let (viewModel, _, _) = try await makeViewModel(runsDaysAgo: block(daysAgo: 150))
+
+        let peaks = (-1...1).compactMap { offset in
+            viewModel.periodDates(offsetPeriods: offset).first.flatMap {
+                viewModel.formCard(for: $0, asOf: today).graph.fitnessPeak
+            }
+        }
+
+        #expect(peaks.count == 3)
+        #expect(Set(peaks).count == 1)
     }
 }
