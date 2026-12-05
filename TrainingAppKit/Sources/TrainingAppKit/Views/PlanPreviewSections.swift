@@ -31,7 +31,7 @@ struct PlanPreviewSections: View {
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(micro.phase) · \(micro.name)")
+                            Text(micro.title)
                             Text("\(micro.dates.lowerBound.formatted(date: .abbreviated, time: .omitted)) to \(micro.dates.upperBound.formatted(date: .abbreviated, time: .omitted)) · \(micro.items.count) workout\(micro.items.count == 1 ? "" : "s")")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }

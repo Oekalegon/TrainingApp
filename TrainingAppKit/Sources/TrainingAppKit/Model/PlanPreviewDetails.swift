@@ -25,9 +25,15 @@ public struct PlanPreviewDetails: Equatable, Sendable {
         public let name: String
         /// The phase it belongs to, as shown to the athlete.
         public let phase: String
+        /// Its load when that isn't build, "Recovery" or "Taper" (MAC-106), so it stands out from the build ones of
+        /// its phase; `nil` for a build micro-cycle, and when the phase already says it.
+        public let loadLabel: String?
         public let dates: ClosedRange<Date>
         /// Its workouts in date order.
         public let items: [Item]
+
+        /// The line the list shows: "Base · Recovery · Micro-cycle 3".
+        public var title: String { [phase, loadLabel, name].compactMap { $0 }.joined(separator: " · ") }
     }
 
     /// One day of the projected form.
@@ -81,7 +87,8 @@ public struct PlanPreviewDetails: Equatable, Sendable {
         micros = microCycles.enumerated().map { index, cycle in
             let range = calendar.startOfDay(for: cycle.dateRange.lowerBound)...calendar.startOfDay(for: cycle.dateRange.upperBound)
             return Micro(
-                id: cycle.id, name: "Micro-cycle \(index + 1)", phase: cycle.phase.displayName, dates: cycle.dateRange,
+                id: cycle.id, name: "Micro-cycle \(index + 1)", phase: cycle.phase.displayName,
+                loadLabel: cycle.loadLabel, dates: cycle.dateRange,
                 items: planned.filter { range.contains($0.day) }
             )
         }

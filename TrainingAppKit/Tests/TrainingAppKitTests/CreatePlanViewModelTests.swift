@@ -836,6 +836,87 @@ struct CreatePlanViewModelTests {
         #expect(viewModel.makeRequest()?.meso.microLengthDays == 10)
     }
 
+    @Test("the meso-cycle pattern is 2:1 by default, and changing it changes the request's meso and hides the proposal (MAC-106)")
+    func mesoPatternChange() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+        viewModel.microLength = 10
+        #expect(CreatePlanViewModel.mesoPatterns.map(\.name) == ["2:1", "3:1"])
+        #expect(viewModel.mesoPattern == .twoToOne)
+        #expect(viewModel.makeRequest()?.meso.microRoles == MesocycleTemplate.twoToOne.microRoles)
+        await viewModel.generate()
+        #expect(viewModel.proposal != nil)
+
+        viewModel.mesoPattern = .threeToOne
+
+        #expect(viewModel.proposal == nil)
+        let meso = try #require(viewModel.makeRequest()?.meso)
+        #expect(meso.name == "3:1")
+        #expect(meso.microRoles == MesocycleTemplate.threeToOne.microRoles)
+        #expect(meso.microLengthDays == 10)
+    }
+
+    @Test("a phase split into several meso-cycles is still one row in the review (MAC-106)")
+    func phaseWithSeveralMesos() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+
+        await viewModel.generate()
+
+        let cycles = try #require(viewModel.proposal).candidate.cycles
+        let summary = try #require(viewModel.summary)
+        #expect(cycles.filter { $0.level == .meso }.count > summary.phases.count)
+        #expect(Set(summary.phases.map(\.name)).count == summary.phases.count)
+        #expect(summary.phases.reduce(0) { $0 + $1.microCount } == summary.microCount)
+    }
+
+    @Test("the review's micro-cycle list labels the micro-cycles that aren't build ones (MAC-106)")
+    func recoveryMicrosAreLabelled() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+
+        await viewModel.generate()
+
+        let cycles = try #require(viewModel.proposal).candidate.cycles.filter { $0.level == .micro }
+        let micros = try #require(viewModel.details).micros
+        let recovery = Set(cycles.filter { $0.loadRole == .recovery }.map(\.id))
+        #expect(!recovery.isEmpty)
+        #expect(Set(micros.filter { $0.loadLabel == "Recovery" }.map(\.id)) == recovery)
+        #expect(micros.allSatisfy { $0.title.contains(" · Recovery · ") == recovery.contains($0.id) })
+        let build = Set(cycles.filter { $0.loadRole == .build }.map(\.id))
+        #expect(micros.filter { build.contains($0.id) }.allSatisfy { $0.loadLabel == nil })
+    }
+
+    @Test("a micro-cycle's load is named unless it is build or the phase already says it (MAC-106)")
+    func loadLabel() {
+        func label(_ phase: CyclePhase, _ role: MicroLoadRole?) -> String? {
+            TrainingCycle(level: .micro, phase: phase, loadRole: role, name: "Micro", dateRange: day(0)...day(6)).loadLabel
+        }
+        #expect(label(.base, .recovery) == "Recovery")
+        #expect(label(.base, .taper) == "Taper")
+        #expect(label(.recovery, .recovery) == nil)
+        #expect(label(.taper, .taper) == nil)
+        #expect(label(.base, .build) == nil)
+        #expect(label(.base, nil) == nil)
+    }
+
+    @Test("the chosen meso-cycle pattern shapes the generated plan: 3:1 has fewer recovery micro-cycles (MAC-106)")
+    func patternShapesThePlan() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+        func recoveries() async throws -> Int {
+            await viewModel.generate()
+            return try #require(viewModel.proposal).candidate.cycles.filter { $0.level == .micro && $0.loadRole == .recovery }.count
+        }
+
+        let twoToOne = try await recoveries()
+        viewModel.mesoPattern = .threeToOne
+        let threeToOne = try await recoveries()
+
+        #expect(threeToOne < twoToOne)
+    }
+
+    @Test("a meso-cycle pattern is spoken as its build and recovery micro-cycles (MAC-106)")
+    func spokenPattern() {
+        #expect(CreatePlanViewModel.mesoPatterns.map { CreatePlanViewModel.spokenName(of: $0) } == ["2 build, 1 recovery", "3 build, 1 recovery"])
+    }
+
     @Test("generate builds a proposal the review can read, and the proposal follows the choices")
     func generates() async throws {
         let (_, _, viewModel) = try await loaded([race("Target", in: 120), race("Tune-up", in: 50, .secondary)])
