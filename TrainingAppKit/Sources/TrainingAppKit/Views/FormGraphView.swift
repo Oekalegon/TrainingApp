@@ -17,11 +17,19 @@ struct FormGraphView: View {
 
     private static let pastBandOpacity = 0.24
     private static let futureBandOpacity = 0.1
-    private static let lineWidth: CGFloat = 3.5
+    private static let fitnessStyle = StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)
     private static let fatigueStyle = StrokeStyle(lineWidth: 1, dash: [2, 3])
     private static let dotSize: CGFloat = 12
 
     @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 16
+    /// How close "Today" may come to the graph's ends: about half its width.
+    @ScaledMetric(relativeTo: .caption2) private var todayInset: CGFloat = 20
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// The largest text size with room for both dates beside "Today".
+    private static let largestTextWithEndDates = DynamicTypeSize.xLarge
+    /// The labels stop growing here: they belong to a graph of a fixed height, and VoiceOver says the dates.
+    private static let largestLabelText = DynamicTypeSize.accessibility1
 
     var body: some View {
         VStack(spacing: 4) {
@@ -45,8 +53,7 @@ struct FormGraphView: View {
     private var chart: some View {
         let domain = graph.fitnessDomain
         return Chart {
-            bands(of: graph.past, name: "past", opacity: Self.pastBandOpacity, domain: domain)
-            bands(of: graph.future, name: "future", opacity: Self.futureBandOpacity, domain: domain)
+            bands(in: domain)
             fatigueLine
             fitnessLine
         }
@@ -66,60 +73,74 @@ struct FormGraphView: View {
         }
     }
 
-    // Each kind of mark has a builder of its own: in one expression the compiler can't type-check them in time.
+    // Each kind of mark has a builder and a function of its own, and their values are typed: otherwise the compiler
+    // can't type-check them in time, as it didn't on CI.
     @ChartContentBuilder
-    private func bands(of days: [FormGraphDay], name: String, opacity: Double, domain: ClosedRange<Double>)
-        -> some ChartContent
-    {
-        ForEach(Array(FormGraph.runs(of: days).enumerated()), id: \.offset) { index, run in
-            ForEach(TSBZone.allCases, id: \.self) { zone in
-                ForEach(run) { day in
-                    let band = graph.band(for: zone, on: day, in: domain)
-                    AreaMark(
-                        x: .value("Day", day.day),
-                        yStart: .value("From", band.lowerBound),
-                        yEnd: .value("To", band.upperBound),
-                        series: .value("Band", "\(name) \(index) \(zone.label)")
-                    )
-                    .foregroundStyle(zone.color.opacity(opacity))
-                }
-            }
+    private func bands(in domain: ClosedRange<Double>) -> some ChartContent {
+        ForEach(graph.bandPoints(in: domain)) { point in
+            bandMark(point)
         }
+    }
+
+    private func bandMark(_ point: FormGraphBandPoint) -> some ChartContent {
+        let day: PlottableValue<Date> = .value("Day", point.day)
+        let from: PlottableValue<Double> = .value("From", point.range.lowerBound)
+        let to: PlottableValue<Double> = .value("To", point.range.upperBound)
+        let series: PlottableValue<String> = .value("Band", point.series)
+        let opacity: Double = point.isFuture ? Self.futureBandOpacity : Self.pastBandOpacity
+        let color: Color = point.zone.color.opacity(opacity)
+        return AreaMark(x: day, yStart: from, yEnd: to, series: series)
+            .foregroundStyle(color)
     }
 
     @ChartContentBuilder
     private var fatigueLine: some ChartContent {
         ForEach(Array(FormGraph.runs(of: graph.days).enumerated()), id: \.offset) { index, run in
             ForEach(run) { day in
-                LineMark(
-                    x: .value("Day", day.day),
-                    y: .value("Fatigue", day.fatigue),
-                    series: .value("Line", "fatigue \(index)")
-                )
-                .foregroundStyle(Color.primary.opacity(0.25))
-                .lineStyle(Self.fatigueStyle)
+                fatigueMark(day, run: index)
             }
         }
+    }
+
+    private func fatigueMark(_ day: FormGraphDay, run: Int) -> some ChartContent {
+        let x: PlottableValue<Date> = .value("Day", day.day)
+        let y: PlottableValue<Double> = .value("Fatigue", day.fatigue)
+        let series: PlottableValue<String> = .value("Line", "fatigue \(run)")
+        let color: Color = Color.primary.opacity(0.25)
+        return LineMark(x: x, y: y, series: series)
+            .foregroundStyle(color)
+            .lineStyle(Self.fatigueStyle)
     }
 
     @ChartContentBuilder
     private var fitnessLine: some ChartContent {
         ForEach(graph.lineParts) { part in
             ForEach(part.points, id: \.date) { point in
-                LineMark(
-                    x: .value("Day", point.date),
-                    y: .value("Fitness", point.fitness),
-                    series: .value("Line", "fitness \(part.id)")
-                )
-                .foregroundStyle(Self.lineColor(part.zone, isFuture: part.isFuture))
-                .lineStyle(StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round, lineJoin: .round))
+                fitnessMark(point, of: part)
             }
         }
         ForEach(graph.loneDays) { day in
-            PointMark(x: .value("Day", day.day), y: .value("Fitness", day.fitness))
-                .foregroundStyle(Self.lineColor(day.zone, isFuture: day.day > graph.today))
-                .symbolSize(20)
+            loneMark(day)
         }
+    }
+
+    private func fitnessMark(_ point: FormGraphLinePart.Point, of part: FormGraphLinePart) -> some ChartContent {
+        let x: PlottableValue<Date> = .value("Day", point.date)
+        let y: PlottableValue<Double> = .value("Fitness", point.fitness)
+        let series: PlottableValue<String> = .value("Line", "fitness \(part.id)")
+        let color: Color = Self.lineColor(part.zone, isFuture: part.isFuture)
+        return LineMark(x: x, y: y, series: series)
+            .foregroundStyle(color)
+            .lineStyle(Self.fitnessStyle)
+    }
+
+    private func loneMark(_ day: FormGraphDay) -> some ChartContent {
+        let x: PlottableValue<Date> = .value("Day", day.day)
+        let y: PlottableValue<Double> = .value("Fitness", day.fitness)
+        let color: Color = Self.lineColor(day.zone, isFuture: day.day > graph.today)
+        return PointMark(x: x, y: y)
+            .foregroundStyle(color)
+            .symbolSize(20)
     }
 
     /// The line's colour in `zone`; less saturated for what is still to come.
@@ -153,17 +174,19 @@ struct FormGraphView: View {
         }
     }
 
-    /// The first and last day below the graph's ends, and "Today" below its rule. An end gives way when today is
-    /// close to it.
+    /// The first and last day below the graph's ends, and "Today" below its rule; ``FormGraph/endDates(isLargeText:)``
+    /// says which of the dates there is room for.
     private var dateLabels: some View {
         let today = graph.position(of: graph.today)
+        let ends = graph.endDates(isLargeText: textSize > Self.largestTextWithEndDates)
+        let inset = min(todayInset, 36)
         return GeometryReader { geometry in
             ZStack {
-                if today.map({ $0 > 0.22 }) ?? true {
+                if ends.showsFirst {
                     Text(graph.axisText(graph.window.lowerBound))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if today.map({ $0 < 0.78 }) ?? true {
+                if ends.showsLast {
                     Text(graph.axisText(graph.window.upperBound))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -173,16 +196,17 @@ struct FormGraphView: View {
                         .foregroundStyle(.primary)
                         .fixedSize()
                         .position(
-                            x: min(max(today * geometry.size.width, 20), geometry.size.width - 20),
+                            x: min(max(today * geometry.size.width, inset), geometry.size.width - inset),
                             y: geometry.size.height / 2
                         )
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .frame(height: labelHeight)
+        .frame(height: min(labelHeight, 34))
         .font(.caption2)
         .foregroundStyle(.secondary)
+        .dynamicTypeSize(...Self.largestLabelText)
     }
 }
 

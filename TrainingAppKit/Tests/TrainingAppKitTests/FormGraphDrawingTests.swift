@@ -68,6 +68,14 @@ struct FormGraphDrawingTests {
         #expect(parts.map(\.points.count) == [2, 2])
     }
 
+    @Test("a form a hair from a limit makes no part of no length")
+    func hairFromALimit() {
+        let parts = graph(forms: [-10.000000000000007, -5], today: 10).lineParts
+
+        #expect(parts.map(\.zone) == [.recovery])
+        #expect(parts.first?.points.count == 2)
+    }
+
     @Test("the line is cut at today, and what follows it is future")
     func futureParts() {
         let parts = graph(forms: [-5, -5, -5, -5], today: 2).lineParts
@@ -105,19 +113,34 @@ struct FormGraphDrawingTests {
         let result = graph(forms: [-45, 28, -22, 3, 40, -33], today: 3)
         let domain = result.fitnessDomain
 
-        for part in result.lineParts {
-            let middle = part.points[0].date.addingTimeInterval(
-                part.points[1].date.timeIntervalSince(part.points[0].date) / 2
-            )
-            let fitness = (part.points[0].fitness + part.points[1].fitness) / 2
+        let segments = result.lineParts.flatMap { part in
+            zip(part.points, part.points.dropFirst()).map { (zone: part.zone, from: $0, to: $1) }
+        }
+        #expect(segments.count > result.lineParts.count)
+        for segment in segments {
+            let middle = segment.from.date.addingTimeInterval(segment.to.date.timeIntervalSince(segment.from.date) / 2)
+            let fitness = (segment.from.fitness + segment.to.fitness) / 2
             let index = try #require(result.days.lastIndex { $0.day <= middle })
             let from = result.days[index], to = result.days[index + 1]
             let share = middle.timeIntervalSince(from.day) / to.day.timeIntervalSince(from.day)
-            let start = result.band(for: part.zone, on: from, in: domain)
-            let end = result.band(for: part.zone, on: to, in: domain)
+            let start = result.band(for: segment.zone, on: from, in: domain)
+            let end = result.band(for: segment.zone, on: to, in: domain)
             #expect(fitness >= start.lowerBound + (end.lowerBound - start.lowerBound) * share - 0.001)
             #expect(fitness <= start.upperBound + (end.upperBound - start.upperBound) * share + 0.001)
         }
+    }
+
+    @Test("each zone has an area per unbroken stretch, past and future, meeting at today")
+    func bandAreas() {
+        let result = graph(forms: [-5, -5, nil, -5, -5], today: 4)
+
+        let points = result.bandPoints(in: result.fitnessDomain)
+
+        // Past: the stretches of days 1 and 3 to 4; future: 4 to 5.
+        #expect(Set(points.map(\.series)).count == 3 * TSBZone.allCases.count)
+        #expect(points.count == 5 * TSBZone.allCases.count)
+        #expect(Set(points.map(\.id)).count == points.count)
+        #expect(points.filter { $0.day == day(4) }.map(\.isFuture).filter { $0 }.count == TSBZone.allCases.count)
     }
 
     @Test("the marked period reaches half a day around its days, within the window")
@@ -146,14 +169,52 @@ struct FormGraphDrawingTests {
         let result = graph(forms: [-5, -5, -5], today: 2)
 
         #expect(result.axisText(day(1), locale: locale) == "2 Jun")
-        #expect(result.spokenSummary(locale: locale)
-            == "From 2 June to 4 June. Today fitness 51, in the Recovery zone.")
+        #expect(result.spokenSummary(locale: locale) == "From 2 June to 4 June. Today fitness 51, in the "
+            + "Recovery zone. On 4 June fitness 52, in the Recovery zone.")
+    }
+
+    @Test("VoiceOver doesn't hear today twice, and hears the last day of a window without today")
+    func summaryEnds() {
+        let endsToday = graph(forms: [-5, -5, -5], today: 3, window: 3)
+        let past = graph(forms: [-5, -40, -40], today: 20)
+
+        #expect(endsToday.spokenSummary(locale: locale)
+            == "From 2 June to 4 June. Today fitness 52, in the Recovery zone.")
+        #expect(past.spokenSummary(locale: locale)
+            == "From 2 June to 4 June. On 4 June fitness 52, in the Risk zone.")
     }
 
     @Test("a graph without figures says so")
     func emptySummary() {
         let result = graph(forms: [nil, nil], today: 20)
 
-        #expect(result.spokenSummary(locale: locale) == "From 2 June to 3 June. No figures.")
+        #expect(result.coversWindow == false)
+        #expect(result.spokenSummary(locale: locale) == "From 2 June to 3 June.")
+    }
+
+    @Test("a covered window without figures says there are none")
+    func coveredEmptySummary() {
+        // Metrics for every day, with nothing trained yet.
+        let metrics = (0...3).map {
+            FitnessMetrics(
+                day: day($0), load: 0, ctl: 0, atl: 0, tsb: 0, monotony: .nan, strain: .nan,
+                isProjected: false, isWarmingUp: false
+            )
+        }
+        let result = FormGraph.make(metrics: metrics, window: day(1)...day(3), asOf: day(2), calendar: calendar)
+
+        #expect(result.coversWindow)
+        #expect(result.spokenSummary(locale: locale) == "From 2 June to 4 June. No figures.")
+    }
+
+    @Test("an end date gives way when today is close to it, and both do to large text")
+    func endDates() {
+        let forms: [Double?] = Array(repeating: -5, count: 11)
+
+        #expect(graph(forms: forms, today: 6).endDates(isLargeText: false) == (true, true))
+        #expect(graph(forms: forms, today: 2).endDates(isLargeText: false) == (false, true))
+        #expect(graph(forms: forms, today: 10).endDates(isLargeText: false) == (true, false))
+        #expect(graph(forms: forms, today: 6).endDates(isLargeText: true) == (false, false))
+        #expect(graph(forms: forms, today: 20).endDates(isLargeText: true) == (true, true))
     }
 }

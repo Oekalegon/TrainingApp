@@ -6,6 +6,10 @@ extension FormGraph {
     /// Longer than any day, daylight saving included, and shorter than two.
     private static let longestDay: TimeInterval = 36 * 60 * 60
 
+    /// A crossing this close to a day, as a share of the way to the next, is that day: form is a subtraction of two
+    /// averages and can miss a limit by a hair, which would leave a part of no length.
+    private static let leastShare = 1e-9
+
     /// `days` as unbroken stretches: a missing day ends one, so that nothing is drawn across it.
     static func runs(of days: [FormGraphDay]) -> [[FormGraphDay]] {
         var runs: [[FormGraphDay]] = []
@@ -17,6 +21,28 @@ extension FormGraph {
             }
         }
         return runs
+    }
+
+    /// The zone bands as points of areas: for the past and for what is to come, each unbroken stretch of days and
+    /// each zone. Today is in both, so that the areas meet there.
+    ///
+    /// - Parameter domain: The vertical range, usually ``fitnessDomain``.
+    func bandPoints(in domain: ClosedRange<Double>) -> [FormGraphBandPoint] {
+        var points: [FormGraphBandPoint] = []
+        for (days, isFuture) in [(past, false), (future, true)] {
+            for (index, run) in Self.runs(of: days).enumerated() {
+                for zone in TSBZone.allCases {
+                    let series = "\(isFuture ? "future" : "past") \(index) \(zone.label)"
+                    for day in run {
+                        points.append(FormGraphBandPoint(
+                            series: series, zone: zone, day: day.day, range: band(for: zone, on: day, in: domain),
+                            isFuture: isFuture
+                        ))
+                    }
+                }
+            }
+        }
+        return points
     }
 
     /// The fitness line in parts of one zone each, changing where the zone changes.
@@ -34,6 +60,7 @@ extension FormGraph {
                 let crossings = limits
                     .filter { (from.form - $0) * (to.form - $0) < 0 }
                     .map { ($0 - from.form) / change }
+                    .filter { $0 > Self.leastShare && $0 < 1 - Self.leastShare }
                     .sorted()
                 let stops = [0] + crossings + [1]
                 for (start, end) in zip(stops, stops.dropFirst()) {
@@ -86,15 +113,32 @@ extension FormGraph {
         date.formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated))
     }
 
-    /// What VoiceOver says for the graph: its days, and today's fitness and zone, since the line shows the zone by
-    /// colour.
+    /// Which of the window's two dates are written below the graph. One gives way when today's label comes close to
+    /// it, and with large text both give way to it.
+    ///
+    /// - Parameter isLargeText: Whether the text is larger than the three labels have room for.
+    func endDates(isLargeText: Bool) -> (showsFirst: Bool, showsLast: Bool) {
+        guard let today = position(of: today) else { return (true, true) }
+        guard !isLargeText else { return (false, false) }
+        return (today > 0.22, today < 0.78)
+    }
+
+    /// What VoiceOver says for the graph: its days, then fitness and zone today and at the last day with figures,
+    /// since the line shows the zone by colour. That there are no figures is only said once the days are known to be
+    /// loaded (``coversWindow``).
     func spokenSummary(locale: Locale = .current) -> String {
         let style = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.wide)
         var text = "From \(window.lowerBound.formatted(style)) to \(window.upperBound.formatted(style))."
+        func figures(_ day: FormGraphDay) -> String {
+            let fitness = day.fitness.formatted(.number.precision(.fractionLength(0)).locale(locale))
+            return "fitness \(fitness), in the \(day.zone.label) zone"
+        }
         if let today = todayFigures {
-            let fitness = today.fitness.formatted(.number.precision(.fractionLength(0)).locale(locale))
-            text += " Today fitness \(fitness), in the \(today.zone.label) zone."
-        } else if days.isEmpty {
+            text += " Today \(figures(today))."
+        }
+        if let last = days.last, last.day != today {
+            text += " On \(last.day.formatted(style)) \(figures(last))."
+        } else if days.isEmpty && coversWindow {
             text += " No figures."
         }
         return text

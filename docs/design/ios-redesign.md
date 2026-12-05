@@ -98,7 +98,8 @@ The data behind the graph (IOS-102, `FormGraph` and `FormZoneLimits` in Training
 The graph itself (IOS-103, `FormGraphView`), after the mockup:
 
 - 170 points high, without a vertical axis or zone names: the card names the zone. Below it: the first day, "Today" under
-  its rule, and the last day; an end label gives way when today is close to it.
+  its rule, and the last day; an end label gives way when today is close to it, and above the XL text size both give way.
+  These labels stop growing at the first accessibility size.
 - The line changes color where form crosses a limit between two days, not at the next day, so it changes where it enters
   the next band.
 - Band limits keep their true place beyond the vertical range and the plot clips them; clipping them day by day could put
@@ -107,7 +108,8 @@ The graph itself (IOS-103, `FormGraphView`), after the mockup:
 - The micro-cycle shown is a faint outlined box from half a day before its first day to half a day after its last.
 - A missing day breaks the line and the bands; a day on its own is a dot. "No Form Data" shows only when the window is
   covered and still has no figures.
-- VoiceOver hears the graph's days and today's fitness and zone.
+- VoiceOver hears the graph's days, today's fitness and zone, and those of the last day with figures, so past and future
+  don't rest on colour. "No figures" is only said once the window is covered.
 
 ## Workout cards
 
@@ -149,7 +151,6 @@ To settle in the tickets that need them:
 
 - Where search sits on the new week screen (IOS-107).
 - What the tap on the form graph opens (IOS-108).
-- What "Form today" shows when another week than the current one is open, and where the graph's window then lies (IOS-103,
-  IOS-104).
+- What "Form today" shows when another week than the current one is open, and where the graph's window then lies (IOS-104).
 - 10 and 14-day micro-cycles in the title and totals (IOS-107).
 - Empty states: no plan, no race, no workout coming up, no history (IOS-107, IOS-110, IOS-111).
