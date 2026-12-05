@@ -705,13 +705,6 @@ public final class MicroCycleViewModel {
         return (series[index], FitnessMetrics.isFormProjected(on: day, in: series, calendar: calendar), isLoadEstimated)
     }
 
-    /// Whether `day`'s row of metrics shows all four (IOS-101): today and later, where they are the forecast, and
-    /// any day with a completed activity. A past day without one shows only Form, as Load, Fitness and Fatigue
-    /// describe training that didn't happen.
-    public func showsAllDayMetrics(on day: Date, asOf today: Date = .now) -> Bool {
-        !isPast(day, asOf: today) || !activities(on: day).isEmpty
-    }
-
     /// Whether `day`'s Load is an estimate because a completed activity that day was scored from
     /// perceived effort rather than heart rate (MVP2-127), the same test its card makes (MVP2-8). A day
     /// with any such activity counts, since its total load then includes an estimate. A projected day

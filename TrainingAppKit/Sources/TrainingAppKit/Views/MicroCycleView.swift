@@ -661,7 +661,6 @@ public struct MicroCycleView: View {
                             metrics: dayMetrics.metrics,
                             isFormProjected: dayMetrics.isFormProjected,
                             isLoadEstimated: dayMetrics.isLoadEstimated,
-                            showsAllMetrics: viewModel.showsAllDayMetrics(on: day),
                             activities: viewModel.activities(on: day),
                             plans: viewModel.pendingPlans(on: day),
                             races: viewModel.races(on: day),

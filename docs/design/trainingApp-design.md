@@ -148,11 +148,8 @@ calendar week of the year.
   card.
 - Under its header each day also shows that day's Load, Fitness, Fatigue and Form (TRIMP / CTL / ATL / TSB)
   each name above its value, spread over the whole width with equal gaps, without icons, in a smaller font
-  than a card's name (MVP1-40, IOS-101). Today and later days show
-  all four, the forecast; so does a past day with a completed activity. A past day without one shows only
-  Form, in its own place — Load/Fitness/Fatigue describe that day's training input, which has nothing to say
-  on a day nothing happened, while Form is a trend that moves whether or not the athlete trained
-  (`MicroCycleViewModel.showsAllDayMetrics(on:asOf:)`). Tapping any value
+  than a card's name (MVP1-40, IOS-101). Every day shows all four, rest days included (decided 2026-12-05;
+  earlier a past day without a completed activity showed only Form). Tapping any value
   (MVP1-45) pushes `MetricDetailView` onto the micro-cycle view's own `NavigationStack`
   (`.navigationDestination(item:)`) — a real back button and push transition, not a
   dismiss-by-swiping `.sheet`, since this is a full detail screen (chart + explanation + zone
