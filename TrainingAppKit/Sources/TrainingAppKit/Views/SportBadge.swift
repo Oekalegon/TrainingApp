@@ -24,8 +24,10 @@ struct SportBadge: View {
     let kind: Kind
     /// The intensity's colour, or `nil` when it isn't known, which draws the badge in greys.
     var tint: Color? = nil
+    /// Smaller in the Mac calendar.
+    var diameter: CGFloat = size
 
-    /// The circle's diameter. Fixed, so the cards' second lines can indent past it.
+    /// The circle's diameter on the iPhone. Fixed, so the cards' second lines can indent past it.
     nonisolated static let size: CGFloat = 28
     static let ringWidth: CGFloat = 1.5
     private static let symbolSize: CGFloat = 14
@@ -35,9 +37,15 @@ struct SportBadge: View {
         switch kind {
         // Black on any of the intensity colours; white on the grey of an unknown intensity.
         case .done: Colors(fill: tint ?? neutralFill, ring: nil, symbol: tint == nil ? .white : .black)
-        case .planned: Colors(fill: nil, ring: tint ?? .secondary, symbol: tint ?? .primary)
+        // Yellow in the shade of the figures, which on a light Mac window is dark enough to see as a thin ring.
+        case .planned:
+            Colors(fill: nil, ring: tint.map(openShade) ?? .secondary, symbol: tint.map(openShade) ?? .primary)
         case .missed: Colors(fill: nil, ring: .secondary, symbol: .secondary)
         }
+    }
+
+    private static func openShade(_ tint: Color) -> Color {
+        tint == .yellow ? WorkoutColors.duration : tint
     }
 
     var body: some View {
@@ -50,10 +58,10 @@ struct SportBadge: View {
                 Circle().strokeBorder(ring, lineWidth: Self.ringWidth)
             }
             Image(systemName: symbolName)
-                .font(.system(size: Self.symbolSize, weight: .semibold))
+                .font(.system(size: Self.symbolSize * diameter / Self.size, weight: .semibold))
                 .foregroundStyle(colors.symbol)
         }
-        .frame(width: Self.size, height: Self.size)
+        .frame(width: diameter, height: diameter)
         .accessibilityHidden(true)
     }
 }

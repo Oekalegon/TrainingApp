@@ -34,10 +34,35 @@ public final class MonthCalendarViewModel {
         public let distanceMeters: Double?
         /// Whether ``duration`` or ``distanceMeters`` is a forecast, which VoiceOver says (MVP2-8).
         public let isEstimated: Bool
+        /// The colour of the card's badge (IOS-101); `nil` draws it grey.
+        public internal(set) var intensity: IntensityAssessment? = nil
+        /// When a completed workout started; `nil` for a plan.
+        public internal(set) var start: Date? = nil
+        /// Meters climbed in a completed workout, only when significant: more than 50 m.
+        public internal(set) var climbMeters: Double? = nil
+        /// The training load (TRIMP): a completed workout's, or what a plan expects. `nil` when it can't be told,
+        /// and on a missed plan, which never became load.
+        public internal(set) var load: Double? = nil
+        /// Whether ``load`` is an estimate (MVP2-8).
+        public internal(set) var isLoadEstimated = false
+        /// What the plan a completed workout is linked to expected.
+        public internal(set) var planned: Expectation? = nil
         /// Only a plan that isn't linked to a completed workout can be moved.
         public var isMovable: Bool { status == .planned || status == .missed }
         /// Anything with a plan behind it can be dragged: to move it, or to plan it again.
         public var isDraggable: Bool { planID != nil }
+    }
+
+    /// What a plan expected of the workout that completed it.
+    public struct Expectation: Equatable, Sendable {
+        public let duration: TimeInterval?
+        public let distanceMeters: Double?
+        public let load: Double?
+        /// Whether each is an estimate rather than what the workout or the athlete set, which VoiceOver says
+        /// (MVP2-8).
+        public let isDurationEstimated: Bool
+        public let isDistanceEstimated: Bool
+        public let isLoadEstimated: Bool
     }
 
     /// One day of the grid.
@@ -98,6 +123,14 @@ public final class MonthCalendarViewModel {
     }
 
     public let model: TrainingModel
+    /// What the cards' intensities and loads were computed from: scoring a workout walks its heart-rate samples,
+    /// and the grid is read on every redraw.
+    @ObservationIgnored var cardCaches = CardCaches()
+    /// What the cards' planned loads are estimated with: the refined estimator the graphs and the inspector use,
+    /// so that one plan doesn't show two loads. Replaced when the graphs are made.
+    var cardEstimator: any PlannedLoadEstimator = TRIMPPlanEstimator()
+    /// Counts the changes of the references ``cardEstimator`` is refined with.
+    @ObservationIgnored var cardEstimatorGeneration = 0
     /// The completed workouts this device has that plans point at, wherever in time they were done: their
     /// plans aren't "not yet uploaded".
     var uploaded: Set<UUID> = []
@@ -267,6 +300,7 @@ public final class MonthCalendarViewModel {
 
     /// The shown month in whole weeks.
     public func weeks(asOf today: Date = .now) -> [Week] {
+        refreshCardCachesIfNeeded()
         let calendar = self.calendar
         let statistics = StatisticsCalculator(estimator: TRIMPPlanEstimator())
         let workouts = Dictionary(model.workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -283,25 +317,40 @@ public final class MonthCalendarViewModel {
             let status: Status = plan.completedActivityID != nil ? .doneNotUploaded
                 : calendar.startOfDay(for: plan.date) < todayStart ? .missed : .planned
             let workout = workouts[plan.workoutID]
-            let summary = MicroCycleViewModel.PlannedCardSummary.make(
-                plan: plan, workout: workout, athlete: model.athlete, calculator: statistics
-            )
-            return Entry(
+            let summary = cardSummary(of: plan, workout: workout)
+            var entry = Entry(
                 id: plan.id, planID: plan.id, status: status, title: summary.name ?? "Workout",
                 symbolName: summary.sport.symbolName(venue: summary.venue),
                 duration: summary.duration, distanceMeters: summary.distanceMeters,
                 isEstimated: summary.isDurationEstimated || summary.isDistanceEstimated
             )
+            if status != .missed {
+                entry.intensity = intensity(of: plan, workout: workout)
+                entry.load = summary.load
+                entry.isLoadEstimated = summary.isLoadEstimated
+            }
+            return entry
         }
 
         func entry(for activity: Activity) -> Entry {
             let plan = plansByActivity[activity.id]
-            return Entry(
+            let workout = plan.flatMap { workouts[$0.workoutID] }
+            var entry = Entry(
                 id: activity.id, planID: plan?.id, status: .completed,
-                title: plan.flatMap { workouts[$0.workoutID]?.name } ?? activity.sport.displayName,
+                title: workout?.name ?? activity.sport.displayName,
                 symbolName: activity.sport.symbolName(venue: activity.venue),
                 duration: activity.duration, distanceMeters: activity.distanceMeters, isEstimated: false
             )
+            entry.intensity = intensity(of: activity)
+            entry.start = activity.start
+            entry.climbMeters = activity.significantClimbMeters
+            let load = load(of: activity, calculator: statistics)
+            entry.load = load?.value
+            entry.isLoadEstimated = load?.method.isEstimate ?? false
+            if let plan, let workout {
+                entry.planned = expectation(of: plan, workout: workout, before: activity)
+            }
+            return entry
         }
 
         let range = gridRange()
