@@ -45,7 +45,7 @@ public enum RaceWindowState: Equatable, Sendable {
 /// would replace (``details``, MVP5-121). ``commit(activate:)`` then stores it with
 /// ``TrainingModel/commit(_:named:activate:acceptingRisks:asOf:)``: as a **draft** by default, which changes nothing in
 /// the calendar, or as the active plan once the athlete has seen what it replaces and, for a plan with risks, accepted
-/// them (``acceptsRisks``). The Plans tab compares a draft's form against the active plan's.
+/// them (``acceptsRisks``). Plans compares a draft's form against the active plan's.
 ///
 /// The plan's preferences start as the athlete's Running Availability and can be changed for this
 /// plan only; nothing is written back to the athlete. A proposal belongs to the exact choices it was

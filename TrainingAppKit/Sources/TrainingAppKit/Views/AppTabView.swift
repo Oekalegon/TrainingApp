@@ -113,8 +113,6 @@ public struct AppTabView: View {
                 MoreView(
                     viewModel: viewModel.athleteViewModel,
                     libraryViewModel: libraryViewModel,
-                    searchResults: searchResultsView,
-                    searchText: $searchText,
                     microCycleViewModel: viewModel,
                     path: $morePath,
                     isResyncing: viewModel.isResyncing,
@@ -208,8 +206,7 @@ public struct AppTabView: View {
 /// Gives a tab the search field and lays the search results over it while the field is in use
 /// (MVP2-145, MVP2-150).
 ///
-/// Applied to the screens that can be searched from (the Week tab and the Workout Library), not to the tab view, so
-/// the rest of More has no field. The overlay goes before `.searchable` because `isSearching` is only set
+/// Applied to the Week tab, not to the tab view, so the other tabs have no field. The overlay goes before `.searchable` because `isSearching` is only set
 /// inside the view `.searchable` is attached to.
 struct SearchableTab: ViewModifier {
     let results: SearchView

@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// Drives the Library tab (MVP2-21, design doc §2.4): the workout templates the athlete can plan,
+/// Drives the Workout Library (MVP2-21, design doc §2.4): the workout templates the athlete can plan,
 /// grouped by sport, each with its default title, its steps at the default parameter values, an
 /// estimated load, and how it's used in the plan so far. It's also where the athlete creates,
 /// edits, duplicates and deletes their own templates (MVP2-140, the Structured Workout creator).

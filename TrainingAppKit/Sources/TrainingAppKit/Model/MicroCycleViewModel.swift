@@ -280,7 +280,7 @@ public final class MicroCycleViewModel {
     /// at the loaded plans (``TrainingModel/plans``, the weeks around the displayed one), so a plan
     /// months away doesn't count until its weeks are shown; the empty state keeps its week
     /// navigation, so moving there loads the plans and reveals the calendar. ``hasNoActivities``
-    /// stays about Health alone: the Athlete tab uses it to offer "Connect Apple Health".
+    /// stays about Health alone: the More tab uses it to offer "Connect Apple Health".
     ///
     /// A stored training plan counts too (MVP5-125): with every plan archived there is no active plan,
     /// so no workouts are loaded, but the athlete still needs the calendar to plan into.
@@ -866,7 +866,7 @@ public final class MicroCycleViewModel {
         return viewModel
     }
 
-    /// The view model for the Library tab (MVP2-21). A plan made from the tab uses the Watch
+    /// The view model for the Workout Library (MVP2-21). A plan made from the tab uses the Watch
     /// setting at the time (MVP2-118) and runs the Watch sync afterwards.
     public func workoutLibraryViewModel() -> WorkoutLibraryViewModel {
         // `nil` while sending to the Watch is off, so no fallback to the live bridge here.
@@ -882,7 +882,7 @@ public final class MicroCycleViewModel {
         return viewModel
     }
 
-    /// The view model for the search results (MVP2-21), sharing `library` with the Library tab. Opening
+    /// The view model for the search results (MVP2-21), sharing `library` with the Workout Library. Opening
     /// a result first loads this model around its day (``ensureLoaded(around:asOf:)``).
     public func searchViewModel(library: WorkoutLibraryViewModel) -> SearchViewModel {
         let viewModel = SearchViewModel(model: model, library: library)
@@ -891,7 +891,7 @@ public final class MicroCycleViewModel {
     }
 
     /// The view model for the "Add Race" sheet (MVP2-17), opened from the week view's add button
-    /// alongside ``plannedWorkoutSheetViewModel(date:)``, and from the Plans tab's `AddRaceSheet` (MVP5-125) — `date` defaults the sheet to that day,
+    /// alongside ``plannedWorkoutSheetViewModel(date:)``, and from Plans' `AddRaceSheet` (MVP5-125) — `date` defaults the sheet to that day,
     /// still editable inside it.
     public func raceSheetViewModel(date: Date) -> RaceSheetViewModel {
         RaceSheetViewModel(model: model, date: date)

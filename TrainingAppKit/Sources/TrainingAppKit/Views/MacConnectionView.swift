@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Connected Services ▸ Mac (MAC-102, MAC-103): pairing with the Mac app, and how the completed
+/// More ▸ Mac (MAC-102, MAC-103): pairing with the Mac app, and how the completed
 /// workouts get there.
 struct MacConnectionView: View {
     @Bindable var viewModel: MacUploadViewModel

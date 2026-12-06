@@ -71,7 +71,7 @@ extension MicroCycleViewModel {
     }
 
     /// How many activities currently have an overlap issue worth reviewing (MVP1-67) — the same
-    /// live count ``overlapReviewItems`` lists, surfaced as a plain `Int` for the Athlete tab's
+    /// live count ``overlapReviewItems`` lists, surfaced as a plain `Int` for the More tab's
     /// warning banner and its tab-bar badge. Always current: unlike the one-time
     /// `overlapImportSummary` snapshot this replaced, it reflects whatever `model.overlapAdvice`
     /// says right now, so resolving an overlap (``resolveOverlap(deleting:)``) updates both

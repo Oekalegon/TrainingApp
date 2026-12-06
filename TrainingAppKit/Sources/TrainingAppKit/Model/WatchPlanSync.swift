@@ -15,7 +15,7 @@ import TrainingWatchKit
 /// it often is cheap, and the transport holds the latest plan until a watch with the app installed
 /// can take it (see ``WatchSyncChannel``).
 ///
-/// It doesn't follow the Athlete tab's "Send Planned Workouts to Apple Watch" switch, which is
+/// It doesn't follow the More tab's "Send Planned Workouts to Apple Watch" switch, which is
 /// about the Workout app's schedule (``WatchScheduleSync/isEnabled``): the watch app is the athlete's
 /// own, and its plan is what it records against.
 @MainActor

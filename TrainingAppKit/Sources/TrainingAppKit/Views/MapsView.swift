@@ -2,7 +2,7 @@ import MapLibrary
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Athlete ▸ Maps (MVP4-101): the maps on the phone, which are shown together as one (MVP4-104). A map is a `.gmk` file or a folder
+/// More ▸ Maps (MVP4-101): the maps on the phone, which are shown together as one (MVP4-104). A map is a `.gmk` file or a folder
 /// of blocks made with GeoMapKit (the kit's demo app builds them on the Mac); add one from Files. A map in the list opens the
 /// combined map at its area.
 struct MapsView: View {

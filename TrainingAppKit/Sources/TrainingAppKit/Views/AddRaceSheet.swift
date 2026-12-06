@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// A sheet for adding just a race (MVP5-125): what the Plans tab offers, since individual workouts are
+/// A sheet for adding just a race (MVP5-125): what Plans offers, since individual workouts are
 /// not added from there. The week view's `AddEntrySheet` has the same race fields beside a planned
 /// workout.
 struct AddRaceSheet: View {

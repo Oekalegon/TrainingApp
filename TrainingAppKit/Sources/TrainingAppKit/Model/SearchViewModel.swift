@@ -15,7 +15,7 @@ import TrainingCore
 @MainActor
 public final class SearchViewModel {
     private let model: TrainingModel
-    /// The Library tab's view model, for the template results and their detail screen.
+    /// The Workout Library's view model, for the template results and their detail screen.
     public let library: WorkoutLibraryViewModel
 
     /// Where a planned workout stands, for its result's subtitle.
@@ -96,7 +96,7 @@ public final class SearchViewModel {
     ///
     /// - Parameters:
     ///   - model: The training model whose stores are searched.
-    ///   - library: The Library tab's view model, shared so both show the same plan counts.
+    ///   - library: The Workout Library's view model, shared so both show the same plan counts.
     public init(model: TrainingModel, library: WorkoutLibraryViewModel) {
         self.model = model
         self.library = library

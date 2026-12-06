@@ -17,9 +17,6 @@ struct MoreView: View {
     let viewModel: AthleteViewModel
     /// The Workout Library's view model, kept by `AppTabView` so its plan counts survive leaving the tab (MVP2-21).
     let libraryViewModel: WorkoutLibraryViewModel
-    /// The search results laid over the Workout Library while its search field is in use (MVP2-145).
-    let searchResults: SearchView
-    @Binding var searchText: String
     /// The week view model the screens' edits go through (MVP2-132).
     let microCycleViewModel: MicroCycleViewModel
     /// The screens currently pushed, owned by `AppTabView`.
@@ -180,7 +177,6 @@ struct MoreView: View {
             PlansView(microCycleViewModel: microCycleViewModel)
         case .workoutLibrary:
             WorkoutLibraryView(viewModel: libraryViewModel)
-                .searchResults(searchResults, text: $searchText)
         case .personalInformation:
             PersonalInformationView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .heartRateZones:

@@ -103,7 +103,7 @@ struct SearchView: View {
                 PlannedWorkoutDetailSheet(viewModel: planDetailViewModel(for: plan))
             }
             .sheet(item: $selectedActivity, onDismiss: { Task { await viewModel.reloadIfChanged() } }) { activity in
-                // Its own NavigationStack, as on the week view and Athlete tab. Every action that
+                // Its own NavigationStack, as on the week view and More tab. Every action that
                 // can change the results marks them for a reload.
                 NavigationStack {
                     ActivityDetailView(
