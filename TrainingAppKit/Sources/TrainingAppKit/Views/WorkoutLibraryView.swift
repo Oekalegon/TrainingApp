@@ -6,14 +6,36 @@ import TrainingCore
 /// pushes ``WorkoutTemplateDetailView``, whose "Plan This Workout" button opens the planned-workout
 /// sheet with the template already picked. The "+" button opens the Structured Workout creator
 /// (MVP2-140) for a template of the athlete's own. MVP5's plan builder lives in Plans, next to it in More.
+///
+/// Has a search field again (IOS-114, MVP2-21): while it is in use, the results (``SearchView``) take the place of the list
+/// on this same screen, rather than lying over it as on the Week tab, where they would hide the field of a screen pushed
+/// onto More's stack and nest a second stack in it.
 struct WorkoutLibraryView: View {
     let viewModel: WorkoutLibraryViewModel
+    let searchViewModel: SearchViewModel
+    let microCycleViewModel: MicroCycleViewModel
+    @State private var searchText = ""
+    /// The template a search result opened. Pushed from here rather than by a link in the results, which doesn't push
+    /// while the search field is in use.
+    @State private var openedTemplate: TemplateRoute?
     /// The creator's view model, made when "+" is tapped and kept while its sheet is up, so a
     /// re-render doesn't reset the fields (as for ``WorkoutTemplateDetailView``'s planner).
     @State private var editor: WorkoutTemplateEditorViewModel?
 
     var body: some View {
-        WorkoutLibraryList(viewModel: viewModel)
+        LibraryOrResults(
+            viewModel: viewModel, searchViewModel: searchViewModel, microCycleViewModel: microCycleViewModel, query: searchText,
+            onSelectTemplate: { openedTemplate = TemplateRoute(id: $0) }
+        )
+            .searchable(text: $searchText, prompt: "Workouts and Activities")
+            // On the screen itself, not on the list the results replace: a template of either pushes the same detail. By
+            // id, not by entry: the detail reads its entry live, so a plan saved from it updates the counts there too.
+            .navigationDestination(for: TemplateRoute.self) { route in
+                WorkoutTemplateDetailView(viewModel: viewModel, templateID: route.id)
+            }
+            .navigationDestination(item: $openedTemplate) { route in
+                WorkoutTemplateDetailView(viewModel: viewModel, templateID: route.id)
+            }
             .navigationTitle("Workout Library")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -28,6 +50,27 @@ struct WorkoutLibraryView: View {
             .sheet(item: $editor) { editor in
                 WorkoutTemplateEditorSheet(viewModel: editor)
             }
+    }
+}
+
+/// The templates, or while the search field is in use the results. `isSearching` is only set inside the view `.searchable`
+/// is attached to, hence a view of its own.
+private struct LibraryOrResults: View {
+    @Environment(\.isSearching) private var isSearching
+    let viewModel: WorkoutLibraryViewModel
+    let searchViewModel: SearchViewModel
+    let microCycleViewModel: MicroCycleViewModel
+    let query: String
+    let onSelectTemplate: (UUID) -> Void
+
+    var body: some View {
+        Group {
+            if isSearching {
+                SearchView(viewModel: searchViewModel, microCycleViewModel: microCycleViewModel, query: query, isEmbedded: true, onSelectTemplate: onSelectTemplate)
+            } else {
+                WorkoutLibraryList(viewModel: viewModel)
+            }
+        }
     }
 }
 
@@ -63,11 +106,6 @@ private struct WorkoutLibraryList: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // By id, not by entry: the detail reads its entry live, so a plan saved from it updates
-        // the counts there too.
-        .navigationDestination(for: TemplateRoute.self) { route in
-            WorkoutTemplateDetailView(viewModel: viewModel, templateID: route.id)
-        }
         // Each time the library appears: plans made on the week view since count too.
         .task { await viewModel.reload() }
         .confirmationDialog(

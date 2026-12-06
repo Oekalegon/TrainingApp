@@ -52,7 +52,7 @@ warning stays under the name. Then:
 As built (IOS-112, `MoreView`, `MoreRoute`):
 
 - The Athlete tab became More (ellipsis icon). The Plans and Library tabs are gone. The overlap count is still the badge of the More tab.
-- Plans and the Workout Library no longer have a navigation stack of their own; they are pushed onto More's. The Workout Library has no search field for now: laid over a pushed screen, the results hide the field (IOS-114).
+- Plans and the Workout Library no longer have a navigation stack of their own; they are pushed onto More's. The Workout Library has its own search field again (IOS-114): while it is in use the results take the place of the list on the same screen, rather than lying over it (which hid the field of a pushed screen), and a template result is pushed by the library, since a link inside the results did not push while the field was in use. The field appears when the list is pulled down, as on the Week tab.
 - The Watch permission banner opens More ▸ Apple Watch ▸ Synchronisation (`MoreRoute.watchSettings`).
 - Maps stays as a row under Integrations until the Mac manages the maps (IOS-113).
 

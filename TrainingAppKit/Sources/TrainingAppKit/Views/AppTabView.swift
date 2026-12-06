@@ -118,6 +118,7 @@ public struct AppTabView: View {
                 MoreView(
                     viewModel: viewModel.athleteViewModel,
                     libraryViewModel: libraryViewModel,
+                    searchViewModel: searchViewModel,
                     microCycleViewModel: viewModel,
                     path: $morePath,
                     isResyncing: viewModel.isResyncing,
