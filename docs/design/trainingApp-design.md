@@ -83,13 +83,14 @@ iOS target's Info.plist (`project.yml`), not per view. The Mac follows the syste
 
 ### 2.0 Top-level navigation
 
-`AppTabView` is the app's root: a bottom tab bar with four tabs, "Week" (§2.1), "Plans" (MVP5-125, the Training Plans entry in §2.3), "Library" (§2.4,
-MVP2-21) and "Athlete" (§2.3), with a search field on every tab (§2.5). All are built from the same
-`MicroCycleViewModel` instance (`AthleteView` reads it via `MicroCycleViewModel.athleteViewModel`, the Library
+`AppTabView` is the app's root: a bottom tab bar with three tabs, "Week" (§2.1), "Map" and "More" (§2.3, IOS-112), which
+holds Plans (MVP5-125), the Workout Library (§2.4, MVP2-21) and what the Athlete tab was. A search field sits on the Week tab and in
+the Workout Library (§2.5). All are built from the same
+`MicroCycleViewModel` instance (`MoreView` reads it via `MicroCycleViewModel.athleteViewModel`, the Library
 and the search results via `MicroCycleViewModel.workoutLibraryViewModel()` and `searchViewModel(library:)`),
 owned by `AppTabView` and constructed once for the app's lifetime, as are the Library and search
-tabs' view models. `AppTabView` holds the selected tab and the Athlete tab's pushed screens
-(`[AthleteRoute]`) only so the micro-cycle view's Watch permission banner can open the Athlete tab's Apple
+tabs' view models. `AppTabView` holds the selected tab and the More tab's pushed screens
+(`[MoreRoute]`) only so the micro-cycle view's Watch permission banner can open the More tab's Apple
 Watch ▸ Synchronisation screen directly (MVP2-117, MVP2-123); neither is remembered or restored
 across launches.
 
@@ -650,7 +651,9 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
   updates it. It marks forecast values "Forecast" and its footer says how many earlier workouts they
   came from.
 
-### 2.3 Athlete account
+### 2.3 Athlete account (the More tab since IOS-112)
+
+Since IOS-112 the Athlete tab is the **More** tab (`MoreView`, `MoreRoute`; `docs/design/ios-redesign.md` has the layout). It lists Plans and Workout Library (Training), Personal Information, Heart Rate Zones, Pace Zones and Calendar (General), Apple Health, Apple Watch and Mac (Integrations, replacing the Connected Services screen) and Developer. The zones are rows of their own, no longer inside Personal Information. Below, "the Athlete tab" means this tab.
 
 Reachable via the "Athlete" tab in the app's bottom tab bar (§2.0). A settings-style list of groups
 (MVP2-123), each opening its own screen on the tab's `NavigationStack`, whose path (`[AthleteRoute]`)
@@ -679,8 +682,7 @@ The list itself (`AthleteView`):
   (`OverlapReviewView`) §2.1 used to open from its old banner; tapping a row opens that activity's own
   detail sheet (§2.2). The same live count is mirrored as a `.badge(_:)` on the Athlete tab's own
   tab-bar icon (§2.0), so it's visible without switching tabs.
-- Five rows, each pushing a screen: **Personal Information**, **Connected Services**, **Calendar**,
-  **Maps** (MVP4-101, where a `MapLibrary` is given) and, in a section of its own, **Developer**.
+- The rows, each pushing a screen: Training (**Plans**, **Workout Library**), General (**Personal Information**, **Heart Rate Zones**, **Pace Zones**, **Calendar**), Integrations (**Apple Health**, **Apple Watch** and **Mac** where available; **Maps**, MVP4-101, where a `MapLibrary` is given, until IOS-113) and, in a section of its own, **Developer**. The icons are in the primary color.
 
 The screens:
 
@@ -774,7 +776,7 @@ The screens:
     existed shows as "Since the start", and editing it records a new entry from today. Planning uses the
     latest entry, like the heart-rate settings.
   The same screen has the **main sport** and **usual venue** (MVP2-151, `MicroCycleViewModel.setAthleteMainSport`): the sport whose distance the form card shows, and where the athlete usually does it, which a new planned workout starts with. A venue the sport doesn't have is dropped.
-- **Connected Services** (`ConnectedServicesView`):
+- **Integrations** (rows of the More list; the Connected Services screen is gone, IOS-112):
   - **Apple Health** (`AppleHealthView`, MVP2-126): what the app reads from Health, "Import Now" (the
     pull-to-refresh import) and, while nothing has ever been imported, "Connect Apple Health" (the
     empty state's action). HealthKit doesn't reveal whether read access was granted, only whether the
@@ -821,7 +823,7 @@ The screens:
   (`setRunAvailability`) and reused by every new plan (MVP5 design doc §4), not stored per plan.
   `RunAvailabilityEditor` holds the shown choice while it saves and reverts it (with an alert) when the save
   fails. Running Availability is a list of weekdays, each row with a summary ("Off", or parts of the day, runs and run types; `RunAvailability.summary(on:)`), that opens `RunAvailabilityDayView` (MVP5-112), four sections of selectable list rows with check marks, no navigation title: (1) a row with the weekday in a large font and a short explanation, the switch "Can run on Wednesday" and, with more than one part, the maximum number of runs, a compact segmented control 1 | 2 | 3 at the trailing edge of the title's row (stacked under it at accessibility sizes) with its explanation below; (2) Time of day: morning, afternoon, evening, any combination; (3) Track (MVP5-128): one switch **Track available** for the day with a footnote; TrainingKit stores it per part (`SlotOptions.trackAvailable`), so the switch sets it on all three parts and the day shows it on when any selected part has it (`RunAvailability.hasTrack(on:)` / `settingTrack(_:on:)`). The generator does not read it yet. There is no switch for `longRunPossible`: the Long run type already says which days take a long run; (4) Run types: one row per `RunType` with a one-line description, several allowed, and Clear Run Types, uncoloured. Saved through `RunAvailabilityEditor` with the availability (`RunAvailability.dayRunTypes`, per weekday). A type named for some days is kept off the others; a type no day names may go on any running day. `PeakVolumeSection` / `PeakVolumeDraft` is the peak weekly volume field (per 7 days; distance, time or TRIMP; empty means unset), a per-plan setting, hosted by the Create Plan wizard's Peak Volume step (MVP5-134). A peak in hours is saved as `PlanPreferences.maxWeeklyVolume[.running]` (a `VolumeTarget`) and is the generator's peak; the generator plans by time, so a peak in distance or TRIMP is kept but not used yet (the step says so).
-- **Training Plans** (`PlansView`, `PlanDetailView`, `PlansViewModel`, MVP5-125): the **Plans tab** (not an Athlete screen), in its own `NavigationStack`. It opens on the active plan's detail (or, with none active, a "No Active Plan" prompt); the toolbar has **All Plans** (the list below) and an add menu: **New Plan** (the Create Plan wizard sheet, `CreatePlanView` / `CreatePlanViewModel`, MVP5-146: start date; races; training approach and micro length; availability; peak volume; review. It stores a generated **draft** and the tab opens it; see the MVP5 design doc, "Create Plan wizard") and **Add Race** (`AddRaceSheet`; individual workouts are deliberately not added from this tab). The list shows every `TrainingPlan` (TrainingKit MVP5-124),
+- **Training Plans** (`PlansView`, `PlanDetailView`, `PlansViewModel`, MVP5-125): a row of the More tab (IOS-112; it was a tab of its own), pushed onto More's stack. It opens on the active plan's detail (or, with none active, a "No Active Plan" prompt); the toolbar has **All Plans** (the list below) and an add menu: **New Plan** (the Create Plan wizard sheet, `CreatePlanView` / `CreatePlanViewModel`, MVP5-146: start date; races; training approach and micro length; availability; peak volume; review. It stores a generated **draft** and the tab opens it; see the MVP5 design doc, "Create Plan wizard") and **Add Race** (`AddRaceSheet`; individual workouts are deliberately not added from this tab). The list shows every `TrainingPlan` (TrainingKit MVP5-124),
   grouped Active, Drafts and Archived (archived and cancelled), each row showing the name, the workout
   count and the span of its workouts. A plan row pushes a detail screen with the actions, also in the row's
   context menu: **Activate** (also a leading swipe; the previous active plan becomes a draft, or a

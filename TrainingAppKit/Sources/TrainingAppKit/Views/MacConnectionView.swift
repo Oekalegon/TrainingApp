@@ -15,7 +15,7 @@ struct MacConnectionView: View {
                 pairing
             }
         }
-        .navigationTitle(AthleteRoute.mac.title)
+        .navigationTitle(MoreRoute.mac.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

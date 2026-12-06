@@ -56,7 +56,7 @@ struct DeveloperView: View {
                 }
             }
         }
-        .navigationTitle(AthleteRoute.developer.title)
+        .navigationTitle(MoreRoute.developer.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

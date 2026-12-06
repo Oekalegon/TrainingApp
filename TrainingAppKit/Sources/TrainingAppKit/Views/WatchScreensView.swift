@@ -44,7 +44,7 @@ struct WatchScreensView: View {
                 Section { Text(error).foregroundStyle(.red) }
             }
         }
-        .navigationTitle(AthleteRoute.watchScreens.title)
+        .navigationTitle(MoreRoute.watchScreens.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

@@ -10,7 +10,7 @@ struct SearchView: View {
     let viewModel: SearchViewModel
     /// Builds the planned-workout and activity detail sheets and runs their actions, exactly as the
     /// week view does, so a result's sheet behaves like its card's. Passed whole rather than as
-    /// closures (unlike `AthleteView`) because both sheets need it.
+    /// closures (unlike `MoreView`) because both sheets need it.
     let microCycleViewModel: MicroCycleViewModel
     let query: String
 

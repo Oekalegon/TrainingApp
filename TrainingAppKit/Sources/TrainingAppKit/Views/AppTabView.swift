@@ -3,40 +3,37 @@ import TrainingCore
 import MapLibrary
 
 /// The app's top-level screen (design doc §2.0): a bottom tab bar switching between the micro-cycle
-/// view ("Week"), the training plans ("Plans", MVP5-125), the workout library ("Library", MVP2-21) and the athlete account screen ("Athlete") —
-/// replacing the week view's former "Athlete" toolbar button + sheet — plus a search field on every tab
-/// that searches workout templates, planned workouts and
-/// activities as the athlete types.
+/// view ("Week"), the maps ("Map") and "More" (IOS-112), which holds the training plans (MVP5-125), the
+/// Workout Library (MVP2-21) and the athlete's settings — plus a search field on the Week tab and in the
+/// Workout Library that searches workout templates, planned workouts and activities as the athlete types.
 ///
-/// Owns the single `MicroCycleViewModel` for the app's lifetime so both tabs share it: `MicroCycleView` reads
-/// it directly, and `AthleteView` reads it via `MicroCycleViewModel.athleteViewModel` — that coupling is
+/// Owns the single `MicroCycleViewModel` for the app's lifetime so the tabs share it: `MicroCycleView` reads
+/// it directly, and `MoreView` reads it via `MicroCycleViewModel.athleteViewModel` — that coupling is
 /// why `MicroCycleViewModel` is constructed once here rather than inside `MicroCycleView` itself.
 ///
 /// Also puts the next 7 days of planned workouts on the Watch each time the app becomes active
-/// (MVP2-55, ``WatchScheduleSync``), and opens the Athlete tab's Apple Watch synchronisation screen
+/// (MVP2-55, ``WatchScheduleSync``), and opens the More tab's Apple Watch synchronisation screen
 /// when the week view's Watch permission banner asks for it (MVP2-117, MVP2-123).
 public struct AppTabView: View {
     /// The app's tabs, for `TabView`'s selection.
     private enum AppTab: Hashable {
         case week
-        case plans
-        case library
         case map
-        case athlete
+        case more
     }
 
     @State private var viewModel: MicroCycleViewModel
-    /// The Library tab's view model (MVP2-21), kept for the app's lifetime so its plan counts
+    /// The Workout Library's view model (MVP2-21), kept for the app's lifetime so its plan counts
     /// survive switching tabs.
     @State private var libraryViewModel: WorkoutLibraryViewModel
     /// The search results' view model (MVP2-21); shares the library's so both show the same counts.
     @State private var searchViewModel: SearchViewModel
     /// The visible tab. Kept so the week view's Watch permission banner (MVP2-117) can open the
-    /// Athlete tab; not remembered across launches.
+    /// More tab; not remembered across launches.
     @State private var selectedTab = AppTab.week
-    /// The Athlete tab's pushed screens (MVP2-123), kept here so the Watch permission banner can open
+    /// The More tab's pushed screens (MVP2-123), kept here so the Watch permission banner can open
     /// the Apple Watch synchronisation screen directly.
-    @State private var athletePath: [AthleteRoute] = []
+    @State private var morePath: [MoreRoute] = []
     /// The tab bar's search field (MVP2-21).
     @State private var searchText = ""
     @Environment(\.scenePhase) private var scenePhase
@@ -59,7 +56,7 @@ public struct AppTabView: View {
     ///     becomes active and when changed; `nil` hides them.
     ///   - watchScreens: The athlete's run screens for the watch (WATCH-109), sent when the app becomes
     ///     active and when changed; `nil` skips it.
-    ///   - mapLibrary: The maps on the phone (MVP4-101), listed under Athlete ▸ Maps; `nil` hides them.
+    ///   - mapLibrary: The maps on the phone (MVP4-101), listed under More ▸ Maps; `nil` hides them.
     ///   - iCloud: Looks up the iCloud account, for the first-run introduction and the warning banner
     ///     (MVP2-147); `nil` never warns.
     ///   - workoutInspector: Reads what HealthKit recorded for recent workouts, for the Developer
@@ -91,7 +88,7 @@ public struct AppTabView: View {
     }
 
     public var body: some View {
-        // Read once per render, not once for the badge and again for AthleteView's own copy:
+        // Read once per render, not once for the badge and again for MoreView's own copy:
         // `TrainingModel.overlapAdvice` reruns `ActivityOverlapChecker.findOverlaps(in:)` on every
         // access (its own doc comment asks SwiftUI `body` callers to cache it), and
         // `overlapReviewItems` derives from exactly that.
@@ -100,19 +97,10 @@ public struct AppTabView: View {
         TabView(selection: $selectedTab) {
             Tab("Week", systemImage: "calendar", value: AppTab.week) {
                 MicroCycleView(viewModel: viewModel, onShowWatchSettings: {
-                    athletePath = AthleteRoute.watchSettings
-                    selectedTab = .athlete
+                    morePath = MoreRoute.watchSettings
+                    selectedTab = .more
                 })
                 .searchResults(searchResultsView, text: $searchText)
-            }
-
-            Tab("Plans", systemImage: "list.bullet.rectangle", value: AppTab.plans) {
-                PlansView(microCycleViewModel: viewModel)
-            }
-
-            Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
-                WorkoutLibraryView(viewModel: libraryViewModel)
-                    .searchResults(searchResultsView, text: $searchText)
             }
 
             if let mapLibrary {
@@ -121,11 +109,14 @@ public struct AppTabView: View {
                 }
             }
 
-            Tab("Athlete", systemImage: "person.circle", value: AppTab.athlete) {
-                AthleteView(
+            Tab("More", systemImage: "ellipsis", value: AppTab.more) {
+                MoreView(
                     viewModel: viewModel.athleteViewModel,
+                    libraryViewModel: libraryViewModel,
+                    searchResults: searchResultsView,
+                    searchText: $searchText,
                     microCycleViewModel: viewModel,
-                    path: $athletePath,
+                    path: $morePath,
                     isResyncing: viewModel.isResyncing,
                     onResync: { Task { await viewModel.resyncActivities() } },
                     isDeduplicating: viewModel.isDeduplicating,
@@ -153,7 +144,7 @@ public struct AppTabView: View {
                     workoutInspector: workoutInspector
                 )
             }
-            // Same live count `OverlapWarningBanner` shows on the Athlete screen itself (MVP1-67)
+            // Same live count `OverlapWarningBanner` shows on the More screen itself (MVP1-67)
             // — both update together whenever an overlap is resolved, since they read the same
             // `MicroCycleViewModel.overlapReviewItems`. `.badge(0)` hides the badge on its own, so no
             // extra `nil`-vs-count branch is needed here.
@@ -217,10 +208,10 @@ public struct AppTabView: View {
 /// Gives a tab the search field and lays the search results over it while the field is in use
 /// (MVP2-145, MVP2-150).
 ///
-/// Applied to the tabs that can be searched from (Week and Library), not to the tab view, so the
-/// Athlete tab has no field. The overlay goes before `.searchable` because `isSearching` is only set
+/// Applied to the screens that can be searched from (the Week tab and the Workout Library), not to the tab view, so
+/// the rest of More has no field. The overlay goes before `.searchable` because `isSearching` is only set
 /// inside the view `.searchable` is attached to.
-private struct SearchableTab: ViewModifier {
+struct SearchableTab: ViewModifier {
     let results: SearchView
     @Binding var text: String
 
@@ -240,7 +231,7 @@ private struct SearchableTab: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func searchResults(_ results: SearchView, text: Binding<String>) -> some View {
         modifier(SearchableTab(results: results, text: text))
     }

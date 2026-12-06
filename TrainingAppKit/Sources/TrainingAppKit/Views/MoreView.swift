@@ -3,22 +3,27 @@ import SwiftUI
 import TrainingCore
 import MapLibrary
 
-/// The Athlete tab (MVP2-123, design doc §2.3): the avatar and name, the live overlap warning, and a
-/// settings-style list of groups, each opening its own screen — Personal Information (with Heart
-/// Rate Zones and Pace Zones inside it), Connected Services (Apple Health, Apple Watch), Calendar
-/// and Developer. The screens it opens edit the profile where the athlete knows better than Health
-/// (MVP2-132); this list itself only navigates.
+/// The More tab (MVP2-123, IOS-112, design doc §2.3 and `docs/design/ios-redesign.md`): the avatar and name, the
+/// live overlap warning, and a settings-style list in four groups, each row opening its own screen:
+/// Training (Plans, Workout Library), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar),
+/// Integrations (Apple Health, Apple Watch, Mac) and Developer. The screens it opens edit the profile where
+/// the athlete knows better than Health (MVP2-132); this list itself only navigates.
 ///
 /// The `NavigationStack`'s path is owned by `AppTabView` (``path``), so the week view's Watch
 /// permission banner can open the Apple Watch synchronisation screen directly
-/// (``AthleteRoute/watchSettings``). The overlap warning stays on this list, not inside a group, so
+/// (``MoreRoute/watchSettings``). The overlap warning stays on this list, not inside a group, so
 /// it's visible whenever the tab is (MVP1-67).
-struct AthleteView: View {
+struct MoreView: View {
     let viewModel: AthleteViewModel
+    /// The Workout Library's view model, kept by `AppTabView` so its plan counts survive leaving the tab (MVP2-21).
+    let libraryViewModel: WorkoutLibraryViewModel
+    /// The search results laid over the Workout Library while its search field is in use (MVP2-145).
+    let searchResults: SearchView
+    @Binding var searchText: String
     /// The week view model the screens' edits go through (MVP2-132).
     let microCycleViewModel: MicroCycleViewModel
     /// The screens currently pushed, owned by `AppTabView`.
-    @Binding var path: [AthleteRoute]
+    @Binding var path: [MoreRoute]
     let isResyncing: Bool
     let onResync: () -> Void
     let isDeduplicating: Bool
@@ -93,22 +98,35 @@ struct AthleteView: View {
                     .listRowBackground(Color.orange.opacity(0.15))
                 }
 
-                Section {
-                    AthleteRouteRow(route: .personalInformation)
-                    AthleteRouteRow(route: .connectedServices)
-                    AthleteRouteRow(route: .calendar)
-                    if mapLibrary != nil { AthleteRouteRow(route: .maps) }
+                Section("Training") {
+                    MoreRouteRow(route: .plans)
+                    MoreRouteRow(route: .workoutLibrary)
+                }
+
+                Section("General") {
+                    MoreRouteRow(route: .personalInformation)
+                    MoreRouteRow(route: .heartRateZones)
+                    MoreRouteRow(route: .paceZones)
+                    MoreRouteRow(route: .calendar)
+                }
+
+                Section("Integrations") {
+                    MoreRouteRow(route: .appleHealth)
+                    if watchSync != nil { MoreRouteRow(route: .appleWatch) }
+                    if macUpload != nil { MoreRouteRow(route: .mac) }
+                    // Until the Mac manages the maps (IOS-113, MVP4-106).
+                    if mapLibrary != nil { MoreRouteRow(route: .maps) }
                 }
 
                 Section {
-                    AthleteRouteRow(route: .developer)
+                    MoreRouteRow(route: .developer)
                 }
             }
-            .navigationTitle("Athlete")
+            .navigationTitle("More")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .navigationDestination(for: AthleteRoute.self) { route in
+            .navigationDestination(for: MoreRoute.self) { route in
                 destination(for: route)
             }
             .sheet(item: $selectedActivity) { activity in
@@ -156,16 +174,19 @@ struct AthleteView: View {
 
     /// The screen `route` opens.
     @ViewBuilder
-    private func destination(for route: AthleteRoute) -> some View {
+    private func destination(for route: MoreRoute) -> some View {
         switch route {
+        case .plans:
+            PlansView(microCycleViewModel: microCycleViewModel)
+        case .workoutLibrary:
+            WorkoutLibraryView(viewModel: libraryViewModel)
+                .searchResults(searchResults, text: $searchText)
         case .personalInformation:
             PersonalInformationView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .heartRateZones:
             HeartRateZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel, showsHealthKitSwitch: !hasNoActivities)
         case .paceZones:
             PaceZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
-        case .connectedServices:
-            ConnectedServicesView(showsAppleWatch: watchSync != nil, showsMac: macUpload != nil)
         case .mac:
             if let macUpload { MacConnectionView(viewModel: macUpload) }
         case .appleHealth:
@@ -202,12 +223,17 @@ struct AthleteView: View {
 }
 
 /// A list row that pushes `route`: its icon and title.
-struct AthleteRouteRow: View {
-    let route: AthleteRoute
+struct MoreRouteRow: View {
+    let route: MoreRoute
 
     var body: some View {
         NavigationLink(value: route) {
-            Label(route.title, systemImage: route.systemImage)
+            // The icon in the primary color, without a tinted tile (IOS-112).
+            Label {
+                Text(route.title)
+            } icon: {
+                Image(systemName: route.systemImage).foregroundStyle(.tint)
+            }
         }
     }
 }

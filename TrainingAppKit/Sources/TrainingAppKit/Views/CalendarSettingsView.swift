@@ -38,7 +38,7 @@ struct CalendarSettingsView: View {
 
             RunningAvailabilitySections(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         }
-        .navigationTitle(AthleteRoute.calendar.title)
+        .navigationTitle(MoreRoute.calendar.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

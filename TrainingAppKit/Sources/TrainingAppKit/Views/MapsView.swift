@@ -44,7 +44,7 @@ struct MapsView: View {
                 }
             }
         }
-        .navigationTitle(AthleteRoute.maps.title)
+        .navigationTitle(MoreRoute.maps.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

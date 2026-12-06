@@ -117,11 +117,11 @@ private struct PlansListView: View {
     }
 }
 
-/// The Plans tab (MVP5-125): opens on the active plan, with a toolbar button for a new plan and one for
-/// the list of every plan (active, drafts, archived). Only the active plan shows in the calendar, the
-/// micro-cycle view and on the Watch.
+/// Plans (MVP5-125, IOS-112), pushed from the More tab: opens on the active plan, with a toolbar button for a
+/// new plan and one for the list of every plan (active, drafts, archived). Only the active plan shows in the
+/// calendar, the micro-cycle view and on the Watch. It has no stack of its own: it is pushed onto More's.
 struct PlansView: View {
-    /// What the tab's stack can show beyond the active plan.
+    /// What the enclosing stack can show beyond the active plan.
     enum Destination: Hashable {
         case list
         case plan(UUID)
@@ -129,7 +129,10 @@ struct PlansView: View {
 
     @State private var viewModel: PlansViewModel
     private let microCycleViewModel: MicroCycleViewModel
-    @State private var path: [Destination] = []
+    /// Whether the list of every plan is pushed. A flag rather than a link: a link in the toolbar's button group doesn't push.
+    @State private var showsAllPlans = false
+    /// A plan just made, opened once the wizard's sheet has closed.
+    @State private var createdPlanID: UUID?
     /// The day the add-race sheet is for, while it is shown.
     @State private var addingEntryDate: DayAddDate?
     /// Bumped when a race is added, so an open plan's projection reads it.
@@ -143,51 +146,55 @@ struct PlansView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            Group {
-                if !viewModel.isAvailable {
-                    ContentUnavailableView("Plans Unavailable", systemImage: "list.bullet.rectangle",
-                        description: Text("Training plans aren't available in this build."))
-                } else if let active = viewModel.activeEntry {
-                    PlanDetailView(viewModel: viewModel, planID: active.id, refreshToken: previewRefresh)
-                } else if viewModel.hasLoaded {
-                    ContentUnavailableView {
-                        Label("No Active Plan", systemImage: "list.bullet.rectangle")
-                    } description: {
-                        Text("No plan is active, so the calendar and your Apple Watch show no planned workouts. Activate a plan from the list, or create one.")
-                    } actions: {
-                        Button("Show All Plans") { path.append(.list) }
-                    }
-                } else {
-                    ProgressView()
+        Group {
+            if !viewModel.isAvailable {
+                ContentUnavailableView("Plans Unavailable", systemImage: "list.bullet.rectangle",
+                    description: Text("Training plans aren't available in this build."))
+            } else if let active = viewModel.activeEntry {
+                PlanDetailView(viewModel: viewModel, planID: active.id, refreshToken: previewRefresh)
+            } else if viewModel.hasLoaded {
+                ContentUnavailableView {
+                    Label("No Active Plan", systemImage: "list.bullet.rectangle")
+                } description: {
+                    Text("No plan is active, so the calendar and your Apple Watch show no planned workouts. Activate a plan from the list, or create one.")
+                } actions: {
+                    Button("Show All Plans") { showsAllPlans = true }
                 }
+            } else {
+                ProgressView()
             }
-            .navigationTitle(viewModel.activeEntry?.plan.name ?? "Plans")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                if viewModel.isAvailable {
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        Button("All Plans", systemImage: "list.bullet") { path.append(.list) }
-                        Menu("Add", systemImage: "plus") {
-                            Button("New Plan…", systemImage: "list.bullet.rectangle") {
-                                creatingPlan = CreatingPlan(viewModel: microCycleViewModel.createPlanViewModel())
-                            }
-                            .disabled(viewModel.isWorking)
-                            Button("Add Race…", systemImage: "flag.checkered") {
-                                addingEntryDate = DayAddDate(date: viewModel.today())
-                            }
+        }
+        .navigationTitle(viewModel.activeEntry?.plan.name ?? "Plans")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            if viewModel.isAvailable {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("All Plans", systemImage: "list.bullet") { showsAllPlans = true }
+                    Menu("Add", systemImage: "plus") {
+                        Button("New Plan…", systemImage: "list.bullet.rectangle") {
+                            creatingPlan = CreatingPlan(viewModel: microCycleViewModel.createPlanViewModel())
+                        }
+                        .disabled(viewModel.isWorking)
+                        Button("Add Race…", systemImage: "flag.checkered") {
+                            addingEntryDate = DayAddDate(date: viewModel.today())
                         }
                     }
                 }
             }
-            .navigationDestination(for: Destination.self) { destination in
-                switch destination {
-                case .list: PlansListView(viewModel: viewModel)
-                case .plan(let id): PlanDetailView(viewModel: viewModel, planID: id, refreshToken: previewRefresh)
-                }
+        }
+        .navigationDestination(for: Destination.self) { destination in
+            switch destination {
+            case .list: PlansListView(viewModel: viewModel)
+            case .plan(let id): PlanDetailView(viewModel: viewModel, planID: id, refreshToken: previewRefresh)
             }
+        }
+        .navigationDestination(isPresented: $showsAllPlans) {
+            PlansListView(viewModel: viewModel)
+        }
+        .navigationDestination(item: $createdPlanID) { id in
+            PlanDetailView(viewModel: viewModel, planID: id, refreshToken: previewRefresh)
         }
         .task { await viewModel.reload() }
         .sheet(item: $addingEntryDate, onDismiss: {
@@ -200,7 +207,7 @@ struct PlansView: View {
             CreatePlanView(viewModel: creating.viewModel) { plan in
                 Task {
                     await viewModel.planWasCreated(plan)
-                    path.append(.plan(plan.id))
+                    createdPlanID = plan.id
                 }
             }
         }

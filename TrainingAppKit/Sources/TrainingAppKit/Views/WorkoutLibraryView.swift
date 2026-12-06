@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// The Library tab (MVP2-21, design doc §2.4): the workout templates the athlete can plan, grouped
+/// The Workout Library (MVP2-21, IOS-112, design doc §2.4), pushed from the More tab onto its stack: the workout templates the athlete can plan, grouped
 /// by sport. Each row shows the template's default title and how often it's planned; tapping it
 /// pushes ``WorkoutTemplateDetailView``, whose "Plan This Workout" button opens the planned-workout
 /// sheet with the template already picked. The "+" button opens the Structured Workout creator
@@ -13,23 +13,21 @@ struct WorkoutLibraryView: View {
     @State private var editor: WorkoutTemplateEditorViewModel?
 
     var body: some View {
-        NavigationStack {
-            WorkoutLibraryList(viewModel: viewModel)
-                .navigationTitle("Library")
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            editor = viewModel.makeEditorForNewTemplate()
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel("New Workout Template")
+        WorkoutLibraryList(viewModel: viewModel)
+            .navigationTitle("Workout Library")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editor = viewModel.makeEditorForNewTemplate()
+                    } label: {
+                        Image(systemName: "plus")
                     }
+                    .accessibilityLabel("New Workout Template")
                 }
-                .sheet(item: $editor) { editor in
-                    WorkoutTemplateEditorSheet(viewModel: editor)
-                }
-        }
+            }
+            .sheet(item: $editor) { editor in
+                WorkoutTemplateEditorSheet(viewModel: editor)
+            }
     }
 }
 
