@@ -248,13 +248,23 @@ As built (IOS-107, `MicroCycleView`):
 
 ## The Dashboard
 
-As built (IOS-109, `DashboardView`): the first tab, an empty screen with its title until the cards below come (IOS-110, IOS-111). The app still opens on the Week tab until the Dashboard has something to show.
+As built (IOS-109, `DashboardView`; IOS-110 for the first two cards): the first tab, and the one the app opens on. It shows the current plan and the form card; the rest follows (IOS-111).
 
 1. The current plan: name, phase › meso, week x of y with a progress bar.
 2. The form card, without the micro-cycle totals.
 3. The next planned workout, only if there is one within the next seven days.
 4. The three latest activities.
 5. The first race: the next upcoming race of any priority, with date, priority, distance and days to go.
+
+As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTotals: false)`):
+
+- The plan is the macro-cycle holding today, read from the cycle store (the model only holds the cycles around the week shown). The card
+  gives its name, the plan line of today's micro-cycle (phase › meso, as on the week screen) and "Week 3 of 12". The bar is the share of the
+  plan's days gone by, today included. "Week" is "Micro-Cycle" when the plan's micro-cycles aren't all 7 days.
+- Without a plan holding today the card says "No current plan" and where to make one (More ▸ Plans). While it loads it shows its title
+  over an empty bar; when reading the plan fails it says so, unless a plan was already showing, which stays. The cards follow a new day.
+- The form card is the week screen's, without the totals: today's form, fitness and fatigue, and the graph around today. Without form data
+  (nothing to load yet) it says "No form yet".
 
 ## Not designed yet
 

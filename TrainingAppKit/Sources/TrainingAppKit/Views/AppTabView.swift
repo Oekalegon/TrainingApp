@@ -31,7 +31,7 @@ public struct AppTabView: View {
     @State private var searchViewModel: SearchViewModel
     /// The visible tab. Kept so the week view's Watch permission banner (MVP2-117) can open the
     /// More tab; not remembered across launches.
-    @State private var selectedTab = AppTab.week
+    @State private var selectedTab = AppTab.dashboard
     /// The More tab's pushed screens (MVP2-123), kept here so the Watch permission banner can open
     /// the Apple Watch synchronisation screen directly.
     @State private var morePath: [MoreRoute] = []
@@ -97,7 +97,7 @@ public struct AppTabView: View {
 
         TabView(selection: $selectedTab) {
             Tab("Dashboard", systemImage: "rectangle.grid.2x2", value: AppTab.dashboard) {
-                DashboardView()
+                DashboardView(viewModel: viewModel)
             }
 
             Tab("Week", systemImage: "calendar", value: AppTab.week) {
