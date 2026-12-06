@@ -76,16 +76,9 @@ struct FormDetailsSheet: View {
     }
 
     private var values: some View {
-        let start = route.periodStart
-        return MetricDetailView(
+        MetricDetailView(
             kind: kind,
-            chartContext: MetricChartContext(
-                metrics: viewModel.chartMetrics(for: start),
-                dailyLoadSplit: viewModel.dailyLoadSplit(for: start),
-                races: viewModel.chartRaces(for: start),
-                subject: .period(viewModel.displayedPeriodRange(for: start)),
-                calendar: viewModel.athleteCalendar
-            ),
+            chartContext: viewModel.metricChartContext(for: route.periodStart),
             period: $chartPeriod,
             bufferProvider: { range in await viewModel.chartBuffer(in: range) }
         )

@@ -423,7 +423,11 @@ public struct MicroCycleView: View {
                 .padding(.bottom, 16)
             FormCardView(
                 card: viewModel.formCard(for: periodStart),
-                onSelect: { formDetails = FormDetailsRoute(periodStart: periodStart) }
+                onSelect: {
+                    // A swipe that started on the graph must not open the sheet when the finger lifts.
+                    guard !isDraggingHorizontally else { return }
+                    formDetails = FormDetailsRoute(periodStart: periodStart)
+                }
             )
                 .padding(.bottom, 24)
             Text("Workouts")

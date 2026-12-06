@@ -44,6 +44,7 @@ struct FormCardView: View {
         if let onSelect {
             Button(action: onSelect) { content.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
                 .accessibilityHint("Shows time in zone and the values per day")
         } else {
             content

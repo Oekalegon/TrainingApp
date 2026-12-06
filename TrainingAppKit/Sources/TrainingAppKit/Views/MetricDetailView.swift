@@ -36,10 +36,9 @@ struct MetricChartContext {
     }
 }
 
-/// One metric's own detail screen (MVP1-45/MVP1-60), Apple Health-style. Nothing pushes it since the week screen was
-/// redesigned (IOS-107); the way back in is IOS-108's. Meant to be pushed, with a real back button and push transition, not a dismiss-by-swiping
-/// `.sheet`, since this is a full detail screen (chart + explanation + zone card) rather than a
-/// quick modal glance. `.navigationTitle` names the metric (e.g. "Form (TSB)") in the nav bar
+/// One metric's own detail screen (MVP1-45/MVP1-60), Apple Health-style. Shown by ``FormDetailsSheet`` (IOS-108) in a
+/// navigation stack of its own; before the week screen was redesigned (IOS-107) it was pushed, with a real back button, since this is
+/// a full detail screen (chart + explanation + zone card) rather than a quick modal glance. `.navigationTitle` names the metric (e.g. "Form (TSB)") in the nav bar
 /// itself, so the scroll content below doesn't repeat it. Top to bottom: a period-picker segmented
 /// control first — reachable immediately, before scrolling past anything else — then
 /// `chartContext.subject`'s own value in a large bold number (and, for Form, its own TSB zone

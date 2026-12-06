@@ -795,8 +795,8 @@ public final class MicroCycleViewModel {
     /// The heart-rate histogram of the period starting `periodStart`, for ``HeartRateZoneDetailView`` (MVP1-55): the
     /// heart-rate samples of every completed activity in it, binned by `HeartRateHistogram.aggregating(_:athlete:)`.
     ///
-    /// Computed when asked, off the main actor, and not cached: since IOS-107 nothing on screen shows it, until
-    /// IOS-108 brings time in zone back.
+    /// Computed when asked, off the main actor, and not cached: only ``FormDetailsSheet`` (IOS-108) shows it, when it
+    /// opens.
     public func heartRateHistogram(for periodStart: Date) async -> HeartRateHistogram {
         let periodActivities = activities(forPeriodStarting: periodStart)
         let athlete = model.athlete
