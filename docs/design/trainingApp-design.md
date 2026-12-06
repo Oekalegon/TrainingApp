@@ -979,7 +979,7 @@ Not yet: reordering blocks, other target kinds, and the rest of the roadmap's 14
 
 ### 2.5 Search (MVP2-21)
 
-There is no search tab. `AppTabView` attaches a `.searchable` field to the Week tab (not to More, which has nothing to search from, MVP2-150; the Workout Library lost its field when it moved into More, IOS-114); pulling down on either reveals it. While it is in use
+There is no search tab. `AppTabView` attaches a `.searchable` field to the Week tab (not to More, which has nothing to search from, MVP2-150; the Workout Library has its own, IOS-114: there the results replace the list instead of lying over it); pulling down on either reveals it. While it is in use
 (`isSearching`) `SearchView`, driven by `SearchViewModel`, is laid over the tab, so all entry points show
 the same results (MVP2-21, MVP2-145); cancelling the search returns to the tab as it was.
 Results update as the athlete types, in three sections:

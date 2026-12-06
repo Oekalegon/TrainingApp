@@ -2,8 +2,9 @@ import SwiftUI
 import TrainingCore
 
 /// The search results (MVP2-21, design doc §2.5): instant results across workout templates, planned
-/// workouts and activities as the athlete types in the search field, which `AppTabView` attaches with
-/// `.searchable` to every tab and lays this view over the tab while it is in use (MVP2-145). A template pushes its library detail; a
+/// workouts and activities as the athlete types in the search field. `AppTabView` attaches the field to the Week tab
+/// and lays this view over it while it is in use (MVP2-145); the Workout Library has a field of its own, where this view
+/// replaces the list (IOS-114, ``Presentation/embedded(onSelectTemplate:)``). A template pushes its library detail; a
 /// planned workout opens its detail sheet and an activity its detail, as on the week view, once
 /// ``SearchViewModel`` has loaded the week view's model around the result's day.
 struct SearchView: View {
@@ -13,6 +14,21 @@ struct SearchView: View {
     /// closures (unlike `MoreView`) because both sheets need it.
     let microCycleViewModel: MicroCycleViewModel
     let query: String
+    /// Where the results are shown.
+    var presentation = Presentation.standalone
+
+    /// Where the results stand, which decides how a template result opens. One value, so that a screen can't say it
+    /// embeds the results without also saying how a template is opened.
+    enum Presentation {
+        /// Over a tab, in a navigation stack of their own with a title and a destination for a template's detail (the
+        /// Week tab's, MVP2-145).
+        case standalone
+        /// In the screen of a navigation stack that exists (the Workout Library's, IOS-114): no stack, title or destination
+        /// of their own. A template row calls `onSelectTemplate` with the template's id and the screen pushes the detail
+        /// itself, since a `NavigationLink` in the results did not push while the search field was in use (the cause is
+        /// unknown, so this is a workaround).
+        case embedded(onSelectTemplate: (UUID) -> Void)
+    }
 
     @State private var selectedPlan: PlannedActivity?
     @State private var selectedActivity: Activity?
@@ -20,9 +36,25 @@ struct SearchView: View {
     private static let measurementFormat = Measurement<UnitLength>.FormatStyle.measurement(width: .abbreviated)
 
     var body: some View {
+        if case .embedded = presentation {
+            list
+        } else {
+            NavigationStack {
+                list
+                    .navigationTitle("Search")
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .navigationDestination(for: TemplateRoute.self) { route in
+                        WorkoutTemplateDetailView(viewModel: viewModel.library, templateID: route.id)
+                    }
+            }
+        }
+    }
+
+    private var list: some View {
         let results = viewModel.results(for: query)
-        NavigationStack {
-            List {
+        return List {
                 if let loadError = viewModel.loadError {
                     Text(loadError)
                         .foregroundStyle(.secondary)
@@ -30,8 +62,24 @@ struct SearchView: View {
                 if !results.templates.isEmpty {
                     Section("Workout Templates") {
                         ForEach(results.templates) { entry in
-                            NavigationLink(value: TemplateRoute(id: entry.id)) {
-                                WorkoutTemplateRow(entry: entry)
+                            if case .embedded(let onSelectTemplate) = presentation {
+                                Button { onSelectTemplate(entry.id) } label: {
+                                    HStack {
+                                        WorkoutTemplateRow(entry: entry)
+                                        Image(systemName: "chevron.right")
+                                            .font(.footnote.weight(.semibold))
+                                            .foregroundStyle(.tertiary)
+                                            .accessibilityHidden(true)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                // As the list's own rows, which are links.
+                                .accessibilityAddTraits(.isLink)
+                            } else {
+                                NavigationLink(value: TemplateRoute(id: entry.id)) {
+                                    WorkoutTemplateRow(entry: entry)
+                                }
                             }
                         }
                     }
@@ -87,13 +135,6 @@ struct SearchView: View {
                 } else if results.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
-            }
-            .navigationTitle("Search")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .navigationDestination(for: TemplateRoute.self) { route in
-                WorkoutTemplateDetailView(viewModel: viewModel.library, templateID: route.id)
             }
             // Each time the results appear (the search field is used), so plans and activities added since are found.
             .task { await viewModel.reload() }
@@ -157,7 +198,6 @@ struct SearchView: View {
             } message: { message in
                 Text(message)
             }
-        }
     }
 
     /// The plan detail's view model, as the week view builds it, also marking the results for a

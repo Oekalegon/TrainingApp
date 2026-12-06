@@ -4,7 +4,7 @@ import MapLibrary
 
 /// The app's top-level screen (design doc §2.0): a bottom tab bar switching between the Dashboard (IOS-109), the
 /// micro-cycle view ("Week"), the maps ("Map") and "More" (IOS-112), which holds the training plans (MVP5-125), the
-/// Workout Library (MVP2-21) and the athlete's settings — plus a search field on the Week tab that searches workout
+/// Workout Library (MVP2-21) and the athlete's settings — plus a search field on the Week tab (the Workout Library has its own) that searches workout
 /// templates, planned workouts and activities as the athlete types.
 ///
 /// Owns the single `MicroCycleViewModel` for the app's lifetime so the tabs share it: `MicroCycleView` reads
@@ -118,6 +118,7 @@ public struct AppTabView: View {
                 MoreView(
                     viewModel: viewModel.athleteViewModel,
                     libraryViewModel: libraryViewModel,
+                    searchViewModel: searchViewModel,
                     microCycleViewModel: viewModel,
                     path: $morePath,
                     isResyncing: viewModel.isResyncing,

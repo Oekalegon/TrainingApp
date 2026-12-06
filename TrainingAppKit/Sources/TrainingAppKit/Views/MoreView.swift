@@ -17,6 +17,8 @@ struct MoreView: View {
     let viewModel: AthleteViewModel
     /// The Workout Library's view model, kept by `AppTabView` so its plan counts survive leaving the tab (MVP2-21).
     let libraryViewModel: WorkoutLibraryViewModel
+    /// The Workout Library's search (IOS-114).
+    let searchViewModel: SearchViewModel
     /// The week view model the screens' edits go through (MVP2-132).
     let microCycleViewModel: MicroCycleViewModel
     /// The screens currently pushed, owned by `AppTabView`.
@@ -176,7 +178,7 @@ struct MoreView: View {
         case .plans:
             PlansView(microCycleViewModel: microCycleViewModel)
         case .workoutLibrary:
-            WorkoutLibraryView(viewModel: libraryViewModel)
+            WorkoutLibraryView(viewModel: libraryViewModel, searchViewModel: searchViewModel, microCycleViewModel: microCycleViewModel)
         case .personalInformation:
             PersonalInformationView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .heartRateZones:
