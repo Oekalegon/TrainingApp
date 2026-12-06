@@ -1118,7 +1118,7 @@ public final class MicroCycleViewModel {
     /// Loads the union of `range` and ``screenRange(asOf:)`` into `model` and refreshes the
     /// period caches (see ``metrics(in:asOf:)`` for why the union): the single load every `…(in:)`
     /// chart-range read goes through.
-    private func loadWindow(covering range: ClosedRange<Date>, asOf today: Date) async {
+    func loadWindow(covering range: ClosedRange<Date>, asOf today: Date) async {
         let currentLoadRange = screenRange(asOf: today)
         let unionRange = min(range.lowerBound, currentLoadRange.lowerBound)...max(range.upperBound, currentLoadRange.upperBound)
         try? await model.load(in: unionRange, asOf: today)

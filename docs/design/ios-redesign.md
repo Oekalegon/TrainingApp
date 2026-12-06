@@ -248,13 +248,26 @@ As built (IOS-107, `MicroCycleView`):
 
 ## The Dashboard
 
-As built (IOS-109, `DashboardView`; IOS-110 for the first two cards): the first tab, and the one the app opens on. It shows the current plan and the form card; the rest follows (IOS-111).
+As built (IOS-109, `DashboardView`; IOS-110 for the first two cards): the first tab, and the one the app opens on. It shows the next workout, the current plan, the form card, the latest activities and the first race, in that order.
 
-1. The current plan: name, phase › meso, week x of y with a progress bar.
-2. The form card, without the micro-cycle totals.
-3. The next planned workout, only if there is one within the next seven days.
+1. The next planned workout within the next seven days (moved to the top, 2026-12-06); a line says so when there is none.
+2. The current plan: name, phase › meso, week x of y with a progress bar.
+3. The form card, without the micro-cycle totals.
 4. The three latest activities.
 5. The first race: the next upcoming race of any priority, with date, priority, distance and days to go.
+
+As built (IOS-111, `DashboardContent`, `DashboardRaceCardView`):
+
+- The next workout is the earliest planned workout from today up to seven days ahead (the seventh day included) that no activity
+  has completed; of several on one day the first planned. It is the week screen's planned card and opens the same sheet.
+- The latest activities are the three that started last, newest first, as the week screen's done cards, opening the same detail
+  sheet. They are looked up a month at a time back from today until there are three, up to a year back.
+- The first race is the next race of any priority, from today (the more important one of two on a day), looked for up to three
+  years ahead: its name, weekday and date, distance, priority letter and days to go ("Today", "Tomorrow", "In 36 days"). Not tappable.
+- Each has its heading. Empty states: "Nothing planned in the next 7 days.", "No activities yet.", "No race planned." They are only shown
+  once the stores have been read; a failed read leaves what the cards showed.
+- The model holds one range of days, so the Dashboard widens it to the cards' (and the form graph's) and the week screen narrows it
+  again when it loads: the cards read their content from the model, so they reload each time the tab is shown.
 
 As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTotals: false)`):
 
@@ -271,4 +284,3 @@ As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTota
 To settle in the tickets that need them:
 
 - What the tap on the form graph opens, given that it holds time in zone and the values per day (IOS-108).
-- Empty states: no plan, no race, no workout coming up, no history (IOS-110, IOS-111).
