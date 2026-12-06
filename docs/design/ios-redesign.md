@@ -101,8 +101,11 @@ As built (IOS-104, `FormCard` and `FormCardView`):
   after, as the mockups did (decided 2026-12-05, after a month, 15 days either side, was tried).
 - The vertical axis starts at zero and reaches above the highest fitness of the year around today (half a year to
   either side), so that the line's height means the same from week to week; a window away from today takes the year
-  around its week (decided 2026-12-05). The past comes from the fitness cache, without loading its activities; days
-  ahead count only as far as they are loaded. Bands are clipped to the axis.
+  around its week (decided 2026-12-05). The whole year counts, however few of its days are loaded, so paging back and
+  forth leaves the axis where it is: the past comes from the fitness cache, without loading its activities, and the days
+  ahead are computed from the plans and races (`FitnessProjection`; they used to count only as far as loaded, so the
+  line dropped on paging forward and jumped up on paging back, fixed 2026-12-06). A plan further ahead than what is
+  loaded, added from a sheet, counts from the next load on. Bands are clipped to the axis.
 - Zone colors stay as in `TSBZone+Display.swift`: Risk red, Training orange, Recovery yellow, Race green, Detraining blue.
   Color is never the only signal: the zone is also named.
 - **The line and the bands are smoothed, the figures are not** (decided 2026-12-05, replacing the daily bands: fatigue

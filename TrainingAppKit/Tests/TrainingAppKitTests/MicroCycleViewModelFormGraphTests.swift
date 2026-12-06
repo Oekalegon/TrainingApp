@@ -213,4 +213,75 @@ struct MicroCycleViewModelFormGraphTests {
         #expect(peaks.count == 3)
         #expect(Set(peaks).count == 1)
     }
+
+    /// A week view with a heavy plan on each of the given days ahead.
+    private func makeViewModel(
+        plannedDaysAhead: ClosedRange<Int>, load: Double = 300
+    ) async throws -> (MicroCycleViewModel, TrainingModel, [PlannedActivity]) {
+        let (viewModel, model, _) = try await makeViewModel()
+        let workout = StructuredWorkout(name: "Long", sport: .running, blocks: [])
+        let plans = plannedDaysAhead.map { PlannedActivity(workoutID: workout.id, date: day($0), expectedLoadOverride: load) }
+        try await model.stores.workoutStore.upsert([workout])
+        try await model.stores.planStore.upsert(plans)
+        await viewModel.load(asOf: today)
+        return (viewModel, model, plans)
+    }
+
+    @Test("the vertical range counts the half year ahead, the same whichever week around today is shown")
+    func peakAheadDoesNotFollowTheLoadedDays() async throws {
+        let (viewModel, model, _) = try await makeViewModel(plannedDaysAhead: 1...150)
+        let first = try #require(viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today).graph.fitnessPeak)
+        // Far more than the weeks loaded reach.
+        #expect(first > (model.metrics.map(\.ctl).max() ?? 0) * 1.5)
+
+        var peaks = [first]
+        for forward in [true, true, false, false, false, false] {
+            if forward { viewModel.goToNextPeriod() } else { viewModel.goToPreviousPeriod() }
+            await viewModel.load(asOf: today)
+            peaks.append(try #require(viewModel.formCard(for: viewModel.displayedPeriodStart, asOf: today).graph.fitnessPeak))
+        }
+
+        for peak in peaks { #expect(abs(peak - first) < 0.001) }
+    }
+
+    @Test("a plan more than half a year ahead doesn't count")
+    func peakBeyondHalfAYearAhead() async throws {
+        let (viewModel, _, _) = try await makeViewModel(plannedDaysAhead: 200...300)
+
+        let peak = viewModel.formGraph(asOf: today).fitnessPeak
+
+        let (without, _, _) = try await makeViewModel()
+        #expect(peak == without.formGraph(asOf: today).fitnessPeak)
+    }
+
+    @Test("the days ahead follow the plan once it changes")
+    func peakAheadFollowsThePlan() async throws {
+        let (viewModel, model, plans) = try await makeViewModel(plannedDaysAhead: 1...100)
+        let before = try #require(viewModel.formGraph(asOf: today).fitnessPeak)
+        let key = viewModel.fitnessOutlookKey
+
+        // A plan in the loaded days: what the screen watches for to read the days ahead again.
+        try await model.deletePlan(id: plans[0].id, asOf: today)
+        #expect(viewModel.fitnessOutlookKey != key)
+        for plan in plans.dropFirst() { try await model.deletePlan(id: plan.id, asOf: today) }
+        await viewModel.refreshFitnessHistory(asOf: today)
+
+        #expect(try #require(viewModel.formGraph(asOf: today).fitnessPeak) < before / 2)
+    }
+
+    @Test("a read that fails keeps the days ahead there were")
+    func failedReadKeepsThePeak() async throws {
+        let (viewModel, model, plans) = try await makeViewModel(plannedDaysAhead: 1...100)
+        let before = try #require(viewModel.formGraph(asOf: today).fitnessPeak)
+        let workout = StructuredWorkout(name: "Other", sport: .running, blocks: [])
+        try await model.stores.workoutStore.upsert([workout])
+        try await model.stores.planStore.upsert([PlannedActivity(workoutID: workout.id, date: day(200), expectedLoadOverride: 900)])
+        _ = plans
+        let activities = try #require(model.stores.activityStore as? FailingActivityStore)
+        await activities.setFailsRangeReads(true)
+
+        await viewModel.refreshFitnessHistory(asOf: today)
+
+        #expect(viewModel.formGraph(asOf: today).fitnessPeak == before)
+    }
 }
