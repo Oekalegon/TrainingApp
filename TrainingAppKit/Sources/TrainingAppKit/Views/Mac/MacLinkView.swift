@@ -9,7 +9,7 @@ struct MacLinkView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let code = link.code {
                 Text("Pair Your iPhone").font(.headline)
-                Text("On your iPhone, open Training and go to Athlete ▸ Connected Services ▸ Mac. Type this code:")
+                Text("On your iPhone, open Training and go to More ▸ Integrations ▸ Mac. Type this code:")
                 Text(code)
                     .font(.title.monospaced().weight(.semibold))
                     .textSelection(.enabled)
