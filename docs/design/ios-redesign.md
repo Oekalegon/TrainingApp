@@ -211,7 +211,7 @@ As built (IOS-106, `IntensityProfile` and `IntensityProfileView`):
 
 - Top: previous and next buttons, and "+" to add a workout or a race.
 - Title: "Week 49" (the calendar week) for 7-day micro-cycles, "Micro N" for 10 and 14 days; then the dates, then
-  "plan › phase › meso". When scrolling, only the title stays, small, between the buttons.
+  "phase › meso". When scrolling, only the title stays, small, between the buttons.
 - The form card.
 - "Workouts": activities and planned workouts of the micro-cycle in order of date, under a section header per day
   (decided 2026-12-05). The days' load, fitness, fatigue and form pills go, and with them empty days.
@@ -222,8 +222,9 @@ As built (IOS-106, `IntensityProfile` and `IntensityProfileView`):
 As built (IOS-107, `MicroCycleView`):
 
 - The title is the native large title; the dates and the plan line are the top of the page and scroll away.
-- The plan line adds the load role, e.g. "Spring plan › Base phase › Meso 2 · Recovery" (decided 2026-12-06), leaving
-  out missing levels and a role that repeats the phase. The micro's length and the disabled "Edit Plan" button went.
+- The plan line adds the load role, e.g. "Base phase › Meso 2 · Recovery" (decided 2026-12-06), leaving
+  out missing levels and a role that repeats the phase. The plan's name isn't in it, also not in front of the meso's
+  name (changed 2026-12-06). The micro's length and the disabled "Edit Plan" button went.
 - The statistics bar is gone; the form card's totals replace it (decided 2026-12-06). Its change against the previous
   week and its LIT share are no longer shown. VoiceOver says "estimated" before a total that includes an estimate, as
   it did on the bar.

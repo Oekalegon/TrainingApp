@@ -19,8 +19,8 @@ public struct CycleContext: Hashable, Sendable {
     /// The phase as a title, e.g. "Build".
     public var phaseTitle: String { phase.id.capitalized }
 
-    /// The week view's line under the dates (IOS-107): "Macro › Build phase › Meso · Recovery", leaving out whatever
-    /// level or load role the micro doesn't have.
+    /// The week view's line under the dates (IOS-107): "Build phase › Meso 1 · Recovery", leaving out the meso or load
+    /// role the micro doesn't have. The macro's name isn't said (asked for 2026-12-06).
     public var planLine: String {
         let path = planPath.joined(separator: " › ")
         return planRole.map { "\(path) · \($0)" } ?? path
@@ -32,7 +32,15 @@ public struct CycleContext: Hashable, Sendable {
     }
 
     private var planPath: [String] {
-        [macroName, "\(phaseTitle) phase", mesoName].compactMap { $0 }
+        ["\(phaseTitle) phase", shortMesoName].compactMap { $0 }
+    }
+
+    /// ``mesoName`` without the macro's name in front: a generated "Triphasic Meso 1" of the macro "Triphasic" is
+    /// "Meso 1". A name that doesn't start so, or holds nothing else, stays as it is.
+    private var shortMesoName: String? {
+        guard let mesoName, let macroName, mesoName.hasPrefix(macroName + " ") else { return mesoName }
+        let rest = mesoName.dropFirst(macroName.count).trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? mesoName : rest
     }
 
     /// The load role as a title; `nil` without one, and for a legacy recovery micro, which has the recovery phase and

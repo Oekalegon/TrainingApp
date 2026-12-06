@@ -107,9 +107,9 @@ From top to bottom (IOS-107, [`ios-redesign.md`](ios-redesign.md), "The week scr
   of the year, outside a plan and for a planned micro of 7 days; "Micro N" for a micro of another length, N being its
   position in its macro ("Micro" until that is known). "N" counts from the macro-cycle's first micro, so it is read
   from the cycle store rather than from the cycles near the displayed period.
-- **Dates and plan line**, scrolling away with the page: the period's dates, and for a planned micro "macro › Build
-  phase › meso · Recovery" (`CycleContext.planLine`), leaving out whatever level or load role it doesn't have, and a role
-  that only repeats the phase.
+- **Dates and plan line**, scrolling away with the page: the period's dates, and for a planned micro "Build
+  phase › Meso 1 · Recovery" (`CycleContext.planLine`), leaving out a meso or load role it doesn't have, and a role
+  that only repeats the phase. The macro's name isn't said, also not in front of the meso's.
 - **The form card** (IOS-104, [`ios-redesign.md`](ios-redesign.md), "The form card"). Its totals replaced the pinned
   statistics bar (decided 2026-12-06), and with it the change against the previous period and the LIT share. Without
   form data the card holds only those totals.
