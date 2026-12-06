@@ -256,23 +256,7 @@ public struct MicroCycleView: View {
                 Text("Your heart rate settings weren't changed. You'll be asked again.")
             }
             .sheet(item: $selectedActivity) { activity in
-                // Its own NavigationStack: a sheet doesn't inherit the presenting view's
-                // navigation bar, and ActivityDetailView's .navigationTitle needs one to render
-                // into. Dismissal is the standard swipe-down gesture every sheet gets for free --
-                // no explicit close button.
-                NavigationStack {
-                    ActivityDetailView(
-                        viewModel: viewModel.activityDetailViewModel(for: activity),
-                        onResolveOverlap: { id in await viewModel.resolveOverlap(deleting: id) },
-                        onDelete: { await viewModel.deleteActivity(activity) },
-                        onJoin: { other in await viewModel.joinActivities(activity, with: other) },
-                        onUnjoin: { await viewModel.unjoinActivity(activity) },
-                        loadComponents: { await viewModel.joinedComponents(of: activity) },
-                        onLinkPlan: { await viewModel.linkActivity(activity, toPlan: $0) },
-                        onUnlinkPlan: { await viewModel.unlinkActivity(activity) },
-                        onSetSport: { await viewModel.setActivitySport(activity, sport: $0, venue: $1) }
-                    )
-                }
+                ActivityDetailSheet(viewModel: viewModel, activity: activity)
             }
             .sheet(item: $selectedPlan) { plan in
                 PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: plan))
