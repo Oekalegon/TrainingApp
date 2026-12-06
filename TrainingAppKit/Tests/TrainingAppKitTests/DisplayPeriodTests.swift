@@ -272,7 +272,7 @@ struct DisplayPeriodTests {
         viewModel.goToPeriod(containing: calendar.date(byAdding: .day, value: 12, to: first)!)
         await viewModel.refreshMicroOrder()
         let context = try #require(viewModel.cycleContext())
-        #expect(context.planLine == "Ultra prep › Ultra-Specific phase › Build 1 · Build")
+        #expect(context.planLine == "Ultra-Specific phase › Build 1 · Build")
         #expect(context.microIndexInPlan == 2)
         #expect(context.lengthInDays == 10)
         #expect(context.phase == "ultra-specific")
@@ -299,7 +299,7 @@ struct DisplayPeriodTests {
         #expect(viewModel.displayedTitle == "Week \(viewModel.displayedWeekOfYear)")
     }
 
-    @Test("the plan line leaves out missing levels, and a role that repeats the phase")
+    @Test("the plan line leaves out the macro, also in the meso's name, missing levels and a role that repeats the phase")
     func planLine() {
         func context(macro: String?, meso: String?, phase: CyclePhase, role: MicroLoadRole?) -> CycleContext {
             CycleContext(
@@ -311,12 +311,15 @@ struct DisplayPeriodTests {
             context(macro: macro, meso: meso, phase: phase, role: role).planLine
         }
 
-        #expect(line(macro: "Spring", meso: "Meso 2", phase: .build, role: .recovery) == "Spring › Build phase › Meso 2 · Recovery")
+        #expect(line(macro: "Spring", meso: "Meso 2", phase: .build, role: .recovery) == "Build phase › Meso 2 · Recovery")
+        #expect(line(macro: "Triphasic", meso: "Triphasic Meso 1", phase: "conditioning", role: .build) == "Conditioning phase › Meso 1 · Build")
+        #expect(line(macro: "Tri", meso: "Triphasic Meso 1", phase: .build, role: nil) == "Build phase › Triphasic Meso 1")
+        #expect(line(macro: "Spring", meso: "Spring ", phase: .build, role: nil) == "Build phase › Spring ")
         #expect(line(macro: nil, meso: nil, phase: .build, role: nil) == "Build phase")
-        #expect(line(macro: "Spring", meso: nil, phase: "recovery", role: .recovery) == "Spring › Recovery phase")
+        #expect(line(macro: "Spring", meso: nil, phase: "recovery", role: .recovery) == "Recovery phase")
         #expect(
-            context(macro: "Spring", meso: "Meso 2", phase: .build, role: .recovery).spokenPlanLine
-                == "Spring, Build phase, Meso 2, Recovery"
+            context(macro: "Spring", meso: "Spring Meso 2", phase: .build, role: .recovery).spokenPlanLine
+                == "Build phase, Meso 2, Recovery"
         )
     }
 
