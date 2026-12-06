@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// The intensity profile (IOS-106) behind the day list's run cards. Cached like the cards' intensities: a done run's
+/// The intensity profile (IOS-106) behind the workouts list's run cards. Cached like the cards' intensities: a done run's
 /// walks its heart-rate samples, and the cards are read on every frame of the period swipe.
 extension MicroCycleViewModel {
     /// A completed activity's profile, from its heart rate; `nil` when it has none to draw

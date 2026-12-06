@@ -10,8 +10,8 @@ extension MicroCycleViewModel {
     /// re-filtering it per activity. `TrainingModel.overlapAdvice` itself reruns
     /// `ActivityOverlapChecker.findOverlaps(in:)` on every access (its own doc comment warns a
     /// SwiftUI-`body` caller to cache it), and `DayActivitiesSection` calls ``overlapWarning(for:)``
-    /// once per activity card while building the day list — the same `body`-during-swipe path
-    /// `sportStatsPagesCaches`/`periodGraphCaches` already exist to keep MVP1-19's freeze from
+    /// once per activity card while building the workouts list — the same `body`-during-swipe path
+    /// `formCardTotalsCaches` already exists to keep MVP1-19's freeze from
     /// recurring, so batching this into a single dictionary build per access is worth doing even
     /// though `ActivityOverlapChecker` itself is cheap at today's realistic activity counts.
     private var overlapWarningsByActivityID: [UUID: OverlapRecommendation] {

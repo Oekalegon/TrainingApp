@@ -205,7 +205,7 @@ struct ActivityDetailView: View {
             if viewModel.summary.timeInZone.total > 0 {
                 Section {
                     // Every zone 1...5, not just the ones this activity actually reached (MVP1-70)
-                    // -- unlike the day list's/week pager's own zone-derived figures, this is meant
+                    // -- unlike a zone breakdown of what happened, this is meant
                     // to read as the full five-zone scale the athlete can compare a session against,
                     // not just a summary of what happened. Iterates `HeartRateZone.allCases`, not a
                     // bare `1...5`, so `zone.color` below never needs a fallback for an

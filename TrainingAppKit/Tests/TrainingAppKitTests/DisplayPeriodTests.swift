@@ -147,11 +147,10 @@ struct DisplayPeriodTests {
         let model = makeModel()
         let calendar = calendar(model)
         let viewModel = try await uniformViewModel(model, length: length)
-        await viewModel.refreshPeriodCachesIfNeeded(asOf: day(0))
 
         let period = viewModel.displayedPeriod
         #expect(viewModel.cachedPeriods == [period.previous(calendar: calendar), period, period.next(calendar: calendar)])
-        #expect(Set(viewModel.periodGraphCaches.keys) == Set(viewModel.cachedPeriods))
+        #expect(viewModel.periodNoun == (length == 7 ? "Week" : "Micro-Cycle"))
     }
 
     @Test("caches for the same start date but another length are separate entries")
@@ -160,13 +159,13 @@ struct DisplayPeriodTests {
         #expect(DisplayPeriod(start: start, lengthInDays: 7) != DisplayPeriod(start: start, lengthInDays: 10))
     }
 
-    @Test("the stats pages compare against the previous period of the same length", arguments: [7, 10, 14])
+    @Test("the form card totals build for a period of any length", arguments: [7, 10, 14])
     func statsCompareWithPreviousPeriod(length: Int) async throws {
         let model = makeModel()
         let viewModel = try await uniformViewModel(model, length: length)
-        // No data: the pages still build for any length, with nothing to compare.
-        let pages = viewModel.sportStatsPages(for: viewModel.displayedPeriodStart, asOf: day(0))
-        #expect(!pages.isEmpty)
+        // No data: the totals still build for any length.
+        let totals = viewModel.formCardTotals(for: viewModel.displayedPeriodStart, asOf: day(0))
+        #expect(totals.all.map(\.done) == [0, 0, 0])
     }
 
     // MARK: Planned micro-cycles (MVP5-107)
@@ -273,7 +272,7 @@ struct DisplayPeriodTests {
         viewModel.goToPeriod(containing: calendar.date(byAdding: .day, value: 12, to: first)!)
         await viewModel.refreshMicroOrder()
         let context = try #require(viewModel.cycleContext())
-        #expect(context.breadcrumb == "Ultra prep › Build 1 › Micro 2")
+        #expect(context.planLine == "Ultra prep › Ultra-Specific phase › Build 1 · Build")
         #expect(context.microIndexInPlan == 2)
         #expect(context.lengthInDays == 10)
         #expect(context.phase == "ultra-specific")
@@ -284,6 +283,41 @@ struct DisplayPeriodTests {
         viewModel.goToPeriod(containing: calendar.date(byAdding: .day, value: 300, to: first)!)
         #expect(viewModel.cycleContext() == nil)
         #expect(viewModel.displayedTitle == "Week \(viewModel.displayedWeekOfYear)")
+    }
+
+    @Test("a planned micro of 7 days is titled by its calendar week")
+    func sevenDayMicroTitle() async throws {
+        let model = makeModel()
+        let calendar = calendar(model)
+        let first = MicroCycleViewModel.weekStart(containing: day(0), calendar: calendar)
+        try await seedPlan(model, lengths: [7, 7], anchoredAt: first, index: 0)
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
+        viewModel.goToPeriod(containing: first)
+        await viewModel.refreshMicroOrder()
+
+        #expect(viewModel.cycleContext()?.microIndexInPlan == 1)
+        #expect(viewModel.displayedTitle == "Week \(viewModel.displayedWeekOfYear)")
+    }
+
+    @Test("the plan line leaves out missing levels, and a role that repeats the phase")
+    func planLine() {
+        func context(macro: String?, meso: String?, phase: CyclePhase, role: MicroLoadRole?) -> CycleContext {
+            CycleContext(
+                macroName: macro, mesoName: meso, phase: phase, loadRole: role,
+                microIndexInPlan: 1, lengthInDays: 7
+            )
+        }
+        func line(macro: String?, meso: String?, phase: CyclePhase, role: MicroLoadRole?) -> String {
+            context(macro: macro, meso: meso, phase: phase, role: role).planLine
+        }
+
+        #expect(line(macro: "Spring", meso: "Meso 2", phase: .build, role: .recovery) == "Spring › Build phase › Meso 2 · Recovery")
+        #expect(line(macro: nil, meso: nil, phase: .build, role: nil) == "Build phase")
+        #expect(line(macro: "Spring", meso: nil, phase: "recovery", role: .recovery) == "Spring › Recovery phase")
+        #expect(
+            context(macro: "Spring", meso: "Meso 2", phase: .build, role: .recovery).spokenPlanLine
+                == "Spring, Build phase, Meso 2, Recovery"
+        )
     }
 
     @Test("a plan that loads after the jump switches the calendar week to its micro")
@@ -352,7 +386,7 @@ struct DisplayPeriodTests {
         let model = makeModel()
         let calendar = calendar(model)
         let first = MicroCycleViewModel.weekStart(containing: day(0), calendar: calendar)
-        try await seedPlan(model, lengths: [7, 7, 7], anchoredAt: first, index: 2)
+        try await seedPlan(model, lengths: [10, 10, 10], anchoredAt: first, index: 2)
         let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
         viewModel.goToPeriod(containing: first)
         await viewModel.refreshMicroOrder()

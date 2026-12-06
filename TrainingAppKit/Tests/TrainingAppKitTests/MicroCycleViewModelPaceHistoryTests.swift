@@ -76,12 +76,12 @@ struct MicroCycleViewModelPaceHistoryTests {
         try await model.add(PlannedActivity(workoutID: easy.id, date: day(10)), asOf: day(10))
         let periodStart = viewModel.displayedPeriodStart
 
-        let before = try #require(viewModel.sportStatsPages(for: periodStart, asOf: day(10)).first)
+        let before = viewModel.formCardTotals(for: periodStart, asOf: day(10)).distance.planned
         await viewModel.refreshPaceHistoryIfNeeded(asOf: day(10))
-        let after = try #require(viewModel.sportStatsPages(for: periodStart, asOf: day(10)).first)
+        let after = viewModel.formCardTotals(for: periodStart, asOf: day(10)).distance.planned
 
-        #expect(abs(before.plannedDistanceMeters - 2400 / 0.36) < 0.5)
-        #expect(after.plannedDistanceMeters > 2400 * 2.9)
+        #expect(abs(before - 2400 / 0.36) < 0.5)
+        #expect(after > 2400 * 2.9)
     }
 
     // MARK: - When the history is re-read

@@ -2,8 +2,8 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// The zone names a Form chart writes at the trailing end of each ``TSBZoneBand``, shared by
-/// `FitnessChartView` and the metric detail's Form chart so both place them alike.
+/// The zone names a Form chart writes at the trailing end of each ``TSBZoneBand``, on the metric
+/// detail's Form chart.
 ///
 /// A name that would run into a race's circle at the top of the plot (``RaceChartMarkers``) is moved to the left of
 /// that circle: a race in the last days of the window otherwise covered the top zone's name.

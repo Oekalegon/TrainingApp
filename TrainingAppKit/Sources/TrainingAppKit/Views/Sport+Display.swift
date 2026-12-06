@@ -27,7 +27,7 @@ extension Sport {
         return "\(displayName) · \(venue.displayName)"
     }
 
-    /// An SF Symbol standing in for this sport in the week view's day list.
+    /// An SF Symbol standing in for this sport on the week view's cards.
     var symbolName: String { symbolName(venue: nil) }
 
     /// The symbol for this sport done at `venue`: a treadmill, a track or an indoor bike where

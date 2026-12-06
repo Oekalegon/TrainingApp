@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// One bin of the week view's graph panel "Heart Rate Histogram" page's heart-rate histogram (MVP1-55
+/// One bin of a period's heart-rate histogram, as ``HeartRateZoneDetailView`` plots it (MVP1-55
 /// follow-up) — `bpm` is the bin's lower bound, `seconds` the total time any activity in the
 /// displayed week spent with a (consecutive-sample-averaged) heart rate in `bpm..<(bpm + binWidth)`.
 public struct HeartRateHistogramBin: Hashable, Sendable {

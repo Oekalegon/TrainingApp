@@ -3,7 +3,7 @@ import Foundation
 /// A cache of one value per id that reuses an entry only while the inputs it was computed from are
 /// unchanged.
 ///
-/// The day list re-renders on every touch-move frame of the week-swipe drag, so anything a card
+/// The workouts list re-renders on every touch-move frame of the week-swipe drag, so anything a card
 /// derives from an activity or plan has to be cached — but a cache keyed only on an id (or on
 /// collection counts) goes stale when an item is edited in place: a plan's load override, a
 /// workout's parameters, an activity's link. Each entry here remembers the `inputs` it was computed

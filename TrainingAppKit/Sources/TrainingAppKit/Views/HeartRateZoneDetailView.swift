@@ -1,15 +1,14 @@
 import SwiftUI
 import TrainingCore
 
-/// The "Time in Zone" graph panel's own detail screen (MVP1-60) — pushed the same way
-/// `MetricDetailView` is (`MicroCycleView`'s `NavigationStack`, a graph-panel tap), reusing its Apple
+/// The "Time in Zone" detail screen (MVP1-60). Nothing pushes it since the week screen was redesigned (IOS-107); the
+/// way back in is IOS-108's. Meant to be pushed the same way `MetricDetailView` is, reusing its Apple
 /// Health-style visual language (a caption/value/date header, white band with the chart, grouped
 /// cards below) even though a heart-rate histogram doesn't fit `MetricDetailView` itself: it's a
 /// distribution across the displayed week, not one metric with a single day's or week's own value.
 /// The white band's own chart is a two-page carousel (MVP1-76 follow-up): the continuous bpm
 /// histogram, then `HeartRateZoneBarChartView`'s bar-per-zone breakdown — the same "one card, page
-/// between related charts" treatment `GraphPanelPagerView` uses for the week view's own graph
-/// panel. `valueHeader` follows whichever page is showing (`selectedChartIndex`): the histogram's
+/// between related charts" treatment. `valueHeader` follows whichever page is showing (`selectedChartIndex`): the histogram's
 /// own 80th-percentile heart rate for page 0, or the week's overall Low-Intensity-Training fraction
 /// (Seiler's 80/20 model) for page 1 — each page's headline number is the one that page's own
 /// chart is actually about, rather than one fixed value regardless of which chart is on screen.
@@ -18,12 +17,11 @@ import TrainingCore
 /// happened this week" reading before the general "what zones are" background).
 struct HeartRateZoneDetailView: View {
     let histogram: HeartRateHistogram
-    /// `MicroCycleViewModel.displayedPeriodDateRangeDescription` — this panel is only ever reachable by
-    /// tapping the *current* page, so it's always the displayed week already, not the page's own
-    /// (possibly different) week the way `MetricChartContext` has to account for.
+    /// The dates of the period the histogram is of, as `MicroCycleViewModel.periodDateRangeDescription(for:)` writes
+    /// them.
     let periodDateRangeText: String
     /// Which of `chartCard`'s two pages (histogram, then the zone bar chart) is showing — a plain
-    /// `@State` rather than `GraphPanelPagerView`'s hand-rolled drag gesture, since this screen has
+    /// `@State`: this screen has
     /// no competing horizontal gesture to avoid (it sits in a vertical-only `ScrollView`, not
     /// alongside `MicroCycleView`'s own week-swipe), so `TabView(.page)` works here without the gesture
     /// conflict that ruled it out there.
@@ -95,8 +93,8 @@ struct HeartRateZoneDetailView: View {
     /// the histogram page, and the LIT fraction belongs to the zone-bar page, so showing either
     /// one while the other chart is visible would read as unrelated to what's actually on screen.
     /// The LIT caption spells out "Low Intensity Training" rather than just "LIT" so the
-    /// abbreviation used everywhere else it's shown (`SportStatsPagerView`'s own per-sport tile,
-    /// `ActivityDetailView`) has a place in the app where a reader can see what it stands for.
+    /// abbreviation used elsewhere
+    /// (`ActivityDetailView`) has a place in the app where a reader can see what it stands for.
     @ViewBuilder
     private var valueHeader: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -135,8 +133,7 @@ struct HeartRateZoneDetailView: View {
     /// false` drops the histogram's own "Heart Rate Histogram" caption — redundant here, with
     /// `valueHeader` right above it and "Time in Zone" already the nav title — matching how
     /// `MetricDetailView`'s own detail charts carry no such caption either. `PageDotsView` below is
-    /// the same shared dot row `GraphPanelPagerView`/`SportStatsPagerView` use, so paging reads the
-    /// same way everywhere in the app (`.tabViewStyle`'s own dots are hidden in favor of it).
+    /// the app's shared dot row (`.tabViewStyle`'s own dots are hidden in favor of it).
     private var chartCard: some View {
         VStack(spacing: 8) {
             TabView(selection: $selectedChartIndex) {

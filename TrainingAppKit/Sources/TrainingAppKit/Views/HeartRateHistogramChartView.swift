@@ -2,15 +2,15 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// The week view's graph panel "Heart Rate Histogram" page (MVP1-55, design doc §2.1;
+/// The "Heart Rate Histogram" chart of ``HeartRateZoneDetailView`` (MVP1-55, design doc §2.1;
 /// histogram follow-up) — a heart-rate histogram of the displayed week's activities, binned
 /// every 5 bpm, plotted over muted background bands for each heart-rate zone (same visual
-/// language `FitnessChartView` uses for TSB zones) with a single smoothed line tracing the time
+/// language as the Form chart's TSB zones) with a single smoothed line tracing the time
 /// spent at each bpm, and a light-gray rule (labeled with an "80" pill) at the 80th percentile
 /// (Seiler's 80/20 polarized-training threshold).
 ///
-/// Deliberately scoped to just the displayed week, not the 3-week window `FitnessChartView`/
-/// `DailyLoadChartView` share: unlike load/CTL/ATL/TSB (already computed for the whole
+/// Deliberately scoped to just the displayed week, not the 3-week window of
+/// `MicroCycleViewModel.chartRange(for:)`: unlike load/CTL/ATL/TSB (already computed for the whole
 /// `chartRange` by `TrainingModel.recompute`), the histogram here is built from raw samples —
 /// see `MicroCycleViewModel.heartRateHistogram`'s own doc comment for why that's computed
 /// asynchronously off the main actor rather than synchronously here — and widening the window to
@@ -23,13 +23,12 @@ import TrainingCore
 /// week-change slide wasn't enough to fix that on its own.
 struct HeartRateHistogramChartView: View {
     let histogram: HeartRateHistogram
-    /// Whether to show the "Heart Rate Histogram" caption above the chart — needed in the graph
-    /// panel (`GraphPanelPagerView`), which has no other label naming this page, but redundant on
+    /// Whether to show the "Heart Rate Histogram" caption above the chart — needed where no other label names the
+    /// chart, but redundant on
     /// `HeartRateZoneDetailView` (MVP1-77), whose own `navigationTitle` already says "Time in
     /// Zone" and whose `valueHeader` already names the value above this same chart — matching how
     /// `MetricDetailView`'s own detail charts (`LoadDetailChartView`/`FitnessTrendDetailChartView`)
-    /// carry no such caption either. Defaults to `true` so the graph panel's own call site doesn't
-    /// need to opt in.
+    /// carry no such caption either.
     var showsCaption: Bool = true
 
     private static let smoothedLineWidth: CGFloat = 3

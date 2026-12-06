@@ -5,8 +5,7 @@ import TrainingCore
 /// (MVP1-45/MVP1-60).
 struct MetricChartContext {
     /// The 3-week window `MicroCycleViewModel.chartMetrics(for:)` returns for the week containing
-    /// `subject` — the same data `FitnessChartView`/`DailyLoadChartView` plot for the main week
-    /// graph, so the numbers agree between the two places they're shown. Used only to seed the
+    /// `subject`. Used only to seed the
     /// screen's first paint before `bufferProvider` fetches its own, wider buffer.
     let metrics: [FitnessMetrics]
     /// `MicroCycleViewModel.dailyLoadSplit(for:)`'s own 3-week window for the week containing `subject`
@@ -17,7 +16,7 @@ struct MetricChartContext {
     /// `MicroCycleViewModel.chartRaces(for:)`'s 3-week window for the week containing `subject`, the first
     /// paint's race markers before `bufferProvider` supplies the buffer's own (MVP2-104).
     let races: [Race]
-    /// A specific day (a day-list pill tap) or a whole displayed week (a graph-panel tap) — see
+    /// A specific day or a whole displayed week — see
     /// `MetricDetailSubject`'s own doc comment.
     let subject: MetricDetailSubject
     /// The athlete's own calendar — matching `subject` against `metrics` needs
@@ -37,9 +36,8 @@ struct MetricChartContext {
     }
 }
 
-/// One metric's own detail screen (MVP1-45/MVP1-60), Apple Health-style: `MicroCycleView` pushes this
-/// onto its own `NavigationStack` (`.navigationDestination(item:)`) when a day-list pill or the
-/// graph panel itself is tapped — a real back button and push transition, not a dismiss-by-swiping
+/// One metric's own detail screen (MVP1-45/MVP1-60), Apple Health-style. Nothing pushes it since the week screen was
+/// redesigned (IOS-107); the way back in is IOS-108's. Meant to be pushed, with a real back button and push transition, not a dismiss-by-swiping
 /// `.sheet`, since this is a full detail screen (chart + explanation + zone card) rather than a
 /// quick modal glance. `.navigationTitle` names the metric (e.g. "Form (TSB)") in the nav bar
 /// itself, so the scroll content below doesn't repeat it. Top to bottom: a period-picker segmented

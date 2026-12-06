@@ -2,7 +2,7 @@ import Foundation
 import TrainingCore
 
 /// Splits a day-ordered series of `FitnessMetrics` into "past" (actual history) and "future"
-/// (projected/estimated) halves around `today`, for `FitnessChartView` to render as solid vs.
+/// (projected/estimated) halves around `today`, for the charts to render as solid vs.
 /// dashed lines.
 enum FitnessMetricsSplit {
     /// - Returns: `past` (every day up to and including `today`) and `future` (`today` onward).

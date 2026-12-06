@@ -792,341 +792,8 @@ struct MicroCycleViewModelTests {
         #expect(resyncViewModel.overlapWarningCount == 2)
     }
 
-    @Test("sportStatsPages(asOf:) has exactly one, zero-filled page for the main sport when nothing was tracked")
-    func sportStatsPagesZeroFillsWhenNoActivity() async {
-        let model = makeModel()
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-        await viewModel.load(asOf: day(0))
-
-        let pages = viewModel.sportStatsPages(asOf: day(0))
-
-        #expect(pages.map(\.sport) == [model.athlete.mainSport])
-        let page = pages[0]
-        #expect(page.distanceMeters == 0)
-        #expect(page.time == 0)
-        #expect(page.load == 0)
-        // Neither week had any activity -- genuinely "no change", not an infinite one.
-        #expect(page.distanceChangeFraction == 0)
-        #expect(page.timeChangeFraction == 0)
-        #expect(page.loadChangeFraction == 0)
-    }
-
-    @Test("sportStatsPages(asOf:) computes this week's totals and their percentage change vs. last week")
-    func sportStatsPagesComputesPercentageChange() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-        let calendar = MicroCycleViewModel.calendar(for: athlete)
-        let previousPeriodDay = calendar.date(byAdding: .day, value: -7, to: viewModel.displayedPeriodStart)!
-
-        // 10000m/2000s last week, 15000m/3000s this week -- both +50%.
-        let previousActivity = Activity(
-            source: .manual, sport: athlete.mainSport, start: previousPeriodDay,
-            duration: 2000, distanceMeters: 10000
-        )
-        let currentActivity = Activity(
-            source: .manual, sport: athlete.mainSport, start: viewModel.displayedPeriodStart,
-            duration: 3000, distanceMeters: 15000
-        )
-        try await store.upsert([previousActivity, currentActivity])
-        await viewModel.load(asOf: day(0))
-
-        let page = try #require(viewModel.sportStatsPages(asOf: day(0)).first)
-
-        #expect(page.distanceMeters == 15000)
-        #expect(page.time == 3000)
-        #expect(abs(page.distanceChangeFraction - 0.5) < 0.0001)
-        #expect(abs(page.timeChangeFraction - 0.5) < 0.0001)
-    }
-
-    @Test("sportStatsPages(asOf:) reports an infinite change from a zero previous-week baseline")
-    func sportStatsPagesReportsInfiniteChangeFromZeroBaseline() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-
-        // No activity last week at all, some this week -- an unbounded increase, not "+0%".
-        let currentActivity = Activity(
-            source: .manual, sport: athlete.mainSport, start: viewModel.displayedPeriodStart,
-            duration: 1800, distanceMeters: 5000
-        )
-        try await store.upsert([currentActivity])
-        await viewModel.load(asOf: day(0))
-
-        let page = try #require(viewModel.sportStatsPages(asOf: day(0)).first)
-
-        #expect(page.distanceChangeFraction == .infinity)
-        #expect(page.timeChangeFraction == .infinity)
-        // Load stays 0 for both weeks here (no heart-rate/RPE data for either activity) -- a
-        // genuine 0-over-0, not an infinite change.
-        #expect(page.loadChangeFraction == 0)
-    }
-
-    @Test("sportStatsPages(asOf:) puts the main sport first, then other tracked sports by distance descending")
-    func sportStatsPagesOrdersMainSportFirstThenByDistance() async throws {
-        let (store, stores) = makeStores()
-        // Default AthleteProfile.fixture() has .running as mainSport.
-        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-
-        let running = Activity(
-            source: .manual, sport: .running, start: viewModel.displayedPeriodStart,
-            duration: 1800, distanceMeters: 5000
-        )
-        let cycling = Activity(
-            source: .manual, sport: .cycling, start: viewModel.displayedPeriodStart,
-            duration: 3600, distanceMeters: 30000
-        )
-        let swimming = Activity(
-            source: .manual, sport: .swimming, start: viewModel.displayedPeriodStart,
-            duration: 1200, distanceMeters: 1000
-        )
-        try await store.upsert([running, cycling, swimming])
-        await viewModel.load(asOf: day(0))
-
-        let pages = viewModel.sportStatsPages(asOf: day(0))
-
-        // Running is the main sport, so it leads even though cycling covered more distance;
-        // cycling then swimming follow, ordered by distance descending.
-        #expect(pages.map(\.sport) == [.running, .cycling, .swimming])
-    }
-
-    @Test("sportStatsPages(asOf:) reports the whole week's total load, unchanged across every page")
-    func sportStatsPagesLoadIsWholePeriodTotalOnEveryPage() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-
-        // Both scored via perceivedExertion, so each contributes real (non-zero) load.
-        let running = Activity(
-            source: .manual, sport: .running, start: viewModel.displayedPeriodStart,
-            duration: 1800, perceivedExertion: 5
-        )
-        let cycling = Activity(
-            source: .manual, sport: .cycling, start: viewModel.displayedPeriodStart,
-            duration: 3600, perceivedExertion: 7
-        )
-        try await store.upsert([running, cycling])
-        await viewModel.load(asOf: day(0))
-
-        let pages = viewModel.sportStatsPages(asOf: day(0))
-
-        #expect(pages.map(\.sport) == [.running, .cycling])
-        let totalLoad = pages[0].load
-        #expect(totalLoad > 0)
-        // Load isn't sliced per sport here -- both pages report the same whole-week total.
-        #expect(pages.allSatisfy { $0.load == totalLoad })
-    }
-
-    @Test("sportStatsPages(asOf:) reports performed and planned distance/time/load independently, not blended (MVP2-31)")
-    func sportStatsPagesReportsPerformedAndPlannedIndependently() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-
-        // `today` is `displayedPeriodStart` itself (not `day(0)`), so "planned dated the day after"
-        // is unambiguously both >= today and still inside the displayed week, regardless of which
-        // weekday the `day(0)` epoch fixture happens to land on.
-        let today = viewModel.displayedPeriodStart
-        let performed = Activity(
-            source: .manual, sport: .running, start: today,
-            duration: 1800, distanceMeters: 5000, perceivedExertion: 5
-        )
-        let workout = StructuredWorkout(
-            name: "Easy Run", sport: .running,
-            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(1800), target: .heartRateZone(2))])]
-        )
-        // A day after `today` that has no completed activity of its own -- unlike `periodStats`'s
-        // merged figure, this plan must still show up under
-        // `plannedDistanceMeters`/`plannedTime`/`plannedLoad` even though the week already has a
-        // completed activity on a different day.
-        let plannedDate = today.addingTimeInterval(86400)
-        let plan = PlannedActivity(workoutID: workout.id, date: plannedDate)
-        try await store.upsert([performed])
-        try await store.upsert([workout])
-        try await store.upsert([plan])
-        await viewModel.load(asOf: today)
-
-        let pages = viewModel.sportStatsPages(asOf: today)
-        let runningPage = try #require(pages.first { $0.sport == .running })
-
-        #expect(runningPage.distanceMeters == 5000)
-        #expect(runningPage.time == 1800)
-        #expect(runningPage.load > 0)
-        #expect(runningPage.plannedDistanceMeters > 0)
-        #expect(runningPage.plannedTime > 0)
-        #expect(runningPage.plannedLoad > 0)
-        // Neither side's totals absorb the other's -- the plan's own duration (1800s) stays
-        // distinct from the performed activity's (also 1800s but a real, separately-measured
-        // figure), rather than one clobbering or summing into the other.
-        #expect(runningPage.plannedTime == 1800)
-        #expect(runningPage.time == 1800)
-    }
-
-    @Test("sportStatsPages(asOf:) computes expected*ChangeFraction against the previous week's performed total, not the plan alone (MVP2-31)")
-    func sportStatsPagesExpectedChangeFractionComparesAgainstPreviousPerformed() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-        let calendar = MicroCycleViewModel.calendar(for: athlete)
-
-        let today = viewModel.displayedPeriodStart
-        let previousPeriodDay = calendar.date(byAdding: .day, value: -7, to: today)!
-        let previousPeriodActivity = Activity(
-            source: .manual, sport: .running, start: previousPeriodDay, duration: 1500, distanceMeters: 4000, perceivedExertion: 5
-        )
-        let thisPeriodActivity = Activity(
-            source: .manual, sport: .running, start: today, duration: 1800, distanceMeters: 5000, perceivedExertion: 5
-        )
-        let workout = StructuredWorkout(
-            name: "Easy Run", sport: .running,
-            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .distance(5000), target: .heartRateZone(2))])]
-        )
-        let plan = PlannedActivity(workoutID: workout.id, date: today.addingTimeInterval(86400))
-        try await store.upsert([previousPeriodActivity, thisPeriodActivity])
-        try await store.upsert([workout])
-        try await store.upsert([plan])
-        await viewModel.load(asOf: today)
-
-        let pages = viewModel.sportStatsPages(asOf: today)
-        let runningPage = try #require(pages.first { $0.sport == .running })
-
-        // Expected distance = 5000 (performed) + the plan's own projected distance, compared
-        // against last week's 4000 performed -- a strictly larger relative increase than
-        // performed-alone's own change fraction, since the plan adds on top of it.
-        #expect(runningPage.distanceChangeFraction == (5000.0 - 4000.0) / 4000.0)
-        #expect(runningPage.expectedDistanceChangeFraction > runningPage.distanceChangeFraction)
-    }
-
-    @Test("sportStatsPages(for:asOf:) compares a fully future week against the previous week's own expected (not performed-only) total (MVP2-31)")
-    func sportStatsPagesFuturePeriodComparesAgainstPreviousExpected() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-        let calendar = MicroCycleViewModel.calendar(for: athlete)
-
-        let today = viewModel.displayedPeriodStart
-        let nextPeriodStart = calendar.date(byAdding: .day, value: 7, to: today)!
-        let twoPeriodsOutStart = calendar.date(byAdding: .day, value: 14, to: today)!
-
-        let workout = StructuredWorkout(
-            name: "Easy Run", sport: .running,
-            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .distance(5000), target: .heartRateZone(2))])]
-        )
-        // Nothing performed at all -- `today`'s own week needs its own real plan too, so nextPeriod
-        // has a genuine (non-zero) baseline to compare against; without one, `today`'s week's own
-        // expected total would itself be 0, and this test would just be exercising the same "+∞%"
-        // bug from a different angle instead of proving the fix.
-        let plans = [
-            PlannedActivity(workoutID: workout.id, date: today),
-            PlannedActivity(workoutID: workout.id, date: nextPeriodStart),
-            PlannedActivity(workoutID: workout.id, date: twoPeriodsOutStart),
-        ]
-        try await store.upsert([workout])
-        try await store.upsert(plans)
-        await viewModel.load(asOf: today)
-
-        // Before this fix, nextPeriod's change fraction compared against `today`'s own week's
-        // performed-only total (0, since nothing's been performed yet) and twoPeriodsOut's compared
-        // against nextPeriod's performed-only total (also 0) -- both read as a meaningless "+∞%".
-        let nextPeriodPage = try #require(viewModel.sportStatsPages(for: nextPeriodStart, asOf: today).first { $0.sport == .running })
-        #expect(nextPeriodPage.expectedDistanceChangeFraction.isFinite)
-
-        let twoPeriodsOutPage = try #require(viewModel.sportStatsPages(for: twoPeriodsOutStart, asOf: today).first { $0.sport == .running })
-        #expect(twoPeriodsOutPage.expectedDistanceChangeFraction.isFinite)
-        // twoPeriodsOut's own plan (5000m) is identical to nextPeriod's own plan (5000m) -- comparing
-        // against nextPeriod's planned total (the correct baseline, since nextPeriod's performed total
-        // is itself 0) should read as "no change", not the same "+∞%" a performed-only baseline
-        // would still report.
-        #expect(twoPeriodsOutPage.expectedDistanceChangeFraction == 0)
-    }
-
-    @Test("sportStatsPages(asOf:) scopes the 80/20 intensity split to each page's own sport, not blended across sports")
-    func sportStatsPagesPolarizedSplitIsScopedPerSport() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(
-            timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190
-        )
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-
-        let periodStart = viewModel.displayedPeriodStart
-        // 175bpm (well above threshold with a 50/190 resting/max split) lands in a
-        // moderate-to-high zone; 100bpm lands low -- same fixture pattern
-        // `heartRateHistogramBinsActivitySamples` uses. Running gets only the hard samples,
-        // cycling only the easy ones -- if the split were still blended across sports (as it
-        // briefly was), each page would incorrectly report the same 50/50 mix instead of its own
-        // sport's 100% moderate-to-high / 100% low.
-        let hardSamples = stride(from: 0, through: 600, by: 30).map {
-            HeartRateSample(time: periodStart.addingTimeInterval(TimeInterval($0)), bpm: 175)
-        }
-        let easySamples = stride(from: 0, through: 600, by: 30).map {
-            HeartRateSample(time: periodStart.addingTimeInterval(3600 + TimeInterval($0)), bpm: 100)
-        }
-        let running = Activity(source: .manual, sport: .running, start: periodStart, duration: 600, heartRate: hardSamples)
-        let cycling = Activity(
-            source: .manual, sport: .cycling, start: periodStart.addingTimeInterval(3600), duration: 600,
-            heartRate: easySamples
-        )
-        try await store.upsert([running, cycling])
-        await viewModel.load(asOf: day(0))
-
-        let pages = viewModel.sportStatsPages(asOf: day(0))
-
-        #expect(pages.map(\.sport) == [.running, .cycling])
-        let runningSplit = pages[0].polarizedSplit
-        #expect(runningSplit.total == 600)
-        #expect(runningSplit.lowSeconds == 0)
-        #expect(runningSplit.moderateToHighSeconds == 600)
-        let cyclingSplit = pages[1].polarizedSplit
-        #expect(cyclingSplit.total == 600)
-        #expect(cyclingSplit.lowSeconds == 600)
-        #expect(cyclingSplit.moderateToHighSeconds == 0)
-    }
-
-    @Test("sportStatsPages(asOf:) reports a planned workout's projected intensity under plannedPolarizedSplit, not polarizedSplit (MVP2-31)")
-    func sportStatsPagesPolarizedSplitIncludesPlannedWorkoutProjection() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(
-            timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190
-        )
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-        let calendar = MicroCycleViewModel.calendar(for: athlete)
-
-        // Entirely in the future -- no completed activities at all, so `polarizedSplit` (performed)
-        // stays empty and the projection can only show up under `plannedPolarizedSplit`.
-        let nextPeriodStart = calendar.date(byAdding: .day, value: 7, to: viewModel.displayedPeriodStart)!
-        // `.heartRateZone(2)` lands in zone 2 with a 50/190 resting/max split (midpoint ratio 0.65
-        // falls inside the karvonen zone-2 range), which `polarizedSplit` counts as "low" -- same
-        // zone-mapping precedent `activitiesAndPlansFilterByDay` uses for its own workout fixture.
-        let workout = StructuredWorkout(
-            name: "Easy Run", sport: .running,
-            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(1800), target: .heartRateZone(2))])]
-        )
-        let plan = PlannedActivity(workoutID: workout.id, date: nextPeriodStart)
-        try await store.upsert([workout])
-        try await store.upsert([plan])
-        await viewModel.load(asOf: day(0))
-
-        let pages = viewModel.sportStatsPages(for: nextPeriodStart, asOf: day(0))
-
-        #expect(pages[0].polarizedSplit.total == 0)
-        let plannedSplit = pages[0].plannedPolarizedSplit
-        #expect(plannedSplit.total == 1800)
-        #expect(plannedSplit.lowSeconds == 1800)
-        #expect(plannedSplit.moderateToHighSeconds == 0)
-    }
-
-    @Test("sportStatsPages(asOf:) invalidates its cache when the displayed week changes")
-    func sportStatsPagesRecomputesAfterPeriodNavigation() async throws {
+    @Test("the form card totals are cached per period")
+    func formCardTotalsFollowThePeriod() async throws {
         let (store, stores) = makeStores()
         let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
         let model = TrainingModel(stores: stores, athlete: athlete)
@@ -1139,16 +806,16 @@ struct MicroCycleViewModelTests {
         try await store.upsert([thisPeriodActivity])
         await viewModel.load(asOf: day(0))
 
-        let firstPeriodPages = viewModel.sportStatsPages(asOf: day(0))
-        #expect(firstPeriodPages[0].distanceMeters == 5000)
+        let first = viewModel.formCardTotals(for: viewModel.displayedPeriodStart, asOf: day(0))
+        #expect(first.distance.done == 5000)
 
         // Same view model instance, same `today` -- only `displayedPeriodStart` changes. A cache
         // keyed on the wrong thing (e.g. just `today`, or nothing at all) would incorrectly keep
         // returning the first week's 5000m here instead of the next (empty) week's 0m.
         viewModel.goToNextPeriod()
-        let nextPeriodPages = viewModel.sportStatsPages(asOf: day(0))
+        let next = viewModel.formCardTotals(for: viewModel.displayedPeriodStart, asOf: day(0))
 
-        #expect(nextPeriodPages[0].distanceMeters == 0)
+        #expect(next.distance.done == 0)
     }
 
     @Test("heartRateHistogram(for:) has no bins and no zone boundaries when there's no activity or zone settings")
@@ -1160,7 +827,7 @@ struct MicroCycleViewModelTests {
 
         await viewModel.refreshPeriodCachesIfNeeded()
 
-        let histogram = viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
+        let histogram = await viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
         #expect(histogram.bins.isEmpty)
         #expect(histogram.zoneBoundariesBPM == nil)
     }
@@ -1186,11 +853,9 @@ struct MicroCycleViewModelTests {
             source: .manual, sport: .running, start: activityDay, duration: 600, heartRate: samples
         )
         try await store.upsert([activity])
-        // load(asOf:) already recomputes the caches once the activity is loaded (see its own
-        // doc comment) -- no separate refreshPeriodCachesIfNeeded() call needed here.
         await viewModel.load(asOf: day(0))
 
-        let histogram = viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
+        let histogram = await viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
 
         let bin = try #require(histogram.bins.first { $0.bpm == 175 })
         #expect(bin.seconds == 600)
@@ -1198,7 +863,7 @@ struct MicroCycleViewModelTests {
         #expect(histogram.zoneBoundariesBPM?.count == 6)
     }
 
-    @Test("heartRateHistogram(for:) invalidates its cache when the displayed week changes")
+    @Test("heartRateHistogram(for:) follows the period asked for")
     func heartRateHistogramRecomputesAfterPeriodNavigation() async throws {
         let (store, stores) = makeStores()
         let athlete = AthleteProfile.fixture(
@@ -1217,22 +882,20 @@ struct MicroCycleViewModelTests {
         try await store.upsert([activity])
         await viewModel.load(asOf: day(0))
 
-        let firstPeriodTotal = viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
+        let firstPeriodTotal = await viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
             .bins.reduce(0) { $0 + $1.seconds }
         #expect(firstPeriodTotal > 0)
 
-        // Same view model instance -- only `displayedPeriodStart` changes. Each week is keyed by its
-        // own `periodStart`, so looking up the (activity-free) next week should never return the
-        // first week's cached data.
+        // Same view model instance -- only `displayedPeriodStart` changes.
         viewModel.goToNextPeriod()
         await viewModel.refreshPeriodCachesIfNeeded()
-        let nextPeriodTotal = viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
+        let nextPeriodTotal = await viewModel.heartRateHistogram(for: viewModel.displayedPeriodStart)
             .bins.reduce(0) { $0 + $1.seconds }
 
         #expect(nextPeriodTotal == 0)
     }
 
-    @Test("heartRateHistogram(for:) recomputes for the same displayed week once activity count changes")
+    @Test("heartRateHistogram(for:) follows an import into the same period")
     func heartRateHistogramRecomputesAfterActivityCountChanges() async throws {
         let (store, stores) = makeStores()
         let athlete = AthleteProfile.fixture(
@@ -1251,13 +914,10 @@ struct MicroCycleViewModelTests {
         try await store.upsert([firstActivity])
         await viewModel.load(asOf: day(0))
 
-        let firstTotal = viewModel.heartRateHistogram(for: periodStart).bins.reduce(0) { $0 + $1.seconds }
+        let firstTotal = await viewModel.heartRateHistogram(for: periodStart).bins.reduce(0) { $0 + $1.seconds }
         #expect(firstTotal == 600)
 
-        // Same displayed week, no navigation -- only `model.activities.count` changes (as it would
-        // after a pull-to-refresh import). `refreshPeriodCachesIfNeeded()`'s own fix (not clearing
-        // the cache synchronously, to avoid a spurious empty-state flash) must still land the
-        // freshly recomputed total here rather than getting stuck on the now-stale first value.
+        // Same displayed week, no navigation -- an import, as from a pull-to-refresh.
         let secondActivity = Activity(
             source: .manual, sport: .running, start: periodStart.addingTimeInterval(3600), duration: 600,
             heartRate: stride(from: 0, through: 600, by: 30).map {
@@ -1267,42 +927,8 @@ struct MicroCycleViewModelTests {
         try await store.upsert([secondActivity])
         await viewModel.load(asOf: day(0))
 
-        let secondTotal = viewModel.heartRateHistogram(for: periodStart).bins.reduce(0) { $0 + $1.seconds }
+        let secondTotal = await viewModel.heartRateHistogram(for: periodStart).bins.reduce(0) { $0 + $1.seconds }
         #expect(secondTotal == 1200)
-    }
-
-    @Test("heartRateHistogram(for:) prefetches the displayed week's immediate neighbors")
-    func heartRateHistogramPrefetchesNeighboringPeriods() async throws {
-        let (store, stores) = makeStores()
-        let athlete = AthleteProfile.fixture(
-            timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190
-        )
-        let model = TrainingModel(stores: stores, athlete: athlete)
-        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
-
-        let activityDay = viewModel.displayedPeriodStart
-        let nextPeriodDay = viewModel.athleteCalendar.date(byAdding: .day, value: 7, to: activityDay)!
-        let samples = stride(from: 0, through: 600, by: 30).map {
-            HeartRateSample(time: activityDay.addingTimeInterval(TimeInterval($0)), bpm: 175)
-        }
-        let nextPeriodSamples = stride(from: 0, through: 600, by: 30).map {
-            HeartRateSample(time: nextPeriodDay.addingTimeInterval(TimeInterval($0)), bpm: 140)
-        }
-        let currentPeriodActivity = Activity(
-            source: .manual, sport: .running, start: activityDay, duration: 600, heartRate: samples
-        )
-        let nextPeriodActivity = Activity(
-            source: .manual, sport: .running, start: nextPeriodDay, duration: 600, heartRate: nextPeriodSamples
-        )
-        try await store.upsert([currentPeriodActivity, nextPeriodActivity])
-        await viewModel.load(asOf: day(0))
-
-        // Still on the first week, but the next week's own histogram should already be cached --
-        // a real navigation to it shouldn't need a fresh async computation.
-        let nextPeriodStart = viewModel.athleteCalendar.date(byAdding: .day, value: 7, to: viewModel.displayedPeriodStart)!
-        let prefetched = viewModel.heartRateHistogram(for: nextPeriodStart)
-
-        #expect(prefetched.bins.reduce(0) { $0 + $1.seconds } > 0)
     }
 
     @Test("activityDetailViewModel(for:) wires the model's athlete through")
@@ -1670,8 +1296,7 @@ struct MicroCycleViewModelTests {
     func dailyLoadSplitPlannedOnlyWhenNotYetPerformed() async throws {
         let (store, stores) = makeStores()
         // Zone settings needed for `TRIMPPlanEstimator` to project a non-zero load for the
-        // `.heartRateZone(2)` workout below -- same fixture precedent
-        // `sportStatsPagesPolarizedSplitIncludesPlannedWorkoutProjection` uses.
+        // `.heartRateZone(2)` workout below.
         let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
         let model = TrainingModel(stores: stores, athlete: athlete)
         let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
