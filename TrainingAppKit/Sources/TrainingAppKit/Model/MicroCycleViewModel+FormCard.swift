@@ -18,7 +18,7 @@ extension MicroCycleViewModel {
             graph: formGraph(in: FormCard.window(showing: shown, asOf: today, calendar: calendar), asOf: today),
             shownPeriod: shown,
             figuresDay: shown.contains(todayStart) ? todayStart : shown.upperBound,
-            totals: isLoaded(period) ? totals : totals.notLoaded
+            totals: includesTotals && !isLoaded(period) ? totals.notLoaded : totals
         )
     }
 

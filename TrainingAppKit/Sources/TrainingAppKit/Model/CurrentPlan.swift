@@ -51,16 +51,41 @@ struct CurrentPlan: Equatable, Sendable {
     }
 }
 
+/// What the Dashboard's plan card shows: the plan, or why there is none to show.
+enum CurrentPlanState: Equatable, Sendable {
+    /// Nothing has been read yet.
+    case loading
+    /// The read succeeded and no plan holds today.
+    case none
+    case plan(CurrentPlan)
+    /// The read failed and there is no earlier plan to keep showing.
+    case failed
+}
+
 extension MicroCycleViewModel {
-    /// The plan that holds today, from the cycle store; `nil` when there is none or the store fails. Fetched from the store
-    /// rather than read from the model, which holds only the cycles around the week shown.
-    func currentPlan(asOf today: Date = .now) async -> CurrentPlan? {
+    /// The plan that holds today, read from the cycle store rather than the model, which holds only the cycles around
+    /// the week shown; `nil` when none does.
+    ///
+    /// - Throws: What the store throws, so that a failed read isn't taken for "no plan".
+    func currentPlan(asOf today: Date = .now) async throws -> CurrentPlan? {
         let day = calendar.startOfDay(for: today)
-        guard let near = try? await model.stores.activeCycles(in: day...day),
-              let micro = near.first(where: { $0.level == .micro }),
-              let macro = CycleContext.macro(of: micro, in: Dictionary(near.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })),
-              let all = try? await model.stores.activeCycles(in: macro.dateRange)
+        let near = try await model.stores.activeCycles(in: day...day)
+        let byID = Dictionary(near.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let micro = near.first(where: { $0.level == .micro }),
+              let macro = CycleContext.macro(of: micro, in: byID)
         else { return nil }
+        let all = try await model.stores.activeCycles(in: macro.dateRange)
         return CurrentPlan.make(from: all, asOf: today, calendar: calendar)
+    }
+
+    /// What the plan card shows after a read. A failed read keeps the plan `previous` showed, if it showed one, since
+    /// the plan hasn't changed because the store hiccuped; otherwise it is ``CurrentPlanState/failed``.
+    func currentPlanState(after previous: CurrentPlanState, asOf today: Date = .now) async -> CurrentPlanState {
+        do {
+            return try await currentPlan(asOf: today).map(CurrentPlanState.plan) ?? .none
+        } catch {
+            if case .plan = previous { return previous }
+            return .failed
+        }
     }
 }

@@ -1,14 +1,15 @@
 import SwiftUI
 
 /// The Dashboard's first card (IOS-110): the plan's name, the phase and meso-cycle today's micro-cycle belongs to, and
-/// how far into the plan today is. Without a plan it says so, rather than leaving a gap.
+/// how far into the plan today is. Without a plan, while loading and when loading failed it says so, rather than
+/// leaving a gap.
 struct CurrentPlanCardView: View {
-    /// `nil` while loading and when there is no plan holding today.
-    let plan: CurrentPlan?
+    let state: CurrentPlanState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let plan {
+            switch state {
+            case .plan(let plan):
                 Text(plan.name)
                     .font(.title3.bold())
                 Text(plan.context.planLine)
@@ -21,10 +22,21 @@ struct CurrentPlanCardView: View {
                     .padding(.top, 4)
                 ProgressBarView(fraction: plan.progress)
                     .accessibilityHidden(true)
-            } else {
+            case .loading:
+                Text("Current plan")
+                    .font(.title3.bold())
+                ProgressBarView(fraction: nil)
+                    .accessibilityHidden(true)
+            case .none:
                 Text("No current plan")
                     .font(.title3.bold())
-                Text("Plans are under More ▸ Plans.")
+                Text("Create one under More ▸ Plans.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            case .failed:
+                Text("Current plan")
+                    .font(.title3.bold())
+                Text("The plan couldn't be loaded.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
