@@ -2,8 +2,8 @@ import SwiftUI
 import TrainingCore
 
 extension TSBZone {
-    /// A short, human-readable label — `TrainingCore` has no opinion on display strings. Matches
-    /// `FitnessChartView`'s own chart-band labels (MVP1-55).
+    /// A short, human-readable label — `TrainingCore` has no opinion on display strings. As on the Form chart's bands
+    /// (MVP1-55).
     var label: String {
         switch self {
         case .injuryRisk: "Risk"
@@ -14,7 +14,7 @@ extension TSBZone {
         }
     }
 
-    /// Band color for `FitnessChartView`'s chart and the metrics detail view's own Form chart
+    /// Band color for the metrics detail view's Form chart
     /// (MVP1-45) — a red-to-blue ramp from `injuryRisk` (most fatigued) to `detraining` (most
     /// rested), the opposite direction from `HeartRateZone.color`'s "harder is redder" ramp, since
     /// TSB's own "high" end is rest, not effort.

@@ -5,7 +5,7 @@ import TrainingCore
 /// (TrainingKit's `LinkedActivityRefinedEstimator`, shipped in TrainingKit#100 and exposed by #101).
 ///
 /// TrainingKit already refines the load series (the projected form and fatigue) and the calendar export.
-/// The week view's cards, the stats bar, the daily-load split, the planned-workout sheets and the library
+/// The week view's cards, the form card's totals, the daily-load split, the planned-workout sheets and the library
 /// compute their own planned loads, so without this they would show the base estimator's figure beside a
 /// refined one.
 extension MicroCycleViewModel {

@@ -18,6 +18,12 @@ struct FormCard: Equatable, Sendable {
         graph.days.first { $0.day == figuresDay }
     }
 
+    /// Whether the card shows the form, its figures and graph: not without a single day of form data, nor while the
+    /// days aren't loaded. It then holds only ``totals``.
+    var showsForm: Bool {
+        !graph.days.isEmpty
+    }
+
     /// What VoiceOver says when ``figures`` is `nil`: that there are none is only known once the days are loaded.
     var missingFiguresText: String {
         graph.coversWindow ? "No figures" : "Not loaded"

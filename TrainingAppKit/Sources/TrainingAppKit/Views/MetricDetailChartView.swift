@@ -2,9 +2,8 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// The Load (TRIMP) metric detail screen's own daily-load chart (MVP1-45/MVP1-60) — the same
-/// planned-vs-performed bars `DailyLoadChartView` plots (MVP2-31, so paging between the two
-/// agrees), but with `subject` highlighted at full opacity against every other day dimmed, rather
+/// The Load (TRIMP) metric detail screen's own daily-load chart (MVP1-45/MVP1-60) — planned-vs-performed bars
+/// (MVP2-31), with `subject` highlighted at full opacity against every other day dimmed, rather
 /// than only distinguishing planned from performed. A still-planned day still renders from its own
 /// estimated TRIMP rather than a blank bar, so a `.day` subject falling on one (or a `.period`
 /// subject spanning one) isn't left looking empty.
@@ -49,7 +48,7 @@ struct LoadDetailChartView: View {
 
     var body: some View {
         Chart {
-            // Same unstacked-overlay treatment as `DailyLoadChartView` (planned full width and
+            // Unstacked overlay (planned full width and
             // muted, actual narrower and layered on top), with `subject`'s own day/week additionally
             // dimmed down or not -- two independent dimensions on the same two bars, not a third one.
             ForEach(plannedLoads, id: \.day) { point in
@@ -91,9 +90,9 @@ struct LoadDetailChartView: View {
     }
 }
 
-/// The Fitness/Fatigue/Form metric detail screen's own trend chart (MVP1-45) — the same 3-week
-/// CTL/ATL/TSB data `FitnessChartView` plots, but with `emphasized` drawn as a thick `.primary`
-/// line (matching that main chart's own smoothed-line treatment) and the other two subdued to a
+/// The Fitness/Fatigue/Form metric detail screen's own trend chart (MVP1-45) — 3 weeks of
+/// CTL/ATL/TSB, with `emphasized` drawn as a thick `.primary`
+/// line and the other two subdued to a
 /// thin line in their own muted color (`TrainingMetricKind.color`, at reduced opacity) — plain
 /// `.secondary` for both would leave them indistinguishable from each other, since a legend text
 /// label is the only other thing telling them apart. Uses a manual legend, not `.chartLegend`, so
@@ -119,7 +118,7 @@ struct FitnessTrendDetailChartView: View {
     /// `MetricDetailView`'s own dispatch).
     let emphasized: TrainingMetricKind
     /// A single day's own point highlighted (MVP1-45), or the whole displayed week highlighted
-    /// (MVP1-60, the same week-band treatment `FitnessChartView`'s main graph already uses) — see
+    /// (MVP1-60) — see
     /// `MetricDetailSubject`'s own doc comment.
     let subject: MetricDetailSubject
     let calendar: Calendar
@@ -192,7 +191,7 @@ struct FitnessTrendDetailChartView: View {
     /// the left edge of a `day...(day + 1 day)` span), or the whole week's own range as-is for a
     /// `.period` subject. For `.day`, snaps to the real data point's own `day` value if `metrics` has
     /// one, rather than the tapped `Date` as-is -- keeping the mark pixel-aligned with that day's
-    /// line points even if the tapped `Date` (built from `MicroCycleViewModel`'s own day list) and
+    /// line points even if the tapped `Date` (built from `MicroCycleViewModel`'s own periods) and
     /// `FitnessMetrics.day` (built inside TrainingKit) aren't bit-identical for the same calendar
     /// day.
     private var highlightRange: ClosedRange<Date> {
@@ -207,8 +206,7 @@ struct FitnessTrendDetailChartView: View {
     }
 
     /// A background band marking the subject — one day wide for a `.day` subject, the whole week
-    /// wide for a `.period` one — the same treatment (`Color.primary.opacity(0.1)`)
-    /// `FitnessChartView`'s own week-highlight band uses, rather than a thin rule line.
+    /// wide for a `.period` one — rather than a thin rule line.
     @ChartContentBuilder
     private var dayHighlightMark: some ChartContent {
         RectangleMark(
@@ -219,8 +217,7 @@ struct FitnessTrendDetailChartView: View {
     }
 
     /// One metric's line, past (solid) and future (dashed) — a distinct series key per
-    /// past/future/kind combination, same reasoning `FitnessChartView` documents for its own raw
-    /// vs. smoothed lines: Swift Charts merges same-key `LineMark`s into one continuous stroked
+    /// past/future/kind combination: Swift Charts merges same-key `LineMark`s into one continuous stroked
     /// path, silently discarding a later segment's own `.lineStyle()` (its dash pattern) in favor
     /// of the first's.
     @ChartContentBuilder
@@ -288,7 +285,7 @@ struct FitnessTrendDetailChartView: View {
         }
         .chartYAxis {
             // Form's gridlines/labels sit at the zone boundaries, not an arbitrary evenly-spaced
-            // stride -- matching `FitnessChartView`'s own Form chart, since the boundaries are the
+            // stride, since the boundaries are the
             // one thing worth reading off this axis when zone bands are shown at all. Fitness/
             // Fatigue have no such reference, so they keep the default automatic axis.
             if emphasized == .form {
@@ -312,8 +309,7 @@ struct FitnessTrendDetailChartView: View {
                 if let plotFrame = proxy.plotFrame {
                     let plotArea = geometry[plotFrame]
                     RaceChartMarkers(races: races, proxy: proxy, plotArea: plotArea)
-                    // The zone names, next to the boundary axis labels -- matching `FitnessChartView`'s
-                    // own Form chart, so the same zone reads the same way in both places. Only for
+                    // The zone names, next to the boundary axis labels. Only for
                     // Form: Fitness/Fatigue show no zone bands, so there's nothing to name here.
                     if emphasized == .form {
                         ZoneBandLabels(races: races, proxy: proxy, plotArea: plotArea)

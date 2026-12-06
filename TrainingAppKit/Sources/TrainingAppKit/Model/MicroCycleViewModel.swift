@@ -47,7 +47,7 @@ public final class MicroCycleViewModel {
     @ObservationIgnored
     var statisticsCalculator = StatisticsCalculator()
     /// Bumped whenever the refined planned-load estimator changes, so the caches that hold planned
-    /// loads (the daily-load split, the stats pages and the card caches) recompute. Observed, so cards
+    /// loads (the daily-load split, the form card totals and the card caches) recompute. Observed, so cards
     /// on screen re-read once a refinement lands, like ``paceHistoryGeneration``.
     var plannedLoadGeneration = 0
     /// The references the current refined estimator was built from, to tell whether a refresh changed
@@ -67,58 +67,30 @@ public final class MicroCycleViewModel {
     @ObservationIgnored
     var refinedLoadEstimator: LinkedActivityRefinedEstimator?
 
-    /// Sport-stats pages, cached per period (keyed by that period's `periodStart`) — see
-    /// ``sportStatsPages(for:asOf:)``'s own doc comment. Not `@ObservationIgnored`: `MicroCycleView`
-    /// reads this indirectly through that method, and needs the read tracked the same way a plain
-    /// stored property's would be.
-    private var sportStatsPagesCaches: [DisplayPeriod: [SportStatsPage]] = [:]
     /// The settled daily fitness of the years around the week screen's form cards, for their vertical range
     /// (``refreshFitnessHistory(asOf:)``). Observed, so the graphs follow once it is read.
     var fitnessHistory: [FitnessMetrics] = []
-    /// ``formCardTotals(for:asOf:)``, cached per period and cleared with ``sportStatsPagesCaches``.
+    /// ``formCardTotals(for:asOf:)``, cached per period (also the neighbors', whose cards the period swipe draws on
+    /// every frame) and cleared as a whole by ``clearFormCardTotalsIfInputsChanged(asOf:)``.
     var formCardTotalsCaches: [DisplayPeriod: FormCardTotals] = [:]
-    /// `(model.activities.count, model.plans.count, model.workouts.count, today)` as of the last
-    /// time ``sportStatsPagesCaches`` was populated — any changing invalidates the whole cache (an
-    /// import/dedup could change any cached period's activities, not just the displayed one; a new
-    /// calendar day shifts every week's own change-vs-previous-week percentages; a plan or its
-    /// workout can change independently of `model.activities`, e.g. saving a new planned workout
-    /// via `PlannedWorkoutSheet`). The athlete is part of the key too: a changed max or resting
-    /// heart rate rescores every activity's load (MVP2-56). So is ``plansFingerprint()``: editing a
-    /// plan's load override, date or workout changes no count but does change the planned totals and
-    /// which of them are estimates (MVP2-8). And ``activitiesFingerprint()``: a resync can change an
-    /// activity's sport, distance or effort without changing the count (MVP2-54).
+    /// What ``formCardTotalsCaches`` was built from. Any change clears the whole cache: an import or dedup can change
+    /// any cached period's activities, a new day moves past into future, and a plan or its workout can change
+    /// independently of `model.activities`. The athlete is part of the key since a changed max or resting heart rate
+    /// rescores every activity's load (MVP2-56); so are ``plansFingerprint()``, since editing a plan's load override,
+    /// date or workout changes no count (MVP2-8), and ``activitiesFingerprint()``, since a resync can change an
+    /// activity in place (MVP2-54).
     @ObservationIgnored
-    private var sportStatsPagesCachesKey: (activityCount: Int, planCount: Int, workoutCount: Int, athlete: AthleteProfile, today: Date, paceHistoryGeneration: Int, plannedLoadGeneration: Int, plans: Int, activities: Int, races: [Race])?
-
-    /// Each period's heart-rate histogram, cached per period (keyed by that period's `periodStart`) — at
-    /// most 3 entries (``displayedPeriodStart`` and its immediate neighbors) at any time, refreshed
-    /// by ``refreshPeriodCachesIfNeeded()``. Not `@ObservationIgnored`, for the same reason as
-    /// ``sportStatsPagesCaches``.
-    private(set) var periodGraphCaches: [DisplayPeriod: HeartRateHistogram] = [:]
-    /// ``histogramFingerprint()`` of `model.activities` as of the last time ``periodGraphCaches`` was
-    /// populated — see ``sportStatsPagesCachesKey``'s own doc comment for why a mismatch
-    /// invalidates the whole cache rather than trying to single out which weeks actually changed.
-    /// A fingerprint rather than the count: a resync can change an activity's heart-rate samples
-    /// without changing how many activities there are (MVP2-130).
-    @ObservationIgnored
-    private var periodGraphCachesFingerprint: Int?
-    /// `model.athlete` as of the last time ``periodGraphCaches`` was populated. A change (e.g. a new
-    /// max heart rate, MVP2-56) moves the zone boundaries the histogram is shaded against, so it
-    /// marks every cached period stale the same way a changed activity fingerprint does.
-    @ObservationIgnored
-    private var periodGraphCachesAthlete: AthleteProfile?
+    private var formCardTotalsCachesKey: (activityCount: Int, planCount: Int, workoutCount: Int, athlete: AthleteProfile, today: Date, paceHistoryGeneration: Int, plannedLoadGeneration: Int, plans: Int, activities: Int, races: [Race])?
 
     /// ``dailyLoadSplit(for:)`` results, cached per period (keyed by that period's `periodStart`) — same
-    /// reasoning as ``sportStatsPagesCaches``: `MicroCycleView.graphPanel(periodStart:isCurrentPage:)` calls
-    /// this for all three carousel pages (current plus both static previews) on every touch-move
-    /// frame of the period-swipe drag, and unlike ``chartMetrics(for:)`` (a cheap filter over
+    /// reasoning as ``formCardTotalsCaches``: a view that redraws on every touch-move frame can ask
+    /// for this, and unlike ``chartMetrics(for:)`` (a cheap filter over
     /// already-computed `model.metrics`), this does real per-activity TRIMP work
-    /// (`StatisticsCalculator.summary(for:athlete:)`) — exactly the MVP1-19 freeze class this
-    /// codebase already built ``sportStatsPagesCaches``/``periodGraphCaches`` to keep out of that path.
+    /// (`StatisticsCalculator.summary(for:athlete:)`) — the MVP1-19 freeze class.
     private var dailyLoadSplitCaches: [DisplayPeriod: DailyLoadSplit] = [:]
     /// `(model.activities.count, model.plans.count, model.workouts.count)` as of the last time
     /// ``dailyLoadSplitCaches`` was populated — three counts, not just `activityCount` the way
-    /// ``sportStatsPagesCachesKey`` does, since a plan or its workout can change independently of
+    /// ``formCardTotalsCachesKey`` does, since a plan or its workout can change independently of
     /// `model.activities` (e.g. saving a new planned workout via `PlannedWorkoutSheet`), plus the
     /// athlete, whose heart-rate settings every activity's load is scored with (MVP2-56), plus
     /// ``plansFingerprint()``, since an edited override, date or workout moves a planned bar without
@@ -129,7 +101,7 @@ public final class MicroCycleViewModel {
     private var dailyLoadSplitCachesKey: (activityCount: Int, planCount: Int, workoutCount: Int, athlete: AthleteProfile, today: Date, plans: Int, activities: Int, plannedLoadGeneration: Int)?
 
     /// The card caches: ``plannedCardSummary(for:)``, ``linkedPlanExpectation(for:)`` and
-    /// ``intensity(for:)-(Activity)``/``intensity(for:)-(PlannedActivity)`` results. The day list
+    /// ``intensity(for:)-(Activity)``/``intensity(for:)-(PlannedActivity)`` results. The workouts list
     /// re-renders on every touch-move frame of the period-swipe drag, and each of these runs the TRIMP
     /// estimator, a workout projection or the intensity classifier — the same freeze class
     /// ``dailyLoadSplitCaches`` exists to keep out of that path.
@@ -141,7 +113,7 @@ public final class MicroCycleViewModel {
     /// extensions using them live in their own files.
     @ObservationIgnored
     var plannedSummaryCache = InputKeyedCache<PlannedCardSummary>()
-    /// ``scoredLoad(for:)`` per activity (MVP2-127, MVP2-128): the card, the stats bar's estimate flags
+    /// ``scoredLoad(for:)`` per activity (MVP2-127, MVP2-128): the card, the form card's estimate flag
     /// and the day's Load value all ask for it, each time running a full statistics pass.
     @ObservationIgnored
     var scoredLoadCache = InputKeyedCache<TrainingLoad?>()
@@ -338,15 +310,15 @@ public final class MicroCycleViewModel {
         period(offset: periods).days(calendar: calendar)
     }
 
-    /// ``displayedPeriodStart`` and its immediate neighbors — the window ``sportStatsPagesCaches``/
-    /// ``periodGraphCaches`` keep cached, and the only weeks `MicroCycleView`'s carousel ever shows at once.
+    /// ``displayedPeriodStart`` and its immediate neighbors — the only periods `MicroCycleView`'s carousel ever shows at
+    /// once, and so the ones whose form cards ``screenRange(asOf:)`` loads for.
     var cachedPeriods: [DisplayPeriod] {
         [period(offset: -1), displayedPeriod, period(offset: 1)]
     }
 
     /// Completed activities in the period starting `periodStart` (which need not be
     /// ``displayedPeriodStart``), in the same terms ``activities(on:)`` filters a single day by —
-    /// used to compute an arbitrary cached period's own graph data.
+    /// what ``heartRateHistogram(for:)`` bins.
     private func activities(forPeriodStarting periodStart: Date) -> [Activity] {
         period(startingAt: periodStart).days(calendar: calendar)
             .flatMap { activities(on: $0) }
@@ -398,8 +370,8 @@ public final class MicroCycleViewModel {
             .sorted { $0.day < $1.day }
     }
 
-    /// The races inside ``chartRange(for:)`` for `periodStart` (see ``chartRaces(in:)``), for the
-    /// graph panel's race markers (MVP2-104).
+    /// The races inside ``chartRange(for:)`` for `periodStart` (see ``chartRaces(in:)``), for a
+    /// chart's race markers (MVP2-104).
     public func chartRaces(for periodStart: Date) -> [Race] {
         chartRaces(in: chartRange(for: periodStart))
     }
@@ -428,7 +400,7 @@ public final class MicroCycleViewModel {
     }
 
     /// ``chartRange(for:)``'s own range for `periodStart`'s daily load, split into what was actually
-    /// performed vs. what's planned (MVP2-30) — for `DailyLoadChartView`'s bars.
+    /// performed vs. what's planned (MVP2-30) — for daily-load bars.
     ///
     /// Deliberately *not* `chartMetrics(for:)`'s merged `FitnessMetrics.load`: that figure follows
     /// `DailyLoadSeries`'s either/or merge rule (today/future use whichever of actual-or-planned
@@ -445,10 +417,8 @@ public final class MicroCycleViewModel {
     ///
     /// Cached per period: unlike `chartMetrics(for:)` (a cheap filter over already-computed
     /// `model.metrics`), this does real per-activity TRIMP work
-    /// (`StatisticsCalculator.summary(for:athlete:)`), and `MicroCycleView.graphPanel(periodStart:isCurrentPage:)`
-    /// calls it for all three carousel pages on every touch-move frame of the period-swipe drag — see
-    /// ``dailyLoadSplitCaches``'s own doc comment for why this needs the same per-week caching
-    /// ``sportStatsPages(for:asOf:)``/``heartRateHistogram(for:)`` already have.
+    /// (`StatisticsCalculator.summary(for:athlete:)`), too much for a view that redraws on every touch-move frame — see
+    /// ``dailyLoadSplitCaches``'s own doc comment for why this is cached per period.
     func dailyLoadSplit(for periodStart: Date, asOf today: Date = .now) -> DailyLoadSplit {
         let key = (model.activities.count, model.plans.count, model.workouts.count)
         let plans = plansFingerprint()
@@ -474,7 +444,7 @@ public final class MicroCycleViewModel {
     /// `dailyLoadSplit(for:asOf:)`'s own actual/planned split, but over an arbitrary `range` rather
     /// than a week's fixed ``chartRange(for:)`` — for `MetricDetailView`'s Load chart, which pans
     /// across a caller-chosen window (MVP1-45's Week/Month/3M/6M/Year periods) instead of the fixed
-    /// three-period carousel `DailyLoadChartView` shows. Not cached, matching ``metrics(in:asOf:)``'s own
+    /// three-period window of ``chartRange(for:)``. Not cached, matching ``metrics(in:asOf:)``'s own
     /// precedent for the same reason: this is only ever called from a pan/period-change buffer
     /// reload, never from the per-frame swipe-drag hot path ``dailyLoadSplit(for:asOf:)`` itself
     /// has to guard against.
@@ -493,7 +463,7 @@ public final class MicroCycleViewModel {
         )
     }
 
-    /// The date range of ``displayedPeriodStart`` — the week currently visible in the day list, not
+    /// The date range of ``displayedPeriodStart`` — the week currently visible in the workouts list, not
     /// necessarily today's. Used to highlight that period's background on the fitness chart, so the
     /// three-period trend stays visually anchored to whichever period the athlete has scrolled to.
     public var displayedPeriodRange: ClosedRange<Date> {
@@ -512,19 +482,24 @@ public final class MicroCycleViewModel {
         calendar.component(.weekOfYear, from: displayedPeriodStart)
     }
 
-    /// A short "Sep 8 – Sep 14, 2026" description of the displayed period, for the subtitle under
-    /// ``displayedWeekOfYear`` (MVP1-56) — the year sits on the end date only, unless the week
-    /// crosses a year boundary (e.g. "Dec 29, 2026 – Jan 4, 2027"), in which case both ends show
-    /// their own year so the range doesn't read as if it were entirely in the later one.
+    /// ``periodDateRangeDescription(for:)`` of the displayed period.
     public var displayedPeriodDateRangeDescription: String {
-        let periodEnd = displayedPeriod.lastDay(calendar: calendar)
+        periodDateRangeDescription(for: displayedPeriodStart)
+    }
+
+    /// A short "Sep 8 – Sep 14, 2026" description of the period starting `periodStart`, for the line under the week
+    /// view's title (MVP1-56, IOS-107) — the year sits on the end date only, unless the period crosses a year boundary
+    /// (e.g. "Dec 29, 2026 – Jan 4, 2027"), in which case both ends show their own year so the range doesn't read as
+    /// if it were entirely in the later one.
+    public func periodDateRangeDescription(for periodStart: Date) -> String {
+        let periodEnd = period(startingAt: periodStart).lastDay(calendar: calendar)
         let bareFormat = Date.FormatStyle(calendar: calendar, timeZone: athleteTimeZone)
             .day().month(.abbreviated)
         let withYearFormat = bareFormat.year()
-        let crossesYearBoundary = calendar.component(.year, from: displayedPeriodStart)
+        let crossesYearBoundary = calendar.component(.year, from: periodStart)
             != calendar.component(.year, from: periodEnd)
         let startFormat = crossesYearBoundary ? withYearFormat : bareFormat
-        return "\(displayedPeriodStart.formatted(startFormat)) – \(periodEnd.formatted(withYearFormat))"
+        return "\(periodStart.formatted(startFormat)) – \(periodEnd.formatted(withYearFormat))"
     }
 
     /// Completed activities on `day`, in start-time order.
@@ -542,14 +517,14 @@ public final class MicroCycleViewModel {
     }
 
     /// `plans(on:)` minus those already matched to a completed activity (`completedActivityID !=
-    /// nil`) — that activity's own card represents them, so the day list shouldn't lay out a row
+    /// nil`) — that activity's own card represents them, so the workouts list shouldn't lay out a row
     /// for them at all.
     public func pendingPlans(on day: Date) -> [PlannedActivity] {
         plans(on: day).filter { $0.completedActivityID == nil }
     }
 
     /// Races on `day` (MVP2-104), most important first (primary, then secondary, then tertiary) so
-    /// the day row lists them in a stable, meaningful order.
+    /// the day's list shows them in a stable, meaningful order.
     public func races(on day: Date) -> [Race] {
         let onDay = model.races.filter { calendar.isDate($0.date, inSameDayAs: day) }
         // Most days have no race: skip the sort, which runs for every day of three pages per drag frame.
@@ -617,7 +592,7 @@ public final class MicroCycleViewModel {
         }
 
         /// The summary for `plan` given its `workout` (`nil` when no longer in the library). Shared by
-        /// the day list's card and ``PlannedWorkoutDetailViewModel``, so both always show the same
+        /// the workouts list's card and ``PlannedWorkoutDetailViewModel``, so both always show the same
         /// numbers. A workout made up solely of distance-goal steps gets its distance as ``extent``;
         /// every other workout its expected duration. Whatever the steps don't set is forecast from
         /// `history` (MVP2-35, MVP2-111; see
@@ -690,7 +665,7 @@ public final class MicroCycleViewModel {
     }
 
     /// `day`'s fitness metrics, if computed — `nil` before ``load(asOf:)`` has covered it (e.g.
-    /// the first frame, before `.task` runs). Used by the day list's daily values (MVP1-40).
+    /// the first frame, before `.task` runs). Used by the workouts list's daily values (MVP1-40).
     public func metrics(on day: Date) -> FitnessMetrics? {
         model.metrics.first { calendar.isDate($0.day, inSameDayAs: day) }
     }
@@ -698,9 +673,9 @@ public final class MicroCycleViewModel {
     /// `day`'s metrics (see ``metrics(on:)``), whether its Form (TSB) is an estimate
     /// (MVP2-8; see `FitnessMetrics.isFormProjected(on:in:calendar:)` — Load, Fitness and Fatigue
     /// follow `day`'s own ``FitnessMetrics/isProjected`` instead), and whether its Load is one
-    /// because an activity was scored from perceived effort (MVP2-127), for the day list's row of values.
+    /// because an activity was scored from perceived effort (MVP2-127), for a day's row of values.
     ///
-    /// One scan of `model.metrics` for both: every day row calls this on each period-swipe frame. The
+    /// One scan of `model.metrics` for both: a list of days calls this for each of them. The
     /// series is one entry per day in order, so the previous day is normally the entry before
     /// `day`'s; anything else falls back to a lookup.
     public func dayMetrics(on day: Date) -> (metrics: FitnessMetrics?, isFormProjected: Bool, isLoadEstimated: Bool) {
@@ -725,70 +700,30 @@ public final class MicroCycleViewModel {
         activities(on: day).contains { scoredLoad(for: $0)?.method.isEstimate ?? false }
     }
 
-    /// One page per sport for the week view's stats pager (MVP1-52; design doc: "a weekly overview
-    /// highlighting one sport's duration/distance/TRIMP … above the rest") — ``AthleteProfile/mainSport``
-    /// always first, then every other sport with activity in the displayed period, most distance
-    /// first (ties broken alphabetically) for a deterministic order. Always at least one page (the
-    /// main sport's, zero-filled if it had no activity this week), so the pager never has nothing
-    /// to show.
-    ///
-    /// Convenience for ``displayedPeriodStart``'s own pages — see ``sportStatsPages(for:asOf:)``'s
-    /// own doc comment.
-    public func sportStatsPages(asOf today: Date = .now) -> [SportStatsPage] {
-        sportStatsPages(for: displayedPeriodStart, asOf: today)
-    }
-
-    /// One page per sport for the given week's stats pager (MVP1-52; design doc: "a weekly overview
-    /// highlighting one sport's duration/distance/TRIMP … above the rest") — ``AthleteProfile/mainSport``
-    /// always first, then every other sport with activity that period, most distance first (ties
-    /// broken alphabetically) for a deterministic order. Always at least one page (the main
-    /// sport's, zero-filled if it had no activity that period), so the pager never has nothing to
-    /// show.
-    ///
-    /// Cached per period (`periodStart`, not just ``displayedPeriodStart``): `MicroCycleView` calls this from
-    /// each of its 3 carousel pages' own pinned stats bar, including the previous/next week's,
-    /// which re-evaluate on every touch-move frame of the day list's own swipe gesture just like
-    /// the current page does. Without a cache keyed per period, each of those frames on each page
-    /// would redundantly re-run two full `periodStatsSplit` computations (one `LoadCalculator`
-    /// invocation per activity, each) even though neither that page's own week nor the underlying
-    /// data changed — the same class of freeze this codebase already fixed once for the day list
-    /// itself (MVP1-19). The whole cache is invalidated together (not per period) whenever
-    /// `model.activities`/`model.plans`/`model.workouts`' counts or `today`'s calendar day changes
-    /// — any of those can shift every cached period's own figures at once, and a plan/workout can
-    /// change independently of `model.activities` (e.g. saving a new planned workout via
-    /// `PlannedWorkoutSheet`). A new ``paceHistory`` invalidates it too: the planned distance and
-    /// time are forecast from it. So does a new ``plannedLoadGeneration``: the planned load is refined
-    /// from completed plans.
-    public func sportStatsPages(for periodStart: Date, asOf today: Date = .now) -> [SportStatsPage] {
+    /// Clears ``formCardTotalsCaches`` when anything the totals are made of has changed since they were cached — see
+    /// ``formCardTotalsCachesKey``. Cheap enough for the swipe path.
+    func clearFormCardTotalsIfInputsChanged(asOf today: Date) {
         let key = (model.activities.count, model.plans.count, model.workouts.count)
         let plans = plansFingerprint()
         let activities = activitiesFingerprint()
-        let keyIsCurrent = sportStatsPagesCachesKey.map {
+        let keyIsCurrent = formCardTotalsCachesKey.map {
             $0.activityCount == key.0 && $0.planCount == key.1 && $0.workoutCount == key.2
                 && $0.athlete == model.athlete && calendar.isDate($0.today, inSameDayAs: today)
                 && $0.paceHistoryGeneration == paceHistoryGeneration
                 && $0.plannedLoadGeneration == plannedLoadGeneration && $0.plans == plans
                 && $0.activities == activities && $0.races == model.races
         } ?? false
-        if !keyIsCurrent {
-            sportStatsPagesCaches.removeAll()
-            formCardTotalsCaches.removeAll()
-            sportStatsPagesCachesKey = (
-                key.0, key.1, key.2, model.athlete, today, paceHistoryGeneration, plannedLoadGeneration, plans, activities,
-                model.races
-            )
-        }
-        if let cached = sportStatsPagesCaches[period(startingAt: periodStart)] {
-            return cached
-        }
-        let pages = computeSportStatsPages(periodStart: periodStart, asOf: today)
-        sportStatsPagesCaches[period(startingAt: periodStart)] = pages
-        return pages
+        guard !keyIsCurrent else { return }
+        formCardTotalsCaches.removeAll()
+        formCardTotalsCachesKey = (
+            key.0, key.1, key.2, model.athlete, today, paceHistoryGeneration, plannedLoadGeneration, plans, activities,
+            model.races
+        )
     }
 
     /// A hash of what each plan contributes to the week's totals — its id, date, workout, load
     /// override and whether it's matched to a completed activity (a matched plan counts as that
-    /// activity, not as planned) — for the stats and daily-load cache keys. The counts alone miss an edit in place.
+    /// activity, not as planned) — for the totals and daily-load cache keys. The counts alone miss an edit in place.
     /// Cheap enough for the swipe path: a handful of fields per loaded plan, no statistics.
     private func plansFingerprint() -> Int {
         var hasher = Hasher()
@@ -802,7 +737,7 @@ public final class MicroCycleViewModel {
         return hasher.finalize()
     }
 
-    /// A hash of what each activity contributes to the stats and daily load — id, sport, start,
+    /// A hash of what each activity contributes to the totals and daily load — id, sport, start,
     /// duration, distance, effort, plan link and heart-rate sample count — so a resync that changes
     /// activities in place (same count) still invalidates the caches. Cheap enough for the swipe path
     /// (a handful of fields per loaded activity, no statistics). Deliberately approximate: it counts
@@ -823,159 +758,8 @@ public final class MicroCycleViewModel {
         return hasher.finalize()
     }
 
-    private func computeSportStatsPages(periodStart: Date, asOf today: Date) -> [SportStatsPage] {
-        let current = periodStatsSplit(periodStart: periodStart, asOf: today)
-        let previousPeriodStart = previousPeriod(of: period(startingAt: periodStart)).start
-        let previous = periodStatsSplit(periodStart: previousPeriodStart, asOf: today)
-
-        let mainSport = model.athlete.mainSport
-        let otherSports = Set(current.actual.keys).union(current.planned.keys)
-            .filter { $0 != mainSport }
-            .sorted { lhs, rhs in
-                let lhsDistance = current.actual[lhs]?.distanceMeters ?? 0
-                let rhsDistance = current.actual[rhs]?.distanceMeters ?? 0
-                return lhsDistance != rhsDistance ? lhsDistance > rhsDistance : lhs.displayName < rhs.displayName
-            }
-        let currentTotalLoad = current.actual.values.reduce(0) { $0 + $1.load }
-        let previousTotalLoad = previous.actual.values.reduce(0) { $0 + $1.load }
-        let plannedTotalLoad = current.planned.values.reduce(0) { $0 + $1.load }
-        let previousPlannedTotalLoad = previous.planned.values.reduce(0) { $0 + $1.load }
-        // The previous week's own *expected* total (performed + still-planned as of `today`), not
-        // its performed-only total — for a week fully in the past this is the same number (nothing
-        // of that period is still "planned" relative to `today`), but for two still-future weeks
-        // shown back to back, the earlier one's performed total is always 0 (it hasn't happened
-        // yet), which would make every later week's own change read as a meaningless "+∞%". Using
-        // the previous week's expected total instead gives a real baseline in both cases: the
-        // week right after the one containing `today` compares against that period's own
-        // performed-so-far-plus-still-planned total, and a week further out compares against the
-        // week before it's own still-fully-planned total.
-        let previousExpectedTotalLoad = previousTotalLoad + previousPlannedTotalLoad
-        let estimates = periodEstimates(periodStart: periodStart, asOf: today)
-        let loadChangeFraction = Self.changeFraction(currentTotalLoad - previousExpectedTotalLoad, of: previousExpectedTotalLoad)
-        let expectedLoadChangeFraction = Self.changeFraction(
-            (currentTotalLoad + plannedTotalLoad) - previousExpectedTotalLoad, of: previousExpectedTotalLoad
-        )
-
-        return ([mainSport] + otherSports).map { sport in
-            let currentActual = current.actual[sport] ?? Self.zeroSportStats(sport)
-            let previousActual = previous.actual[sport] ?? Self.zeroSportStats(sport)
-            let currentPlanned = current.planned[sport] ?? Self.zeroSportStats(sport)
-            let previousPlanned = previous.planned[sport] ?? Self.zeroSportStats(sport)
-            // See `previousExpectedTotalLoad`'s own doc comment for why this is performed+planned,
-            // not performed-only.
-            let previousExpectedDistance = previousActual.distanceMeters + previousPlanned.distanceMeters
-            let previousExpectedTime = previousActual.time + previousPlanned.time
-            return SportStatsPage(
-                sport: sport,
-                distanceMeters: currentActual.distanceMeters,
-                time: currentActual.time,
-                distanceChangeFraction: Self.changeFraction(
-                    currentActual.distanceMeters - previousExpectedDistance, of: previousExpectedDistance
-                ),
-                timeChangeFraction: Self.changeFraction(currentActual.time - previousExpectedTime, of: previousExpectedTime),
-                load: currentTotalLoad,
-                loadChangeFraction: loadChangeFraction,
-                polarizedSplit: currentActual.timeInZone.polarizedSplit,
-                plannedDistanceMeters: currentPlanned.distanceMeters,
-                plannedTime: currentPlanned.time,
-                plannedLoad: plannedTotalLoad,
-                plannedPolarizedSplit: currentPlanned.timeInZone.polarizedSplit,
-                expectedDistanceChangeFraction: Self.changeFraction(
-                    (currentActual.distanceMeters + currentPlanned.distanceMeters) - previousExpectedDistance,
-                    of: previousExpectedDistance
-                ),
-                expectedTimeChangeFraction: Self.changeFraction(
-                    (currentActual.time + currentPlanned.time) - previousExpectedTime, of: previousExpectedTime
-                ),
-                expectedLoadChangeFraction: expectedLoadChangeFraction,
-                isLoadEstimated: estimates.performedLoad,
-                isExpectedDistanceEstimated: estimates.plannedDistanceSports.contains(sport),
-                isExpectedTimeEstimated: estimates.plannedTimeSports.contains(sport),
-                isExpectedLoadEstimated: estimates.performedLoad || estimates.plannedLoad
-            )
-        }
-    }
-
-    /// Which of a week's stats-bar totals include an estimate (MVP2-8), from the same activities and
-    /// plans `StatisticsCalculator.periodStatsSplit` counts: activities up to and including today,
-    /// plans from today on that aren't yet matched to a completed activity and whose workout is
-    /// still in the library.
-    private struct PeriodEstimates {
-        /// An activity's load was scored from perceived effort rather than heart rate.
-        var performedLoad = false
-        /// A plan's load is the estimator's figure rather than one the athlete set.
-        var plannedLoad = false
-        /// Sports with a plan whose distance is forecast from the athlete's paces.
-        var plannedDistanceSports: Set<Sport> = []
-        /// Sports with a plan whose duration is forecast from the athlete's paces.
-        var plannedTimeSports: Set<Sport> = []
-    }
-
-    private func periodEstimates(periodStart: Date, asOf today: Date) -> PeriodEstimates {
-        let todayStart = calendar.startOfDay(for: today)
-        let rangeStart = calendar.startOfDay(for: periodStart)
-        let rangeEnd = period(startingAt: rangeStart).lastDay(calendar: calendar)
-        var estimates = PeriodEstimates()
-
-        estimates.performedLoad = model.activities.contains { activity in
-            let day = calendar.startOfDay(for: activity.start)
-            guard day >= rangeStart, day <= rangeEnd, day <= todayStart else { return false }
-            return scoredLoad(for: activity)?.method.isEstimate ?? false
-        }
-
-        let workoutsByID = Dictionary(model.workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for plan in model.plans {
-            let day = calendar.startOfDay(for: plan.date)
-            guard plan.completedActivityID == nil,
-                  day >= rangeStart, day <= rangeEnd, day >= todayStart,
-                  let workout = workoutsByID[plan.workoutID]
-            else { continue }
-            if plan.isExpectedLoadEstimated {
-                estimates.plannedLoad = true
-            }
-            if workout.isDistanceForecast {
-                estimates.plannedDistanceSports.insert(workout.sport)
-            }
-            if workout.isDurationForecast {
-                estimates.plannedTimeSports.insert(workout.sport)
-            }
-        }
-        return estimates
-    }
-
-    /// Descriptive totals (every sport, not just one), performed and planned independently, for
-    /// the period starting `periodStart` — shared by ``sportStatsPages(asOf:)`` for both the
-    /// displayed period and the previous one.
-    private func periodStatsSplit(periodStart: Date, asOf today: Date) -> PeriodStatsSplit {
-        let periodEnd = period(startingAt: periodStart).lastDay(calendar: calendar)
-        return statisticsCalculator.periodStatsSplit(
-            activities: model.activities,
-            plans: model.plans,
-            workouts: model.workouts,
-            athlete: model.athlete,
-            range: periodStart...periodEnd,
-            asOf: today,
-            paceHistory: paceHistory
-        )
-    }
-
-    private static func zeroSportStats(_ sport: Sport) -> SportPeriodStats {
-        SportPeriodStats(sport: sport, distanceMeters: 0, time: 0, load: 0, timeInZone: TimeInZone(), activityCount: 0)
-    }
-
-    /// Unlike `PeriodDelta` (which reports 0 for a zero previous total, to avoid `.nan`), this
-    /// reports `.infinity` instead — going from no activity to some really is an unbounded
-    /// increase, and the stats pager renders that case as "+∞%" explicitly rather than showing a
-    /// misleadingly literal "+0%" for what's actually the biggest possible jump. `previousTotal ==
-    /// 0` only reports 0 when `delta` (== the current total, since `previousTotal` is 0) is also 0
-    /// — no activity in either week is genuinely "no change", not an infinite one.
-    private static func changeFraction(_ delta: Double, of previousTotal: Double) -> Double {
-        guard previousTotal != 0 else { return delta == 0 ? 0 : .infinity }
-        return delta / previousTotal
-    }
-
     /// `activity`'s training load (TRIMP), computed the same way ``activityDetailViewModel(for:)``
-    /// does — the day list's activity cards show this as their headline number (MVP1-41). `nil`
+    /// does — the workouts list's activity cards show this as their headline number (MVP1-41). `nil`
     /// when no calculator could score the activity (`confidence == 0`), so the card shows nothing
     /// rather than a misleading "0".
     public func trainingLoad(for activity: Activity) -> Double? {
@@ -1002,46 +786,28 @@ public final class MicroCycleViewModel {
         }
     }
 
-    /// `periodStart`'s heart-rate histogram, for the graph panel's "Heart Rate Histogram" page
-    /// (MVP1-55) —
-    /// every completed activity in that period's raw heart-rate samples, binned by
-    /// `HeartRateHistogram.aggregating(_:athlete:)`. Empty until ``refreshPeriodCachesIfNeeded()``
-    /// has cached `periodStart` — in practice near-instant for ``displayedPeriodStart`` and its
-    /// immediate neighbors, which are the only weeks ever prefetched (see that method's own doc
-    /// comment) and so the only ones `MicroCycleView`'s carousel ever asks for.
-    public func heartRateHistogram(for periodStart: Date) -> HeartRateHistogram {
-        periodGraphCaches[period(startingAt: periodStart)] ?? .empty
+    /// The heart-rate histogram of the period starting `periodStart`, for ``HeartRateZoneDetailView`` (MVP1-55): the
+    /// heart-rate samples of every completed activity in it, binned by `HeartRateHistogram.aggregating(_:athlete:)`.
+    ///
+    /// Computed when asked, off the main actor, and not cached: since IOS-107 nothing on screen shows it, until
+    /// IOS-108 brings time in zone back.
+    public func heartRateHistogram(for periodStart: Date) async -> HeartRateHistogram {
+        let periodActivities = activities(forPeriodStarting: periodStart)
+        let athlete = model.athlete
+        let statisticsCalculator = self.statisticsCalculator
+        // The period's own end, not today, so that the zone boundaries are those in effect then: a period long past
+        // must not be shaded against the athlete's current zones (MVP1-78 follow-up).
+        let asOf = displayedPeriodRange(for: periodStart).upperBound
+        return await Task.detached(priority: .userInitiated) {
+            HeartRateHistogram.aggregating(
+                periodActivities, athlete: athlete, asOf: asOf, statisticsCalculator: statisticsCalculator
+            )
+        }.value
     }
 
-    /// Prefetches (and evicts stale entries from) ``periodGraphCaches`` for ``displayedPeriodStart``
-    /// and its immediate neighbors, so paging to a neighboring period almost always finds its graph
-    /// data already cached — computed while the athlete was still looking at a different week —
-    /// instead of needing a fresh async computation on every swipe. Called after every
-    /// load/import/dedup that could change the underlying activities, and by `MicroCycleView` whenever
-    /// ``displayedPeriodStart`` changes.
-    ///
-    /// The displayed period itself is computed first, at `.userInitiated` priority, so the graph
-    /// panel actually on screen updates as promptly as possible; its neighbors follow at the
-    /// lower `.utility` priority, so the scheduler still favors the visible week's own work over
-    /// prefetching ones the athlete isn't looking at yet. All still awaited here (structured
-    /// concurrency, not a detached fire-and-forget `Task`) — by the time `MicroCycleView`'s own
-    /// `.task(id: displayedPeriodStart)` next has anything else to do, the whole three-period window is
-    /// settled, and a caller that only cares about the displayed period's own data (already updated
-    /// first) isn't kept waiting by anything else, since `MicroCycleView` never awaits this call itself.
-    ///
-    /// A changed activity fingerprint or athlete (MVP2-56) marks every currently cached period stale and due for
-    /// recomputation, but deliberately doesn't clear ``periodGraphCaches`` up front to do that —
-    /// `periodGraphCaches` is an observed, not `@ObservationIgnored`, property, so clearing it here
-    /// (synchronously, before this method's first `await`) was visible to
-    /// `HeartRateHistogramChartView` as a real, if momentary, "no data" state — the displayed
-    /// week's own chart flashing to its empty-state view and back on every week-navigation
-    /// `.task(id:)` firing that happened to load a not-yet-seen neighboring period's activities
-    /// (changing `activityCount`), even though the
-    /// same chart was on screen, correct, immediately before and after. Leaving the stale entry in
-    /// place until ``cachePeriodGraph(periodStart:priority:)`` overwrites it with a fresh one instead
-    /// shows one (very briefly) outdated frame rather than a spurious empty one — never a
-    /// user-visible difference in practice, since the underlying activities rarely change whichever
-    /// week's own histogram they'd affect this dramatically between one frame and the next.
+    /// Brings what the week screen reads from the whole history up to date: the micro-cycles' order in their plan,
+    /// the fitness history behind the form graph's vertical range, the pace history and the refined planned load.
+    /// Called after every load, import or dedup that could change the underlying data.
     ///
     /// - Parameters:
     ///   - today: The day the pace history is read up to (see ``refreshPaceHistoryIfNeeded(asOf:force:)``).
@@ -1050,94 +816,20 @@ public final class MicroCycleViewModel {
     ///     without anything the week view itself keys on changing; forces a refresh of both.
     public func refreshPeriodCachesIfNeeded(asOf today: Date = .now, activitiesChanged: Bool = false) async {
         if activitiesChanged { fieldTestFailures.removeAll() }
-        let fingerprint = histogramFingerprint()
-        let inputsChanged = periodGraphCachesFingerprint != fingerprint
-            || periodGraphCachesAthlete != model.athlete
-        if inputsChanged {
-            periodGraphCachesFingerprint = fingerprint
-            periodGraphCachesAthlete = model.athlete
-        }
-        let window = cachedPeriods.map(\.start)
-        let windowSet = Set(cachedPeriods)
-        periodGraphCaches = periodGraphCaches.filter { windowSet.contains($0.key) }
-
-        let displayedPeriodStart = self.displayedPeriodStart
-        if inputsChanged || periodGraphCaches[displayedPeriod] == nil {
-            await cachePeriodGraph(periodStart: displayedPeriodStart, priority: .userInitiated)
-        }
-        for periodStart in window where periodStart != displayedPeriodStart
-            && (inputsChanged || periodGraphCaches[period(startingAt: periodStart)] == nil) {
-            await cachePeriodGraph(periodStart: periodStart, priority: .utility)
-        }
         await refreshMicroOrder()
         await refreshFitnessHistory(asOf: today)
         await refreshPaceHistoryIfNeeded(asOf: today, force: activitiesChanged)
         await refreshPlannedLoadIfNeeded(force: activitiesChanged)
     }
 
-    /// Computes one week's heart-rate histogram off the main actor and stores it in
-    /// ``periodGraphCaches``, unless the cache window has moved on again by the time it lands (a
-    /// stale result for a week no longer near ``displayedPeriodStart`` is simply dropped, not
-    /// cached).
-    private func cachePeriodGraph(periodStart: Date, priority: TaskPriority) async {
-        let fingerprint = periodGraphCachesFingerprint
-        let periodActivities = activities(forPeriodStarting: periodStart)
-        let athlete = model.athlete
-        let statisticsCalculator = self.statisticsCalculator
-        // The week's own end (not `.now`/today), so `HeartRateHistogram.aggregating`'s zone
-        // boundaries reflect the zones actually in effect that period -- a week long in the past must
-        // not shade against the athlete's *current* zones, which could be way off by then
-        // (MVP1-78 follow-up).
-        let asOf = displayedPeriodRange(for: periodStart).upperBound
-
-        let histogram = await Task.detached(priority: priority) {
-            HeartRateHistogram.aggregating(
-                periodActivities, athlete: athlete, asOf: asOf, statisticsCalculator: statisticsCalculator
-            )
-        }.value
-        guard isStillCacheable(periodStart, fingerprint: fingerprint), athlete == model.athlete else { return }
-        periodGraphCaches[period(startingAt: periodStart)] = histogram
-    }
-
-    /// Whether a background computation for `periodStart` (started under `fingerprint`, the one
-    /// ``refreshPeriodCachesIfNeeded(asOf:activitiesChanged:)`` had just stored) is still worth
-    /// storing — `false` once either has moved on, since the result is now either stale (a
-    /// subsequent import changed the underlying activities) or for a week that's fallen outside the
-    /// three-period window this cache keeps.
-    ///
-    /// Compares against the stored ``periodGraphCachesFingerprint`` rather than re-hashing every
-    /// sample: a refresh that sees changed data stores its new fingerprint first, so an older
-    /// result is dropped here, and data that changed before any refresh is caught by the next one.
-    private func isStillCacheable(_ periodStart: Date, fingerprint: Int?) -> Bool {
-        cachedPeriods.contains(period(startingAt: periodStart)) && fingerprint == periodGraphCachesFingerprint
-    }
-
-    /// A hash of what the heart-rate histogram reads from each activity — id, start, duration and
-    /// every heart-rate sample — so activities changed in place (same count) still invalidate
-    /// ``periodGraphCaches`` (MVP2-130). Unlike ``activitiesFingerprint()`` it hashes the samples
-    /// themselves: it only runs when the period caches refresh, not on the period-swipe path, and the
-    /// histogram is exactly what those samples feed.
-    private func histogramFingerprint() -> Int {
-        var hasher = Hasher()
-        for activity in model.activities {
-            hasher.combine(activity.id)
-            hasher.combine(activity.start)
-            hasher.combine(activity.duration)
-            hasher.combine(activity.heartRate)
-        }
-        return hasher.finalize()
-    }
-
-    /// `true` if `day` is `today`'s calendar day in the athlete's timezone — used by the day
+    /// `true` if `day` is `today`'s calendar day in the athlete's timezone — used by the workouts
     /// list's day headers (MVP1-39) to highlight today's.
     public func isToday(_ day: Date, asOf today: Date = .now) -> Bool {
         calendar.isDate(day, inSameDayAs: today)
     }
 
-    /// `true` if `day` is strictly before `today`'s calendar day, in the athlete's timezone — a
-    /// planned workout only makes sense for today or later, so `MicroCycleView`'s "add planned workout"
-    /// affordance disables itself (MVP2-15) on a day this returns `true` for, rather than opening
-    /// a sheet for a day that's already happened.
+    /// `true` if `day` is strictly before `today`'s calendar day, in the athlete's timezone — what makes
+    /// a plan that wasn't performed a missed one.
     public func isPast(_ day: Date, asOf today: Date = .now) -> Bool {
         Self.isPast(day, asOf: today, calendar: calendar)
     }
@@ -1148,7 +840,7 @@ public final class MicroCycleViewModel {
         calendar.startOfDay(for: day) < calendar.startOfDay(for: today)
     }
 
-    /// The detail view model for `activity`, pushed when it's tapped in the day list.
+    /// The detail view model for `activity`, pushed when its card is tapped.
     public func activityDetailViewModel(for activity: Activity) -> ActivityDetailViewModel {
         ActivityDetailViewModel(
             activity: activity, athlete: model.athlete, overlapContext: overlapContext(for: activity),
@@ -1158,8 +850,8 @@ public final class MicroCycleViewModel {
         )
     }
 
-    /// The view model for the "Create Planned Workout" sheet (MVP2-15), opened from a day row's
-    /// add affordance — `date` defaults the sheet to that day, still editable inside it.
+    /// The view model for the "Create Planned Workout" sheet (MVP2-15), opened from the week view's
+    /// add button — `date` defaults the sheet to that day, still editable inside it.
     public func plannedWorkoutSheetViewModel(date: Date) -> PlannedWorkoutSheetViewModel {
         let viewModel = PlannedWorkoutSheetViewModel(
             model: model, date: date, estimator: statisticsCalculator.estimator, scheduler: plannedWorkoutScheduler
@@ -1192,7 +884,7 @@ public final class MicroCycleViewModel {
         return viewModel
     }
 
-    /// The view model for the "Add Race" sheet (MVP2-17), opened from a day row's add affordance
+    /// The view model for the "Add Race" sheet (MVP2-17), opened from the week view's add button
     /// alongside ``plannedWorkoutSheetViewModel(date:)``, and from the Plans tab's `AddRaceSheet` (MVP5-125) — `date` defaults the sheet to that day,
     /// still editable inside it.
     public func raceSheetViewModel(date: Date) -> RaceSheetViewModel {
@@ -1409,7 +1101,7 @@ public final class MicroCycleViewModel {
     /// `chartMetrics(for:)` already has loaded. Loads the *union* of `range` and the currently
     /// loaded window before reading, never just `range` alone — `TrainingModel.load(in:)` replaces
     /// `model.activities`/`plans`/`metrics` outright rather than merging into them, so loading a
-    /// shifted range on its own would silently drop data `MicroCycleView`'s own day list still needs
+    /// shifted range on its own would silently drop data `MicroCycleView`'s own workouts list still needs
     /// until the next natural navigation reloads it. The union is a strict superset of both, so
     /// nothing the main view relies on is ever lost by calling this.
     public func metrics(in range: ClosedRange<Date>, asOf today: Date = .now) async -> [FitnessMetrics] {

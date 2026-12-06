@@ -106,7 +106,7 @@ struct WorkoutBackgroundImportTests {
         let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: now)
         let periodStart = viewModel.displayedPeriodStart
         await viewModel.load(asOf: periodStart)
-        #expect(viewModel.heartRateHistogram(for: periodStart).bins.isEmpty)
+        #expect(await viewModel.heartRateHistogram(for: periodStart).bins.isEmpty)
 
         // Imported behind the view model's back, as the background import does.
         let samples = stride(from: 0, through: 600, by: 30).map {
@@ -117,7 +117,7 @@ struct WorkoutBackgroundImportTests {
 
         await viewModel.activitiesImportedElsewhere(asOf: periodStart)
 
-        #expect(viewModel.heartRateHistogram(for: periodStart).bins.contains { $0.bpm == 160 })
+        #expect(await viewModel.heartRateHistogram(for: periodStart).bins.contains { $0.bpm == 160 })
     }
 }
 

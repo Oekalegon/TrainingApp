@@ -13,6 +13,10 @@ struct FormCardTotal: Equatable, Sendable, Identifiable {
     let planned: Double
     /// The sport whose distance it is, which heads the distance total; `nil` for the other totals.
     var sportName: String? = nil
+    /// Whether ``done`` includes an estimate (MVP2-8): written like any other value, VoiceOver says "estimated".
+    var isDoneEstimated = false
+    /// The same for ``planned``.
+    var isPlannedEstimated = false
     /// `false` while the micro-cycle's days aren't loaded: ``done`` and ``planned`` then say nothing.
     var isLoaded = true
 
@@ -44,14 +48,16 @@ struct FormCardTotal: Equatable, Sendable, Identifiable {
     func spokenText(locale: Locale = .current) -> String {
         let name = kind == .distance ? "\(sportName ?? "Main sport") distance" : title
         guard isLoaded else { return "\(name): not loaded" }
-        guard planned > 0 else { return "\(name): \(spoken(done, locale: locale)), none planned" }
-        return "\(name): \(spoken(done, locale: locale)) of \(spoken(planned, locale: locale)) planned"
+        let spokenDone = EstimateMarker.spoken(spoken(done, locale: locale), isEstimated: isDoneEstimated)
+        guard planned > 0 else { return "\(name): \(spokenDone), none planned" }
+        let spokenPlanned = EstimateMarker.spoken(spoken(planned, locale: locale), isEstimated: isPlannedEstimated)
+        return "\(name): \(spokenDone) of \(spokenPlanned) planned"
     }
 
     private func text(_ value: Double, locale: Locale) -> String {
         switch kind {
         case .distance:
-            // As the statistics bar writes it; nothing as a road distance, so that it reads "0 m" and not "0 cm".
+            // Nothing as a road distance, so that it reads "0 m" and not "0 cm".
             Measurement(value: value, unit: UnitLength.meters)
                 .formatted(.measurement(width: .abbreviated, usage: value > 0 ? .general : .road).locale(locale))
         case .time:

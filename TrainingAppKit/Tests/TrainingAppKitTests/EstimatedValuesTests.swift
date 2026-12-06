@@ -258,10 +258,14 @@ struct EstimatedValuesTests {
         #expect(effort.isTrainingLoadEstimated)
     }
 
-    // MARK: - Stats bar
+    // MARK: - Form card totals
 
-    @Test("the stats bar marks an expected total that includes an estimate, and only that total")
-    func statsBarExpectedTotals() async throws {
+    private func totals(_ viewModel: MicroCycleViewModel, asOf today: Date) -> FormCardTotals {
+        viewModel.formCardTotals(for: viewModel.displayedPeriodStart, asOf: today)
+    }
+
+    @Test("a planned total is marked when it includes the estimator's load or a forecast, and only that total")
+    func plannedTotalEstimates() async throws {
         let (viewModel, _, store) = makeViewModel()
         let today = viewModel.displayedPeriodStart
         let timed = workout([.time(1200)])
@@ -269,16 +273,16 @@ struct EstimatedValuesTests {
         try await store.upsert([PlannedActivity(workoutID: timed.id, date: today.addingTimeInterval(86400))])
         await viewModel.load(asOf: today)
 
-        let page = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
+        let totals = totals(viewModel, asOf: today)
 
-        #expect(!page.isLoadEstimated)
-        #expect(page.isExpectedLoadEstimated)
-        #expect(!page.isExpectedTimeEstimated)
-        #expect(page.isExpectedDistanceEstimated)
+        #expect(totals.load.isPlannedEstimated)
+        #expect(totals.distance.isPlannedEstimated)
+        #expect(!totals.time.isPlannedEstimated)
+        #expect(!totals.load.isDoneEstimated)
     }
 
-    @Test("the stats bar's load is marked when an activity was scored from perceived effort; a set plan load isn't")
-    func statsBarEffortLoad() async throws {
+    @Test("done load scored from perceived effort is marked; a set plan load isn't")
+    func effortLoadTotals() async throws {
         let (viewModel, _, store) = makeViewModel()
         let today = viewModel.displayedPeriodStart
         let distance = workout([.distance(5000)])
@@ -289,55 +293,44 @@ struct EstimatedValuesTests {
         ])
         await viewModel.load(asOf: today)
 
-        let page = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
+        let totals = totals(viewModel, asOf: today)
 
-        #expect(page.isLoadEstimated)
-        #expect(page.isExpectedLoadEstimated)
-        #expect(page.isExpectedTimeEstimated)
-        #expect(!page.isExpectedDistanceEstimated)
+        #expect(totals.load.isDoneEstimated)
+        #expect(!totals.load.isPlannedEstimated)
+        #expect(totals.time.isPlannedEstimated)
+        #expect(!totals.distance.isPlannedEstimated)
     }
 
-    @Test("a week whose plans all have a set load and nothing scored from effort shows its expected load plainly")
-    func statsBarTargetLoad() async throws {
+    @Test("an activity after today doesn't mark the done load")
+    func laterEffortLoadNotCounted() async throws {
         let (viewModel, _, store) = makeViewModel()
         let today = viewModel.displayedPeriodStart
-        let timed = workout([.time(1200)])
-        try await store.upsert([timed])
-        try await store.upsert([
-            PlannedActivity(workoutID: timed.id, date: today.addingTimeInterval(86400), expectedLoadOverride: 60)
-        ])
-        await viewModel.load(asOf: today)
-
-        let page = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
-
-        #expect(!page.isExpectedLoadEstimated)
-    }
-
-    @Test("the stats bar's flags count only activities up to today and plans from today on")
-    func statsBarBoundaries() async throws {
-        let (viewModel, _, store) = makeViewModel()
-        let periodStart = viewModel.displayedPeriodStart
-        let today = periodStart.addingTimeInterval(2 * 86400)
-        let timed = workout([.time(1200)])
-        try await store.upsert([timed])
-        try await store.upsert([
-            // Before today: no longer counted as planned, so its estimated load doesn't mark anything.
-            PlannedActivity(workoutID: timed.id, date: periodStart),
-            // From today on, with a load the athlete set: counted, but a target.
-            PlannedActivity(workoutID: timed.id, date: today.addingTimeInterval(86400), expectedLoadOverride: 60),
-        ])
-        // After today: not counted as performed, so its perceived-effort load doesn't mark anything.
         try await store.upsert([effortActivity(on: today.addingTimeInterval(2 * 86400))])
         await viewModel.load(asOf: today)
 
-        let page = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
-
-        #expect(!page.isLoadEstimated)
-        #expect(!page.isExpectedLoadEstimated)
+        #expect(!totals(viewModel, asOf: today).load.isDoneEstimated)
     }
 
-    @Test("editing a plan's override re-marks a cached stats page, though no count changed")
-    func statsBarOverrideEditRefreshes() async throws {
+    @Test("a race's time is an estimate, its load only when the athlete didn't set it")
+    func raceTotals() async throws {
+        let (viewModel, model, store) = makeViewModel()
+        let today = viewModel.displayedPeriodStart
+        var race = Race(name: "10K", date: today.addingTimeInterval(86400), priority: .secondary, distanceMeters: 10_000)
+        try await store.upsert([race])
+        await viewModel.load(asOf: today)
+
+        #expect(totals(viewModel, asOf: today).load.isPlannedEstimated)
+        #expect(totals(viewModel, asOf: today).time.isPlannedEstimated)
+        #expect(!totals(viewModel, asOf: today).distance.isPlannedEstimated)
+
+        race.expectedLoadOverride = 90
+        try await model.add(race, asOf: today)
+
+        #expect(!totals(viewModel, asOf: today).load.isPlannedEstimated)
+    }
+
+    @Test("editing a plan's override re-marks the cached totals, though no count changed")
+    func overrideEditRefreshes() async throws {
         let (viewModel, model, store) = makeViewModel()
         let today = viewModel.displayedPeriodStart
         let timed = workout([.time(1200)])
@@ -345,46 +338,22 @@ struct EstimatedValuesTests {
         try await store.upsert([timed])
         try await store.upsert([plan])
         await viewModel.load(asOf: today)
-        let before = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
-        #expect(before.isExpectedLoadEstimated)
+        #expect(totals(viewModel, asOf: today).load.isPlannedEstimated)
 
         plan.expectedLoadOverride = 60
         try await model.add(plan, asOf: today)
 
         #expect(model.plans.count == 1)
-        let after = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
-        #expect(!after.isExpectedLoadEstimated)
-        #expect(after.plannedLoad == 60)
+        #expect(!totals(viewModel, asOf: today).load.isPlannedEstimated)
+        #expect(totals(viewModel, asOf: today).load.planned == 60)
     }
 
-    @Test("a plan matched to a completed activity adds nothing to the planned totals or estimate flags, and unlinking brings it back")
-    func matchedPlanCountsNowhereAsPlanned() async throws {
-        let (viewModel, _, store) = makeViewModel()
-        let today = viewModel.displayedPeriodStart
-        let timed = workout([.time(1200)])
-        var plan = PlannedActivity(workoutID: timed.id, date: today.addingTimeInterval(86400))
-        try await store.upsert([timed])
-        try await store.upsert([plan])
-        await viewModel.load(asOf: today)
-        let before = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
-        #expect(before.plannedTime > 0)
-        #expect(before.isExpectedLoadEstimated)
-
-        // Matched from the plan side only: the activities (and so their fingerprint) don't change.
-        plan.completedActivityID = UUID()
-        try await store.upsert([plan])
-        await viewModel.load(asOf: today)
-        let matched = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
-        #expect(matched.plannedTime == 0)
-        #expect(matched.plannedLoad == 0)
-        #expect(!matched.isExpectedLoadEstimated)
-
-        plan.completedActivityID = nil
-        try await store.upsert([plan])
-        await viewModel.load(asOf: today)
-        let unlinked = try #require(viewModel.sportStatsPages(asOf: today).first { $0.sport == .running })
-        #expect(unlinked.plannedTime > 0)
-        #expect(unlinked.isExpectedLoadEstimated)
+    @Test("VoiceOver says \"estimated\" before an estimated total")
+    func spokenTotals() {
+        let locale = Locale(identifier: "en_GB")
+        let total = FormCardTotal(kind: .load, done: 40, planned: 120, isDoneEstimated: true, isPlannedEstimated: true)
+        #expect(total.spokenText(locale: locale) == "Load: estimated 40 of estimated 120 planned")
+        #expect(FormCardTotal(kind: .load, done: 40, planned: 0).spokenText(locale: locale) == "Load: 40, none planned")
     }
 
     // MARK: - Day rows and metric detail

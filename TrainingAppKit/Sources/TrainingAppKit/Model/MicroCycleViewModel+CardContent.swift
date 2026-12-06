@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// Everything a day-list card shows, bundled per card so `DayActivitiesSection` takes one closure
+/// Everything a workout card shows, bundled per card so `DayActivitiesSection` takes one closure
 /// per card kind rather than one per fact.
 extension MicroCycleViewModel {
     /// What a completed activity's card shows beyond the activity itself.

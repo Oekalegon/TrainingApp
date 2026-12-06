@@ -13,9 +13,8 @@ struct RaceFormFields: View {
         Section {
             TextField("Name", text: $viewModel.name)
             // Lower-bounded so this can't be used to route around the same past-date rule
-            // `DayActivitiesSection`'s "+" enforces at the entry point for planned
-            // workouts — see `PlannedWorkoutSheetViewModel.minimumDate(asOf:)`'s own doc
-            // comment.
+            // `MicroCycleViewModel.addEntryDate(asOf:)` keeps at the entry point — see
+            // `PlannedWorkoutSheetViewModel.minimumDate(asOf:)`'s own doc comment.
             DatePicker("Date", selection: $viewModel.date, in: viewModel.minimumDate()..., displayedComponents: .date)
             Picker("Distance", selection: $viewModel.distancePreset) {
                 ForEach(RaceDistancePreset.allCases) { Text($0.title).tag($0) }

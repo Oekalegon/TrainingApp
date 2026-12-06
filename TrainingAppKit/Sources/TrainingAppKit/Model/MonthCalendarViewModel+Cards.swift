@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// The intensity, load and planned figures on the calendar's cards (IOS-101), cached as the iPhone's day list
+/// The intensity, load and planned figures on the calendar's cards (IOS-101), cached as the iPhone's workouts list
 /// caches them: the grid is read on every redraw.
 extension MonthCalendarViewModel {
     /// The cached values, and the athlete and thresholds they hold for.

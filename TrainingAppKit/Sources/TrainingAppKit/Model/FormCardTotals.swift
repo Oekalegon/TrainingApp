@@ -3,8 +3,7 @@ import Foundation
 /// A micro-cycle's distance, time and load, done against planned, for the form card (IOS-104).
 ///
 /// "Planned" is everything the plan holds for the micro-cycle, also what is done and what was missed, so that a
-/// past micro-cycle shows how much of its plan was done. The week's statistics bar instead counts only what is
-/// still to come on top of what was done.
+/// past micro-cycle shows how much of its plan was done.
 struct FormCardTotals: Equatable, Sendable {
     /// The main sport's distance, since distances of different sports don't add up to anything.
     let distance: FormCardTotal

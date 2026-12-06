@@ -3,7 +3,7 @@ import Testing
 import TrainingCore
 @testable import TrainingAppKit
 
-/// MVP2-54: every stats figure (stats bar, daily-load chart, CTL/ATL/TSB pills) reflects an added,
+/// MVP2-54: every figure (form card totals, daily load, CTL/ATL/TSB) reflects an added,
 /// deleted or changed activity or plan straight away, without the athlete switching weeks — and
 /// a missed planned workout never counts anywhere.
 @MainActor
@@ -49,11 +49,11 @@ struct MicroCycleViewModelStatsFreshnessTests {
         )
     }
 
-    private func runningPage(_ f: Fixture) -> SportStatsPage? {
-        f.viewModel.sportStatsPages(asOf: f.today).first { $0.sport == .running }
+    private func totals(_ f: Fixture, asOf today: Date? = nil) -> FormCardTotals {
+        f.viewModel.formCardTotals(for: f.viewModel.displayedPeriodStart, asOf: today ?? f.today)
     }
 
-    @Test("an imported activity shows in the stats, the load chart and the day's pills at once; deleting it removes it")
+    @Test("an imported activity shows in the totals, the load chart and the day's pills at once; deleting it removes it")
     func addAndDeleteActivity() async throws {
         let f = await makeFixture(importing: {
             [Activity(source: .manual, sport: .running, start: $0, duration: 1800, distanceMeters: 5000, perceivedExertion: 5)]
@@ -61,13 +61,13 @@ struct MicroCycleViewModelStatsFreshnessTests {
         let periodStart = f.viewModel.displayedPeriodStart
         let activityDay = f.today
         // Prime every cache, with the data not there yet.
-        _ = f.viewModel.sportStatsPages(asOf: f.today)
+        _ = totals(f)
         _ = f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today)
         #expect(f.viewModel.dayMetrics(on: activityDay).metrics?.load == 0)
 
         await f.viewModel.refresh(asOf: f.today)
 
-        #expect(runningPage(f)?.distanceMeters == 5000)
+        #expect(totals(f).distance.done == 5000)
         #expect(f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today).actual.contains { $0.load > 0 })
         #expect((f.viewModel.dayMetrics(on: activityDay).metrics?.load ?? 0) > 0)
         #expect(f.viewModel.chartMetrics(for: periodStart).contains { $0.load > 0 })
@@ -75,16 +75,16 @@ struct MicroCycleViewModelStatsFreshnessTests {
         let stored = try #require(f.viewModel.activities(on: activityDay).first)
         await f.viewModel.deleteActivity(stored, asOf: f.today)
 
-        #expect((runningPage(f)?.distanceMeters ?? 0) == 0)
+        #expect(totals(f).distance.done == 0)
         #expect(f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today).actual.isEmpty)
         #expect(f.viewModel.dayMetrics(on: activityDay).metrics?.load == 0)
     }
 
-    @Test("a planned workout shows in the stats, the load chart and the metrics at once; deleting it removes it")
+    @Test("a planned workout shows in the totals, the load chart and the metrics at once; deleting it removes it")
     func addAndDeletePlan() async throws {
         let f = await makeFixture()
         let periodStart = f.viewModel.displayedPeriodStart
-        _ = f.viewModel.sportStatsPages(asOf: f.today)
+        _ = totals(f)
         _ = f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today)
 
         let workout = easyRun()
@@ -92,25 +92,25 @@ struct MicroCycleViewModelStatsFreshnessTests {
         try await f.model.add(workout, asOf: f.today)
         try await f.model.add(plan, asOf: f.today)
 
-        #expect((runningPage(f)?.plannedTime ?? 0) == 1800)
+        #expect(totals(f).time.planned == 1800)
         #expect(f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today).planned.contains { $0.load > 0 })
         #expect((f.viewModel.dayMetrics(on: f.tomorrow).metrics?.load ?? 0) > 0)
 
         try await f.model.deletePlan(id: plan.id, asOf: f.today)
 
-        #expect((runningPage(f)?.plannedTime ?? 0) == 0)
+        #expect(totals(f).time.planned == 0)
         #expect(f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today).planned.isEmpty)
         #expect(f.viewModel.dayMetrics(on: f.tomorrow).metrics?.load == 0)
     }
 
-    @Test("an activity changed in place (same count, e.g. after a resync) refreshes the stats and the load chart")
+    @Test("an activity changed in place (same count, e.g. after a resync) refreshes the totals and the load chart")
     func changedActivityInPlace() async throws {
         let f = await makeFixture()
         let periodStart = f.viewModel.displayedPeriodStart
         let original = Activity(source: .manual, sport: .running, start: f.today, duration: 1800, distanceMeters: 5000, perceivedExertion: 5)
         try await f.store.upsert([original])
         await f.viewModel.load(asOf: f.today)
-        #expect(runningPage(f)?.distanceMeters == 5000)
+        #expect(totals(f).distance.done == 5000)
         let firstLoad = f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today).actual.first?.load
 
         var changed = original
@@ -119,7 +119,7 @@ struct MicroCycleViewModelStatsFreshnessTests {
         try await f.store.upsert([changed])
         await f.viewModel.load(asOf: f.today)
 
-        #expect(runningPage(f)?.distanceMeters == 8000)
+        #expect(totals(f).distance.done == 8000)
         let secondLoad = f.viewModel.dailyLoadSplit(for: periodStart, asOf: f.today).actual.first?.load
         #expect(try #require(secondLoad) > #require(firstLoad))
     }
@@ -137,18 +137,18 @@ struct MicroCycleViewModelStatsFreshnessTests {
         }
         try await f.store.upsert([activity(bpm: 150)])
         await f.viewModel.load(asOf: f.today)
-        #expect(f.viewModel.heartRateHistogram(for: periodStart).bins.contains { $0.bpm == 150 })
+        #expect(await f.viewModel.heartRateHistogram(for: periodStart).bins.contains { $0.bpm == 150 })
 
         try await f.store.upsert([activity(bpm: 175)])
         await f.viewModel.load(asOf: f.today)
 
-        let bins = f.viewModel.heartRateHistogram(for: periodStart).bins
+        let bins = await f.viewModel.heartRateHistogram(for: periodStart).bins
         #expect(bins.contains { $0.bpm == 175 })
         #expect(!bins.contains { $0.bpm == 150 })
     }
 
-    @Test("a missed planned workout (before today, never performed) counts nowhere")
-    func missedPlanCountsNowhere() async throws {
+    @Test("a missed planned workout (before today, never performed) counts as planned on the form card and nowhere else")
+    func missedPlanCountsOnlyAsPlanned() async throws {
         let f = await makeFixture()
         let periodStart = f.viewModel.displayedPeriodStart
         // "Today" is mid-week; the plan is the day before and was never performed.
@@ -158,11 +158,9 @@ struct MicroCycleViewModelStatsFreshnessTests {
         try await f.model.add(workout, asOf: today)
         try await f.model.add(PlannedActivity(workoutID: workout.id, date: missedDay), asOf: today)
 
-        let page = f.viewModel.sportStatsPages(asOf: today).first { $0.sport == .running }
-        #expect((page?.plannedTime ?? 0) == 0)
-        #expect((page?.plannedDistanceMeters ?? 0) == 0)
-        #expect((page?.plannedLoad ?? 0) == 0)
-        #expect((page?.time ?? 0) == 0)
+        #expect(totals(f, asOf: today).time.planned == 1800)
+        #expect(totals(f, asOf: today).time.done == 0)
+        #expect(totals(f, asOf: today).load.done == 0)
         #expect(f.viewModel.dailyLoadSplit(for: periodStart, asOf: today).planned.isEmpty)
         #expect(f.viewModel.dailyLoadSplit(for: periodStart, asOf: today).actual.isEmpty)
         #expect(f.viewModel.dayMetrics(on: missedDay).metrics?.load == 0)

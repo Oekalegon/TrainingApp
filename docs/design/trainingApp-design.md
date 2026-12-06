@@ -17,7 +17,7 @@ in MVP 2) and plan generation (MVP 5), a dedicated onboarding flow (shipped in M
 `AthleteProfile`, but nothing in this app builds a roster), iPad layouts and a watch UI inside this app (the Apple Watch recording app is its own target, `TrainingWatch`: `docs/design/watch-app.md`).
 
 A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05:
-[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). IOS-100 to IOS-106 are built so far: dark mode, the shared card style and workout colours, the form graph and its data, the form card, the one workout card and its intensity profile.
+[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). IOS-100 to IOS-107 are built so far: dark mode, the shared card style and workout colours, the form graph and its data, the form card, the one workout card and its intensity profile, and the new week screen.
 
 ---
 
@@ -99,78 +99,43 @@ The view shows a **period**, not always a calendar week (MVP5-107): the planned 
 micro-cycle containing the selected date, else the calendar week (cut short where it meets a micro, so
 periods never overlap). Paging steps to the neighboring period in the plan, crossing micro/calendar-week
 boundaries and differing lengths; day arithmetic uses the athlete's calendar, so a DST change inside a
-micro doesn't shift it. For a planned micro the title is "Micro N" (N is the micro's position in its
-macro, for a 7-day micro too), the subtitle stays the date range, and a strip at the top of the pinned stats bar shows macro › meso › micro, the
-phase and the load role, with an edit-plan button that is disabled until plan editing exists (and hidden from VoiceOver). The "N" counts from the macro-cycle's first micro, so it is read from the cycle store rather than from the cycles near the displayed period. Outside a plan the title is the
-calendar week of the year.
+micro doesn't shift it.
 
-- **Top**: the form card (IOS-104, [`ios-redesign.md`](ios-redesign.md), "The form card"), scrolling with the
-  page. It stands above the graph panel until the new week screen replaces it (IOS-107).
-- **Below it**: a paged graph panel (Swift Charts, MVP1-55) — swipe between "Daily load" (each day's
-  TRIMP as bars), "Form" (CTL/ATL/TSB lines), and "Time in zone" (a heart-rate histogram, binned
-  every 5bpm, plotted as one smoothed line over muted zone-1-through-5 bands with a light-gray
-  marker at the 80th percentile — Seiler's 80/20 polarized-training threshold, computed only from
-  in-zone time), with a page-dot indicator below. "Daily load" and "Form" share the same
-  window centered on the displayed period (the period before, the displayed period, the period after; 3 weeks
-  for calendar weeks, but the neighbors come from the plan and may differ in length from a micro), fed
-  from `TrainingModel.metrics: [FitnessMetrics]`; "Time in zone" is scoped to just the displayed
-  week and its own domain (zone 1's lower bound through zone 5's upper, each padded 15bpm), built
-  on demand from that week's raw heart-rate samples (`MicroCycleViewModel.heartRateHistogram(for:)`)
-  rather than pre-aggregated by `TrainingModel`. The bpm line itself, its zone-band shading, and the
-  80th-percentile marker all resolve zone boundaries as of the *displayed week's own end date*, not
-  the athlete's current settings (MVP1-78) — a week long in the past shades against the zones
-  actually in effect that week. The "Time in Zone" card's own bars/percentages (below, MVP1-77) are
-  a different computation still: each activity's own date-effective `TimeInZoneBuilder` result,
-  summed — the same numbers the LIT% stat tile is built from — rather than re-derived from the raw
-  bpm histogram, since one shared boundary set for the whole week can't correctly represent two
-  activities whose own zone settings differed (MVP1-78). Tapping anywhere on the panel (MVP1-60, not a
-  separate button) pushes that page's own info screen for the *displayed* week — a plain tap, not
-  a drag, so it doesn't compete with the panel's own swipe-to-page gesture. "Daily load" and "Form"
-  reuse `MetricDetailView` (MVP1-45's day-metric screen) with a `.period` subject rather than a
-  `.day` one: an "Average" caption sits above the value (the mean across the displayed week, not
-  one day's own reading — a `.day` subject shows no such caption at all, needing no disclosure),
-  the date line shows the week's own range ("Sep 14 – Sep 20, 2026") instead of one weekday, and
-  the chart highlights the whole week (`FitnessChartView`'s own week-band treatment) rather than a
-  single day. "Form" always emphasizes TSB (with CTL/ATL as its usual secondary lines), matching
-  what the graph panel's own "Form" page shows. "Time in zone" has no single-metric equivalent to
-  reuse, so it pushes its own `HeartRateZoneDetailView` instead, with the same caption-above-value
-  header: "80% Percentile Heart Rate" and that value (Seiler's 80/20 threshold, the same one the
-  panel's own chart marks), the same `HeartRateHistogramChartView` the panel itself shows (same
-  172pt height as the panel's own) below it, then two cards (MVP1-77): "Time in Zone" — a second,
-  horizontal-bar-per-zone chart (`HeartRateZoneBarChartView`, one bar per zone showing that zone's
-  share of the week's in-zone time, a hairline for a zone with none) paired with a per-zone
-  description row for each of the five zones — and, below that, "About Heart Rate Zones", a short
-  general paragraph on what heart-rate zones are and why the 80/20 split matters, rather than
-  repeating the same five zones a third time.
-- **Below**: one section per day of the displayed week (MVP1-39), headed by the day's name
-  ("Friday", in the accent colour for today) and, trailing in the secondary colour, its date ("4 December",
-  `DayHeaderTitle`), followed by the add button (IOS-101), and
-  that day's `Activity`s and `PlannedActivity`s as cards below it across the full width. Every day gets a
-  section, whether or not it has activities; a day with neither shows no "rest day" placeholder. The timeline
-  that ran down the left, with each activity's time of day on it, was removed (IOS-101); the time is on the
-  card.
-- Under its header each day also shows that day's Load, Fitness, Fatigue and Form (TRIMP / CTL / ATL / TSB)
-  each name above its value, spread over the whole width with equal gaps, without icons, in a smaller font
-  than a card's name (MVP1-40, IOS-101). Every day shows all four, rest days included (decided 2026-12-05;
-  earlier a past day without a completed activity showed only Form). Tapping any value
-  (MVP1-45) pushes `MetricDetailView` onto the micro-cycle view's own `NavigationStack`
-  (`.navigationDestination(item:)`) — a real back button and push transition, not a
-  dismiss-by-swiping `.sheet`, since this is a full detail screen (chart + explanation + zone
-  card) rather than a quick modal glance. `.navigationTitle` names the metric (e.g. "Form (TSB)")
-  in the nav bar itself, so the scroll content below doesn't repeat it. Factored out as its own
-  reusable view (no dependency on being presented any particular way) since a later dashboard
-  screen will likely embed the same content directly. One `ScrollView` (not a `List` — a
-  full-bleed chart and card-style sections don't fit `List`'s row insets/separators), top to
-  bottom:
+From top to bottom (IOS-107, [`ios-redesign.md`](ios-redesign.md), "The week screen"):
+
+- **Title**: the native large title, which shrinks into the toolbar as the page scrolls. "Week 49", the calendar week
+  of the year, outside a plan and for a planned micro of 7 days; "Micro N" for a micro of another length, N being its
+  position in its macro ("Micro" until that is known). "N" counts from the macro-cycle's first micro, so it is read
+  from the cycle store rather than from the cycles near the displayed period.
+- **Dates and plan line**, scrolling away with the page: the period's dates, and for a planned micro "macro › Build
+  phase › meso · Recovery" (`CycleContext.planLine`), leaving out whatever level or load role it doesn't have, and a role
+  that only repeats the phase.
+- **The form card** (IOS-104, [`ios-redesign.md`](ios-redesign.md), "The form card"). Its totals replaced the pinned
+  statistics bar (decided 2026-12-06), and with it the change against the previous period and the LIT share. Without
+  form data the card holds only those totals.
+- **"Workouts"**: a section for each day of the period that has an activity, a plan without an activity or a race
+  (`MicroCycleViewModel.workoutDays(for:)`), headed by the day's name ("Friday", in the accent colour for today) and,
+  trailing in the secondary colour, its date ("4 December", `DayHeaderTitle`), with the day's cards below across the
+  full width. Other days have no header. A loaded period without any says "No workouts".
+
+The paged graph panel (daily load, form, time in zone) and each day's Load, Fitness, Fatigue and Form are gone from
+this screen. `MetricDetailView` and `HeartRateZoneDetailView`, which they opened, are kept but not reachable on the
+iPhone until IOS-108 puts time in zone and the values per day behind a tap on the form graph (decided 2026-12-06; not
+the daily-load or Form chart).
+
+**The metric detail screen** (`MetricDetailView`, MVP1-45), anchored on a day or a period (`MetricDetailSubject`), is a
+full detail screen (chart, explanation and zone card), meant to be pushed rather than shown in a sheet.
+`.navigationTitle` names the metric (e.g. "Form (TSB)"). Factored out as its own reusable view, with no dependency on
+being presented any particular way. One `ScrollView` (not a `List` — a full-bleed chart and card-style sections don't
+fit `List`'s row insets/separators), top to bottom:
+
   - A period-picker segmented control (`ChartPeriod`: W/M/3M/6M/Y) first, above everything else —
-    reachable immediately, without scrolling past the value/chart first. Owned by `MicroCycleView`
-    (`MicroCycleViewModel`-adjacent `@State`), not this view, and passed down as a `Binding` — so it's
-    retained across separate pushes: pick "Month" on Load, go back, tap Fitness, and it's
-    still "Month". Picking anything past the default `.week` fetches a wider window via
-    `MicroCycleViewModel.metrics(in:asOf:)`, which unions the requested range with whatever's already
+    reachable immediately, without scrolling past the value/chart first. The selection is passed in as a `Binding`, so
+    that whoever pushes the screen can keep it across pushes. Picking anything past the default `.week` fetches a wider
+    window via `MicroCycleViewModel.metrics(in:asOf:)`, which unions the requested range with whatever's already
     loaded before calling `TrainingModel.load(in:)` — that call replaces `activities`/`plans`/
     `metrics` outright rather than merging into them, so requesting a shifted range on its own
-    would silently drop data the day list still needs until the next natural navigation reload.
+    would silently drop data the week screen still needs until the next natural navigation reload.
   - The tapped day's own value in a large bold number — and, for Form only, that day's own TSB
     zone label (`TSBZone.label`) at that same large size right next to the value, naming the zone
     being as central to reading Form as the number itself. No separate unit is shown: TRIMP is
@@ -179,7 +144,7 @@ calendar week of the year.
   - That metric's own chart, in a plain white band stretching the screen's full width — not a
     rounded card; only the chart's own content keeps an inset, not the white fill behind it. Marks
     the tapped *day* with a background band, the same `Color.primary.opacity(0.1)` treatment the
-    main week graph's own week-highlight band uses, just narrowed to one day — never the whole
+    treatment as for a period's band, just narrowed to one day — never the whole
     week, and never just a thin rule line. Gridlines (`ChartAxisMarks`) sit on a calendar boundary
     that matches the picked period, not an arbitrary evenly-spaced day stride: each visible week's
     own start (the athlete's own first weekday) for Week/Month, each visible month's own first day
@@ -198,25 +163,20 @@ calendar week of the year.
     before it needs to await `MicroCycleViewModel.metrics(in:asOf:)` again for more; panning clamps at
     the edge of whatever's currently loaded rather than showing a blank chart beyond it, and
     tops up the buffer in the background once a pan lands close to that edge:
-    - **Load**: `LoadDetailChartView` — the same Daily Load bars `DailyLoadChartView` plots for the
-      main graph, with the tapped day's own bar drawn in full `.primary` against every other day
+    - **Load**: `LoadDetailChartView` — daily Load bars, performed and planned, with the tapped day's own bar drawn in full `.primary` against every other day
       muted to `.secondary` — that bar's own fill is the day mark, so there's no separate highlight
       band. Still shows a still-projected day's own estimated TRIMP if that's the day tapped,
       rather than a blank bar.
-    - **Fitness/Fatigue/Form**: `FitnessTrendDetailChartView` — the same CTL/ATL/TSB data
-      `FitnessChartView` plots, with the tapped metric drawn as a thick `.primary` line (matching
-      that main chart's own smoothed-line treatment) and the other two subdued to a thin line in
+    - **Fitness/Fatigue/Form**: `FitnessTrendDetailChartView` — CTL/ATL/TSB, with the tapped metric drawn as a thick
+      `.primary` line and the other two subdued to a thin line in
       their own muted color (`TrainingMetricKind.color`, reduced opacity — plain `.secondary` for
       both left them indistinguishable from each other), plus a manual legend naming all three (not
       `.chartLegend`, for the same reason). The y-domain fits the *tapped* metric's own value
       range; the other two may run outside it and are clipped to the plot area (`.chartPlotStyle`)
       rather than bleeding into the surrounding frame. Form is the one exception: it keeps
-      `TSBZoneBand`'s fixed domain instead (already sized to a realistic TSB range, matching the
-      main week graph's own) because it's also the only case that shades `TSBZoneBand`'s zone
+      `TSBZoneBand`'s fixed domain instead (already sized to a realistic TSB range) because it's also the only case that shades `TSBZoneBand`'s zone
       bands behind the lines, names each zone directly on the chart (`.chartOverlay`) and shows
-      gridlines/labels at their boundaries (`TSBZoneBand.boundaries`) — all three matching
-      `FitnessChartView`'s own Form chart exactly, so the same zone reads the same way in both
-      places. CTL/ATL never show any of that, since those thresholds are specific to TSB.
+      gridlines/labels at their boundaries (`TSBZoneBand.boundaries`). CTL/ATL never show any of that, since those thresholds are specific to TSB.
   - For Form only: the tapped day's own TSB zone name+explanation (`TSBZone.label`/`.explanation`,
     the latter condensed from `TrainingCore`'s own doc comments) — a `.title3`-weight-`.bold` title
     (the zone's own name, e.g. "Training", matching the "About" section's own title size below it)
@@ -230,24 +190,16 @@ calendar week of the year.
     card's own body text is `.primary`, not `.secondary` — this is the screen's actual explanatory
     content, not a caption. A later "Options" section (e.g. jumping to the athlete's own zone
     settings) would be a further card appended below this one.
-- A pinned stats bar (MVP1-52) sits between the chart and the day list. Its planned totals and
-  estimate markers leave out plans already matched to a completed activity, as the day list does
-  (MVP2-149). It is a swipeable per-sport
-  pager (main sport first) showing that sport's Distance/Time/Load for the displayed week, each
-  with its percentage change vs. the previous week, plus "LIT" ("Low Intensity Training", MVP1-48)
-  — the fraction of that sport's own zone-classified time spent at low intensity (the 80/20
-  polarized-training guideline; see `TrainingCore.PolarizedIntensitySplit`), shown a step smaller
-  than the other figures as a secondary, supporting number rather than an equally-weighted fourth
-  headline. Load is always the whole week's total across every sport rather than a per-sport
-  figure, so it reads the same regardless of which sport's page is showing; LIT is the opposite —
-  deliberately scoped to that page's own sport, since blending it across every sport the way Load
-  is would let an incidental low-intensity sport (e.g. walking) dilute a dedicated training sport's
-  own hard/easy mix, making the guideline trivially easy to satisfy without actually controlling
-  that sport's own intensity distribution. LIT only appears for a sport where the guideline is a
-  meaningful lens at all (currently running and cycling —
-  `Sport.supportsLowIntensityTrainingSplit`) and only once that sport has zone-classified time this
-  week; it's omitted for every other sport (walking's own split would trivially read near 100% low
-  every week, which is noise, not signal) and for a sport with none of that data yet.
+
+**The time-in-zone screen** (`HeartRateZoneDetailView`, MVP1-60) is of one period: "80% Percentile Heart Rate" and that
+value (Seiler's 80/20 polarized-training threshold, computed only from in-zone time) over the heart-rate histogram,
+binned every 5 bpm and plotted as one smoothed line over muted zone-1-through-5 bands with a light-gray marker at the
+80th percentile (`HeartRateHistogramChartView`, built on demand from the period's raw samples by
+`MicroCycleViewModel.heartRateHistogram(for:)`; zone boundaries as of the period's last day, MVP1-78). A second page of
+the chart card has a bar per zone with its share of the in-zone time (`HeartRateZoneBarChartView`), from each
+activity's own date-effective `TimeInZoneBuilder` result, since one set of boundaries can't represent activities whose
+zone settings differed. Below are a per-zone description card (MVP1-77) and "About Heart Rate Zones".
+
 - Each completed `Activity` renders as a card under its day (MVP1-41); planned workouts use the same card,
   `WorkoutCard` (IOS-105). A card's first line has the sport badge, its top level with the name's, the activity's name
   and, trailing-aligned, the time of day it started (IOS-101), which goes under the name at accessibility text sizes
@@ -256,8 +208,7 @@ calendar week of the year.
   without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
   are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under
   the badge, and only when that is still too wide do all the figures step down one size together. At large text sizes
-  the columns wrap onto further rows instead of shrinking more, and a day's metrics stand two by two when four don't
-  fit beside each other. A `PlannedActivity` with no matching `completedActivityID` renders as the same card on a
+  the columns wrap onto further rows instead of shrinking more. A `PlannedActivity` with no matching `completedActivityID` renders as the same card on a
   darker surface inside a solid outline, which is what reads as "not done yet" at a glance. Its first line has the
   linked workout's sport badge and the workout's name, with no "Planned" label (IOS-105); below it are the expected
   duration and distance in the same columns and monospaced digits as a completed card's, whichever the workout is
@@ -271,7 +222,7 @@ calendar week of the year.
   workout is gone or its name is empty. The card also says the sport to VoiceOver. A plan saved before titles
   carried their parameters keeps its old plain name (e.g. "Long Run") until renamed. Activities carry no name of their own yet,
   so there is no manual name to protect; a rename feature would have to take precedence here.
-- **Card style and workout colours** (IOS-101). The day list's cards share one shape and set of surfaces
+- **Card style and workout colours** (IOS-101). The week screen's cards share one shape and set of surfaces
   (`CardStyle`: rounded corners, a filled surface for a completed activity or a race, a darker surface in a
   solid outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
   card's figures the duration is yellow, the distance blue and the climb dark green (`WorkoutColors`), and the
@@ -317,14 +268,14 @@ calendar week of the year.
   - Linked activity's card: the expected load, and whichever of the planned duration and distance is the
     forecast one (`LinkedPlanExpectation`'s `is…Estimated` flags); the actual TRIMP too when it was
     scored from perceived effort (`ActivityCardContent.isTrainingLoadEstimated`).
-  - Stats bar: the performed Load when an activity that week was scored from perceived effort; each
-    expected (performed + planned) figure when a plan's part of it is an estimate
-    (`SportStatsPage.is…Estimated`, from the same activities and plans
-    `StatisticsCalculator.periodStatsSplit` counts). The stats and daily-load caches are keyed on each
-    plan's id, date, workout and override and on each activity's sport, start, duration, distance,
-    effort and plan link, as well as the counts, so editing an override or resyncing an activity in
-    place (same count) updates the totals and their estimate flags at once (MVP2-54).
-  - Day-list values and the metric detail header: a projected day's values
+  - The form card's totals (`MicroCycleViewModel.formCardTotals`), which only VoiceOver marks: the done Load when an
+    activity of the period, up to today, was scored from perceived effort; the planned Load when a plan's or race's
+    load isn't one the athlete set; the planned distance (main sport) when a plan's is forecast; the planned time when
+    a plan's is forecast or the period has a race (`FormCardTotal.isDoneEstimated`/`isPlannedEstimated`). The totals
+    and daily-load caches are keyed on each plan's id, date, workout and override and on each activity's sport, start,
+    duration, distance, effort and plan link, as well as the counts, so editing an override or resyncing an activity
+    in place (same count) updates the totals and their estimate flags at once (MVP2-54).
+  - The metric detail header (and the day values IOS-108 brings back): a projected day's values
     (`FitnessMetrics.isProjected`). Form follows the *previous* day instead, since TSB is yesterday's
     CTL minus ATL: today's Form is known before today's workout is done
     (`FitnessMetrics.isFormProjected(on:in:calendar:)`).
@@ -333,7 +284,7 @@ calendar week of the year.
     `isLoadEstimated`); one such activity is enough, since the day's total then includes an estimate.
     Fitness and Fatigue don't count as estimated for it. Each activity's score is cached per activity
     (`scoredLoad(for:)`, MVP2-128), keyed on its sport, start, duration, effort and heart-rate sample
-    count and cleared when the athlete changes, so the card, the stats bar's flags and the day's value share
+    count and cleared when the athlete changes, so the card, the totals' estimate flag and the day's value share
     one statistics pass on the swipe path.
   - Detail sheets: the planned-workout sheet takes its duration, distance and estimate flags from the same
     `PlannedCardSummary` as the card (`PlannedWorkoutDetailViewModel.expected(from:)`), keeps its "Forecast" captions and adds "Estimate" under
@@ -357,8 +308,7 @@ calendar week of the year.
   laid out like an activity card's first line: a grey `SportBadge` with a flag, the race name, and at the
   trailing end a lettered circle for the priority (A primary, B secondary, C tertiary). Several races on one day are listed primary first (`MicroCycleViewModel.races(on:)`). The card is
   not tappable (there is no race detail sheet yet) and reads as one VoiceOver element, e.g. "Primary
-  race: Marathon". The graph panel's Daily load and Form pages and
-  the metric detail charts (Load, Fitness, Fatigue, Form) mark each race in their window with a solid
+  race: Marathon". The metric detail charts (Load, Fitness, Fatigue, Form) mark each race in their window with a solid
   vertical rule and an outlined A/B/C circle at the top of the plot, drawn in the chart overlay so the
   rule stops at the circle (`RaceChartMarkers`; `MicroCycleViewModel.chartRaces(in:)` gives one race per
   day, the most important). On the daily-load bars the rule sits in the middle of the race day's bar. On the Form
@@ -371,19 +321,15 @@ calendar week of the year.
   forecast from — and dropped when the athlete or intensity thresholds change, because the
   list re-renders on every frame of the week-swipe drag and an id- or count-keyed cache would go
   stale on an in-place edit.
-- The micro-cycle view sits on its own grey background, distinct from the plain system background: the
-  daily values sit directly on it, while a completed workout's card is an elevated
-  grey — the most visually prominent surface in the list, per its "most important" content.
-- **Gestures**: horizontal swipe moves the displayed week by ±1 week (re-centers the chart,
-  reloads the day list). Both the chart and the day list scroll together — the displayed week is
-  one piece of state, not two.
-- **Toolbar** (MVP2-109): previous/next-week buttons on the left, and one "More Actions" menu
-  (`ellipsis`) on the right. The menu holds "Today" (resets the displayed week to the current
-  calendar week), "Select Date" (a date-picker sheet to jump directly to the week containing an
-  arbitrary date), "Export Calendar" and "Import Calendar". Grouping them keeps the toolbar narrow
-  enough for the week title to show when the large title collapses. No separate "explain the
-  metrics" entry point — that's reachable only per-metric, by tapping its own value in the day list
-  (see above).
+- The micro-cycle view sits on its own grouped background (`microCycleViewBackground`), distinct from the cards on it,
+  which read as raised.
+- **Gestures**: a horizontal swipe anywhere on the page moves to the next or previous period; the page scrolls
+  vertically and can be pulled to refresh.
+- **Toolbar** (MVP2-109, IOS-107): previous/next buttons on the left; on the right "+" and a "More Actions" menu
+  (`ellipsis`). "+" opens the add sheet (planned workout or race) on today, or on the first day of a period still to
+  come (`MicroCycleViewModel.addEntryDate(asOf:)`); there is no add button per day any more, and the date can be
+  changed in the sheet. The menu holds "Today", "Select Date" (a date-picker sheet to jump to the period containing a
+  date), "Export Calendar" and "Import Calendar". Search stays as it was (§2.5).
 - **Export Calendar** (MVP2-100): a menu item (`square.and.arrow.up`) in the toolbar's "More Actions" menu
   opens `CalendarExportSheet`.
   - **Period:** From and To date pickers, plus presets: "Until <race>" when a primary race is
@@ -487,12 +433,11 @@ calendar week of the year.
     workout on your Watch"). A result equal to the current value is still offered, as
     "Record N bpm", so an estimate's source becomes the measured one.
   - Checks look at the loaded plans' workouts first, so ordinary linked workouts cost no store read.
-- **Caches follow the athlete**: the sport-stats pages, daily-load split and heart-rate histogram
-  caches include the athlete in their keys alongside the activity, plan and workout counts (the
-  sport-stats and daily-load caches also hash the activities and plans themselves, and the
-  heart-rate histogram cache hashes the activities' heart-rate samples (MVP2-130)). A
-  changed max or resting heart rate rescores every activity's load and moves the zone
-  boundaries, so it invalidates them the same way a new activity does.
+- **Caches follow the athlete**: the form card totals and daily-load split caches include the athlete in their keys
+  alongside the activity, plan and workout counts, and hash the activities and plans themselves. A changed max or
+  resting heart rate rescores every activity's load, so it invalidates them the same way a new activity does. The
+  heart-rate histogram (`MicroCycleViewModel.heartRateHistogram(for:)`) isn't cached: it is computed when asked,
+  which since IOS-107 nothing on screen does.
 
 ### 2.1a First-run introduction and permission banners (MVP2-147)
 
@@ -588,7 +533,7 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
 - **Join** (MVP1-80): `.join` (same-sport pieces back-to-back, e.g. a run accidentally stopped and
   restarted) offers "Join into One Activity", routed through `MicroCycleViewModel.joinActivities(_:with:)`
   → `TrainingModel.joinActivities`. No confirmation alert, unlike Delete: a join is reversible. The
-  originals stay stored behind the joined activity, which the day list shows as one. A joined
+  originals stay stored behind the joined activity, which the week view shows as one. A joined
   activity's own detail sheet has a "Joined From" section listing its pieces with an "Unjoin
   Activities" button (`MicroCycleViewModel.unjoinActivity(_:)`). Both actions report success, and the
   sheet only closes when they worked — a refused join (different sports, a piece already joined
@@ -674,13 +619,13 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
   plan history and scores every completed activity: about 0.4 s for 400 one-hour runs in a debug build,
   linear in the history) and keeps it until the next `recompute`, which every import, link, join,
   delete or edit goes through; so right after one of those the app's call shares that build and costs
-  nothing (MVP2-160, TrainingKit#103). It runs with the week caches: when the athlete or the library's
+  nothing (MVP2-160, TrainingKit#103). It runs with the week's refresh: when the athlete or the library's
   workouts changed, and always after an import, resync, link, join or delete, and last in the cache
-  refresh so the graphs and the pace history don't wait for it. Overlapping refreshes keep only the
+  refresh so the form graph and the pace history don't wait for it. Overlapping refreshes keep only the
   newest result. When a store can't be read the call throws and the previous estimator stays, with a
   retry at the next refresh; a base estimator that does arrive (every completed plan was undone) is a
   real change and applies. `plannedLoadGeneration` moves only when the references changed;
-  the daily-load split, the stats pages and the card caches are keyed on it.
+  the daily-load split, the form card totals and the card caches are keyed on it.
 - The planned-workout sheets (create, edit) and the plan's detail sheet take the same estimator when
   they open. The Library tab is created at launch, before any refinement exists, so it asks for the
   estimator each time it works out its entries (`WorkoutLibraryViewModel`'s `estimator` closure, which
@@ -695,7 +640,7 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
   the week caches: when the athlete, the library or the day changed, and always after an import,
   resync, dedup, link, join or delete (`refreshPeriodCachesIfNeeded(asOf:activitiesChanged:)`). It
   doesn't run on week navigation, which changes the loaded weeks but not the 180-day history. The
-  card and stats caches are only invalidated when the history it read is actually different.
+  card and totals caches are only invalidated when the history it read is actually different.
 - The planned card's duration and distance, a linked activity's planned line (from activities before that one
   only), the detail sheet and the week's planned totals all pass that history to
   `StatisticsCalculator` (`projection(for:athlete:paceHistory:before:excluding:)`,
@@ -828,7 +773,7 @@ The screens:
     history lists newest first with swipe to delete (never the last). A pace stored before the history
     existed shows as "Since the start", and editing it records a new entry from today. Planning uses the
     latest entry, like the heart-rate settings.
-  The same screen has the **main sport** and **usual venue** (MVP2-151, `MicroCycleViewModel.setAthleteMainSport`): the sport the stats lead with, and where the athlete usually does it, which a new planned workout starts with. A venue the sport doesn't have is dropped.
+  The same screen has the **main sport** and **usual venue** (MVP2-151, `MicroCycleViewModel.setAthleteMainSport`): the sport whose distance the form card shows, and where the athlete usually does it, which a new planned workout starts with. A venue the sport doesn't have is dropped.
 - **Connected Services** (`ConnectedServicesView`):
   - **Apple Health** (`AppleHealthView`, MVP2-126): what the app reads from Health, "Import Now" (the
     pull-to-refresh import) and, while nothing has ever been imported, "Connect Apple Health" (the

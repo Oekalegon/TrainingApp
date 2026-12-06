@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// The day row's "add" sheet (MVP2-15, MVP2-17, MVP2-22): a segmented picker choosing between a
+/// The "add" sheet of the week view and the Plans tab (MVP2-15, MVP2-17, MVP2-22): a segmented picker choosing between a
 /// planned workout and a race, defaulting to planned workout (by far the more common of the two),
 /// with that type's fields shown below and one shared save action. Replaces an earlier
 /// `confirmationDialog` in front of two separate sheets — picking wrong there cost a whole extra
@@ -26,7 +26,7 @@ struct AddEntrySheet: View {
     let plannedWorkoutViewModel: PlannedWorkoutSheetViewModel
     let raceViewModel: RaceSheetViewModel
     /// Defaults to `.plannedWorkout` (MVP2-22's design choice): it's the far more common thing to
-    /// add from a day row, so it should never cost an extra tap to reach.
+    /// add, so it should never cost an extra tap to reach.
     @State private var kind: Kind = .plannedWorkout
     @Environment(\.dismiss) private var dismiss
     /// The error to show in the save-error alert, or `nil` when it isn't presented — set from the

@@ -172,6 +172,15 @@ struct MicroCycleViewModelFormCardTests {
         }
     }
 
+    @Test("the form, its figures and graph, is left out without form data")
+    func formOnlyWithData() async throws {
+        let (empty, _) = try await makeViewModel()
+        let (filled, _) = try await makeViewModel(activities: [activity(-10)])
+
+        #expect(!empty.formCard(for: empty.displayedPeriodStart, asOf: today).showsForm)
+        #expect(filled.formCard(for: filled.displayedPeriodStart, asOf: today).showsForm)
+    }
+
     @Test("this week's card shows today's figures")
     func currentWeek() async throws {
         let (viewModel, _) = try await makeViewModel(activities: [activity(-60), activity(-1)])
@@ -218,8 +227,8 @@ struct MicroCycleViewModelFormCardTests {
         #expect(totals.distance.planned == 15_000)
         #expect(totals.time.done == 5400)
         #expect(totals.time.planned > 0)
-        let page = try #require(viewModel.sportStatsPages(for: viewModel.displayedPeriodStart, asOf: today).first)
-        #expect(totals.load.done == page.load)
+        let scored = viewModel.activities(on: day(-2)) + viewModel.activities(on: day(-1))
+        #expect(totals.load.done == scored.reduce(0) { $0 + (viewModel.trainingLoad(for: $1) ?? 0) })
         #expect(totals.load.planned > 0)
     }
 

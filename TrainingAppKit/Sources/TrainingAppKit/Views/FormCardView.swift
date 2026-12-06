@@ -2,7 +2,8 @@ import SwiftUI
 import TrainingCore
 
 /// The form card (IOS-104, see `docs/design/ios-redesign.md`): the zone and form of one day with fitness and
-/// fatigue, the form graph, and the micro-cycle's distance, time and load against the plan.
+/// fatigue, the form graph, and the micro-cycle's distance, time and load against the plan. Without form data only the
+/// totals are left (``FormCard/showsForm``).
 struct FormCardView: View {
     let card: FormCard
 
@@ -10,25 +11,11 @@ struct FormCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Beside each other while they fit; at large text sizes below each other. The last choice is taken also
-            // when it doesn't fit, so only there may the texts wrap.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .bottom, spacing: 16) {
-                    form.fixedSize()
-                    Spacer(minLength: 0)
-                    HStack(spacing: 16) { fitnessAndFatigue(alignment: .trailing) }.fixedSize()
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    form.fixedSize()
-                    HStack(spacing: 16) { fitnessAndFatigue(alignment: .trailing) }.fixedSize()
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    form
-                    fitnessAndFatigue(alignment: .leading)
-                }
+            if card.showsForm {
+                formHeader
+                FormGraphView(graph: card.graph, shownPeriod: card.shownPeriod)
+                Divider()
             }
-            FormGraphView(graph: card.graph, shownPeriod: card.shownPeriod)
-            Divider()
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(card.totals.all) { total($0, wraps: false) }
@@ -39,6 +26,26 @@ struct FormCardView: View {
             }
         }
         .cardStyle(.filled)
+    }
+
+    /// The zone and form, with fitness and fatigue: beside each other while they fit; at large text sizes below each
+    /// other. The last choice is taken also when it doesn't fit, so only there may the texts wrap.
+    private var formHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .bottom, spacing: 16) {
+                form.fixedSize()
+                Spacer(minLength: 0)
+                HStack(spacing: 16) { fitnessAndFatigue(alignment: .trailing) }.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                form.fixedSize()
+                HStack(spacing: 16) { fitnessAndFatigue(alignment: .trailing) }.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                form
+                fitnessAndFatigue(alignment: .leading)
+            }
+        }
     }
 
     private var form: some View {

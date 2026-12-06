@@ -29,7 +29,7 @@ extension MicroCycleViewModel {
     /// when the key changed or `force` is set. Called from ``refreshPeriodCachesIfNeeded(asOf:activitiesChanged:)``,
     /// which forces it after an import, resync, dedup, link, join or delete.
     ///
-    /// ``paceHistoryGeneration`` (and with it every cached card and stats page that forecasts from
+    /// ``paceHistoryGeneration`` (and with it every cached card and total that forecasts from
     /// the history) only moves when the history actually changed, so a refresh that read the same
     /// activities costs the read but no recomputation. A failed read keeps the previous history and
     /// is retried on the next call.

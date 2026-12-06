@@ -7,8 +7,6 @@ public struct CycleContext: Hashable, Sendable {
     public let macroName: String?
     /// The meso-cycle's name, e.g. "Build 2", when the micro hangs under one.
     public let mesoName: String?
-    /// The micro-cycle's own name, e.g. "Week 11".
-    public let microName: String
     /// The micro's phase; show it by its `id`, never switch exhaustively on it.
     public let phase: CyclePhase
     /// How hard the micro is meant to be.
@@ -18,13 +16,31 @@ public struct CycleContext: Hashable, Sendable {
     /// The micro's length in days (7, 10, 14, …).
     public let lengthInDays: Int
 
-    /// "Macro › Meso › Micro", leaving out whatever level the micro doesn't have.
-    public var breadcrumb: String {
-        [macroName, mesoName, microName].compactMap { $0 }.joined(separator: " › ")
-    }
-
     /// The phase as a title, e.g. "Build".
     public var phaseTitle: String { phase.id.capitalized }
+
+    /// The week view's line under the dates (IOS-107): "Macro › Build phase › Meso · Recovery", leaving out whatever
+    /// level or load role the micro doesn't have.
+    public var planLine: String {
+        let path = planPath.joined(separator: " › ")
+        return planRole.map { "\(path) · \($0)" } ?? path
+    }
+
+    /// ``planLine`` for VoiceOver, which would read its separators aloud.
+    public var spokenPlanLine: String {
+        (planPath + [planRole].compactMap { $0 }).joined(separator: ", ")
+    }
+
+    private var planPath: [String] {
+        [macroName, "\(phaseTitle) phase", mesoName].compactMap { $0 }
+    }
+
+    /// The load role as a title; `nil` without one, and for a legacy recovery micro, which has the recovery phase and
+    /// role both.
+    private var planRole: String? {
+        guard let role = loadRole, role.rawValue != phase.id else { return nil }
+        return role.rawValue.capitalized
+    }
 }
 
 /// The plan's micro-cycles with their periods precomputed, so the render and swipe paths don't sort
@@ -43,6 +59,12 @@ struct PlanIndex {
 }
 
 extension MicroCycleViewModel {
+    /// What the previous and next buttons step by: "Week" while the displayed period is 7 days long, else
+    /// "Micro-Cycle", as ``displayedTitle`` names it.
+    var periodNoun: String {
+        displayedPeriod.lengthInDays == 7 ? "Week" : "Micro-Cycle"
+    }
+
     /// The index of the plan's micro-cycles, rebuilt only when `model.cycles`, the cycles peeked from
     /// the store (see ``peekCycles()``) or the athlete's time zone changed.
     func planIndex() -> PlanIndex {
@@ -179,16 +201,16 @@ extension MicroCycleViewModel {
             .flatMap { $0.firstIndex(of: micro.id) }
             .map { $0 + 1 }
         return CycleContext(
-            macroName: macro?.name, mesoName: meso?.name, microName: micro.name, phase: micro.phase,
+            macroName: macro?.name, mesoName: meso?.name, phase: micro.phase,
             loadRole: micro.loadRole, microIndexInPlan: microIndexInPlan, lengthInDays: entry.period.lengthInDays
         )
     }
 
-    /// The title for the week view: "Micro N" with N the micro's position in the plan (also for a
-    /// 7-day micro; just "Micro" until the position is known), else "Week N" for the calendar week of
-    /// the year (MVP1-56).
+    /// The title for the week view (IOS-107): "Week N" for the calendar week of the year, also for a planned micro of
+    /// 7 days. A micro of another length is "Micro N", with N its position in the plan (just "Micro" until the
+    /// position is known).
     public var displayedTitle: String {
-        guard let context = cycleContext() else { return "Week \(displayedWeekOfYear)" }
+        guard let context = cycleContext(), context.lengthInDays != 7 else { return "Week \(displayedWeekOfYear)" }
         return context.microIndexInPlan.map { "Micro \($0)" } ?? "Micro"
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The layout and formatters shared by the day list's ``WorkoutCard`` and `RaceCard` (design doc §2.1,
+/// The layout and formatters shared by the workouts list's ``WorkoutCard`` and `RaceCard` (design doc §2.1,
 /// MVP1-41/MVP2-37), so their lines are laid out alike. Their shape and surfaces are ``CardStyle``.
 enum WorkoutCardStyle {
     /// Between the ``SportBadge`` and the name beside it.

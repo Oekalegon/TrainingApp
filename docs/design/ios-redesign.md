@@ -2,7 +2,8 @@
 
 **Status:** direction, scope and tickets agreed 2026-12-05; the tabs, the More page and the map were changed later that day.
 IOS-100 (dark mode), IOS-101 (card style and workout colors), IOS-102 (the form graph's data), IOS-103 (the form
-graph), IOS-104 (the form card) and IOS-105 (the workout card) are built; the rest is not yet.
+graph), IOS-104 (the form card), IOS-105 (the workout card), IOS-106 (the intensity profile) and IOS-107 (the week
+screen) are built; the rest is not yet.
 
 Mockups with made-up data (private to the author): <https://claude.ai/artifact/YQUgxaLGZM8woZSR5Gv6Sr> (Dashboard, Week,
 Week scrolled, More, Map). They started from a handwritten sketch of the week screen.
@@ -64,7 +65,6 @@ Used on the Dashboard and the week screen. From top to bottom:
 
 As built (IOS-104, `FormCard` and `FormCardView`):
 
-- For now the card stands at the top of the current week screen, above the graph panel, which IOS-107 replaces.
 - The figures are today's while the week shown holds today; for another week they are its last day's, headed "Form on
   29 Nov", or "Expected form on 13 Dec" when that day is still to come.
 - The graph's window stays around today while it holds the whole week shown; otherwise it lies the same way around
@@ -72,7 +72,7 @@ As built (IOS-104, `FormCard` and `FormCardView`):
 - Distance is the main sport's, whose name heads it, since distances of different sports don't add up; time and load
   are of every sport.
 - "Planned" is everything planned for the week, races included, also what is done or was missed, so a past week shows
-  how much of its plan was done. The statistics bar instead adds only what is still to come to what was done. A
+  how much of its plan was done. A
   completed plan counts what its activity's card says it expected; without that activity loaded, it is estimated as
   before its day.
 - While the week's days aren't loaded, or their load failed, the totals say "not loaded" rather than nothing done.
@@ -152,8 +152,10 @@ The graph itself (IOS-103, `FormGraphView`), after the mockup:
   of every date that isn't in this one.
 - The micro-cycle shown is a faint shading without a border, from half a day before its first day to half a day after
   its last.
-- A missing day breaks the line and the bands; a day on its own is only its circle. "No Form Data" shows only when the window is
-  covered and still has no figures, and then without date lines.
+- A missing day breaks the line and the bands; a day on its own is only its circle. A window without a single day of
+  figures, also one not loaded yet, has no graph, and the card then leaves out the zone, form, fitness and fatigue too:
+  only the micro-cycle's totals are left (decided 2026-12-06, instead of dashes and an empty graph saying "No Form
+  Data").
 - VoiceOver hears the graph's days, today's fitness and zone, and those of the last day with figures, so past and future
   don't rest on colour, and the zones of the three circles nearest before and after today. "No figures" is only said
   once the window is covered.
@@ -207,14 +209,31 @@ As built (IOS-106, `IntensityProfile` and `IntensityProfileView`):
 
 ## The week screen
 
-- Top: previous and next buttons, and "+" to add a workout or activity.
+- Top: previous and next buttons, and "+" to add a workout or a race.
 - Title: "Week 49" (the calendar week) for 7-day micro-cycles, "Micro N" for 10 and 14 days; then the dates, then
   "plan › phase › meso". When scrolling, only the title stays, small, between the buttons.
 - The form card.
 - "Workouts": activities and planned workouts of the micro-cycle in order of date, under a section header per day
   (decided 2026-12-05). The days' load, fitness, fatigue and form pills go, and with them empty days.
-- Daily load, time in zone and the values per day move behind a tap on the form graph.
+- Time in zone and the values per day move behind a tap on the form graph (IOS-108). The daily-load and form charts
+  go (decided 2026-12-06).
 - Search stays.
+
+As built (IOS-107, `MicroCycleView`):
+
+- The title is the native large title; the dates and the plan line are the top of the page and scroll away.
+- The plan line adds the load role, e.g. "Spring plan › Base phase › Meso 2 · Recovery" (decided 2026-12-06), leaving
+  out missing levels and a role that repeats the phase. The micro's length and the disabled "Edit Plan" button went.
+- The statistics bar is gone; the form card's totals replace it (decided 2026-12-06). Its change against the previous
+  week and its LIT share are no longer shown. VoiceOver says "estimated" before a total that includes an estimate, as
+  it did on the bar.
+- The "⋯" menu (Today, Select Date, Export and Import Calendar) stays, next to "+" (decided 2026-12-06). "+" replaces
+  the add button of each day: it opens the add sheet on today, or on the first day of a week still to come. Adding an
+  activity by hand doesn't exist, so "+" adds a planned workout or a race.
+- Search stays where it was, under the title.
+- Races stand under their day, above its workouts. A day with only a race has a header.
+- A week with nothing in it says "No workouts".
+- Until IOS-108, time in zone and the values per day can't be reached on the iPhone.
 
 ## The Dashboard
 
@@ -228,7 +247,5 @@ As built (IOS-106, `IntensityProfile` and `IntensityProfileView`):
 
 To settle in the tickets that need them:
 
-- Where search sits on the new week screen (IOS-107).
-- What the tap on the form graph opens (IOS-108).
-- 10 and 14-day micro-cycles in the title and totals (IOS-107).
-- Empty states: no plan, no race, no workout coming up, no history (IOS-107, IOS-110, IOS-111).
+- What the tap on the form graph opens, given that it holds time in zone and the values per day (IOS-108).
+- Empty states: no plan, no race, no workout coming up, no history (IOS-110, IOS-111).

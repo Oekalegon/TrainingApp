@@ -7,7 +7,8 @@ import TrainingCore
 /// and circles for the own form of today and of the days with something done or planned.
 ///
 /// After today the bands are fainter; the line and circles keep their colours. Today has a rule and a larger circle, and the
-/// micro-cycle shown can be marked. It draws what ``FormGraph`` holds and loads nothing; the card around it names the zone, since the colour
+/// micro-cycle shown can be marked. It draws what ``FormGraph`` holds and loads nothing; a card without any day of form
+/// data leaves it out (``FormCard/showsForm``); the card around it names the zone, since the colour
 /// mustn't be the only sign.
 struct FormGraphView: View {
     let graph: FormGraph
@@ -51,14 +52,6 @@ struct FormGraphView: View {
         VStack(spacing: 4) {
             chart
                 .frame(height: Self.plotHeight)
-                .overlay {
-                    // Only once the days are known to be loaded: until then there may well be figures.
-                    if graph.days.isEmpty && graph.coversWindow {
-                        Text("No Form Data")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
             dateLabels
         }
         .accessibilityElement(children: .ignore)
@@ -126,8 +119,7 @@ struct FormGraphView: View {
 
     @ChartContentBuilder
     private var dateLines: some ChartContent {
-        // Without figures the lines would only cross "No Form Data".
-        ForEach(graph.days.isEmpty ? [] : graph.dateLines) { line in
+        ForEach(graph.dateLines) { line in
             dateLineMark(line)
         }
     }
@@ -162,8 +154,7 @@ struct FormGraphView: View {
     /// The marked micro-cycle, today's rule and the days' circles, drawn over the plot, whose clipping misses them.
     @ViewBuilder
     private func marks(proxy: ChartProxy, plotArea: CGRect) -> some View {
-        // Without figures there is nothing to mark, and the highlight would cross "No Form Data".
-        if !graph.days.isEmpty, let shownPeriod, let highlight = graph.highlight(of: shownPeriod),
+        if let shownPeriod, let highlight = graph.highlight(of: shownPeriod),
            let start = proxy.position(forX: highlight.lowerBound), let end = proxy.position(forX: highlight.upperBound) {
             RoundedRectangle(cornerRadius: 4)
                 .fill(Color.primary.opacity(0.08))

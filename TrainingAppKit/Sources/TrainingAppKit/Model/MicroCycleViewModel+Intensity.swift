@@ -1,12 +1,12 @@
 import Foundation
 import TrainingCore
 
-/// The intensity (MVP2-43) shown on the day list's activity and planned-workout cards.
+/// The intensity (MVP2-43) shown on the workouts list's activity and planned-workout cards.
 extension MicroCycleViewModel {
     /// The intensity of a completed activity, checked against its linked plan when there is one —
     /// see `TrainingModel.intensity(of:)`. `nil` when there is nothing to classify it from.
     ///
-    /// Cached per activity (see ``activityIntensityCache``): the day list re-renders on every
+    /// Cached per activity (see ``activityIntensityCache``): the workouts list re-renders on every
     /// touch-move frame of the week-swipe drag, and classifying walks the activity's heart-rate
     /// samples. An entry is reused only while the activity's link, heart-rate data, duration, start,
     /// perceived effort and linked workout are unchanged, and the whole cache is dropped when the athlete or the

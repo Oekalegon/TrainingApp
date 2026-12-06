@@ -12,46 +12,72 @@ extension MicroCycleViewModel {
         let period = period(startingAt: periodStart)
         let shown = period.start...period.lastDay(calendar: calendar)
         let todayStart = calendar.startOfDay(for: today)
-        // The model holds metrics for every day it has loaded, so a missing one means the week isn't in it.
-        let loadedDays = model.metrics.lazy.filter { shown.contains($0.day) }.count
-        let isPeriodLoaded = loadedDays >= period.lengthInDays
         let totals = formCardTotals(for: period.start, asOf: today)
         return FormCard(
             graph: formGraph(in: FormCard.window(showing: shown, asOf: today, calendar: calendar), asOf: today),
             shownPeriod: shown,
             figuresDay: shown.contains(todayStart) ? todayStart : shown.upperBound,
-            totals: isPeriodLoaded ? totals : totals.notLoaded
+            totals: isLoaded(period) ? totals : totals.notLoaded
         )
     }
 
-    /// The totals of the period starting `periodStart`. What is done comes from ``sportStatsPages(for:asOf:)``,
-    /// so that the card and the statistics bar agree on it. Cached per period like those pages, and cleared with
-    /// them: the week swipe draws three cards on every frame.
+    /// The totals of the period starting `periodStart`. What is done counts the activities up to today. Cached per
+    /// period (``formCardTotalsCaches``): the period swipe draws three cards on every frame.
     func formCardTotals(for periodStart: Date, asOf today: Date = .now) -> FormCardTotals {
-        // First, since it is what notices changed inputs and clears both caches.
-        let pages = sportStatsPages(for: periodStart, asOf: today)
+        clearFormCardTotalsIfInputsChanged(asOf: today)
         let period = period(startingAt: periodStart)
         if let cached = formCardTotalsCaches[period] { return cached }
 
+        let range = period.start...period.lastDay(calendar: calendar)
+        let done = statisticsCalculator.periodStatsSplit(
+            activities: model.activities, plans: [], workouts: model.workouts, athlete: model.athlete,
+            range: range, asOf: today, paceHistory: paceHistory
+        ).actual
         let planned = plannedTotals(in: period)
+        let estimated = plannedEstimates(in: period)
+        // A load scored from perceived effort rather than heart rate (MVP2-8).
+        let isDoneLoadEstimated = model.activities.contains { activity in
+            let day = calendar.startOfDay(for: activity.start)
+            guard range.contains(day), day <= calendar.startOfDay(for: today) else { return false }
+            return scoredLoad(for: activity)?.method.isEstimate ?? false
+        }
 
         let main = model.athlete.mainSport
         let totals = FormCardTotals(
             distance: FormCardTotal(
-                kind: .distance, done: pages.first { $0.sport == main }?.distanceMeters ?? 0,
+                kind: .distance, done: done[main]?.distanceMeters ?? 0,
                 planned: planned.filter { $0.sport == main }.reduce(0) { $0 + $1.distanceMeters },
-                sportName: main.displayName
+                sportName: main.displayName, isPlannedEstimated: estimated.distance
             ),
             time: FormCardTotal(
-                kind: .time, done: pages.reduce(0) { $0 + $1.time }, planned: planned.reduce(0) { $0 + $1.time }
+                kind: .time, done: done.values.reduce(0) { $0 + $1.time },
+                planned: planned.reduce(0) { $0 + $1.time }, isPlannedEstimated: estimated.time
             ),
-            // Every page carries the whole period's load.
             load: FormCardTotal(
-                kind: .load, done: pages.first?.load ?? 0, planned: planned.reduce(0) { $0 + $1.load }
+                kind: .load, done: done.values.reduce(0) { $0 + $1.load },
+                planned: planned.reduce(0) { $0 + $1.load },
+                isDoneEstimated: isDoneLoadEstimated, isPlannedEstimated: estimated.load
             )
         )
         formCardTotalsCaches[period] = totals
         return totals
+    }
+
+    /// Which planned totals of `period` include an estimate (MVP2-8), over the plans and races
+    /// ``plannedTotals(in:)`` counts: a load the athlete didn't set, a main sport's distance or a duration forecast
+    /// from the athlete's paces, and a race's time, which is always one.
+    private func plannedEstimates(in period: DisplayPeriod) -> (distance: Bool, time: Bool, load: Bool) {
+        let range = period.start...period.lastDay(calendar: calendar)
+        let workouts = Dictionary(model.workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let plans = model.plans.filter { range.contains(calendar.startOfDay(for: $0.date)) }
+        let planned = plans.compactMap { plan in workouts[plan.workoutID].map { (plan: plan, workout: $0) } }
+        let races = model.races.filter { range.contains(calendar.startOfDay(for: $0.date)) }
+        let main = model.athlete.mainSport
+        return (
+            distance: planned.contains { $0.workout.sport == main && $0.workout.isDistanceForecast },
+            time: !races.isEmpty || planned.contains { $0.workout.isDurationForecast },
+            load: races.contains { $0.expectedLoadOverride == nil } || planned.contains { $0.plan.isExpectedLoadEstimated }
+        )
     }
 
     /// Everything planned in `period`, as shares by sport. A completed plan counts what its activity's card says

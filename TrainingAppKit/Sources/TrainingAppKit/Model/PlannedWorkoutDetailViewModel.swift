@@ -82,7 +82,7 @@ public final class PlannedWorkoutDetailViewModel {
     /// The athlete's timezone — the sheet formats ``plan``'s date with this.
     public var timeZone: TimeZone { model.athlete.timeZone }
 
-    /// Sport, name, load, duration and distance — the same numbers the day list's
+    /// Sport, name, load, duration and distance — the same numbers the workouts list's
     /// card shows.
     public var summary: MicroCycleViewModel.PlannedCardSummary {
         MicroCycleViewModel.PlannedCardSummary.make(
