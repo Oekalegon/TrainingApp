@@ -12,7 +12,7 @@ import SwiftUI
 /// A planned workout stands inside a solid outline; one whose day passed without it (missed) has only a thin one,
 /// secondary text, a grey badge and no load (``CardStyle``). A plan the Watch sync sent to the Apple Watch has a Watch
 /// symbol at the trailing end of the figures, and one whose workout can't go on the Watch a warning line with the
-/// reason (MVP2-119).
+/// reason (MVP2-119). A run's ``IntensityProfile`` is drawn behind all this, along the bottom of the card (IOS-106).
 ///
 /// A `Button` rather than a navigation link: both a done and a planned workout open in a sheet.
 struct WorkoutCard: View {
@@ -24,17 +24,12 @@ struct WorkoutCard: View {
     @ScaledMetric(relativeTo: .body) private var titleDescent = WorkoutCardStyle.titleDescent
 
     private var isMissed: Bool { model.kind == .missed }
-    private var hasFigures: Bool { !model.figures.isEmpty || model.isOnWatch }
 
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 2) {
                 title
-                    // With nothing under the name, the card still holds the whole badge.
-                    .frame(
-                        minHeight: hasFigures || model.watchProblem != nil ? nil : SportBadge.size, alignment: .top
-                    )
-                if hasFigures {
+                if model.hasFiguresRow {
                     figures
                 }
                 if let watchProblem = model.watchProblem {
@@ -50,7 +45,11 @@ struct WorkoutCard: View {
                     .padding(.leading, WorkoutCardStyle.secondLineIndent)
                 }
             }
-            .cardStyle(model.cardKind)
+            .cardStyle(model.cardKind) {
+                if let profile = model.profile {
+                    IntensityProfileView(profile: profile, isPlanned: model.kind == .planned)
+                }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -63,8 +62,9 @@ struct WorkoutCard: View {
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: WorkoutCardStyle.iconSpacing) {
             SportBadge(symbolName: model.symbolName, kind: model.kind, tint: model.intensity?.tint)
-                // Takes no more height than a line of the name, and reaches below it beside the figures.
-                .frame(height: titleCapHeight + titleDescent, alignment: .top)
+                // Beside something under the name, takes no more height than a line of the name and reaches down
+                // beside it. With nothing there, the card holds the whole badge.
+                .frame(height: model.hasContentUnderName ? titleCapHeight + titleDescent : nil, alignment: .top)
                 .topLevelWithTitle()
             // At accessibility sizes the time of day goes under the name, which would otherwise be left a narrow
             // column beside it.

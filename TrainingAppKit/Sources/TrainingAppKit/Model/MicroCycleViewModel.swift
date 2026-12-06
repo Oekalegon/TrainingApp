@@ -151,6 +151,11 @@ public final class MicroCycleViewModel {
     var activityIntensityCache = InputKeyedCache<IntensityAssessment?>()
     @ObservationIgnored
     var planIntensityCache = InputKeyedCache<IntensityAssessment?>()
+    /// The cards' intensity profiles (IOS-106), per activity and per plan.
+    @ObservationIgnored
+    var activityProfileCache = InputKeyedCache<IntensityProfile?>()
+    @ObservationIgnored
+    var planProfileCache = InputKeyedCache<IntensityProfile?>()
     /// What the card caches were filled under, for `refreshCardCachesIfNeeded()`.
     @ObservationIgnored
     var cardCacheAthlete: AthleteProfile?

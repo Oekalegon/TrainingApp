@@ -17,7 +17,7 @@ in MVP 2) and plan generation (MVP 5), a dedicated onboarding flow (shipped in M
 `AthleteProfile`, but nothing in this app builds a roster), iPad layouts and a watch UI inside this app (the Apple Watch recording app is its own target, `TrainingWatch`: `docs/design/watch-app.md`).
 
 A redesign of the iPhone app (dark only, a Dashboard tab, a new week screen, a More tab) was agreed on 2026-12-05:
-[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). Dark mode (IOS-100) and the shared card style and workout colours (IOS-101) are built so far.
+[`ios-redesign.md`](ios-redesign.md) (IOS-100 to IOS-113). IOS-100 to IOS-106 are built so far: dark mode, the shared card style and workout colours, the form graph and its data, the form card, the one workout card and its intensity profile.
 
 ---
 
@@ -248,25 +248,23 @@ calendar week of the year.
   `Sport.supportsLowIntensityTrainingSplit`) and only once that sport has zone-classified time this
   week; it's omitted for every other sport (walking's own split would trivially read near 100% low
   every week, which is noise, not signal) and for a sport with none of that data yet.
-- Each completed `Activity` renders as a card under its day (MVP1-41); planned workouts use the same card, `WorkoutCard`
-  (IOS-105). A card's first line has the sport
-  badge, its top level with the name's, the activity's name and, trailing-aligned, the time of day it started (IOS-101),
-  which goes under the name at accessibility text sizes (IOS-105). A name may take several lines. Below it are the
-  card's figures in columns (`WorkoutFigures`): the duration (H:MM:SS), then the distance when one was
-  recorded and the climb (only over 50m, always in whole
-  meters, without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
-  are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under the badge, and
-  only when that is still too wide do all the figures step down one size together. At large text sizes the columns wrap onto
-  further rows instead of shrinking more, and a day's metrics stand two by two when four don't fit beside each other. A `PlannedActivity` with no matching
-  `completedActivityID` renders as the same card on a darker surface inside a
-  solid outline, which is what reads as "not done yet" at a glance. Its first line has the linked
-  workout's sport badge and the workout's name, with no "Planned" label (IOS-105);
-  below it are the expected duration and distance in the same columns and monospaced digits as a completed card's, whichever the workout is defined by (what the
-  steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated values"
-  below), and the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The
-  distance is left out when it can't be forecast (no zone settings recorded). Plans already matched to a
-  completed activity get no card at all (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the
-  planned-workout detail sheet (below).
+- Each completed `Activity` renders as a card under its day (MVP1-41); planned workouts use the same card,
+  `WorkoutCard` (IOS-105). A card's first line has the sport badge, its top level with the name's, the activity's name
+  and, trailing-aligned, the time of day it started (IOS-101), which goes under the name at accessibility text sizes
+  (IOS-105). A name may take several lines. Below it are the card's figures in columns (`WorkoutFigures`): the
+  duration (H:MM:SS), then the distance when one was recorded and the climb (only over 50m, always in whole meters,
+  without an icon), and rightmost the Load (TRIMP) behind a bolt, omitted when it's zero or couldn't be computed. All
+  are in the same bold font, a step below the name. They start under the name; a row too wide for that starts under
+  the badge, and only when that is still too wide do all the figures step down one size together. At large text sizes
+  the columns wrap onto further rows instead of shrinking more, and a day's metrics stand two by two when four don't
+  fit beside each other. A `PlannedActivity` with no matching `completedActivityID` renders as the same card on a
+  darker surface inside a solid outline, which is what reads as "not done yet" at a glance. Its first line has the
+  linked workout's sport badge and the workout's name, with no "Planned" label (IOS-105); below it are the expected
+  duration and distance in the same columns and monospaced digits as a completed card's, whichever the workout is
+  defined by (what the steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated
+  values" below), and the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The distance
+  is left out when it can't be forecast (no zone settings recorded). Plans already matched to a completed activity get
+  no card at all (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the planned-workout detail sheet (below).
 - **Linked activity title** (MVP2-152). An activity matched to a plan is titled by the plan's workout name (e.g.
   "10 km Long Run"), from one function, `MicroCycleViewModel.activityTitle(for:)`, used by its card, its detail
   sheet, the overlap review and the join text; the sport's name is the title when it has no plan, the
@@ -278,9 +276,14 @@ calendar week of the year.
   solid outline for a workout still to do, a thin solid outline and no surface for a missed one). Among a
   card's figures the duration is yellow, the distance blue and the climb dark green (`WorkoutColors`), and the
   Load is in the text colour; a missed workout's are all grey. The name is in bold body size; the figures are bold and a step smaller, so the name is larger than
-  them (IOS-101). `WorkoutIntensityLevel` holds the three intensities of the profile to come
-  (IOS-106): low green, moderate yellow, high red, each taller than the one below. The form card (IOS-104) is
-  to use the same style.
+  them (IOS-101). The form card (IOS-104) uses the same style.
+- **Intensity profile** (IOS-106). A run's card has bars along its bottom edge, behind the figures, over the full
+  width: width as time, height and colour as intensity (`WorkoutIntensityLevel`: low green, moderate yellow, high
+  red, each taller than the one below). A planned run's come from its steps, a done one's from its heart rate; other
+  sports, runs without the data and missed workouts have none. A solid strip along the bottom edge shows the colours; the bars above it are greyed and faint, fainter when
+  planned. With Differentiate Without Color on, the strip is also taller the harder it is. See
+  [`ios-redesign.md`](ios-redesign.md) for the rules (`IntensityProfile`). Cached per activity and plan, like the
+  cards' intensities. The Mac calendar's cards have no profile.
 - **Intensity** (MVP2-43). Each card shows the session's intensity in the circle leading its headline — very
   low, low, medium or high, from `TrainingModel.intensity(of:)`, which classifies from sustained time in
   heart-rate zones rather than from TRIMP or the highest zone reached (see TrainingKit's

@@ -1,8 +1,8 @@
 import TrainingCore
 
-/// VoiceOver/tooltip text for the overlap-warning badge of a done ``WorkoutCard`` (MVP1-63) — mirrors what
+/// VoiceOver text for the overlap-warning sign of a done ``WorkoutCard`` (MVP1-63) — mirrors what
 /// `ActivityOverlapChecker`'s own doc comments say to do about each case, condensed to a phrase
-/// short enough to read as one badge's label rather than a full sentence.
+/// short enough to read as one sign's label rather than a full sentence.
 extension OverlapRecommendation {
     var warningLabel: String {
         switch self {
