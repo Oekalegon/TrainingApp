@@ -6,23 +6,28 @@ import TrainingCore
 /// totals are left (``FormCard/showsForm``).
 struct FormCardView: View {
     let card: FormCard
-
-    private static let barHeight: CGFloat = 4
+    /// Whether the micro-cycle's totals are shown: not on the Dashboard (IOS-110), which shows the form alone.
+    var showsTotals = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if card.showsForm {
                 formHeader
                 FormGraphView(graph: card.graph, shownPeriod: card.shownPeriod)
-                Divider()
+                if showsTotals { Divider() }
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(card.totals.all) { total($0, wraps: false) }
+            if showsTotals {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(card.totals.all) { total($0, wraps: false) }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(card.totals.all) { total($0, wraps: true) }
+                    }
                 }
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(card.totals.all) { total($0, wraps: true) }
-                }
+            } else if !card.showsForm {
+                Text("No form yet")
+                    .foregroundStyle(.secondary)
             }
         }
         .cardStyle(.filled)
@@ -93,26 +98,12 @@ struct FormCardView: View {
                 .fixedSize(horizontal: !wraps, vertical: false)
             caption(total.plannedText())
                 .fixedSize(horizontal: !wraps, vertical: false)
-            bar(total.fraction)
+            ProgressBarView(fraction: total.fraction)
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(total.spokenText())
-    }
-
-    /// How much of the plan is done; an empty track when nothing is planned.
-    private func bar(_ fraction: Double?) -> some View {
-        Capsule()
-            .fill(Color.primary.opacity(0.18))
-            .frame(height: Self.barHeight)
-            .overlay(alignment: .leading) {
-                GeometryReader { geometry in
-                    Capsule()
-                        .fill(Color.primary.opacity(0.9))
-                        .frame(width: geometry.size.width * (fraction ?? 0))
-                }
-            }
     }
 
     private func caption(_ text: String) -> some View {

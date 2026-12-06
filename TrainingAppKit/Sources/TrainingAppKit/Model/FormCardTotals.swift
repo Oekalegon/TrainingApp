@@ -16,6 +16,13 @@ struct FormCardTotals: Equatable, Sendable {
 
     /// The same totals while the micro-cycle's days aren't loaded, so that they don't read as nothing done and
     /// nothing planned.
+    /// Totals of nothing, for a card that doesn't show them.
+    static let none = FormCardTotals(
+        distance: FormCardTotal(kind: .distance, done: 0, planned: 0),
+        time: FormCardTotal(kind: .time, done: 0, planned: 0),
+        load: FormCardTotal(kind: .load, done: 0, planned: 0)
+    )
+
     var notLoaded: FormCardTotals {
         func unknown(_ total: FormCardTotal) -> FormCardTotal {
             var total = total

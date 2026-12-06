@@ -8,11 +8,12 @@ extension MicroCycleViewModel {
     /// - Parameters:
     ///   - periodStart: The first day of the micro-cycle shown.
     ///   - today: Where past turns into future.
-    func formCard(for periodStart: Date, asOf today: Date = .now) -> FormCard {
+    ///   - includesTotals: `false` for the Dashboard (IOS-110), which shows none: they are then left empty, unfigured.
+    func formCard(for periodStart: Date, asOf today: Date = .now, includesTotals: Bool = true) -> FormCard {
         let period = period(startingAt: periodStart)
         let shown = period.start...period.lastDay(calendar: calendar)
         let todayStart = calendar.startOfDay(for: today)
-        let totals = formCardTotals(for: period.start, asOf: today)
+        let totals = includesTotals ? formCardTotals(for: period.start, asOf: today) : .none
         return FormCard(
             graph: formGraph(in: FormCard.window(showing: shown, asOf: today, calendar: calendar), asOf: today),
             shownPeriod: shown,

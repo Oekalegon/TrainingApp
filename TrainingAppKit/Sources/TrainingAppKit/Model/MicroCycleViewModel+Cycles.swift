@@ -31,6 +31,23 @@ public struct CycleContext: Hashable, Sendable {
         (planPath + [planRole].compactMap { $0 }).joined(separator: ", ")
     }
 
+    /// The macro-cycle `micro` hangs under, directly or through a meso-cycle.
+    static func macro(of micro: TrainingCycle, in byID: [UUID: TrainingCycle]) -> TrainingCycle? {
+        let parent = micro.parentID.flatMap { byID[$0] }
+        return parent?.level == .macro ? parent : parent?.parentID.flatMap { byID[$0] }
+    }
+
+    /// The context of `micro`, from the cycles it hangs under.
+    static func make(
+        micro: TrainingCycle, byID: [UUID: TrainingCycle], microIndexInPlan: Int?, lengthInDays: Int
+    ) -> CycleContext {
+        let parent = micro.parentID.flatMap { byID[$0] }
+        return CycleContext(
+            macroName: macro(of: micro, in: byID)?.name, mesoName: parent?.level == .meso ? parent?.name : nil,
+            phase: micro.phase, loadRole: micro.loadRole, microIndexInPlan: microIndexInPlan, lengthInDays: lengthInDays
+        )
+    }
+
     private var planPath: [String] {
         ["\(phaseTitle) phase", shortMesoName].compactMap { $0 }
     }
@@ -200,17 +217,12 @@ extension MicroCycleViewModel {
     public func cycleContext(for periodStart: Date? = nil) -> CycleContext? {
         let index = planIndex()
         guard let entry = planEntry(containing: periodStart ?? displayedPeriodStart, in: index) else { return nil }
-        let micro = entry.cycle
-        let parent = micro.parentID.flatMap { index.byID[$0] }
-        let macro = parent?.level == .macro ? parent : parent?.parentID.flatMap { index.byID[$0] }
-        let meso = parent?.level == .meso ? parent : nil
-        let microIndexInPlan = macro
+        let microIndexInPlan = CycleContext.macro(of: entry.cycle, in: index.byID)
             .flatMap { microOrderByMacro[$0.id] }
-            .flatMap { $0.firstIndex(of: micro.id) }
+            .flatMap { $0.firstIndex(of: entry.cycle.id) }
             .map { $0 + 1 }
-        return CycleContext(
-            macroName: macro?.name, mesoName: meso?.name, phase: micro.phase,
-            loadRole: micro.loadRole, microIndexInPlan: microIndexInPlan, lengthInDays: entry.period.lengthInDays
+        return CycleContext.make(
+            micro: entry.cycle, byID: index.byID, microIndexInPlan: microIndexInPlan, lengthInDays: entry.period.lengthInDays
         )
     }
 
