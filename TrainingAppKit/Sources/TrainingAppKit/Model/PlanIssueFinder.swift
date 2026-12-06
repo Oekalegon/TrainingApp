@@ -55,7 +55,7 @@ struct PlanIssueFinder {
         let loads = DailyLoadSeries().days(
             activities: activities, plans: plans, workouts: Array(workoutsByID.values), races: races,
             estimator: estimator,
-            calculators: [ExponentialTRIMPCalculator(), ImportedLoadCalculator(), DurationRPECalculator()],
+            calculators: FitnessProjection.calculators,
             athlete: athlete, today: today
         ).filter { $0.day >= computeFrom && $0.day <= end }
         let loadsByDay = Dictionary(loads.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })

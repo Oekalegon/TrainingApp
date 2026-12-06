@@ -10,6 +10,10 @@ struct FitnessProjection {
 
     /// How far back the series is computed from the workouts when there is nothing settled to start from.
     static let uncachedDays = 182
+    /// The load calculators a day's load is taken from, in order of preference.
+    static let calculators: [any LoadCalculator] = [
+        ExponentialTRIMPCalculator(), ImportedLoadCalculator(), DurationRPECalculator(),
+    ]
 
     /// - Parameters:
     ///   - settled: The settled days before `today`, in day order. The series goes on from the last of them.
@@ -38,7 +42,7 @@ struct FitnessProjection {
         let loads = DailyLoadSeries().days(
             activities: activities, plans: plans, workouts: workouts, races: races,
             estimator: await model.refinedEstimator(),
-            calculators: [ExponentialTRIMPCalculator(), ImportedLoadCalculator(), DurationRPECalculator()],
+            calculators: Self.calculators,
             athlete: athlete, today: today
         ).filter { $0.day >= computeFrom && $0.day <= end }
         let loadsByDay = Dictionary(loads.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })

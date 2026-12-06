@@ -268,4 +268,20 @@ struct MicroCycleViewModelFormGraphTests {
 
         #expect(try #require(viewModel.formGraph(asOf: today).fitnessPeak) < before / 2)
     }
+
+    @Test("a read that fails keeps the days ahead there were")
+    func failedReadKeepsThePeak() async throws {
+        let (viewModel, model, plans) = try await makeViewModel(plannedDaysAhead: 1...100)
+        let before = try #require(viewModel.formGraph(asOf: today).fitnessPeak)
+        let workout = StructuredWorkout(name: "Other", sport: .running, blocks: [])
+        try await model.stores.workoutStore.upsert([workout])
+        try await model.stores.planStore.upsert([PlannedActivity(workoutID: workout.id, date: day(200), expectedLoadOverride: 900)])
+        _ = plans
+        let activities = try #require(model.stores.activityStore as? FailingActivityStore)
+        await activities.setFailsRangeReads(true)
+
+        await viewModel.refreshFitnessHistory(asOf: today)
+
+        #expect(viewModel.formGraph(asOf: today).fitnessPeak == before)
+    }
 }
