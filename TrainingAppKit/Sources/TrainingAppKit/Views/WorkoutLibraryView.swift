@@ -33,6 +33,7 @@ struct WorkoutLibraryView: View {
             .navigationDestination(for: TemplateRoute.self) { route in
                 WorkoutTemplateDetailView(viewModel: viewModel, templateID: route.id)
             }
+            // The same detail, for a result, which can't link (see ``SearchView/Presentation/embedded(onSelectTemplate:)``).
             .navigationDestination(item: $openedTemplate) { route in
                 WorkoutTemplateDetailView(viewModel: viewModel, templateID: route.id)
             }
@@ -66,7 +67,7 @@ private struct LibraryOrResults: View {
     var body: some View {
         Group {
             if isSearching {
-                SearchView(viewModel: searchViewModel, microCycleViewModel: microCycleViewModel, query: query, isEmbedded: true, onSelectTemplate: onSelectTemplate)
+                SearchView(viewModel: searchViewModel, microCycleViewModel: microCycleViewModel, query: query, presentation: .embedded(onSelectTemplate: onSelectTemplate))
             } else {
                 WorkoutLibraryList(viewModel: viewModel)
             }
