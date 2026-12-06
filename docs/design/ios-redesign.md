@@ -51,7 +51,7 @@ warning stays under the name. Then:
 
 As built (IOS-112, `MoreView`, `MoreRoute`):
 
-- The Athlete tab became More (ellipsis icon). The Plans and Library tabs are gone, so until the Dashboard tab (IOS-109) there are three tabs: Week, Map, More. The overlap count is still the badge of the More tab.
+- The Athlete tab became More (ellipsis icon). The Plans and Library tabs are gone. The overlap count is still the badge of the More tab.
 - Plans and the Workout Library no longer have a navigation stack of their own; they are pushed onto More's. The Workout Library has no search field for now: laid over a pushed screen, the results hide the field (IOS-114).
 - The Watch permission banner opens More ▸ Apple Watch ▸ Synchronisation (`MoreRoute.watchSettings`).
 - Maps stays as a row under Integrations until the Mac manages the maps (IOS-113).
@@ -247,6 +247,8 @@ As built (IOS-107, `MicroCycleView`):
 - Until IOS-108, time in zone and the values per day can't be reached on the iPhone.
 
 ## The Dashboard
+
+As built (IOS-109, `DashboardView`): the first tab, an empty screen with its title until the cards below come (IOS-110, IOS-111). The app still opens on the Week tab until the Dashboard has something to show.
 
 1. The current plan: name, phase › meso, week x of y with a progress bar.
 2. The form card, without the micro-cycle totals.

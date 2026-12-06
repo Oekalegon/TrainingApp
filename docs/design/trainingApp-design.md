@@ -83,7 +83,7 @@ iOS target's Info.plist (`project.yml`), not per view. The Mac follows the syste
 
 ### 2.0 Top-level navigation
 
-`AppTabView` is the app's root: a bottom tab bar with three tabs, "Week" (§2.1), "Map" and "More" (§2.3, IOS-112), which
+`AppTabView` is the app's root: a bottom tab bar with four tabs, "Dashboard" (IOS-109, empty until IOS-110), "Week" (§2.1), "Map" and "More" (§2.3, IOS-112), which
 holds Plans (MVP5-125), the Workout Library (§2.4, MVP2-21) and what the Athlete tab was (settings, integrations). A search field sits on the Week tab (§2.5). All are built from the same
 `MicroCycleViewModel` instance (`MoreView` reads it via `MicroCycleViewModel.athleteViewModel`, the Library
 and the search results via `MicroCycleViewModel.workoutLibraryViewModel()` and `searchViewModel(library:)`),
