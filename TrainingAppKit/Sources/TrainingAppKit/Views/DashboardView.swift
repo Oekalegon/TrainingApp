@@ -9,6 +9,8 @@ struct DashboardView: View {
     @State private var planState = CurrentPlanState.loading
     /// What the lower cards list; `nil` until it has been read once, so that "nothing planned" isn't shown meanwhile. A
     /// failed read leaves what was there.
+    /// The micro-cycle whose time in zone and values per day are shown, after a tap on the form graph (IOS-108).
+    @State private var formDetails: FormDetailsRoute?
     @State private var content: DashboardContent?
     /// Whether the last read failed with nothing to show yet.
     @State private var contentFailed = false
@@ -35,7 +37,8 @@ struct DashboardView: View {
                     CurrentPlanCardView(state: planState)
                     FormCardView(
                         card: viewModel.formCard(for: viewModel.period(containing: today).start, asOf: today, includesTotals: false),
-                        showsTotals: false
+                        showsTotals: false,
+                        onSelect: { formDetails = FormDetailsRoute(periodStart: viewModel.period(containing: today).start) }
                     )
                     if let content {
                         latestAndRace(content)
@@ -46,6 +49,7 @@ struct DashboardView: View {
                 .padding()
             }
             .navigationTitle("Dashboard")
+            .sheet(item: $formDetails) { FormDetailsSheet(viewModel: viewModel, route: $0) }
             .sheet(item: $selectedActivity, onDismiss: { refreshes += 1 }) { ActivityDetailSheet(viewModel: viewModel, activity: $0) }
             .sheet(item: $selectedPlan, onDismiss: { refreshes += 1 }) { PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)) }
             .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidImportWorkouts)) { _ in refreshes += 1 }

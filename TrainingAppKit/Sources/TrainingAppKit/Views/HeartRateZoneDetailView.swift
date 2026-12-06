@@ -1,8 +1,8 @@
 import SwiftUI
 import TrainingCore
 
-/// The "Time in Zone" detail screen (MVP1-60). Nothing pushes it since the week screen was redesigned (IOS-107); the
-/// way back in is IOS-108's. Meant to be pushed the same way `MetricDetailView` is, reusing its Apple
+/// The "Time in Zone" detail screen (MVP1-60). Shown by ``FormDetailsSheet`` (IOS-108), in a navigation
+/// stack of its own like `MetricDetailView`, reusing its Apple
 /// Health-style visual language (a caption/value/date header, white band with the chart, grouped
 /// cards below) even though a heart-rate histogram doesn't fit `MetricDetailView` itself: it's a
 /// distribution across the displayed week, not one metric with a single day's or week's own value.
