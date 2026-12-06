@@ -13,7 +13,7 @@ extension MicroCycleViewModel {
         return viewModel
     }
 
-    /// The view model for the Create Plan wizard (MVP5-146), which stores a draft plan from the Plans tab's New Plan action.
+    /// The view model for the Create Plan wizard (MVP5-146), which stores a draft plan from Plans' New Plan action.
     public func createPlanViewModel() -> CreatePlanViewModel {
         CreatePlanViewModel(model: model)
     }

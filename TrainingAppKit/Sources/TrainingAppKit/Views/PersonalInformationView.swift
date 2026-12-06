@@ -111,13 +111,8 @@ struct PersonalInformationView: View {
             } footer: {
                 Text("New planned workouts start with this venue when the workout allows it.")
             }
-
-            Section {
-                AthleteRouteRow(route: .heartRateZones)
-                AthleteRouteRow(route: .paceZones)
-            }
         }
-        .navigationTitle(AthleteRoute.personalInformation.title)
+        .navigationTitle(MoreRoute.personalInformation.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

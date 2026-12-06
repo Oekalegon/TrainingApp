@@ -49,7 +49,7 @@ TrainingApp/                      # sibling to TrainingKit/ on disk
     Package.swift
     Sources/TrainingAppKit/
       Model/                    # TrainingAppEnvironment, MicroCycleViewModel, ActivityDetailViewModel
-      Views/                    # AppTabView, MicroCycleView, ActivityDetailView, AthleteView, EmptyStateView
+      Views/                    # AppTabView, MicroCycleView, ActivityDetailView, MoreView, EmptyStateView
     Tests/TrainingAppKitTests/
   docs/design/trainingApp-design.md   # this document
 ```
@@ -83,13 +83,13 @@ iOS target's Info.plist (`project.yml`), not per view. The Mac follows the syste
 
 ### 2.0 Top-level navigation
 
-`AppTabView` is the app's root: a bottom tab bar with four tabs, "Week" (§2.1), "Plans" (MVP5-125, the Training Plans entry in §2.3), "Library" (§2.4,
-MVP2-21) and "Athlete" (§2.3), with a search field on every tab (§2.5). All are built from the same
-`MicroCycleViewModel` instance (`AthleteView` reads it via `MicroCycleViewModel.athleteViewModel`, the Library
+`AppTabView` is the app's root: a bottom tab bar with three tabs, "Week" (§2.1), "Map" and "More" (§2.3, IOS-112), which
+holds Plans (MVP5-125), the Workout Library (§2.4, MVP2-21) and what the Athlete tab was (settings, integrations). A search field sits on the Week tab (§2.5). All are built from the same
+`MicroCycleViewModel` instance (`MoreView` reads it via `MicroCycleViewModel.athleteViewModel`, the Library
 and the search results via `MicroCycleViewModel.workoutLibraryViewModel()` and `searchViewModel(library:)`),
 owned by `AppTabView` and constructed once for the app's lifetime, as are the Library and search
-tabs' view models. `AppTabView` holds the selected tab and the Athlete tab's pushed screens
-(`[AthleteRoute]`) only so the micro-cycle view's Watch permission banner can open the Athlete tab's Apple
+tabs' view models. `AppTabView` holds the selected tab and the More tab's pushed screens
+(`[MoreRoute]`) only so the micro-cycle view's Watch permission banner can open the More tab's Apple
 Watch ▸ Synchronisation screen directly (MVP2-117, MVP2-123); neither is remembered or restored
 across launches.
 
@@ -380,7 +380,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   instead (MVP2-108); so does any stored training plan (MVP5-125), which keeps the calendar, and its
   "+" buttons, when every plan is archived and none is loaded; it isn't invisible before Health is connected; only the plans of the
   loaded weeks count, and the empty state keeps its week navigation, so moving to a week with plans
-  reveals the calendar. "Connect Apple Health" stays on the Athlete tab (Connected Services) while
+  reveals the calendar. "Connect Apple Health" stays on the More tab (Apple Health) while
   nothing has been imported.
 - **Overlap warning badge** (MVP1-63): an `Activity` card shows a small orange warning triangle
   when `MicroCycleViewModel.overlapWarning(for:)` finds a real issue (`.duplicate`/`.merge`/`.conflict`/
@@ -388,7 +388,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   highest-priority one wins — see `OverlapRecommendation.priority`) — `.possibleMultisport` (e.g. a triathlon's separately-logged
   legs) is deliberately not treated as a warning here, since it isn't a problem. Purely passive;
   resolving it happens in the activity detail sheet (§2.2). The aggregate count across every
-  outstanding overlap lives on the Athlete tab instead (§2.3), not here.
+  outstanding overlap lives on the More tab instead (§2.3), not here.
 - **New max heart rate prompt** (MVP2-56): after each import, and when the micro-cycle view loads,
   `MicroCycleViewModel.checkForMaxHeartRateSuggestion(asOf:)` looks for a workout that *held* a heart
   rate above the athlete's current max (TrainingKit's `PeakHeartRateDetector`: 10 s or longer, so
@@ -422,7 +422,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
     workout's can only raise it. When the effort was placed by the plan's timing (the test wasn't
     started from its scheduled workout) the message asks the athlete to check it.
   - **Update to N bpm** calls `applyFieldTestResult(_:asOf:)`: from the test's date onward, with the
-    `.fieldTest` source, which the Athlete tab shows as "Measured in a field test on …". A failed
+    `.fieldTest` source, which the More tab shows as "Measured in a field test on …". A failed
     save shows "Couldn't Update Heart Rate Settings" and asks again at the next check.
   - **Keep Current** records the activity in the same declined set as the max heart rate prompt, so
     it isn't asked about again and isn't offered as an ordinary raise either.
@@ -466,7 +466,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
     so a failed check doesn't warn), once the introduction is done. Re-checked each time the app
     becomes active. Dismissing hides it until iCloud has worked again and fails once more.
   - **Connect Health Data**: while nothing has been imported and plans exist, i.e. the calendar is
-    showing and the full empty state isn't (MVP2-108). Dismissing hides it for good; the Athlete
+    showing and the full empty state isn't (MVP2-108). Dismissing hides it for good; the More
     tab's Apple Health row still offers "Connect Apple Health". It goes away once an import completes.
   - **Allow distance** (MVP2-146): while Health is connected but the athlete was never asked to allow
     distance and speed (`ActivityRefreshing.hasUnansweredDistanceAccess()`, checked whenever the app
@@ -627,7 +627,7 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
   real change and applies. `plannedLoadGeneration` moves only when the references changed;
   the daily-load split, the form card totals and the card caches are keyed on it.
 - The planned-workout sheets (create, edit) and the plan's detail sheet take the same estimator when
-  they open. The Library tab is created at launch, before any refinement exists, so it asks for the
+  they open. The Workout Library is created at launch, before any refinement exists, so it asks for the
   estimator each time it works out its entries (`WorkoutLibraryViewModel`'s `estimator` closure, which
   also reads `plannedLoadGeneration` so the tab redraws when a refinement lands), and the planner it
   opens gets the current one.
@@ -650,7 +650,9 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
   updates it. It marks forecast values "Forecast" and its footer says how many earlier workouts they
   came from.
 
-### 2.3 Athlete account
+### 2.3 Athlete account (the More tab since IOS-112)
+
+Since IOS-112 the Athlete tab is the **More** tab (`MoreView`, `MoreRoute`; `docs/design/ios-redesign.md` has the layout). It lists Plans and Workout Library (Training), Personal Information, Heart Rate Zones, Pace Zones and Calendar (General), Apple Health, Apple Watch and Mac (Integrations, replacing the Connected Services screen) and Developer. The zones are rows of their own, no longer inside Personal Information. Below, "the Athlete tab" means this tab.
 
 Reachable via the "Athlete" tab in the app's bottom tab bar (§2.0). A settings-style list of groups
 (MVP2-123), each opening its own screen on the tab's `NavigationStack`, whose path (`[AthleteRoute]`)
@@ -662,7 +664,7 @@ pace, week start, time zone and running availability (MVP5-105). Sex and age com
 failed save changes nothing and the screen says so, and it invalidates the fitness-metrics cache from the
 earliest changed date. The other app settings are the Apple Watch ones (MVP2-117, MVP2-118).
 
-The list itself (`AthleteView`):
+The list itself (`MoreView`):
 
 - **Avatar and name**: the athlete's chosen photo (MVP2-132), or an initials monogram derived from
   `athlete.name` until they choose one. There's no public API for "the iCloud account's photo"
@@ -677,10 +679,9 @@ The list itself (`AthleteView`):
   activity detail sheet (§2.2) just as readily as after a fresh import. It stays on the list rather
   than inside a group, so it's visible whenever the tab is. Tapping it opens the same review sheet
   (`OverlapReviewView`) §2.1 used to open from its old banner; tapping a row opens that activity's own
-  detail sheet (§2.2). The same live count is mirrored as a `.badge(_:)` on the Athlete tab's own
+  detail sheet (§2.2). The same live count is mirrored as a `.badge(_:)` on the More tab's own
   tab-bar icon (§2.0), so it's visible without switching tabs.
-- Five rows, each pushing a screen: **Personal Information**, **Connected Services**, **Calendar**,
-  **Maps** (MVP4-101, where a `MapLibrary` is given) and, in a section of its own, **Developer**.
+- The rows, each pushing a screen: Training (**Plans**, **Workout Library**), General (**Personal Information**, **Heart Rate Zones**, **Pace Zones**, **Calendar**), Integrations (**Apple Health**, **Apple Watch** and **Mac** where available; **Maps**, MVP4-101, where a `MapLibrary` is given, until IOS-113) and, in a section of its own, **Developer**. The icons are in the primary color.
 
 The screens:
 
@@ -774,7 +775,7 @@ The screens:
     existed shows as "Since the start", and editing it records a new entry from today. Planning uses the
     latest entry, like the heart-rate settings.
   The same screen has the **main sport** and **usual venue** (MVP2-151, `MicroCycleViewModel.setAthleteMainSport`): the sport whose distance the form card shows, and where the athlete usually does it, which a new planned workout starts with. A venue the sport doesn't have is dropped.
-- **Connected Services** (`ConnectedServicesView`):
+- **Integrations** (rows of the More list; the Connected Services screen is gone, IOS-112):
   - **Apple Health** (`AppleHealthView`, MVP2-126): what the app reads from Health, "Import Now" (the
     pull-to-refresh import) and, while nothing has ever been imported, "Connect Apple Health" (the
     empty state's action). HealthKit doesn't reveal whether read access was granted, only whether the
@@ -821,7 +822,7 @@ The screens:
   (`setRunAvailability`) and reused by every new plan (MVP5 design doc §4), not stored per plan.
   `RunAvailabilityEditor` holds the shown choice while it saves and reverts it (with an alert) when the save
   fails. Running Availability is a list of weekdays, each row with a summary ("Off", or parts of the day, runs and run types; `RunAvailability.summary(on:)`), that opens `RunAvailabilityDayView` (MVP5-112), four sections of selectable list rows with check marks, no navigation title: (1) a row with the weekday in a large font and a short explanation, the switch "Can run on Wednesday" and, with more than one part, the maximum number of runs, a compact segmented control 1 | 2 | 3 at the trailing edge of the title's row (stacked under it at accessibility sizes) with its explanation below; (2) Time of day: morning, afternoon, evening, any combination; (3) Track (MVP5-128): one switch **Track available** for the day with a footnote; TrainingKit stores it per part (`SlotOptions.trackAvailable`), so the switch sets it on all three parts and the day shows it on when any selected part has it (`RunAvailability.hasTrack(on:)` / `settingTrack(_:on:)`). The generator does not read it yet. There is no switch for `longRunPossible`: the Long run type already says which days take a long run; (4) Run types: one row per `RunType` with a one-line description, several allowed, and Clear Run Types, uncoloured. Saved through `RunAvailabilityEditor` with the availability (`RunAvailability.dayRunTypes`, per weekday). A type named for some days is kept off the others; a type no day names may go on any running day. `PeakVolumeSection` / `PeakVolumeDraft` is the peak weekly volume field (per 7 days; distance, time or TRIMP; empty means unset), a per-plan setting, hosted by the Create Plan wizard's Peak Volume step (MVP5-134). A peak in hours is saved as `PlanPreferences.maxWeeklyVolume[.running]` (a `VolumeTarget`) and is the generator's peak; the generator plans by time, so a peak in distance or TRIMP is kept but not used yet (the step says so).
-- **Training Plans** (`PlansView`, `PlanDetailView`, `PlansViewModel`, MVP5-125): the **Plans tab** (not an Athlete screen), in its own `NavigationStack`. It opens on the active plan's detail (or, with none active, a "No Active Plan" prompt); the toolbar has **All Plans** (the list below) and an add menu: **New Plan** (the Create Plan wizard sheet, `CreatePlanView` / `CreatePlanViewModel`, MVP5-146: start date; races; training approach and micro length; availability; peak volume; review. It stores a generated **draft** and the tab opens it; see the MVP5 design doc, "Create Plan wizard") and **Add Race** (`AddRaceSheet`; individual workouts are deliberately not added from this tab). The list shows every `TrainingPlan` (TrainingKit MVP5-124),
+- **Training Plans** (`PlansView`, `PlanDetailView`, `PlansViewModel`, MVP5-125): a row of the More tab (IOS-112; it was a tab of its own), pushed onto More's stack. It opens on the active plan's detail (or, with none active, a "No Active Plan" prompt); the toolbar has **All Plans** (the list below) and an add menu: **New Plan** (the Create Plan wizard sheet, `CreatePlanView` / `CreatePlanViewModel`, MVP5-146: start date; races; training approach and micro length; availability; peak volume; review. It stores a generated **draft** and the tab opens it; see the MVP5 design doc, "Create Plan wizard") and **Add Race** (`AddRaceSheet`; individual workouts are deliberately not added from this tab). The list shows every `TrainingPlan` (TrainingKit MVP5-124),
   grouped Active, Drafts and Archived (archived and cancelled), each row showing the name, the workout
   count and the span of its workouts. A plan row pushes a detail screen with the actions, also in the row's
   context menu: **Activate** (also a leading swipe; the previous active plan becomes a draft, or a
@@ -978,8 +979,7 @@ Not yet: reordering blocks, other target kinds, and the rest of the roadmap's 14
 
 ### 2.5 Search (MVP2-21)
 
-There is no search tab. `AppTabView` attaches a `.searchable` field to the Week and Library tabs (not the
-Athlete tab, which has nothing to search from, MVP2-150); pulling down on either reveals it. While it is in use
+There is no search tab. `AppTabView` attaches a `.searchable` field to the Week tab (not to More, which has nothing to search from, MVP2-150; the Workout Library lost its field when it moved into More, IOS-114); pulling down on either reveals it. While it is in use
 (`isSearching`) `SearchView`, driven by `SearchViewModel`, is laid over the tab, so all entry points show
 the same results (MVP2-21, MVP2-145); cancelling the search returns to the tab as it was.
 Results update as the athlete types, in three sections:
@@ -1001,7 +1001,7 @@ Plans and activities are read from the stores over all dates each time the searc
 `TrainingModel` only holds the micro-cycle view's window, and again when a detail sheet closes after it
 changed something (an edit, delete, link or join). Each result's searchable text, dates included,
 is written once at that reload, so typing only compares strings. A reload that finishes after a
-later one started is dropped, in this tab and the Library tab alike. Activities are kept as light
+later one started is dropped, in this tab and the Workout Library alike. Activities are kept as light
 results without their samples; the full activity is fetched when one is opened. The fetch still
 decodes every activity with its samples on the way, until TrainingKit has a summary query
 (MVP2-129).
@@ -1156,7 +1156,7 @@ next run (TrainingKit keeps the completed workouts of every plan in that set, wh
 - **Permission.** The first run with a plan to send asks for WorkoutKit permission, so a new athlete
   isn't asked before planning anything. Declined, not yet asked, or on a device that can't schedule
   workouts, the sync does nothing.
-- **Turned off (MVP2-118).** With the Athlete tab's "Send Planned Workouts to Apple Watch" switch
+- **Turned off (MVP2-118).** With the More tab's "Send Planned Workouts to Apple Watch" switch
   off (`WatchScheduleSync.isEnabled`), each run removes every entry the app put on the Watch
   (`unscheduleAll(except: [])`) instead of scheduling, and never asks for permission. Turning the
   switch off runs that sync straight away; a run already in progress checks the switch before
@@ -1166,7 +1166,7 @@ next run (TrainingKit keeps the completed workouts of every plan in that set, wh
 - **Permission denied (MVP2-117).** Each run records the permission (`WatchScheduleSync.authorization`).
   While it's denied and sending is on, `MicroCycleView` shows a yellow `WatchPermissionBanner` at the bottom of the screen,
   explaining that planned workouts won't reach the Watch, with an "Open Watch Settings" button to the
-  Athlete tab's Apple Watch ▸ Synchronisation screen (§2.3). The banner can be dismissed; the dismissal is kept in
+  More tab's Apple Watch ▸ Synchronisation screen (§2.3). The banner can be dismissed; the dismissal is kept in
   `UserDefaults` and cleared once permission is granted, so declining again later brings the banner
   back. iOS asks only once: after "Don't Allow", or after the athlete turns the app off in the Watch
   app's Workout settings, only those settings can turn it back on. Doing so hides the banner on its
@@ -1205,12 +1205,12 @@ WatchConnectivity (`TrainingWatchKit`'s `WatchSyncChannel`): when `AppTabView` s
 of the app. The settings are sent as they are, not as bpm ranges, so the Watch works out zones with the same
 `HeartRateZoneModel` as the phone. The channel holds them until a Watch with the app installed is paired and sends them
 again when one is added later. Nothing is shown on the phone yet: `WatchZoneSync.lastError` is there for a Watch screen
-on the Athlete tab.
+on the More tab.
 
 **Planned runs on the Watch app** (WATCH-103). `WatchPlanSync` sends the active plan's planned runs of the next 7 days that
 aren't completed, with their workouts, in the same WatchConnectivity context as the zones. `WatchScheduleSync` runs it at the
 start of every sync, so it follows the same moments (the app becoming active, a plan saved, deleted or imported, a link or
-unlink), and it doesn't follow the Athlete tab's "Send Planned Workouts to Apple Watch" switch or need WorkoutKit permission.
+unlink), and it doesn't follow the More tab's "Send Planned Workouts to Apple Watch" switch or need WorkoutKit permission.
 A plan is sent when it differs from the last one sent in this run of the app, and again after 6 hours if it doesn't, because each
 plan carries when it was sent and the Watch says so when its plan is more than a day old; an empty plan is sent too, so the Watch
 clears what it had. Only the next 7 days' plans and the workouts they use are read, not the whole plan and library.

@@ -1,11 +1,11 @@
 import SwiftUI
 import TrainingCore
 
-/// The Library tab (MVP2-21, design doc §2.4): the workout templates the athlete can plan, grouped
+/// The Workout Library (MVP2-21, IOS-112, design doc §2.4), pushed from the More tab onto its stack: the workout templates the athlete can plan, grouped
 /// by sport. Each row shows the template's default title and how often it's planned; tapping it
 /// pushes ``WorkoutTemplateDetailView``, whose "Plan This Workout" button opens the planned-workout
 /// sheet with the template already picked. The "+" button opens the Structured Workout creator
-/// (MVP2-140) for a template of the athlete's own. MVP5's plan builder will live in this tab too.
+/// (MVP2-140) for a template of the athlete's own. MVP5's plan builder lives in Plans, next to it in More.
 struct WorkoutLibraryView: View {
     let viewModel: WorkoutLibraryViewModel
     /// The creator's view model, made when "+" is tapped and kept while its sheet is up, so a
@@ -13,23 +13,21 @@ struct WorkoutLibraryView: View {
     @State private var editor: WorkoutTemplateEditorViewModel?
 
     var body: some View {
-        NavigationStack {
-            WorkoutLibraryList(viewModel: viewModel)
-                .navigationTitle("Library")
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            editor = viewModel.makeEditorForNewTemplate()
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel("New Workout Template")
+        WorkoutLibraryList(viewModel: viewModel)
+            .navigationTitle("Workout Library")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editor = viewModel.makeEditorForNewTemplate()
+                    } label: {
+                        Image(systemName: "plus")
                     }
+                    .accessibilityLabel("New Workout Template")
                 }
-                .sheet(item: $editor) { editor in
-                    WorkoutTemplateEditorSheet(viewModel: editor)
-                }
-        }
+            }
+            .sheet(item: $editor) { editor in
+                WorkoutTemplateEditorSheet(viewModel: editor)
+            }
     }
 }
 
@@ -70,7 +68,7 @@ private struct WorkoutLibraryList: View {
         .navigationDestination(for: TemplateRoute.self) { route in
             WorkoutTemplateDetailView(viewModel: viewModel, templateID: route.id)
         }
-        // Each time the tab appears: plans made on the week view since count too.
+        // Each time the library appears: plans made on the week view since count too.
         .task { await viewModel.reload() }
         .confirmationDialog(
             "Delete this workout template?",
@@ -128,7 +126,7 @@ struct WorkoutTemplateRow: View {
     }
 }
 
-/// A template's detail screen in the Library tab (MVP2-21): its parameters with their defaults and
+/// A template's detail screen in the Workout Library (MVP2-21): its parameters with their defaults and
 /// ranges, its steps at the default values, the estimated load, how it's used in the plan, and a
 /// "Plan This Workout" button that opens ``PlannedWorkoutSheet`` with the template picked.
 struct WorkoutTemplateDetailView: View {

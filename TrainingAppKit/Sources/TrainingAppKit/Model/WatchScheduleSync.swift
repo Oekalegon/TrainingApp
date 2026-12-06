@@ -19,7 +19,7 @@ import TrainingCore
 /// for plans outside that range.
 ///
 /// Also tracks whether the athlete declined permission, for the week view's banner (MVP2-117):
-/// see ``showsPermissionDeniedBanner``. The athlete can turn sending off on the Athlete tab
+/// see ``showsPermissionDeniedBanner``. The athlete can turn sending off on the More tab
 /// (MVP2-118, ``isEnabled``); each run then removes the app's entries instead of scheduling.
 @Observable
 @MainActor
@@ -36,7 +36,7 @@ public final class WatchScheduleSync {
     /// saved after it read the store still ends up on the Watch.
     @ObservationIgnored private var needsRerun = false
 
-    /// Whether the app may schedule workouts, as of the last sync or check: what the Athlete tab's
+    /// Whether the app may schedule workouts, as of the last sync or check: what the More tab's
     /// Apple Watch synchronisation screen shows. `nil` until one has run.
     public private(set) var authorization: WatchSchedulingAuthorization?
 
@@ -47,7 +47,7 @@ public final class WatchScheduleSync {
         authorization == .denied
     }
 
-    /// Whether planned workouts are sent to the Watch: the Athlete tab's "Send Planned Workouts to
+    /// Whether planned workouts are sent to the Watch: the More tab's "Send Planned Workouts to
     /// Apple Watch" switch (MVP2-118), on by default. Kept in `UserDefaults`, local to this device.
     /// While off, each run removes the app's entries from the Watch and schedules nothing, and the
     /// planned-workout sheets don't schedule either (``editingScheduler``). Change it with
@@ -80,7 +80,7 @@ public final class WatchScheduleSync {
     private var isBannerDismissed: Bool
 
     /// Whether the week view shows the banner explaining that planned workouts won't reach the
-    /// Watch, with a button to the Athlete tab's Apple Watch synchronisation screen (MVP2-117): sending is on,
+    /// Watch, with a button to the More tab's Apple Watch synchronisation screen (MVP2-117): sending is on,
     /// permission is denied and the athlete hasn't dismissed the banner. With sending turned off
     /// (MVP2-118), the athlete chose not to send, so there's nothing to warn about.
     public var showsPermissionDeniedBanner: Bool {
@@ -106,7 +106,7 @@ public final class WatchScheduleSync {
         self.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
     }
 
-    /// Turns sending planned workouts to the Watch on or off (MVP2-118), from the Athlete tab's
+    /// Turns sending planned workouts to the Watch on or off (MVP2-118), from the More tab's
     /// switch. ``isEnabled`` changes at once, so the switch follows the tap; the Watch catches up
     /// in the returned task.
     ///
@@ -145,7 +145,7 @@ public final class WatchScheduleSync {
         record(await scheduler.authorizationStatus())
     }
 
-    /// Asks for permission to schedule workouts, from the Athlete tab's Allow button or its switch
+    /// Asks for permission to schedule workouts, from the More tab's Allow button or its switch
     /// being turned on (``setEnabled(_:asOf:)``), and syncs once it's granted.
     ///
     /// iOS asks only once: when permission was declined before, this returns at once with
@@ -289,7 +289,7 @@ public final class WatchScheduleSync {
     }
 
     /// With sending off (MVP2-118): removes every entry the app put on the Watch. Still records the
-    /// permission, so the Athlete tab stays current, and never asks for it.
+    /// permission, so the More tab stays current, and never asks for it.
     private func removeAllEntries() async {
         setSentPlanIDs([])
         let authorization = await scheduler.authorizationStatus()

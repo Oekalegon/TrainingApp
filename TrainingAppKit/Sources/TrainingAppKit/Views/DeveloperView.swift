@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Developer (MVP2-123, design doc §2.3): the two recovery actions that used to sit at the bottom of
-/// the Athlete screen. Force Full Resync re-imports every activity from HealthKit from scratch, for a
+/// the More screen. Force Full Resync re-imports every activity from HealthKit from scratch, for a
 /// mapping fix that already-imported activities wouldn't pick up; Deduplicate Activities removes
 /// duplicates an older version of the app left behind. Each asks for confirmation first, and neither
 /// runs while the other does.
@@ -56,7 +56,7 @@ struct DeveloperView: View {
                 }
             }
         }
-        .navigationTitle(AthleteRoute.developer.title)
+        .navigationTitle(MoreRoute.developer.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

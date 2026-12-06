@@ -3,11 +3,11 @@ import SwiftUI
 import TrainingCore
 
 /// One plan: its actions and its projected form, against the active plan's when it isn't the active one.
-/// The Plans tab opens on the active plan's.
+/// Plans opens on the active plan's.
 struct PlanDetailView: View {
     let viewModel: PlansViewModel
     let planID: UUID
-    /// Bumped by the Plans tab when something the projection reads, such as a race, changed.
+    /// Bumped by Plans when something the projection reads, such as a race, changed.
     var refreshToken = 0
     @State private var newName = ""
     @State private var isRenaming = false

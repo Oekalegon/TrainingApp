@@ -7,7 +7,7 @@ import TrainingCore
 /// menu with "Today", "Select Date" and the calendar's export and import, and pull-to-refresh import.
 public struct MicroCycleView: View {
     let viewModel: MicroCycleViewModel
-    /// Opens the Athlete tab's Apple Watch synchronisation screen, from the Watch permission banner (MVP2-117, MVP2-123).
+    /// Opens the More tab's Apple Watch synchronisation screen, from the Watch permission banner (MVP2-117, MVP2-123).
     let onShowWatchSettings: () -> Void
     @Environment(\.openURL) private var openURL
     /// Whether the "Select Date" sheet is presented.
@@ -61,7 +61,7 @@ public struct MicroCycleView: View {
 
     /// - Parameters:
     ///   - viewModel: The week view's model.
-    ///   - onShowWatchSettings: Opens the Athlete tab's Apple Watch synchronisation screen, from the Watch permission banner's button.
+    ///   - onShowWatchSettings: Opens the More tab's Apple Watch synchronisation screen, from the Watch permission banner's button.
     public init(viewModel: MicroCycleViewModel, onShowWatchSettings: @escaping () -> Void = {}) {
         self.viewModel = viewModel
         self.onShowWatchSettings = onShowWatchSettings

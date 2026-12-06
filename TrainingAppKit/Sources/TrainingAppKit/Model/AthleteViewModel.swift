@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// Drives the read-only athlete screens (design doc §2.3), the Athlete tab's list and the screens it
+/// Drives the read-only athlete screens (design doc §2.3), the More tab's list and the screens it
 /// opens (MVP2-123): everything here comes straight from `AthleteProfile`. Edits don't go through this
 /// view model; they're `MicroCycleViewModel`'s (`MicroCycleViewModel+AthleteEditing`, MVP2-132).
 ///

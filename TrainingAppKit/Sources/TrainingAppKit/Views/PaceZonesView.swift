@@ -45,7 +45,7 @@ struct PaceZonesView: View {
                 }
             }
         }
-        .navigationTitle(AthleteRoute.paceZones.title)
+        .navigationTitle(MoreRoute.paceZones.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

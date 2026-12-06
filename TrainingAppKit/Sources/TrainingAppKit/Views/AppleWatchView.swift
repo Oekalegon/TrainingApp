@@ -12,16 +12,16 @@ struct AppleWatchView: View {
     var body: some View {
         List {
             Section {
-                AthleteRouteRow(route: .synchronisation)
+                MoreRouteRow(route: .synchronisation)
                 if showsAlerts {
-                    AthleteRouteRow(route: .watchAlerts)
+                    MoreRouteRow(route: .watchAlerts)
                 }
                 if showsScreens {
-                    AthleteRouteRow(route: .watchScreens)
+                    MoreRouteRow(route: .watchScreens)
                 }
             }
         }
-        .navigationTitle(AthleteRoute.appleWatch.title)
+        .navigationTitle(MoreRoute.appleWatch.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

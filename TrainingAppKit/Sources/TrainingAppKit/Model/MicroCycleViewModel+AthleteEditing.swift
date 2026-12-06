@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// The athlete's own changes to their profile (MVP2-132), from the Athlete tab's screens. Each goes
+/// The athlete's own changes to their profile (MVP2-132), from the More tab's screens. Each goes
 /// through `TrainingModel.updateAthlete(asOf:_:)`, which saves before it assigns, queues behind
 /// imports and other updates, and invalidates the fitness-metrics cache from the earliest changed
 /// date; so a failed save changes nothing and these report it by returning `false`.

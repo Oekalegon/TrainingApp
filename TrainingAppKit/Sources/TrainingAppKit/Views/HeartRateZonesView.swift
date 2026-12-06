@@ -142,7 +142,7 @@ struct HeartRateZonesView: View {
                 }
             }
         }
-        .navigationTitle(AthleteRoute.heartRateZones.title)
+        .navigationTitle(MoreRoute.heartRateZones.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

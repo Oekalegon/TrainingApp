@@ -1,17 +1,17 @@
 import Testing
 @testable import TrainingAppKit
 
-@Suite("AthleteRoute")
-struct AthleteRouteTests {
-    @Test("the Watch permission banner opens Connected Services, then Apple Watch, then Synchronisation (MVP2-123)")
+@Suite("MoreRoute")
+struct MoreRouteTests {
+    @Test("the Watch permission banner opens Apple Watch, then Synchronisation (MVP2-123, IOS-112)")
     func watchSettingsPath() {
-        #expect(AthleteRoute.watchSettings == [.connectedServices, .appleWatch, .synchronisation])
+        #expect(MoreRoute.watchSettings == [.appleWatch, .synchronisation])
     }
 
     @Test("every route has its own title and icon")
     func titlesAndIconsAreDistinct() {
-        let routes: [AthleteRoute] = [
-            .personalInformation, .heartRateZones, .paceZones, .connectedServices, .appleHealth,
+        let routes: [MoreRoute] = [
+            .plans, .workoutLibrary, .personalInformation, .heartRateZones, .paceZones, .appleHealth, .mac, .maps,
             .appleWatch, .synchronisation, .watchAlerts, .watchScreens, .calendar, .developer,
         ]
 

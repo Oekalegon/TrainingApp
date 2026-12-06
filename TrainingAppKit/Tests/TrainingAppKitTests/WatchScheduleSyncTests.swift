@@ -228,7 +228,7 @@ struct WatchScheduleSyncTests {
         #expect(sync.showsPermissionDeniedBanner)
     }
 
-    // MARK: Athlete tab (MVP2-117)
+    // MARK: More tab (MVP2-117)
 
     @Test("refreshing reads the permission without asking or syncing")
     func refreshAuthorizationDoesNotPrompt() async throws {
@@ -244,7 +244,7 @@ struct WatchScheduleSyncTests {
         #expect(await scheduler.callLog == ["authorizationStatus"])
     }
 
-    @Test("allowing from the Athlete tab asks, then syncs once granted")
+    @Test("allowing from the More tab asks, then syncs once granted")
     func requestPermissionSyncsWhenGranted() async throws {
         let model = try await makeModelWithUpcomingPlan()
         let scheduler = FakeScheduler(authorization: .authorized)
@@ -256,7 +256,7 @@ struct WatchScheduleSyncTests {
         #expect(await scheduler.callLog == ["authorize", "authorize", "unscheduleAll", "schedule"])
     }
 
-    @Test("allowing from the Athlete tab doesn't sync when permission stays declined")
+    @Test("allowing from the More tab doesn't sync when permission stays declined")
     func requestPermissionDeclined() async throws {
         let model = try await makeModelWithUpcomingPlan()
         let scheduler = FakeScheduler(authorization: .denied)

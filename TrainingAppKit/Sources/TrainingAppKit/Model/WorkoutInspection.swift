@@ -2,7 +2,7 @@ import Foundation
 
 /// Reads what HealthKit recorded for recent workouts, as text (MVP2-146 spike): which workouts were
 /// started from a plan, and whether the Watch recorded each step as an event or an activity. A
-/// developer tool, shown from the Athlete tab's Developer screen, so the answer comes from a real
+/// developer tool, shown from the More tab's Developer screen, so the answer comes from a real
 /// workout on the athlete's own device instead of a guess.
 ///
 /// A seam, like ``ActivityRefreshing``: the screen is previewed and tested without HealthKit.

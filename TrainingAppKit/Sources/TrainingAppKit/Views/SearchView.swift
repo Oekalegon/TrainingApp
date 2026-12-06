@@ -10,7 +10,7 @@ struct SearchView: View {
     let viewModel: SearchViewModel
     /// Builds the planned-workout and activity detail sheets and runs their actions, exactly as the
     /// week view does, so a result's sheet behaves like its card's. Passed whole rather than as
-    /// closures (unlike `AthleteView`) because both sheets need it.
+    /// closures (unlike `MoreView`) because both sheets need it.
     let microCycleViewModel: MicroCycleViewModel
     let query: String
 
@@ -103,7 +103,7 @@ struct SearchView: View {
                 PlannedWorkoutDetailSheet(viewModel: planDetailViewModel(for: plan))
             }
             .sheet(item: $selectedActivity, onDismiss: { Task { await viewModel.reloadIfChanged() } }) { activity in
-                // Its own NavigationStack, as on the week view and Athlete tab. Every action that
+                // Its own NavigationStack, as on the week view and More tab. Every action that
                 // can change the results marks them for a reload.
                 NavigationStack {
                     ActivityDetailView(

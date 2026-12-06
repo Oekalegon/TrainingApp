@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// The Create Plan wizard (MVP5-146), a sheet opened from the Plans tab's New Plan action. Six steps
+/// The Create Plan wizard (MVP5-146), a sheet opened from Plans' New Plan action. Six steps
 /// (start date, races, training approach, availability, peak volume, review) driven by
 /// ``CreatePlanViewModel``; Back and Next sit in the bottom bar and the sheet closes only when the plan has been
 /// stored, as a draft or, from the review step, as the active plan, handing it to `onCreated`.
@@ -417,7 +417,7 @@ private struct ReviewStep: View {
                         .accessibilityLabel("Error. \(failure)")
                 }
             } footer: {
-                Text("Create Draft saves the plan in the Plans tab and changes nothing in your calendar. Below the preview you can activate it instead.")
+                Text("Create Draft saves the plan under More ▸ Plans and changes nothing in your calendar. Below the preview you can activate it instead.")
             }
             if let summary = viewModel.summary { SummarySections(summary: summary) }
             PlanPreviewSections(viewModel: viewModel, onActivated: onActivated)

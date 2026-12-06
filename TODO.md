@@ -226,8 +226,9 @@ Design and decisions (agreed 2026-12-05): `docs/design/ios-redesign.md`. Scope: 
 - [ ] **IOS-109** (App) Tabs: Dashboard, Week, Map, More (needs IOS-112)
 - [ ] **IOS-110** (App) Dashboard: the current plan and the form card (needs IOS-104, IOS-109)
 - [ ] **IOS-111** (App) Dashboard: the next planned workout within seven days, the three latest activities and the first race (needs IOS-105, IOS-110)
-- [ ] **IOS-112** (App) More page: picture or initials and name, overlap warning; Plans and Workout Library (renamed from Library); Personal Information, Heart Rate Zones, Pace Zones, Calendar; Apple Health, Apple Watch, Mac (replaces Connected Services); Developer; primary-color icons; the Athlete badge and the Watch permission banner lead here
+- [x] **IOS-112** (App) More page: picture or initials and name, overlap warning; Plans and Workout Library (renamed from Library); Personal Information, Heart Rate Zones, Pace Zones, Calendar; Apple Health, Apple Watch, Mac (replaces Connected Services); Developer; primary-color icons; the Athlete badge and the Watch permission banner lead here **Built 2026-12-06, PR 253**: `MoreView` and `MoreRoute` replace the Athlete tab and `ConnectedServicesView`; the Plans and Library tabs are gone and their screens are pushed from More (no stack of their own); Maps stays under Integrations until IOS-113.
 - [ ] **IOS-113** (App) Maps managed from the Mac: remove listing, adding and deleting maps from the iPhone, move "Show a GPX Route" to Developer, and show one map with the low-resolution world map where blocks are missing (needs MVP4-106)
+- [ ] **IOS-114** (App) Search from the Workout Library again: the search field was left out when the library moved into More (IOS-112), because the results, laid over a screen pushed onto More's stack, hide the field and the results' own navigation stack nests in it. Needs the results shown another way, e.g. pushed (needs IOS-112)
 
 ## FIT: Garmin/COROS import
 

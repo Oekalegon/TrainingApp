@@ -86,7 +86,7 @@ struct WatchAlertsView: View {
             Text("Open the Training app on the Apple Watch and try again. A haptic can only be felt on the watch.")
         }
         .onDisappear { tonePlayer.stop() }
-        .navigationTitle(AthleteRoute.watchAlerts.title)
+        .navigationTitle(MoreRoute.watchAlerts.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

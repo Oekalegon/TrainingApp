@@ -3,7 +3,7 @@ import SwiftUI
 /// The Apple Watch ▸ Synchronisation screen's section (MVP2-117, MVP2-118, MVP2-123): a "Send Planned Workouts to Apple
 /// Watch" switch, whether the app may put planned workouts on the Watch, an Allow button while the
 /// athlete hasn't been asked, and where to turn it back on once declined. The week view's
-/// ``WatchPermissionBanner`` opens the Athlete tab to show this.
+/// ``WatchPermissionBanner`` opens the More tab to show this.
 ///
 /// The switch is the app's own setting (``WatchScheduleSync/isEnabled``) and works on top of iOS's
 /// permission: turning it off removes the app's workouts from the Watch without touching the

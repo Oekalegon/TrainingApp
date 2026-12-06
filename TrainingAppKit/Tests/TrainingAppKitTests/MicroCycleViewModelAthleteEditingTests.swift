@@ -3,7 +3,7 @@ import Testing
 import TrainingCore
 @testable import TrainingAppKit
 
-/// MVP2-132: the athlete edits their profile from the Athlete tab.
+/// MVP2-132: the athlete edits their profile from the More tab.
 @MainActor
 @Suite("MicroCycleViewModel athlete editing")
 struct MicroCycleViewModelAthleteEditingTests {

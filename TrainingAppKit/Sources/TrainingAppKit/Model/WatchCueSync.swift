@@ -4,7 +4,7 @@ import TrainingWatchKit
 
 /// The athlete's choice of how the watch tells them things (WATCH-107): sound through earbuds, the
 /// watch's speaker or not at all, haptics, and for each kind of signal a tone, speech or both, and
-/// (WATCH-117) which tone and haptic it uses. Set in Athlete ▸ Connected Services ▸ Apple Watch ▸
+/// (WATCH-117) which tone and haptic it uses. Set in More ▸ Apple Watch ▸
 /// Alerts During a Run, kept here in `UserDefaults` and sent to the watch with the zones and
 /// the plan, which keeps the last ones it got.
 ///

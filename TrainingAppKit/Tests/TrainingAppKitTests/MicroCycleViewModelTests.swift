@@ -1094,7 +1094,7 @@ struct MicroCycleViewModelTests {
         try await model.add(plan, asOf: day(0))
 
         #expect(!viewModel.showsEmptyState)
-        // Still about Health alone: the Athlete tab keeps offering "Connect Apple Health".
+        // Still about Health alone: the More tab keeps offering "Connect Apple Health".
         #expect(viewModel.hasNoActivities)
 
         try await model.deletePlan(id: plan.id, asOf: day(0))

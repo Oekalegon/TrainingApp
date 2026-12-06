@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// The "add" sheet of the week view and the Plans tab (MVP2-15, MVP2-17, MVP2-22): a segmented picker choosing between a
+/// The "add" sheet of the week view and Plans (MVP2-15, MVP2-17, MVP2-22): a segmented picker choosing between a
 /// planned workout and a race, defaulting to planned workout (by far the more common of the two),
 /// with that type's fields shown below and one shared save action. Replaces an earlier
 /// `confirmationDialog` in front of two separate sheets — picking wrong there cost a whole extra

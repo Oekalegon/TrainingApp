@@ -5,7 +5,7 @@ import SwiftUI
 /// dismissible banner as ``HealthConnectBanner`` and ``ICloudUnavailableBanner`` (MVP2-147): a
 /// ``PermissionBanner``.
 ///
-/// Its button opens the Athlete tab's Apple Watch ▸ Synchronisation screen, whose section
+/// Its button opens the More tab's Apple Watch ▸ Synchronisation screen, whose section
 /// (``WatchSchedulingSection``) shows the permission and where to turn it back on.
 ///
 /// Dismissing it hides it until permission is granted and later declined again (see

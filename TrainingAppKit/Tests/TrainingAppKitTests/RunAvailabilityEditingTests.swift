@@ -3,7 +3,7 @@ import Testing
 import TrainingCore
 @testable import TrainingAppKit
 
-/// MVP5-105: the athlete sets when they can run from the Athlete tab.
+/// MVP5-105: the athlete sets when they can run from the More tab.
 @MainActor
 @Suite("Running availability editing")
 struct RunAvailabilityEditingTests {

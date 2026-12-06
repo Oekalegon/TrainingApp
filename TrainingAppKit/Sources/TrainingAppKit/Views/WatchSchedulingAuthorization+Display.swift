@@ -1,5 +1,5 @@
 extension WatchSchedulingAuthorization {
-    /// The Athlete tab's Watch Permission row (MVP2-117), e.g. "Not allowed".
+    /// The More tab's Watch Permission row (MVP2-117), e.g. "Not allowed".
     var statusText: String {
         switch self {
         case .authorized: "Allowed"

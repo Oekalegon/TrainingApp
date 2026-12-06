@@ -8,7 +8,7 @@ extension TrainingModel {
     }
 
     /// Every template the athlete can plan from: the built-in library, then their own by name. What the
-    /// planned-workout sheet's picker and the Library tab offer.
+    /// planned-workout sheet's picker and the Workout Library offer.
     public var libraryTemplates: [WorkoutTemplate] {
         BuiltInWorkoutTemplates.all + activeTemplates
     }
