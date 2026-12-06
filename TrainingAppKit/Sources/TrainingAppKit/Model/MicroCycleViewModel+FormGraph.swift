@@ -41,19 +41,36 @@ extension MicroCycleViewModel {
         return first...last
     }
 
-    /// The highest fitness of the year around `anchor`, from ``fitnessHistory`` and the loaded metrics; `nil` without
-    /// any. Days further ahead than what is loaded don't count: only settled days are kept in the history.
+    /// The highest fitness of the year around `anchor`, from ``fitnessHistory``, ``fitnessAhead`` and the loaded
+    /// metrics; `nil` without any. The days ahead count however far the loaded ones reach, so that paging doesn't
+    /// move the vertical range.
     private func fitnessPeak(around anchor: Date) -> Double? {
         let year = year(around: anchor)
         // A day's figures are those of the day before.
-        return [fitnessHistory, model.metrics]
+        return [fitnessHistory, fitnessAhead, model.metrics]
             .compactMap { metrics in metrics.lazy.filter { year.contains($0.day) }.map(\.ctl).max() }
             .max()
     }
 
-    /// Reads the settled fitness of the years around the cards of the displayed period and its neighbors from the
-    /// metrics cache, without loading their activities: the week screen's own load is far shorter than a year. A
-    /// failed read keeps what there was.
+    /// Changes when the fitness from `today` on that the model holds does, as after a plan or race was added, edited
+    /// or deleted: what the week screen watches to read the days further ahead again.
+    var fitnessOutlookKey: Int {
+        var hasher = Hasher()
+        for day in model.metrics where day.isProjected {
+            hasher.combine(day.day)
+            hasher.combine(day.ctl)
+        }
+        return hasher.finalize()
+    }
+
+    /// Brings the fitness of the years around the cards of the displayed period and its neighbors up to date, without
+    /// loading them into the model, whose own range is far shorter than a year: the settled days from the metrics
+    /// cache (``fitnessHistory``), and from there to the end of those years what the plans and races ahead lead to
+    /// (``fitnessAhead``, ``FitnessProjection``). A read that fails keeps what there was.
+    ///
+    /// Overlapping calls each take a token, and only the newest applies its result.
+    ///
+    /// - Parameter today: Where past turns into future.
     func refreshFitnessHistory(asOf today: Date = .now) async {
         guard let cache = model.stores.fitnessMetricsCacheStore else { return }
         let years = cachedPeriods.map { period in
@@ -62,17 +79,28 @@ extension MicroCycleViewModel {
         }
         guard let first = years.map(\.lowerBound).min(), let last = years.map(\.upperBound).max() else { return }
         let todayStart = calendar.startOfDay(for: today)
+        // The days ahead go on from the last settled one, which a year far from today doesn't reach.
+        let seedFrom = calendar.date(byAdding: .day, value: -FitnessProjection.uncachedDays, to: todayStart)!
+        fitnessRefreshToken += 1
+        let token = fitnessRefreshToken
         do {
-            let cached = try await cache.cachedMetrics(in: first...last)
+            let read = last < todayStart ? first...last : min(first, seedFrom)...last
+            let cached = try await cache.cachedMetrics(in: read)
             // Today and later are never settled, and rows from the watermark on wait to be computed again.
             let stale = try await cache.dirtyWatermark() ?? .distantFuture
             let settled = cached.filter { $0.day < min(todayStart, stale) }.sorted { $0.day < $1.day }
+            guard token == fitnessRefreshToken else { return }
             // Assigned only when it differs, so that a load that found nothing new redraws nothing. Compared by what
             // counts here: other figures can be NaN, which equals nothing.
-            if !settled.elementsEqual(fitnessHistory, by: { $0.day == $1.day && $0.ctl == $1.ctl }) {
-                fitnessHistory = settled
-            }
+            if !Self.sameFitness(settled, fitnessHistory) { fitnessHistory = settled }
+            let ahead = try await FitnessProjection(model: model).metrics(after: settled, through: last, asOf: today)
+            guard token == fitnessRefreshToken else { return }
+            if !Self.sameFitness(ahead, fitnessAhead) { fitnessAhead = ahead }
         } catch {}
+    }
+
+    private static func sameFitness(_ some: [FitnessMetrics], _ others: [FitnessMetrics]) -> Bool {
+        some.elementsEqual(others) { $0.day == $1.day && $0.ctl == $1.ctl }
     }
 
     /// The days of `window` with something done, and from `today` on those with a workout or race still to come: the

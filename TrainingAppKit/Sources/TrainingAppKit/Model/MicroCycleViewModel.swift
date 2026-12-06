@@ -70,6 +70,12 @@ public final class MicroCycleViewModel {
     /// The settled daily fitness of the years around the week screen's form cards, for their vertical range
     /// (``refreshFitnessHistory(asOf:)``). Observed, so the graphs follow once it is read.
     var fitnessHistory: [FitnessMetrics] = []
+    /// The fitness after ``fitnessHistory`` to the end of those years, from the plans and races ahead. Observed too.
+    var fitnessAhead: [FitnessMetrics] = []
+    /// Taken by each ``refreshFitnessHistory(asOf:)`` before it reads, so only the newest of overlapping refreshes
+    /// applies its result.
+    @ObservationIgnored
+    var fitnessRefreshToken = 0
     /// ``formCardTotals(for:asOf:)``, cached per period (also the neighbors', whose cards the period swipe draws on
     /// every frame) and cleared as a whole by ``clearFormCardTotalsIfInputsChanged(asOf:)``.
     var formCardTotalsCaches: [DisplayPeriod: FormCardTotals] = [:]

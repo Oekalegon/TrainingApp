@@ -175,6 +175,10 @@ public struct MicroCycleView: View {
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 Task { await viewModel.dayChanged() }
             }
+            // A plan or race changed from a sheet: the form graph's vertical range counts the half year ahead.
+            .task(id: viewModel.fitnessOutlookKey) {
+                await viewModel.refreshFitnessHistory()
+            }
             .task(id: viewModel.displayedPeriod) {
                 await viewModel.load()
                 // Cheap once the history scan has run: a check over the loaded activities only.
