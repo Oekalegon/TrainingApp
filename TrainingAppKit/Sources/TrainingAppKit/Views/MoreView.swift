@@ -228,11 +228,11 @@ struct MoreRouteRow: View {
 
     var body: some View {
         NavigationLink(value: route) {
-            // The icon in the primary color, without a tinted tile (IOS-112).
+            // The icon in the primary color (white in dark mode), not the accent color, without a tinted tile (IOS-112).
             Label {
                 Text(route.title)
             } icon: {
-                Image(systemName: route.systemImage).foregroundStyle(.tint)
+                Image(systemName: route.systemImage).foregroundStyle(.primary)
             }
         }
     }
