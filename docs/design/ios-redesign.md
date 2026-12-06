@@ -244,7 +244,16 @@ As built (IOS-107, `MicroCycleView`):
 - Search stays where it was, under the title.
 - Races stand under their day, above its workouts. A day with only a race has a header.
 - A week with nothing in it says "No workouts".
-- Until IOS-108, time in zone and the values per day can't be reached on the iPhone.
+
+As built (IOS-108, `FormDetailsSheet`):
+
+- A tap on the form and the graph of the form card, on the week screen and on the Dashboard, opens a sheet, which leaves
+  the week's swipe and the Dashboard as they are. VoiceOver hears the hint
+  "Shows time in zone and the values per day".
+- A segmented control switches between "Time in Zone" (`HeartRateZoneDetailView`, loaded when the sheet opens) and
+  "Values" (`MetricDetailView`, with a second control for load, fitness, fatigue or form; the chosen chart period is kept
+  while the sheet is open).
+- Both show the micro-cycle of the card. The totals below the graph are not tappable.
 
 ## The Dashboard
 
@@ -286,4 +295,3 @@ As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTota
 
 To settle in the tickets that need them:
 
-- What the tap on the form graph opens, given that it holds time in zone and the values per day (IOS-108).

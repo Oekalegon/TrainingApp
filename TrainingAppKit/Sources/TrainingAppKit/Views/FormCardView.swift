@@ -8,12 +8,14 @@ struct FormCardView: View {
     let card: FormCard
     /// Whether the micro-cycle's totals are shown: not on the Dashboard (IOS-110), which shows the form alone.
     var showsTotals = true
+    /// Called when the form and its graph are tapped, to show time in zone and the values per day (IOS-108); `nil` makes
+    /// them plain.
+    var onSelect: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if card.showsForm {
-                formHeader
-                FormGraphView(graph: card.graph, shownPeriod: card.shownPeriod)
+                formAndGraph
                 if showsTotals { Divider() }
             }
             if showsTotals {
@@ -31,6 +33,21 @@ struct FormCardView: View {
             }
         }
         .cardStyle(.filled)
+    }
+
+    @ViewBuilder
+    private var formAndGraph: some View {
+        let content = VStack(alignment: .leading, spacing: 12) {
+            formHeader
+            FormGraphView(graph: card.graph, shownPeriod: card.shownPeriod)
+        }
+        if let onSelect {
+            Button(action: onSelect) { content.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows time in zone and the values per day")
+        } else {
+            content
+        }
     }
 
     /// The zone and form, with fitness and fatigue: beside each other while they fit; at large text sizes below each

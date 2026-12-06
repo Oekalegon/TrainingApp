@@ -119,9 +119,10 @@ From top to bottom (IOS-107, [`ios-redesign.md`](ios-redesign.md), "The week scr
   full width. Other days have no header. A loaded period without any says "No workouts".
 
 The paged graph panel (daily load, form, time in zone) and each day's Load, Fitness, Fatigue and Form are gone from
-this screen. `MetricDetailView` and `HeartRateZoneDetailView`, which they opened, are kept but not reachable on the
-iPhone until IOS-108 puts time in zone and the values per day behind a tap on the form graph (decided 2026-12-06; not
-the daily-load or Form chart).
+this screen. `MetricDetailView` and `HeartRateZoneDetailView`, which they opened, are shown by `FormDetailsSheet` (IOS-108), which
+a tap on the form and its graph opens, on the week screen and on the Dashboard (decided 2026-12-06; not the daily-load
+or Form chart). Its segmented control switches between "Time in Zone" and "Values"; the second has a control for load,
+fitness, fatigue or form, and starts on the micro-cycle of the card.
 
 **The metric detail screen** (`MetricDetailView`, MVP1-45), anchored on a day or a period (`MetricDetailSubject`), is a
 full detail screen (chart, explanation and zone card), meant to be pushed rather than shown in a sheet.

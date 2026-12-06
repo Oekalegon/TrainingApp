@@ -12,6 +12,8 @@ public struct MicroCycleView: View {
     @Environment(\.openURL) private var openURL
     /// Whether the "Select Date" sheet is presented.
     @State private var isShowingDatePicker = false
+    /// The micro-cycle whose time in zone and values per day are shown, after a tap on the form graph (IOS-108).
+    @State private var formDetails: FormDetailsRoute?
     /// Whether the "Export Calendar" sheet (MVP2-100) is showing.
     @State private var isShowingCalendarExport = false
     /// Whether the "Import Calendar" sheet (MVP2-103) is showing.
@@ -255,6 +257,9 @@ public struct MicroCycleView: View {
             } message: {
                 Text("Your heart rate settings weren't changed. You'll be asked again.")
             }
+            .sheet(item: $formDetails) { route in
+                FormDetailsSheet(viewModel: viewModel, route: route)
+            }
             .sheet(item: $selectedActivity) { activity in
                 ActivityDetailSheet(viewModel: viewModel, activity: activity)
             }
@@ -416,7 +421,10 @@ public struct MicroCycleView: View {
         return LazyVStack(alignment: .leading, spacing: 0) {
             periodHeader(periodStart: periodStart)
                 .padding(.bottom, 16)
-            FormCardView(card: viewModel.formCard(for: periodStart))
+            FormCardView(
+                card: viewModel.formCard(for: periodStart),
+                onSelect: { formDetails = FormDetailsRoute(periodStart: periodStart) }
+            )
                 .padding(.bottom, 24)
             Text("Workouts")
                 .font(.title2.bold())
