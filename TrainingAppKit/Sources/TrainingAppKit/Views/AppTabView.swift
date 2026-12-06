@@ -2,10 +2,10 @@ import SwiftUI
 import TrainingCore
 import MapLibrary
 
-/// The app's top-level screen (design doc §2.0): a bottom tab bar switching between the micro-cycle
-/// view ("Week"), the maps ("Map") and "More" (IOS-112), which holds the training plans (MVP5-125), the
-/// Workout Library (MVP2-21) and the athlete's settings — plus a search field on the Week tab and in the
-/// Workout Library that searches workout templates, planned workouts and activities as the athlete types.
+/// The app's top-level screen (design doc §2.0): a bottom tab bar switching between the Dashboard (IOS-109), the
+/// micro-cycle view ("Week"), the maps ("Map") and "More" (IOS-112), which holds the training plans (MVP5-125), the
+/// Workout Library (MVP2-21) and the athlete's settings — plus a search field on the Week tab that searches workout
+/// templates, planned workouts and activities as the athlete types.
 ///
 /// Owns the single `MicroCycleViewModel` for the app's lifetime so the tabs share it: `MicroCycleView` reads
 /// it directly, and `MoreView` reads it via `MicroCycleViewModel.athleteViewModel` — that coupling is
@@ -17,6 +17,7 @@ import MapLibrary
 public struct AppTabView: View {
     /// The app's tabs, for `TabView`'s selection.
     private enum AppTab: Hashable {
+        case dashboard
         case week
         case map
         case more
@@ -95,6 +96,10 @@ public struct AppTabView: View {
         let overlapReviewItems = viewModel.overlapReviewItems
 
         TabView(selection: $selectedTab) {
+            Tab("Dashboard", systemImage: "rectangle.grid.2x2", value: AppTab.dashboard) {
+                DashboardView()
+            }
+
             Tab("Week", systemImage: "calendar", value: AppTab.week) {
                 MicroCycleView(viewModel: viewModel, onShowWatchSettings: {
                     morePath = MoreRoute.watchSettings
