@@ -30,19 +30,31 @@ struct DashboardContentTests {
         Activity(source: .manual, sport: .running, start: day(offset, hour: hour), duration: 1800)
     }
 
-    @Test("the next workout is the earliest one still open, from today up to seven days ahead")
+    @Test("the next workout is the earliest one still open, from today within seven days")
     func nextPlan() {
         let plans = [plan(3), plan(1), plan(-1), plan(0, completed: true), plan(9)]
 
         #expect(DashboardContent.nextPlan(in: plans, asOf: today, calendar: calendar)?.date == day(1))
     }
 
-    @Test("a workout planned for today is next, and the seventh day ahead still counts")
+    @Test("a workout planned for today is next; the seven days are today and the six after it")
     func nextPlanBoundaries() {
         #expect(DashboardContent.nextPlan(in: [plan(0, completed: false)], asOf: today, calendar: calendar)?.date == day(0))
-        #expect(DashboardContent.nextPlan(in: [plan(7)], asOf: today, calendar: calendar) != nil)
-        #expect(DashboardContent.nextPlan(in: [plan(8)], asOf: today, calendar: calendar) == nil)
+        #expect(DashboardContent.nextPlan(in: [plan(6)], asOf: today, calendar: calendar) != nil)
+        #expect(DashboardContent.nextPlan(in: [plan(7)], asOf: today, calendar: calendar) == nil)
         #expect(DashboardContent.nextPlan(in: [], asOf: today, calendar: calendar) == nil)
+    }
+
+    @Test("of two workouts on one day the earlier by time is next, and the choice doesn't depend on the order given")
+    func nextPlanTie() {
+        let morning = PlannedActivity(workoutID: UUID(), date: day(1, hour: 7))
+        let evening = PlannedActivity(workoutID: UUID(), date: day(1, hour: 18))
+
+        #expect(DashboardContent.nextPlan(in: [evening, morning], asOf: today, calendar: calendar)?.id == morning.id)
+        #expect(DashboardContent.nextPlan(in: [morning, evening], asOf: today, calendar: calendar)?.id == morning.id)
+        let (a, b) = (PlannedActivity(workoutID: UUID(), date: day(2)), PlannedActivity(workoutID: UUID(), date: day(2)))
+        #expect(DashboardContent.nextPlan(in: [a, b], asOf: today, calendar: calendar)?.id
+            == DashboardContent.nextPlan(in: [b, a], asOf: today, calendar: calendar)?.id)
     }
 
     @Test("the latest activities are the three that started last, newest first, none from the future")
@@ -106,5 +118,56 @@ struct DashboardContentTests {
         #expect(content.activities.map(\.start) == [day(-39, hour: 8), day(-40, hour: 8), day(-65, hour: 8)])
         // Loaded for the cards: the oldest of them is among the model's.
         #expect(model.activities.contains { $0.start == day(-65, hour: 8) })
+    }
+
+    private func stores(plans: (any PlanStore)? = nil) -> (InMemoryStore, StoreSet) {
+        let store = InMemoryStore()
+        return (store, StoreSet(
+            activityStore: store, planStore: plans ?? store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store
+        ))
+    }
+
+    private struct FailingPlanStore: PlanStore {
+        struct Failure: Error {}
+        func plans(in range: ClosedRange<Date>) async throws -> [PlannedActivity] { throw Failure() }
+        func upsert(_ plans: [PlannedActivity]) async throws { throw Failure() }
+        func plan(id: UUID) async throws -> PlannedActivity? { throw Failure() }
+        func deletePlan(id: UUID) async throws { throw Failure() }
+    }
+
+    @Test("a failing store throws, rather than reading as nothing there")
+    func failingStore() async throws {
+        let (_, stores) = stores(plans: FailingPlanStore())
+        let viewModel = MicroCycleViewModel(
+            model: TrainingModel(stores: stores, athlete: AthleteProfile.fixture()), refresher: FakeRefresher(), today: today
+        )
+
+        await #expect(throws: FailingPlanStore.Failure.self) { try await viewModel.dashboardContent(asOf: today) }
+    }
+
+    @Test("with fewer than three activities all of them are listed, an activity on a month's edge once")
+    func fewActivities() async throws {
+        let (store, stores) = stores()
+        let model = TrainingModel(stores: stores, athlete: AthleteProfile.fixture())
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: today)
+        // Exactly 30 days back is the edge between the first and second month.
+        try await store.upsert([activity(-30, hour: 12), activity(-3)])
+
+        let content = try await viewModel.dashboardContent(asOf: today)
+
+        #expect(content.activities.count == 2)
+        #expect(Set(content.activities.map(\.id)).count == 2)
+        #expect(content.nextPlan == nil && content.race == nil)
+    }
+
+    @Test("a race farther than three years away isn't looked for")
+    func raceLookahead() async throws {
+        let (_, stores) = stores()
+        let model = TrainingModel(stores: stores, athlete: AthleteProfile.fixture())
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: today)
+        try await model.add(Race(name: "Far", date: day(3 * 366 + 30), priority: .primary))
+
+        #expect(try await viewModel.dashboardContent(asOf: today).race == nil)
     }
 }

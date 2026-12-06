@@ -258,16 +258,19 @@ As built (IOS-109, `DashboardView`; IOS-110 for the first two cards): the first 
 
 As built (IOS-111, `DashboardContent`, `DashboardRaceCardView`):
 
-- The next workout is the earliest planned workout from today up to seven days ahead (the seventh day included) that no activity
-  has completed; of several on one day the first planned. It is the week screen's planned card and opens the same sheet.
+- The next workout is the earliest planned workout within seven days (today and the six after it) that no activity has completed;
+  of several on one day the earliest by time, then by id. It is the week screen's planned card and opens the same sheet.
 - The latest activities are the three that started last, newest first, as the week screen's done cards, opening the same detail
-  sheet. They are looked up a month at a time back from today until there are three, up to a year back.
+  sheet. They are looked up a month at a time back from today until there are three, up to a year back; only the three are fetched whole.
 - The first race is the next race of any priority, from today (the more important one of two on a day), looked for up to three
   years ahead: its name, weekday and date, distance, priority letter and days to go ("Today", "Tomorrow", "In 36 days"). Not tappable.
 - Each has its heading. Empty states: "Nothing planned in the next 7 days.", "No activities yet.", "No race planned." They are only shown
-  once the stores have been read; a failed read leaves what the cards showed.
-- The model holds one range of days, so the Dashboard widens it to the cards' (and the form graph's) and the week screen narrows it
-  again when it loads: the cards read their content from the model, so they reload each time the tab is shown.
+  once the stores have been read; a failed read leaves what the cards showed, or says "The workouts and the race couldn't be loaded."
+  when there was nothing yet.
+- The cards read their content from the model, which holds one range of days. The Dashboard widens it only when it lacks something
+  the cards need (an activity, the next workout, the form graph's days); that is rare, since they lie around today. The lists are read
+  again each time the tab is shown, when a sheet closes (an activity deleted, a plan edited), when workouts are imported and when a
+  new day begins.
 
 As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTotals: false)`):
 

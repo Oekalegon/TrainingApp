@@ -18,6 +18,11 @@ struct DashboardRaceCardView: View {
         race.date.formatted(Date.FormatStyle(timeZone: timeZone).weekday(.abbreviated).day().month(.abbreviated).year())
     }
 
+    /// "Sunday 28 February 2027", for VoiceOver, which would say the abbreviation as it is written.
+    private var spokenDateText: String {
+        race.date.formatted(Date.FormatStyle(timeZone: timeZone).weekday(.wide).day().month(.wide).year())
+    }
+
     private var details: String {
         [dateText, WorkoutCardStyle.distanceText(meters: race.distanceMeters)].joined(separator: " · ")
     }
@@ -47,6 +52,6 @@ struct DashboardRaceCardView: View {
         .cardStyle(.filled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(race.priority.displayName) race: \(race.name)")
-        .accessibilityValue("\(dateText), \(WorkoutCardStyle.distanceText(meters: race.distanceMeters)), \(race.daysToGoText(asOf: today, calendar: calendar))")
+        .accessibilityValue("\(spokenDateText), \(WorkoutCardStyle.distanceText(meters: race.distanceMeters)), \(race.daysToGoText(asOf: today, calendar: calendar))")
     }
 }

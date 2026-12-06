@@ -10,6 +10,11 @@ struct DashboardView: View {
     /// What the lower cards list; `nil` until it has been read once, so that "nothing planned" isn't shown meanwhile. A
     /// failed read leaves what was there.
     @State private var content: DashboardContent?
+    /// Whether the last read failed with nothing to show yet.
+    @State private var contentFailed = false
+    /// Bumped when something the lists show may have changed: a sheet closed (an activity deleted, a plan edited) or
+    /// workouts were imported.
+    @State private var refreshes = 0
     @State private var selectedActivity: Activity?
     @State private var selectedPlan: PlannedActivity?
     /// The day the cards are of; moves on when a new day begins, as on the week screen.
@@ -19,6 +24,7 @@ struct DashboardView: View {
     private struct LoadKey: Hashable {
         let today: Date
         let outlook: Int
+        let refreshes: Int
     }
 
     var body: some View {
@@ -31,22 +37,33 @@ struct DashboardView: View {
                         card: viewModel.formCard(for: viewModel.period(containing: today).start, asOf: today, includesTotals: false),
                         showsTotals: false
                     )
-                    if let content { latestAndRace(content) }
+                    if let content {
+                        latestAndRace(content)
+                    } else if contentFailed {
+                        emptyText("The workouts and the race couldn't be loaded.")
+                    }
                 }
                 .padding()
             }
             .navigationTitle("Dashboard")
-            .sheet(item: $selectedActivity) { ActivityDetailSheet(viewModel: viewModel, activity: $0) }
-            .sheet(item: $selectedPlan) { PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)) }
+            .sheet(item: $selectedActivity, onDismiss: { refreshes += 1 }) { ActivityDetailSheet(viewModel: viewModel, activity: $0) }
+            .sheet(item: $selectedPlan, onDismiss: { refreshes += 1 }) { PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)) }
+            .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidImportWorkouts)) { _ in refreshes += 1 }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 today = .now
             }
             // Also each time the tab is shown: the form graph reads today's days, which the week screen may not have
             // loaded. The plan is read meanwhile.
-            .task(id: LoadKey(today: today, outlook: viewModel.fitnessOutlookKey)) {
+            .task(id: LoadKey(today: today, outlook: viewModel.fitnessOutlookKey, refreshes: refreshes)) {
                 async let state = viewModel.currentPlanState(after: planState, asOf: today)
                 // Loads the form card's days too, so that the graph's own load finds them there.
-                if let loaded = try? await viewModel.dashboardContent(asOf: today) { content = loaded }
+                // A failed read keeps what was shown.
+                do {
+                    content = try await viewModel.dashboardContent(asOf: today)
+                    contentFailed = false
+                } catch {
+                    contentFailed = content == nil
+                }
                 await viewModel.loadFormGraph(asOf: today)
                 planState = await state
             }
