@@ -113,6 +113,12 @@ public struct MicroCycleView: View {
                             onAllow: { Task { await viewModel.allowMoreHealthData() } },
                             onDismiss: { viewModel.onboarding.dismissDistanceBanner() }
                         )
+                    case .allowRoutes:
+                        HealthRouteBanner(
+                            isAsking: viewModel.isAllowingRoutes,
+                            onAllow: { Task { await viewModel.allowRoutes() } },
+                            onDismiss: { viewModel.onboarding.dismissRouteBanner() }
+                        )
                     case .watchPermission:
                         WatchPermissionBanner(
                             onShowWatchSettings: onShowWatchSettings,

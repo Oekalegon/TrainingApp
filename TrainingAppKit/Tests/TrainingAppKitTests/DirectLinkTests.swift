@@ -115,7 +115,13 @@ struct DirectLinkTests {
     }
 
     private func sender(_ phone: InMemoryStore, profile: AthleteProfile? = nil) -> LinkSender {
-        LinkSender(store: phone, profile: { profile }, asOf: today)
+        LinkSender(store: phone, profile: { profile }, asOf: today, routes: phone)
+    }
+
+    private func route(of activity: Activity) -> ActivityRoute {
+        ActivityRoute(activityID: activity.id, points: (0..<3).map {
+            RoutePoint(latitude: 52.09 + Double($0) * 0.001, longitude: 5.12, altitude: 2, timestamp: activity.start.addingTimeInterval(Double($0)))
+        })
     }
 
     @discardableResult
@@ -191,6 +197,50 @@ struct DirectLinkTests {
         try await phone.upsert([old])
         try await upload(sender, to: receiver)
         #expect(try await all(mac) == all(phone))
+    }
+
+    @Test("Routes follow their workouts once, and leave the Mac with them (MAC-108)")
+    func routes() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        let withRoute = activity(daysAgo: 2), without = activity(daysAgo: 3)
+        try await phone.upsert([withRoute, without])
+        try await phone.saveRoute(route(of: withRoute))
+        let receiver = LinkReceiver(inbox: inbox(), store: mac, routes: mac)
+        let sender = sender(phone)
+
+        let sent = try await upload(sender, to: receiver)
+
+        #expect(sent.routeIDs == [withRoute.id])
+        #expect(try await mac.route(activityID: withRoute.id) == route(of: withRoute))
+        #expect(try await check(sender, against: receiver).isEmpty)
+
+        // A route found later for a workout the Mac already has goes on its own.
+        try await phone.saveRoute(route(of: without))
+        let later = try await check(sender, against: receiver)
+        #expect(later.isOnlyRoutes)
+        #expect(later.routeIDs == [without.id])
+        try await upload(sender, to: receiver)
+        #expect(try await mac.activityIDsWithRoute() == [withRoute.id, without.id])
+
+        try await phone.deleteActivity(id: withRoute.id)
+        try await upload(sender, to: receiver)
+        #expect(try await mac.activityIDsWithRoute() == [without.id])
+    }
+
+    @Test("Routes alone are sent without asking")
+    func routesWithoutAsking() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        let workout = activity(daysAgo: 1)
+        try await phone.upsert([workout])
+        let receiver = LinkReceiver(inbox: inbox(), store: mac, routes: mac)
+        try await upload(sender(phone), to: receiver)
+        try await phone.saveRoute(route(of: workout))
+        let model = uploadModel(phone: phone, connector: MemoryConnector(receiver: receiver))
+
+        await model.pair(code: LinkPairingCode.generate().formatted)
+
+        #expect(model.question == nil)
+        #expect(try await mac.route(activityID: workout.id) != nil)
     }
 
     @Test("An iPhone without any workout removes nothing from the Mac")

@@ -6,12 +6,15 @@ import TrainingCore
 enum LinkMessage: Codable, Sendable {
     /// iPhone: opens a session.
     case hello(version: Int)
-    /// Mac: what it already has.
-    case manifest(version: Int, activities: [UUID: ActivityDigest], profile: AthleteProfile?)
+    /// Mac: what it already has. `routes` are the workouts it has a route for (MAC-108); optional so that the
+    /// iPhone can still read the version of an older Mac and say the two don't match.
+    case manifest(version: Int, activities: [UUID: ActivityDigest], profile: AthleteProfile?, routes: Set<UUID>?)
     /// iPhone: completed workouts the Mac should store.
     case activities([LinkedActivity])
     /// iPhone: workouts that are gone from the iPhone.
     case remove([UUID])
+    /// iPhone: routes of workouts the Mac has (MAC-108). Never through iCloud, like the workouts.
+    case routes([ActivityRoute])
     /// iPhone: the athlete's profile.
     case profile(AthleteProfile)
     /// iPhone: nothing more follows.
@@ -19,7 +22,8 @@ enum LinkMessage: Codable, Sendable {
     /// Mac: the last message has been stored.
     case done
 
-    static let version = 1
+    /// 2 since routes (MAC-108).
+    static let version = 2
 }
 
 /// A completed workout with the digest the Mac remembers it by.

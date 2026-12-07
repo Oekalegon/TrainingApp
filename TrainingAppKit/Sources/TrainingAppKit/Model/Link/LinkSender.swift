@@ -12,7 +12,11 @@ struct LinkSender: Sendable {
         /// Workouts the Mac has and the iPhone no longer shows.
         var removedIDs: [UUID] = []
         var sendsProfile = false
-        var isEmpty: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile }
+        /// Workouts whose route the Mac lacks, newest first (MAC-108).
+        var routeIDs: [UUID] = []
+        var isEmpty: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && routeIDs.isEmpty }
+        /// Whether only routes are to be sent: of workouts the athlete already sent, so not asked about.
+        var isOnlyRoutes: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && !routeIDs.isEmpty }
     }
 
     /// Workouts from this long ago on are compared in full; older ones only by what a list shows, so
@@ -20,11 +24,15 @@ struct LinkSender: Sendable {
     static let fullComparisonAge: TimeInterval = 90 * 86_400
     /// Workouts per message: small enough to lose little when the connection breaks.
     static let batchSize = 10
+    /// Routes per message: a route of an hour has some 3,600 points.
+    static let routeBatchSize = 4
 
     let store: any ActivityStore
     /// The saved athlete profile; `nil` until there is one.
     let profile: @Sendable () async throws -> AthleteProfile?
     var asOf = Date.now
+    /// Where the routes are (MAC-108); `nil` sends none.
+    var routes: (any RouteStore)? = nil
 
     /// Asks the Mac what it has and ends the session.
     func check(_ channel: any LinkChannel) async throws -> Pending {
@@ -64,23 +72,34 @@ struct LinkSender: Sendable {
             sent += ids.count
             await progress(sent, total)
         }
+        // After the workouts, which the routes belong to. Not counted in `progress`, which is of workouts.
+        if let routes {
+            for start in stride(from: 0, to: pending.routeIDs.count, by: Self.routeBatchSize) {
+                try Task.checkCancellation()
+                var batch: [ActivityRoute] = []
+                for id in pending.routeIDs[start..<min(start + Self.routeBatchSize, pending.routeIDs.count)] {
+                    if let route = try await routes.route(activityID: id) { batch.append(route) }
+                }
+                if !batch.isEmpty { try await send(.routes(batch), on: channel) }
+            }
+        }
         try await finish(channel)
         return pending
     }
 
     private func open(_ channel: any LinkChannel) async throws -> (pending: Pending, profile: AthleteProfile?) {
         try await channel.send(.hello(version: LinkMessage.version))
-        guard case .manifest(let version, let onMac, let macProfile) = try await channel.receiveMessage() else {
+        guard case .manifest(let version, let onMac, let macProfile, let macRoutes) = try await channel.receiveMessage() else {
             throw LinkError.unexpectedMessage
         }
         guard version == LinkMessage.version else { throw LinkError.versionMismatch }
         let profile = try await profile()
-        var pending = try await pending(onMac: onMac)
+        var pending = try await pending(onMac: onMac, routesOnMac: macRoutes ?? [])
         pending.sendsProfile = profile != nil && profile != macProfile
         return (pending, profile)
     }
 
-    func pending(onMac: [UUID: ActivityDigest]) async throws -> Pending {
+    func pending(onMac: [UUID: ActivityDigest], routesOnMac: Set<UUID> = []) async throws -> Pending {
         let items = try await store.activityListItems(in: Date.distantPast...Date.distantFuture)
             .sorted { $0.start > $1.start }
         var changed = Set<UUID>()
@@ -100,10 +119,12 @@ struct LinkSender: Sendable {
             }
         }
         let here = Set(items.map(\.id))
+        let withRoute = try await routes?.activityIDsWithRoute() ?? []
         return Pending(
             activityIDs: items.map(\.id).filter(changed.contains),
             // An iPhone without any workout (just set up, nothing imported yet) removes nothing.
-            removedIDs: items.isEmpty ? [] : onMac.keys.filter { !here.contains($0) }.sorted { $0.uuidString < $1.uuidString }
+            removedIDs: items.isEmpty ? [] : onMac.keys.filter { !here.contains($0) }.sorted { $0.uuidString < $1.uuidString },
+            routeIDs: items.map(\.id).filter { withRoute.contains($0) && !routesOnMac.contains($0) }
         )
     }
 

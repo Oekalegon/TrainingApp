@@ -9,6 +9,7 @@ private final class FakeProgress: OnboardingProgress {
     var hasDismissedHealthBanner = false
     var hasDismissedICloudBanner = false
     var hasDismissedDistanceBanner = false
+    var hasDismissedRouteBanner = false
 }
 
 @MainActor
@@ -260,6 +261,29 @@ struct OnboardingViewModelTests {
         viewModel.dismissDistanceBanner()
         #expect(!viewModel.showsDistanceBanner)
         #expect(progress.hasDismissedDistanceBanner)
+    }
+
+    @Test("the Allow routes banner needs Health connected, routes never asked about, and no dismissal (MAC-108)")
+    func routeBannerRules() async throws {
+        let (store, stores) = makeStores()
+        try await store.saveImportAnchor(ImportAnchor(data: Data([1])))
+        let model = TrainingModel(stores: stores, athlete: .fixture(timeZoneIdentifier: "UTC"))
+        try await model.load(in: day(0)...day(6), asOf: day(0))
+        let progress = FakeProgress()
+        let viewModel = OnboardingViewModel(model: model, progress: progress)
+        viewModel.markLoaded()
+        #expect(!viewModel.showsRouteBanner)
+
+        viewModel.setHasUnansweredRouteAccess(true)
+        #expect(viewModel.showsRouteBanner)
+
+        viewModel.setHasUnansweredRouteAccess(false)
+        #expect(!viewModel.showsRouteBanner)
+
+        viewModel.setHasUnansweredRouteAccess(true)
+        viewModel.dismissRouteBanner()
+        #expect(!viewModel.showsRouteBanner)
+        #expect(progress.hasDismissedRouteBanner)
     }
 
     @Test("an install that never connected Health isn't asked about distance by a banner")

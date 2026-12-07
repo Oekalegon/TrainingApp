@@ -43,6 +43,9 @@ public final class OnboardingViewModel {
     private var hasDismissedHealthBanner: Bool
     private var hasDismissedICloudBanner: Bool
     private var hasDismissedDistanceBanner: Bool
+    private var hasDismissedRouteBanner: Bool
+    /// Whether the athlete was never asked to allow routes, as last checked (MAC-108).
+    public private(set) var hasUnansweredRouteAccess = false
     /// Whether the athlete was never asked to allow distance, as last checked (MVP2-146).
     public private(set) var hasUnansweredDistanceAccess = false
 
@@ -58,6 +61,7 @@ public final class OnboardingViewModel {
         hasDismissedHealthBanner = progress.hasDismissedHealthBanner
         hasDismissedICloudBanner = progress.hasDismissedICloudBanner
         hasDismissedDistanceBanner = progress.hasDismissedDistanceBanner
+        hasDismissedRouteBanner = progress.hasDismissedRouteBanner
     }
 
     /// Tells the view model the first load has finished (see `MicroCycleViewModel.load(asOf:)`).
@@ -159,5 +163,24 @@ public final class OnboardingViewModel {
     public func dismissDistanceBanner() {
         hasDismissedDistanceBanner = true
         progress.hasDismissedDistanceBanner = true
+    }
+
+    /// Records whether the athlete was never asked to allow routes (see
+    /// ``ActivityRefreshing/hasUnansweredRouteAccess()``).
+    func setHasUnansweredRouteAccess(_ value: Bool) {
+        hasUnansweredRouteAccess = value
+    }
+
+    /// Whether the week view shows the "Allow routes" banner (MAC-108): Health is connected but routes
+    /// were never asked about (the install predates reading them), it wasn't dismissed, and the
+    /// introduction isn't up. It goes away once the athlete has answered, whichever way.
+    public var showsRouteBanner: Bool {
+        isHealthConnected && hasUnansweredRouteAccess && !hasDismissedRouteBanner && !showsOnboarding
+    }
+
+    /// Hides the "Allow routes" banner for good.
+    public func dismissRouteBanner() {
+        hasDismissedRouteBanner = true
+        progress.hasDismissedRouteBanner = true
     }
 }
