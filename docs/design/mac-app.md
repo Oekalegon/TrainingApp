@@ -198,10 +198,26 @@ Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it nee
   of what arrived in files of its own, outside backups: saving the profile through the store would also write the synced
   preferences.
 
-**On the iPhone** (Athlete ▸ Connected Services ▸ Mac): pairing, "Upload Without Asking", "Upload Now" and "Forget This Mac".
+**On the iPhone** (More ▸ Integrations ▸ Mac): pairing, "Upload Without Asking", "Upload Now" and "Forget This Mac".
 The check for the Mac runs when the app is opened and after an import, only while the app is on screen. The screen stays on
 during an upload. If the Mac lacks something, a sheet asks **Upload** or
 **Not Now**. A Mac that isn't there is passed over silently.
+
+**Routes** (MAC-108, built 2026-12-07; link version 2, so both apps must be updated together):
+
+- An import reads each new workout's route (`HealthKitActivityImporter` with the route store); the routes of earlier workouts
+  are read after each import, 50 workouts a pass in the background, until none are left
+  (`TrainingAppEnvironment.catchUpRoutes`, `RouteCatchUpSchedule`, TrainingKit's `TrainingModel.catchUpRoutes(using:limit:)`).
+  When that stored routes, the app looks for the Mac again while it is on screen, so they don't wait for the next opening.
+  Installs that connected before routes were read are asked with the "Allow routes" banner.
+- An athlete who refuses routes and allows them later in the Health settings gets them only with Force Full Resync: the
+  workouts were marked as without a route, and HealthKit doesn't tell an app that read access changed.
+- A route found later gives its workout bounds, which changes the workout: the workouts of the last 90 days that get a route
+  are sent to the Mac again once, in full.
+- The Mac's answer lists the workouts it has a route for. The iPhone sends the routes the Mac lacks after the workouts, four to a
+  message, newest first. Routes of workouts already on the Mac go without asking; the sheet only asks about workouts.
+- A removed workout's route leaves the Mac with it. Routes are not counted in the upload's progress.
+- Not yet: courses for planned workouts, and asking on a drag-copy whether to copy the course.
 
 **On the Mac:** an iPhone button above the calendar shows the code or the pairing; a bar shows an upload coming in. A new profile
 gives the calendar a new model, with the athlete's zones, week start and time zone.

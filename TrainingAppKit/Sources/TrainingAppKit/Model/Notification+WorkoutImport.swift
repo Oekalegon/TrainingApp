@@ -5,3 +5,8 @@ extension Notification.Name {
     /// background, so a running UI can refresh the caches an import normally refreshes itself.
     public static let trainingAppDidImportWorkouts = Notification.Name("TrainingAppDidImportWorkouts")
 }
+
+extension Notification.Name {
+    /// Posted when the background route catch-up (MAC-108) stored routes, so a running UI can offer them to the Mac.
+    public static let trainingAppDidFindRoutes = Notification.Name("TrainingAppDidFindRoutes")
+}

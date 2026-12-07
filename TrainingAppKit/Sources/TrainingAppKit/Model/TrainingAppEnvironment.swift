@@ -1,4 +1,5 @@
 import Foundation
+import os
 import TrainingCore
 import TrainingWatchKit
 import TrainingHealthKit
@@ -59,7 +60,7 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         self.macUpload = MacUploadViewModel(
             secrets: KeychainLinkSecrets(account: "phone"),
             connector: AdvertisingLinkConnector(),
-            sender: LinkSender(store: store, profile: { try await store.athleteProfile() })
+            sender: LinkSender(store: store, profile: { try await store.athleteProfile() }, routes: store)
         )
         self.importer = importer
         self.healthStore = healthStore
@@ -112,7 +113,7 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         // `store` is passed as `activityStore` so a re-imported workout's existing `id` is looked
         // up and reused rather than duplicated — see `HealthKitActivityImporter`'s own doc comment
         // for the bug this avoids.
-        let importer = HealthKitActivityImporter(healthStore: healthStore, activityStore: store)
+        let importer = HealthKitActivityImporter(healthStore: healthStore, activityStore: store, routeStore: store)
         return TrainingAppEnvironment(
             model: model, importer: importer, healthStore: healthStore, store: store
         )
@@ -154,7 +155,7 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         let stores = StoreSet(
             activityStore: store, planStore: store, workoutStore: store,
             cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store,
-            goalStore: store, templateStore: store, trainingPlanStore: store
+            goalStore: store, templateStore: store, trainingPlanStore: store, routeStore: store
         )
         let stored = athlete == nil ? try await store.athleteProfile() : athlete
         return TrainingModel(stores: stores, athlete: stored ?? placeholderAthlete())
@@ -167,6 +168,7 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     public func refreshActivities(asOf today: Date) async throws {
         try await model.importActivities(from: importer, asOf: today)
         await refreshAthleteProfile(asOf: today)
+        catchUpRoutes()
     }
 
     /// See ``ActivityRefreshing/resyncActivities(asOf:)``.
@@ -216,6 +218,54 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         try await HealthKitAuthorization.requestAuthorization(for: healthStore)
         await startWorkoutObservation()
     }
+
+    /// See ``ActivityRefreshing/hasUnansweredRouteAccess()``.
+    public func hasUnansweredRouteAccess() async -> Bool {
+        let status = try? await healthStore.statusForAuthorizationRequest(toShare: [], read: [HKSeriesType.workoutRoute()])
+        return status == .shouldRequest
+    }
+
+    /// See ``ActivityRefreshing/readRoutesAgain()``.
+    public func readRoutesAgain() async {
+        do {
+            try await model.forgetRouteChecks()
+        } catch {
+            // The catch-up then passes over the workouts found without a route before.
+            Self.logger.error("Forgetting route checks failed: \(error.localizedDescription, privacy: .public)")
+        }
+        catchUpRoutes()
+    }
+
+    /// Reads the routes of workouts imported before routes were (MAC-108), in passes of
+    /// ``RouteCatchUpSchedule/batch`` so an import never waits long behind one, in the background so a refresh
+    /// doesn't wait for it. One run at a time, until ``RouteCatchUpSchedule/continues(after:)`` says stop.
+    /// When it stored routes it posts `.trainingAppDidFindRoutes`, so they reach the Mac without waiting
+    /// for the next opening.
+    private func catchUpRoutes() {
+        guard routeCatchUp == nil else { return }
+        let reader = HealthKitRouteReader(healthStore: healthStore)
+        routeCatchUp = Task { [model] in
+            var found = 0
+            defer {
+                routeCatchUp = nil
+                if found > 0 { NotificationCenter.default.post(name: .trainingAppDidFindRoutes, object: nil) }
+            }
+            while !Task.isCancelled {
+                let result: RouteCatchUpResult?
+                do {
+                    result = try await model.catchUpRoutes(using: reader, limit: RouteCatchUpSchedule.batch)
+                } catch {
+                    Self.logger.error("Route catch-up failed: \(error.localizedDescription, privacy: .public)")
+                    result = nil
+                }
+                found += result?.routesSaved ?? 0
+                guard RouteCatchUpSchedule.continues(after: result) else { return }
+            }
+        }
+    }
+
+    private static let logger = Logger(subsystem: "TrainingApp", category: "Routes")
+    private var routeCatchUp: Task<Void, Never>?
 
     /// See ``ActivityRefreshing/hasUnansweredDistanceAccess()``: whether HealthKit would show its sheet
     /// for the distance and speed types, and only those, so the "Allow distance" banner never appears

@@ -1040,10 +1040,11 @@ public final class MicroCycleViewModel {
         await refreshPeriodCachesIfNeeded(asOf: today)
     }
 
-    /// Looks up whether the athlete was never asked to allow distance (MVP2-146), for the "Allow
-    /// distance" banner. Call it when the app becomes active.
+    /// Looks up whether the athlete was never asked to allow distance (MVP2-146) or routes (MAC-108), for
+    /// the "Allow distance" and "Allow routes" banners. Call it when the app becomes active.
     public func refreshHealthAccessStatus() async {
         onboarding.setHasUnansweredDistanceAccess(await refresher.hasUnansweredDistanceAccess())
+        onboarding.setHasUnansweredRouteAccess(await refresher.hasUnansweredRouteAccess())
     }
 
     /// Whether the week view shows the "Allow distance" banner (see ``OnboardingViewModel/showsDistanceBanner``).
@@ -1057,6 +1058,8 @@ public final class MicroCycleViewModel {
         case connectHealth
         /// Health is connected but distance was never asked for.
         case allowDistance
+        /// Health is connected but routes were never asked for (MAC-108).
+        case allowRoutes
         /// Planned workouts can't reach the Watch.
         case watchPermission
         /// iCloud isn't available.
@@ -1064,12 +1067,13 @@ public final class MicroCycleViewModel {
     }
 
     /// The one banner the week view shows, if any. Several can apply at once, and stacked they would
-    /// cover most of the calendar, so only the most important shows: Health (without it there is no
+    /// cover most of the calendar, so only the most important shows (distance before routes, which add less): Health (without it there is no
     /// training data) before the Watch (planned workouts won't arrive) before iCloud (data stays on
     /// the device). Dismissing or resolving it brings up the next.
     public var bottomBanner: BottomBanner? {
         if showsConnectHealthBanner { return .connectHealth }
         if showsDistanceBanner { return .allowDistance }
+        if onboarding.showsRouteBanner { return .allowRoutes }
         if showsWatchPermissionBanner { return .watchPermission }
         if onboarding.showsICloudBanner { return .iCloud }
         return nil
@@ -1090,6 +1094,20 @@ public final class MicroCycleViewModel {
         await refreshHealthAccessStatus()
         await resyncActivities(asOf: today)
     }
+
+    /// Asks the athlete to allow workout routes (MAC-108), then reads the routes of earlier workouts in
+    /// the background. Unlike distance, nothing is imported again: a route is a series of its own.
+    public func allowRoutes() async {
+        guard !isAllowingRoutes else { return }
+        isAllowingRoutes = true
+        defer { isAllowingRoutes = false }
+        try? await refresher.requestAuthorization()
+        await refreshHealthAccessStatus()
+        await refresher.readRoutesAgain()
+    }
+
+    /// `true` while the Health sheet asked for by "Allow Routes" is up (MAC-108).
+    public private(set) var isAllowingRoutes = false
 
     /// `true` from the tap on "Allow Distance" until the re-import has finished (MVP2-146): the banner
     /// shows it and ignores further taps.

@@ -718,6 +718,11 @@ The screens:
   (MVP2-124: whole years in the athlete's time zone, shown once `AthleteProfile.dateOfBirth` is on
   record; `AthleteProfile.merging(_:asOf:)` fills it from HealthKit on each import and never wipes it
   when a read fails), then two rows:
+  - **Allow routes** (MAC-108): while Health is connected but the athlete was never asked to allow workout routes
+    (`ActivityRefreshing.hasUnansweredRouteAccess()`, checked with the distance). Shown after "Allow distance". "Allow Routes"
+    asks for access, then forgets which workouts were found without a route and reads the routes of earlier workouts again
+    (`readRoutesAgain()`). Nothing is imported again: a route is a series of its own. Routes are kept on the device only
+    (TrainingKit's local-only store) and go to the Mac over the direct link.
   - **Heart Rate Zones** (`HeartRateZonesView`, MVP2-132 editing): the current heart-rate zone settings
     (`athlete.currentHeartRateZoneSettings`): resting HR, maximum HR with its value on the title's own
     row and a second row saying where it came from (MVP2-56,

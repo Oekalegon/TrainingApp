@@ -24,9 +24,20 @@ public protocol ActivityRefreshing {
     /// ask. A step's distance and pace, and the pace chart, need them. `false` once the question has been answered, whatever the
     /// answer was.
     func hasUnansweredDistanceAccess() async -> Bool
+
+    /// Whether the athlete has not been asked about workout routes yet (MAC-108): every install that
+    /// connected Health before the app read routes. `false` once answered, whatever the answer was.
+    func hasUnansweredRouteAccess() async -> Bool
+
+    /// Reads the routes of earlier workouts again, also those already found to have none: after the
+    /// athlete was asked about routes (MAC-108), so a route that is now allowed is read.
+    func readRoutesAgain() async
 }
 
 extension ActivityRefreshing {
     /// Sources that can't have unanswered permissions (tests, previews) report none.
     public func hasUnansweredDistanceAccess() async -> Bool { false }
+    public func hasUnansweredRouteAccess() async -> Bool { false }
+    /// Sources without routes have nothing to read.
+    public func readRoutesAgain() async {}
 }

@@ -167,7 +167,7 @@ public final class MacUploadViewModel {
     private func offer(_ pending: LinkSender.Pending, asOf today: Date) async {
         if pending.isEmpty {
             status = .upToDate(today)
-        } else if uploadsWithoutAsking, pending.removedIDs.count <= Self.removalsWithoutAsking {
+        } else if pending.isOnlyRoutes || (uploadsWithoutAsking && pending.removedIDs.count <= Self.removalsWithoutAsking) {
             await upload(asOf: today)
         } else {
             status = .idle

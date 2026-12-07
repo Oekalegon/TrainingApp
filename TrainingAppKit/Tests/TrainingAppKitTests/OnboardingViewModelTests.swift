@@ -9,6 +9,7 @@ private final class FakeProgress: OnboardingProgress {
     var hasDismissedHealthBanner = false
     var hasDismissedICloudBanner = false
     var hasDismissedDistanceBanner = false
+    var hasDismissedRouteBanner = false
 }
 
 @MainActor
@@ -262,6 +263,29 @@ struct OnboardingViewModelTests {
         #expect(progress.hasDismissedDistanceBanner)
     }
 
+    @Test("the Allow routes banner needs Health connected, routes never asked about, and no dismissal (MAC-108)")
+    func routeBannerRules() async throws {
+        let (store, stores) = makeStores()
+        try await store.saveImportAnchor(ImportAnchor(data: Data([1])))
+        let model = TrainingModel(stores: stores, athlete: .fixture(timeZoneIdentifier: "UTC"))
+        try await model.load(in: day(0)...day(6), asOf: day(0))
+        let progress = FakeProgress()
+        let viewModel = OnboardingViewModel(model: model, progress: progress)
+        viewModel.markLoaded()
+        #expect(!viewModel.showsRouteBanner)
+
+        viewModel.setHasUnansweredRouteAccess(true)
+        #expect(viewModel.showsRouteBanner)
+
+        viewModel.setHasUnansweredRouteAccess(false)
+        #expect(!viewModel.showsRouteBanner)
+
+        viewModel.setHasUnansweredRouteAccess(true)
+        viewModel.dismissRouteBanner()
+        #expect(!viewModel.showsRouteBanner)
+        #expect(progress.hasDismissedRouteBanner)
+    }
+
     @Test("an install that never connected Health isn't asked about distance by a banner")
     func distanceBannerNeedsHealthConnected() {
         let viewModel = OnboardingViewModel(model: makeModel(), progress: FakeProgress())
@@ -291,6 +315,28 @@ struct OnboardingViewModelTests {
 
         #expect(refresher.calls == ["unanswered", "authorize", "unanswered", "resync"])
         #expect(!viewModel.showsDistanceBanner)
+    }
+
+    @Test("allowing routes asks for access, checks again, then reads the routes again; nothing is re-imported (MAC-108)")
+    func allowRoutes() async throws {
+        let (store, stores) = makeStores()
+        try await store.saveImportAnchor(ImportAnchor(data: Data([1])))
+        let model = TrainingModel(stores: stores, athlete: .fixture(timeZoneIdentifier: "UTC"))
+        let refresher = RecordingRefresher(unanswered: false)
+        refresher.unansweredRoutes = true
+        let progress = FakeProgress()
+        progress.hasCompletedOnboarding = true
+        let viewModel = MicroCycleViewModel(model: model, refresher: refresher, onboardingProgress: progress, today: day(0))
+        await viewModel.load(asOf: day(0))
+        await viewModel.refreshHealthAccessStatus()
+        #expect(viewModel.bottomBanner == .allowRoutes)
+
+        refresher.unansweredRoutes = false
+        await viewModel.allowRoutes()
+
+        #expect(refresher.calls == ["unanswered", "authorize", "unanswered", "routes again"])
+        #expect(viewModel.bottomBanner == nil)
+        #expect(!viewModel.isAllowingRoutes)
     }
 
     @Test("only one banner shows at a time, the most important first, and dismissing it brings up the next")
@@ -465,4 +511,8 @@ private final class RecordingRefresher: ActivityRefreshing {
         calls.append("unanswered")
         return unanswered
     }
+    /// Not recorded in `calls`, which the distance tests compare whole.
+    var unansweredRoutes = false
+    func hasUnansweredRouteAccess() async -> Bool { unansweredRoutes }
+    func readRoutesAgain() async { calls.append("routes again") }
 }
