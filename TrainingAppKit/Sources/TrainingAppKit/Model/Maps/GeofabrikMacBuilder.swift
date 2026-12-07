@@ -9,9 +9,10 @@ import Regions
 /// Geofabrik region files the blocks need, then builds the blocks into one block set.
 ///
 /// The region files are kept, unlike on a phone: the Mac has room, and the next blocks of the same region need them
-/// again. Geofabrik is asked again for a file once it is a month old.
+/// again. Geofabrik is asked again for a file once it is a month old. `SourceManager` checks the free space before it
+/// downloads, and says so when there isn't enough.
 actor GeofabrikMacBuilder: MapBlockBuilding {
-    /// The block set: block files and a `manifest.json`.
+    /// The block set: block files and a `manifest.json`, and `empty.json` with the blocks that have no map data.
     let blocksFolder: URL
     /// The downloaded region files and the region index.
     let sourcesFolder: URL
@@ -32,13 +33,27 @@ actor GeofabrikMacBuilder: MapBlockBuilding {
     }
 
     private var manifestURL: URL { blocksFolder.appending(path: "manifest.json") }
+    private var emptyURL: URL { blocksFolder.appending(path: "empty.json") }
 
+    /// Reads the manifest as `StoreManifest.jsonData()` writes it (dates in ISO 8601).
     func builtTiles() async throws -> Set<TileID> {
         guard FileManager.default.fileExists(atPath: manifestURL.path) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let manifest = try decoder.decode(StoreManifest.self, from: Data(contentsOf: manifestURL))
         return Set(manifest.blocks.compactMap { TileID(zoom: manifest.blockZoom, x: $0.x, y: $0.y) })
+    }
+
+    /// An unreadable file counts as none: those blocks are then only tried once more.
+    func emptyTiles() async throws -> Set<TileID> {
+        guard let data = try? Data(contentsOf: emptyURL) else { return [] }
+        return (try? JSONDecoder().decode(Set<TileID>.self, from: data)) ?? []
+    }
+
+    private func addEmpty(_ tiles: Set<TileID>) async throws {
+        guard !tiles.isEmpty else { return }
+        let all = try await emptyTiles().union(tiles)
+        try JSONEncoder().encode(all).write(to: emptyURL, options: .atomic)
     }
 
     func build(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws {
@@ -48,14 +63,26 @@ actor GeofabrikMacBuilder: MapBlockBuilding {
         let downloader = URLSessionDownloader(userAgent: Self.userAgent)
         let cache = SourceCache(directory: sourcesFolder)
         let catalog = GeofabrikCatalog(directory: sourcesFolder, downloader: downloader)
-        let area = BlockRequest.Area.tiles(tiles.sorted { ($0.y, $0.x) < ($1.y, $1.x) })
+        let index = try await catalog.index()
 
-        progress(MapBuildProgress(phase: .downloading, fraction: nil))
-        let regions = try MapBuilder.requiredRegions(area: area, blockZoom: MapBlockNeeds.blockZoom, in: try await catalog.index(), cache: cache)
-        guard !regions.isEmpty else { return }
+        // Blocks no region file covers are never built.
+        var buildable = Set<TileID>()
+        for tile in tiles {
+            let regions = try MapBuilder.requiredRegions(area: .tiles([tile]), blockZoom: MapBlockNeeds.blockZoom, in: index, cache: cache)
+            if !regions.isEmpty { buildable.insert(tile) }
+        }
+        try await addEmpty(tiles.subtracting(buildable))
+        guard !buildable.isEmpty else { return }
+        let area = BlockRequest.Area.tiles(buildable.sorted { ($0.y, $0.x) < ($1.y, $1.x) })
+
+        let regions = try MapBuilder.requiredRegions(area: area, blockZoom: MapBlockNeeds.blockZoom, in: index, cache: cache)
         let plan = try await SourceManager(cache: cache, downloader: downloader)
             .plan(for: RegionSelection(regions: regions, coveredShare: 1))
-        _ = try await SourceManager(cache: cache, downloader: downloader).fetch(plan)
+        let totals = DownloadTotals(plan: plan)
+        progress(MapBuildProgress(phase: .downloading, fraction: totals.fraction))
+        _ = try await SourceManager(cache: cache, downloader: downloader).fetch(plan) { region, bytes, _ in
+            progress(MapBuildProgress(phase: .downloading, fraction: totals.add(region: region, bytes: bytes)))
+        }
         try Task.checkCancellation()
 
         progress(MapBuildProgress(phase: .building, fraction: 0))
@@ -63,10 +90,45 @@ actor GeofabrikMacBuilder: MapBlockBuilding {
             area: area, output: blocksFolder, blockZoom: MapBlockNeeds.blockZoom, jobs: BlockRequest.recommendedJobs(),
             cacheDirectory: sourcesFolder
         )
-        _ = try await MapBuilder.buildRegion(
+        let report = try await MapBuilder.buildRegion(
             request, catalog: catalog, downloader: downloader, userAgent: Self.userAgent,
             onProgress: { progress(MapBuildProgress(phase: .building, fraction: $0.fraction)) }
         )
+        // A block whose cut held nothing (sea inside a region's outline) is empty too.
+        try await addEmpty(Set(report.outcomes.filter { $0.status == .empty }.compactMap {
+            TileID(zoom: MapBlockNeeds.blockZoom, x: $0.x, y: $0.y)
+        }))
+    }
+}
+
+/// Adds up the bytes of several region files as they download, for one percentage.
+///
+/// `@unchecked Sendable`: the downloads report from their own threads, and all state is behind `lock`.
+private final class DownloadTotals: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [String: Int64] = [:]
+    private let total: Int64?
+
+    init(plan: DownloadPlan) {
+        total = plan.hasUnknownSizes ? nil : plan.bytesToDownload
+    }
+
+    /// `nil` when a size is unknown; 1 when nothing is to be downloaded.
+    var fraction: Double? {
+        lock.withLock { Self.fraction(held: held.values.reduce(0, +), total: total) }
+    }
+
+    func add(region: String, bytes: Int64) -> Double? {
+        lock.withLock {
+            held[region] = bytes
+            return Self.fraction(held: held.values.reduce(0, +), total: total)
+        }
+    }
+
+    private static func fraction(held: Int64, total: Int64?) -> Double? {
+        guard let total else { return nil }
+        guard total > 0 else { return 1 }
+        return min(Double(held) / Double(total), 1)
     }
 }
 #endif

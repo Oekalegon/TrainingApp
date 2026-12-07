@@ -66,12 +66,10 @@ struct MapBuildingView: View {
 
     private var text: String {
         let blocks = count == 1 ? "1 map block" : "\(count) map blocks"
+        let done = progress.fraction.map { " \(Int(($0 * 100).rounded()))%" } ?? ""
         switch progress.phase {
-        case .downloading:
-            return "Downloading OpenStreetMap data for \(blocks)…"
-        case .building:
-            let done = progress.fraction.map { " \(Int(($0 * 100).rounded()))%" } ?? ""
-            return "Building \(blocks)…\(done)"
+        case .downloading: return "Downloading OpenStreetMap data for \(blocks)…\(done)"
+        case .building: return "Building \(blocks)…\(done)"
         }
     }
 

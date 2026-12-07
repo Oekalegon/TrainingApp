@@ -7,9 +7,14 @@ protocol MapBlockBuilding: Sendable {
     /// The blocks that are built, as tiles of ``MapBlockNeeds/blockZoom``.
     func builtTiles() async throws -> Set<TileID>
 
-    /// Builds these blocks, downloading the region files they need first.
+    /// The blocks found to have no map data (open sea, a ferry's crossing): no region file covers them, so they are
+    /// never built, and are remembered so that they aren't tried again at every update.
+    func emptyTiles() async throws -> Set<TileID>
+
+    /// Builds these blocks, downloading the region files they need first. Blocks without map data are added to
+    /// ``emptyTiles()``.
     ///
-    /// - Parameter progress: Called with the part of the whole run that is done, from 0 to 1, and what is being done.
+    /// - Parameter progress: Called with what is being done and the part of it that is done.
     func build(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws
 }
 

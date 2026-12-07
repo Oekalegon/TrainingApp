@@ -41,9 +41,13 @@ public final class PlanningSession {
     /// A session on the app's own stores, synced through iCloud, with the link to the iPhone.
     public convenience init() {
         let stores = MacStores()
+        #if os(macOS)
+        let makeMaps: (@MainActor () async throws -> MacMapsModel)? = { try await stores.maps() }
+        #else
+        let makeMaps: (@MainActor () async throws -> MacMapsModel)? = nil
+        #endif
         self.init(
-            makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) },
-            makeMaps: { try await stores.maps() }
+            makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) }, makeMaps: makeMaps
         )
     }
 

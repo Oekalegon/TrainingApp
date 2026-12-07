@@ -1,3 +1,4 @@
+import FeatureStore
 import Foundation
 import GeoCore
 import Synchronization
@@ -6,14 +7,25 @@ import TrainingCore
 
 @testable import TrainingAppKit
 
-/// Builds nothing: records what it was asked and remembers it as built.
+/// Builds nothing: records what it was asked and remembers it as built, or as empty when it is in `sea`.
 private final class FakeBlockBuilder: MapBlockBuilding {
-    private let state = Mutex<(built: Set<TileID>, requests: [Set<TileID>], failure: Bool)>(([], [], false))
+    private struct State {
+        var built = Set<TileID>()
+        var empty = Set<TileID>()
+        var requests: [Set<TileID>] = []
+        var failure = false
+    }
+
+    private let state = Mutex(State())
+    private let sea: Set<TileID>
+
+    init(sea: Set<TileID> = []) { self.sea = sea }
 
     var requests: [Set<TileID>] { state.withLock { $0.requests } }
     func fail() { state.withLock { $0.failure = true } }
 
     func builtTiles() async throws -> Set<TileID> { state.withLock { $0.built } }
+    func emptyTiles() async throws -> Set<TileID> { state.withLock { $0.empty } }
 
     func build(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws {
         progress(MapBuildProgress(phase: .building, fraction: 0.5))
@@ -21,9 +33,28 @@ private final class FakeBlockBuilder: MapBlockBuilding {
         try state.withLock {
             $0.requests.append(tiles)
             if $0.failure { throw Failed() }
-            $0.built.formUnion(tiles)
+            $0.built.formUnion(tiles.subtracting(sea))
+            $0.empty.formUnion(tiles.intersection(sea))
         }
     }
+}
+
+/// Counts how often routes are read.
+private final class CountingRoutes: RouteStore {
+    let store = InMemoryStore()
+    private let reads = Mutex(0)
+    var readCount: Int { reads.withLock { $0 } }
+
+    func saveRoute(_ route: ActivityRoute) async throws { try await store.saveRoute(route) }
+    func route(activityID: UUID) async throws -> ActivityRoute? {
+        reads.withLock { $0 += 1 }
+        return try await store.route(activityID: activityID)
+    }
+    func activityIDsWithRoute() async throws -> Set<UUID> { try await store.activityIDsWithRoute() }
+    func deleteRoute(activityID: UUID) async throws { try await store.deleteRoute(activityID: activityID) }
+    func activityIDsCheckedWithoutRoute() async throws -> Set<UUID> { try await store.activityIDsCheckedWithoutRoute() }
+    func markCheckedWithoutRoute(_ activityIDs: Set<UUID>) async throws { try await store.markCheckedWithoutRoute(activityIDs) }
+    func unmarkCheckedWithoutRoute(_ activityIDs: Set<UUID>) async throws { try await store.unmarkCheckedWithoutRoute(activityIDs) }
 }
 
 @MainActor
@@ -90,4 +121,56 @@ struct MacMapsModelTests {
         await model.update()
         #expect(builder.requests.count == 2)
     }
+
+    @Test("A block without map data is tried once, not at every update")
+    func emptyBlocks() async throws {
+        let store = InMemoryStore()
+        let ferry = route([(52.09, 5.12), (54.0, 3.0)])  // Utrecht, and the North Sea
+        try await store.saveRoute(ferry)
+        let sea = try #require(TileID.containing(Coordinate(latitude: 54.0, longitude: 3.0), zoom: 9))
+        let builder = FakeBlockBuilder(sea: [sea])
+        let model = MacMapsModel(routes: store, builder: builder)
+
+        await model.update()
+        await model.update()
+
+        #expect(builder.requests.count == 1)
+        #expect(model.builtCount == 1)
+        #expect(try await model.missingTiles().isEmpty)
+    }
+
+    @Test("Each route is read once; a removed route stops counting")
+    func readsRoutesOnce() async throws {
+        let routes = CountingRoutes()
+        let utrecht = route([(52.09, 5.12)])
+        try await routes.saveRoute(utrecht)
+        let builder = FakeBlockBuilder()
+        let model = MacMapsModel(routes: routes, builder: builder)
+
+        await model.update()
+        await model.update()
+        #expect(routes.readCount == 1)
+
+        try await routes.saveRoute(route([(48.85, 2.35)]))
+        try await routes.deleteRoute(activityID: utrecht.activityID)
+        #expect(try await model.missingTiles().count == 1)  // Paris; Utrecht's block is built
+        #expect(routes.readCount == 2)
+    }
+
+    #if os(macOS)
+    @Test("The Mac reads the blocks of a manifest as GeoMapKit writes it, and its empty blocks")
+    func manifest() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "blocks-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let manifest = StoreManifest(
+            formatVersion: 1, classifierVersion: 18, storageZoom: 13, blockZoom: 9, bands: [.overview], profile: "full",
+            attribution: "OSM", blocks: [StoreManifest.Block(x: 262, y: 168, file: "9-262-168.gmk", bytes: 100, builtAt: Date())]
+        )
+        try manifest.jsonData().write(to: folder.appending(path: "manifest.json"))
+        let builder = GeofabrikMacBuilder(blocksFolder: folder, sourcesFolder: folder.appending(path: "Sources"))
+
+        #expect(try await builder.builtTiles() == [TileID(zoom: 9, x: 262, y: 168)!])
+        #expect(try await builder.emptyTiles().isEmpty)
+    }
+    #endif
 }

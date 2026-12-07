@@ -22,6 +22,8 @@ final class MacMapsModel {
     private(set) var builtCount = 0
     private let routes: any RouteStore
     private let builder: any MapBlockBuilding
+    /// The blocks each route needs, by activity id: a route is read once, not at every update.
+    private var tilesByActivity: [UUID: Set<TileID>] = [:]
     private var isUpdating = false
     /// Routes arrived while a build ran: look again after it.
     private var isUpdateRequested = false
@@ -31,17 +33,20 @@ final class MacMapsModel {
         self.builder = builder
     }
 
-    /// The blocks the stored routes need that are not built yet.
+    /// The blocks the stored routes need that are neither built nor known to have no map data. Reads only the routes
+    /// it hasn't read before; a route that was removed stops counting.
     func missingTiles() async throws -> Set<TileID> {
-        var needed = Set<TileID>()
-        for id in try await routes.activityIDsWithRoute() {
+        let ids = try await routes.activityIDsWithRoute()
+        tilesByActivity = tilesByActivity.filter { ids.contains($0.key) }
+        for id in ids where tilesByActivity[id] == nil {
             if let route = try await routes.route(activityID: id) {
-                needed.formUnion(MapBlockNeeds.tiles(for: [route]))
+                tilesByActivity[id] = MapBlockNeeds.tiles(for: [route])
             }
         }
+        let needed = tilesByActivity.values.reduce(into: Set<TileID>()) { $0.formUnion($1) }
         let built = try await builder.builtTiles()
         builtCount = built.count
-        return needed.subtracting(built)
+        return needed.subtracting(built).subtracting(try await builder.emptyTiles())
     }
 
     /// Builds the missing blocks. Called when the app opens and when routes came in; a call while a build runs is
@@ -76,6 +81,7 @@ final class MacMapsModel {
         } while isUpdateRequested
     }
 
+    /// Progress hops to the main actor in a task of its own, so it can arrive after the build ended: then it is dropped.
     private func show(_ progress: MapBuildProgress, count: Int) {
         guard case .building = status else { return }
         status = .building(count: count, progress: progress)

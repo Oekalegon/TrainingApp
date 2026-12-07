@@ -242,11 +242,14 @@ a session and asks above that.
 - `MapBlockNeeds`: the blocks a route passes through, as tiles of zoom 9.
 - `MacMapsModel`: when the app opens and when routes come in, it lists the blocks the stored routes need, compares them with
   the block set's manifest and builds the missing ones. A request while a build runs is done after it. A failure is shown in
-  the status bar and tried again at the next opening or the next routes.
+  the status bar and tried again at the next opening or the next routes. Each route is read once per session.
+- A block without map data (open sea, a ferry's crossing) is remembered in `empty.json` beside the manifest and not tried again.
 - `GeofabrikMacBuilder` (macOS only; GeoMapKit's `MapBuilder` and `Regions` are linked into the Mac app only): downloads the
   Geofabrik region files into Application Support/Maps/Sources and keeps them for the next blocks, then builds the blocks into
-  one block set in Application Support/Maps/Blocks, as many at once as `BlockRequest.recommendedJobs()` allows.
-- The status bar shows "Downloading OpenStreetMap data for N map blocks…" and then "Building N map blocks… 40%".
+  one block set in Application Support/Maps/Blocks, as many at once as `BlockRequest.recommendedJobs()` allows. GeoMapKit checks
+  the free space before downloading and fails with a message when there isn't enough.
+- The status bar shows "Downloading OpenStreetMap data for N map blocks… 35%" (no percentage when a file's size is unknown)
+  and then "Building N map blocks… 40%".
 - Not yet: sending the blocks to the iPhone (the iPhone's part), and showing the blocks on the Mac.
 
 ## Built
