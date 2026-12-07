@@ -9,7 +9,6 @@ public struct MicroCycleView: View {
     let viewModel: MicroCycleViewModel
     /// Opens the More tab's Apple Watch synchronisation screen, from the Watch permission banner (MVP2-117, MVP2-123).
     let onShowWatchSettings: () -> Void
-    @Environment(\.openURL) private var openURL
     /// Whether the "Select Date" sheet is presented.
     @State private var isShowingDatePicker = false
     /// The micro-cycle whose time in zone and values per day are shown, after a tap on the form graph (IOS-108).
@@ -95,47 +94,8 @@ public struct MicroCycleView: View {
             // The week view's grey rather than the plain system background, so the
             // cards have something to stand out against.
             .background(microCycleViewBackground.ignoresSafeArea())
-            // MVP2-117: an inset rather than an overlay, so the last card can still scroll clear
-            // of the banner; at the bottom, so the large title and the week swipe aren't touched.
-            .safeAreaInset(edge: .bottom) {
-                // One banner at a time (MVP2-146): see ``MicroCycleViewModel/bottomBanner``.
-                Group {
-                    switch viewModel.bottomBanner {
-                    case .connectHealth:
-                        HealthConnectBanner(
-                            isConnecting: viewModel.isRefreshing,
-                            onConnect: { Task { await viewModel.connectHealthData() } },
-                            onDismiss: { viewModel.onboarding.dismissHealthBanner() }
-                        )
-                    case .allowDistance:
-                        HealthDistanceBanner(
-                            isUpdating: viewModel.isAllowingHealthData || viewModel.isResyncing,
-                            onAllow: { Task { await viewModel.allowMoreHealthData() } },
-                            onDismiss: { viewModel.onboarding.dismissDistanceBanner() }
-                        )
-                    case .allowRoutes:
-                        HealthRouteBanner(
-                            isAsking: viewModel.isAllowingRoutes,
-                            onAllow: { Task { await viewModel.allowRoutes() } },
-                            onDismiss: { viewModel.onboarding.dismissRouteBanner() }
-                        )
-                    case .watchPermission:
-                        WatchPermissionBanner(
-                            onShowWatchSettings: onShowWatchSettings,
-                            onDismiss: { viewModel.dismissWatchPermissionBanner() }
-                        )
-                    case .iCloud:
-                        ICloudUnavailableBanner(
-                            onOpenSettings: { SystemSettings.url.map { openURL($0) } },
-                            onDismiss: { viewModel.onboarding.dismissICloudBanner() }
-                        )
-                    case nil:
-                        EmptyView()
-                    }
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            .animation(.default, value: viewModel.bottomBanner)
+            // One banner at a time (MVP2-146), as on the Dashboard (IOS-116).
+            .bottomBanner(viewModel, onShowWatchSettings: onShowWatchSettings)
             // Covers the empty-state -> week-content swap once `showsEmptyState` flips (e.g. after
             // "Connect Health Data" completes, or a first plan is made): that happens asynchronously, well after the button's
             // own `Task` returns, so there's no synchronous call site to wrap in `withAnimation` —

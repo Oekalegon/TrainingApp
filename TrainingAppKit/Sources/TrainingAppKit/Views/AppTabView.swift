@@ -83,6 +83,13 @@ public struct AppTabView: View {
         self.macUpload = macUpload
     }
 
+    /// Opens the More tab's Apple Watch synchronisation screen: the Watch permission banner's button, on the Dashboard
+    /// and the week screen (IOS-116).
+    private func showWatchSettings() {
+        morePath = MoreRoute.watchSettings
+        selectedTab = .more
+    }
+
     /// The search results, laid over a tab while its search field is in use (MVP2-145).
     private var searchResultsView: SearchView {
         SearchView(viewModel: searchViewModel, microCycleViewModel: viewModel, query: searchText)
@@ -97,14 +104,11 @@ public struct AppTabView: View {
 
         TabView(selection: $selectedTab) {
             Tab("Dashboard", systemImage: "rectangle.grid.2x2", value: AppTab.dashboard) {
-                DashboardView(viewModel: viewModel)
+                DashboardView(viewModel: viewModel, onShowWatchSettings: showWatchSettings)
             }
 
             Tab("Week", systemImage: "calendar", value: AppTab.week) {
-                MicroCycleView(viewModel: viewModel, onShowWatchSettings: {
-                    morePath = MoreRoute.watchSettings
-                    selectedTab = .more
-                })
+                MicroCycleView(viewModel: viewModel, onShowWatchSettings: showWatchSettings)
                 .searchResults(searchResultsView, text: $searchText)
             }
 

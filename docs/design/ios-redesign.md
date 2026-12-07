@@ -281,6 +281,11 @@ As built (IOS-111, `DashboardContent`, `DashboardRaceCardView`):
   again each time the tab is shown, when a sheet closes (an activity deleted, a plan edited), when workouts are imported and when a
   new day begins.
 
+As built (IOS-116, `BottomBannerInset`): the week screen's banner (connect Health, allow distance or routes, the Watch's permission,
+iCloud) also shows at the bottom of the Dashboard. It was on the week screen only, from before the Dashboard was the first tab, so the
+routes banner of MAC-108 went unseen. Both read `MicroCycleViewModel.bottomBanner`, so one answered or dismissed on either tab is gone
+from both. The Watch permission banner opens More ▸ Apple Watch ▸ Synchronisation from either.
+
 As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTotals: false)`):
 
 - The plan is the macro-cycle holding today, read from the cycle store (the model only holds the cycles around the week shown). The card

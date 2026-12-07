@@ -3,9 +3,11 @@ import TrainingCore
 
 /// The Dashboard tab (IOS-109, see `docs/design/ios-redesign.md`): the first tab, which the app opens on. It shows the
 /// current plan and the form card (IOS-110); the next workout, the latest activities and the first race follow
-/// (IOS-111).
+/// (IOS-111). At the bottom, the week screen's banner, if any (IOS-116).
 struct DashboardView: View {
     let viewModel: MicroCycleViewModel
+    /// Opens the More tab's Apple Watch synchronisation screen, from the Watch permission banner.
+    var onShowWatchSettings: () -> Void = {}
     @State private var planState = CurrentPlanState.loading
     /// What the lower cards list; `nil` until it has been read once, so that "nothing planned" isn't shown meanwhile. A
     /// failed read leaves what was there.
@@ -49,6 +51,8 @@ struct DashboardView: View {
                 .padding()
             }
             .navigationTitle("Dashboard")
+            // The same banner as the week screen's (IOS-116), so the first tab shows what Health or iCloud needs.
+            .bottomBanner(viewModel, onShowWatchSettings: onShowWatchSettings)
             .sheet(item: $formDetails) { FormDetailsSheet(viewModel: viewModel, route: $0) }
             .sheet(item: $selectedActivity, onDismiss: { refreshes += 1 }) { ActivityDetailSheet(viewModel: viewModel, activity: $0) }
             .sheet(item: $selectedPlan, onDismiss: { refreshes += 1 }) { PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)) }

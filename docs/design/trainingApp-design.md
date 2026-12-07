@@ -459,7 +459,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   - **Continue** leaves it, connected or not. Nothing is required and nothing blocks the app: the
     sheet can't be swiped away, so leaving it is always Continue, which is remembered
     (`OnboardingProgress`, `UserDefaults`, per device).
-- **Banners** at the bottom of the micro-cycle view, all the same dismissible `PermissionBanner`, **one at a
+- **Banners** at the bottom of the micro-cycle view and the Dashboard (IOS-116, `BottomBannerInset`), all the same dismissible `PermissionBanner`, **one at a
   time** (`MicroCycleViewModel.bottomBanner`, MVP2-146): several can apply at once and stacked they would
   cover most of the calendar, so the most important shows (Health, then the Watch (MVP2-117), then
   iCloud) and dismissing it brings up the next:
