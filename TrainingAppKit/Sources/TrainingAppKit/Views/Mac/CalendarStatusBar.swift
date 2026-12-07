@@ -83,6 +83,8 @@ struct MapBuildingView: View {
                     .progressViewStyle(.linear)
                     .controlSize(.small)
                     .frame(width: Self.barWidth)
+                    // The text says the percentage already; VoiceOver would read it twice.
+                    .accessibilityHidden(true)
             } else {
                 ProgressView().controlSize(.small)
             }
