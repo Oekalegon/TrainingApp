@@ -31,7 +31,10 @@ let package = Package(
                 .product(name: "MapRender", package: "GeoMapKit"),
                 .product(name: "MapUI", package: "GeoMapKit"),
                 .product(name: "Tracks", package: "GeoMapKit"),
-                .product(name: "TrackOverlays", package: "GeoMapKit")
+                .product(name: "TrackOverlays", package: "GeoMapKit"),
+                // The Mac builds the map blocks for the places the athlete trains (MVP4-106); the iPhone only reads them.
+                .product(name: "MapBuilder", package: "GeoMapKit", condition: .when(platforms: [.macOS])),
+                .product(name: "Regions", package: "GeoMapKit", condition: .when(platforms: [.macOS]))
             ],
             // The world overview (MVP4-103), a small map of the whole world under the maps the athlete adds.
             resources: [.copy("Resources/world-overview.gmk")]

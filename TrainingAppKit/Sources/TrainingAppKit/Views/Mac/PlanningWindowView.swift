@@ -12,7 +12,7 @@ public struct PlanningWindowView: View {
     public var body: some View {
         PlanningSessionContent(session: session) {
             // A new view model (the iPhone's profile arrived) starts the calendar afresh.
-            MonthCalendarView(viewModel: $0, download: session.download, link: session.link)
+            MonthCalendarView(viewModel: $0, download: session.download, link: session.link, maps: session.maps)
                 .id(ObjectIdentifier($0))
         }
         .frame(minWidth: 760, minHeight: 600)
