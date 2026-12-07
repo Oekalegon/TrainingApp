@@ -46,16 +46,36 @@ struct TrainingAppApp: App {
 }
 
 /// Builds the app's `TrainingAppEnvironment` asynchronously, then hands it back to
-/// `TrainingAppApp`.
+/// `TrainingAppApp`. Shows why when the stores can't be opened, with a way to try again, rather than
+/// loading forever.
 private struct LaunchingView: View {
     let onReady: (TrainingAppEnvironment) -> Void
+    @State private var failure: String?
+    @State private var attempt = 0
 
     var body: some View {
-        ProgressView("Loading…")
-            .task {
-                if let environment = try? await TrainingAppEnvironment.shared() {
-                    onReady(environment)
+        Group {
+            if let failure {
+                ContentUnavailableView {
+                    Label("Couldn't Open Your Training Data", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure)
+                } actions: {
+                    Button("Try Again") {
+                        self.failure = nil
+                        attempt += 1
+                    }
                 }
+            } else {
+                ProgressView("Loading…")
             }
+        }
+        .task(id: attempt) {
+            do {
+                onReady(try await TrainingAppEnvironment.shared())
+            } catch {
+                failure = String(describing: error)
+            }
+        }
     }
 }
