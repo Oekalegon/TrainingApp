@@ -201,6 +201,10 @@ public struct AppTabView: View {
                 if scenePhase == .active { await macUpload?.check() }
             }
         }
+        // The background route catch-up stored routes (MAC-108): offer them to the Mac.
+        .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidFindRoutes)) { _ in
+            if scenePhase == .active { Task { await macUpload?.check() } }
+        }
         // An import in the app has ended: it may have brought workouts the Mac doesn't have.
         .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
             if !isRefreshing, scenePhase == .active { Task { await macUpload?.check() } }

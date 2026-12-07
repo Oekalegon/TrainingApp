@@ -1040,8 +1040,8 @@ public final class MicroCycleViewModel {
         await refreshPeriodCachesIfNeeded(asOf: today)
     }
 
-    /// Looks up whether the athlete was never asked to allow distance (MVP2-146), for the "Allow
-    /// distance" banner. Call it when the app becomes active.
+    /// Looks up whether the athlete was never asked to allow distance (MVP2-146) or routes (MAC-108), for
+    /// the "Allow distance" and "Allow routes" banners. Call it when the app becomes active.
     public func refreshHealthAccessStatus() async {
         onboarding.setHasUnansweredDistanceAccess(await refresher.hasUnansweredDistanceAccess())
         onboarding.setHasUnansweredRouteAccess(await refresher.hasUnansweredRouteAccess())
@@ -1067,7 +1067,7 @@ public final class MicroCycleViewModel {
     }
 
     /// The one banner the week view shows, if any. Several can apply at once, and stacked they would
-    /// cover most of the calendar, so only the most important shows: Health (without it there is no
+    /// cover most of the calendar, so only the most important shows (distance before routes, which add less): Health (without it there is no
     /// training data) before the Watch (planned workouts won't arrive) before iCloud (data stays on
     /// the device). Dismissing or resolving it brings up the next.
     public var bottomBanner: BottomBanner? {

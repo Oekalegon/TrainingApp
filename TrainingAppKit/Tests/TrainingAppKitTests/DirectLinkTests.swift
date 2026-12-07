@@ -227,6 +227,30 @@ struct DirectLinkTests {
         #expect(try await mac.activityIDsWithRoute() == [without.id])
     }
 
+    @Test("An older Mac's answer, without routes, reads as a version mismatch (MAC-108)")
+    func olderMac() async throws {
+        // What a version 1 Mac sends: the manifest without its `routes`.
+        var json = try #require(try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(LinkMessage.manifest(version: 1, activities: [:], profile: nil, routes: []))
+        ) as? [String: [String: Any]])
+        json["manifest"]?["routes"] = nil
+        let old = try JSONSerialization.data(withJSONObject: json)
+        guard case .manifest(let version, _, _, let routes) = try JSONDecoder().decode(LinkMessage.self, from: old) else {
+            Issue.record("not a manifest")
+            return
+        }
+        #expect(version == 1)
+        #expect(routes == nil)
+
+        let (phone, mac) = MemoryLinkChannel.pair()
+        let oldMac = Task {
+            _ = try await mac.receive()
+            try await mac.send(old)
+        }
+        await #expect(throws: LinkError.versionMismatch) { try await sender(InMemoryStore()).upload(phone) }
+        try await oldMac.value
+    }
+
     @Test("Routes alone are sent without asking")
     func routesWithoutAsking() async throws {
         let phone = InMemoryStore(), mac = InMemoryStore()

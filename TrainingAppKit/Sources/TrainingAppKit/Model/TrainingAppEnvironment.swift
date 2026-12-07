@@ -1,4 +1,5 @@
 import Foundation
+import os
 import TrainingCore
 import TrainingWatchKit
 import TrainingHealthKit
@@ -226,28 +227,44 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
 
     /// See ``ActivityRefreshing/readRoutesAgain()``.
     public func readRoutesAgain() async {
-        try? await model.forgetRouteChecks()
+        do {
+            try await model.forgetRouteChecks()
+        } catch {
+            // The catch-up then passes over the workouts found without a route before.
+            Self.logger.error("Forgetting route checks failed: \(error.localizedDescription, privacy: .public)")
+        }
         catchUpRoutes()
     }
 
     /// Reads the routes of workouts imported before routes were (MAC-108), in passes of
-    /// ``routeCatchUpBatch`` so an import never waits long behind one, in the background so a refresh
-    /// doesn't wait for it. One run at a time; it stops when a pass finds nothing left or does nothing.
+    /// ``RouteCatchUpSchedule/batch`` so an import never waits long behind one, in the background so a refresh
+    /// doesn't wait for it. One run at a time, until ``RouteCatchUpSchedule/continues(after:)`` says stop.
+    /// When it stored routes it posts `.trainingAppDidFindRoutes`, so they reach the Mac without waiting
+    /// for the next opening.
     private func catchUpRoutes() {
         guard routeCatchUp == nil else { return }
         let reader = HealthKitRouteReader(healthStore: healthStore)
         routeCatchUp = Task { [model] in
-            defer { routeCatchUp = nil }
+            var found = 0
+            defer {
+                routeCatchUp = nil
+                if found > 0 { NotificationCenter.default.post(name: .trainingAppDidFindRoutes, object: nil) }
+            }
             while !Task.isCancelled {
-                guard let result = try? await model.catchUpRoutes(using: reader, limit: Self.routeCatchUpBatch),
-                      !result.isComplete, result.routesSaved + result.checkedWithoutRoute > 0
-                else { return }
+                let result: RouteCatchUpResult?
+                do {
+                    result = try await model.catchUpRoutes(using: reader, limit: RouteCatchUpSchedule.batch)
+                } catch {
+                    Self.logger.error("Route catch-up failed: \(error.localizedDescription, privacy: .public)")
+                    result = nil
+                }
+                found += result?.routesSaved ?? 0
+                guard RouteCatchUpSchedule.continues(after: result) else { return }
             }
         }
     }
 
-    /// Workouts per route catch-up pass.
-    private static let routeCatchUpBatch = 50
+    private static let logger = Logger(subsystem: "TrainingApp", category: "Routes")
     private var routeCatchUp: Task<Void, Never>?
 
     /// See ``ActivityRefreshing/hasUnansweredDistanceAccess()``: whether HealthKit would show its sheet

@@ -207,8 +207,13 @@ during an upload. If the Mac lacks something, a sheet asks **Upload** or
 
 - An import reads each new workout's route (`HealthKitActivityImporter` with the route store); the routes of earlier workouts
   are read after each import, 50 workouts a pass in the background, until none are left
-  (`TrainingAppEnvironment.catchUpRoutes`, TrainingKit's `TrainingModel.catchUpRoutes(using:limit:)`). Install that connected
-  before routes were read are asked with the "Allow routes" banner.
+  (`TrainingAppEnvironment.catchUpRoutes`, `RouteCatchUpSchedule`, TrainingKit's `TrainingModel.catchUpRoutes(using:limit:)`).
+  When that stored routes, the app looks for the Mac again while it is on screen, so they don't wait for the next opening.
+  Installs that connected before routes were read are asked with the "Allow routes" banner.
+- An athlete who refuses routes and allows them later in the Health settings gets them only with Force Full Resync: the
+  workouts were marked as without a route, and HealthKit doesn't tell an app that read access changed.
+- A route found later gives its workout bounds, which changes the workout: the workouts of the last 90 days that get a route
+  are sent to the Mac again once, in full.
 - The Mac's answer lists the workouts it has a route for. The iPhone sends the routes the Mac lacks after the workouts, four to a
   message, newest first. Routes of workouts already on the Mac go without asking; the sheet only asks about workouts.
 - A removed workout's route leaves the Mac with it. Routes are not counted in the upload's progress.

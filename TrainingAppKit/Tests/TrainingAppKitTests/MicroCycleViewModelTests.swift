@@ -1435,6 +1435,11 @@ final class FakeRefresher: ActivityRefreshing {
     struct Boom: Error {}
 
     private(set) var resyncCallCount = 0
+    private(set) var readRoutesAgainCount = 0
+
+    func readRoutesAgain() async {
+        readRoutesAgainCount += 1
+    }
 
     func refreshActivities(asOf today: Date) async throws {
         callCount += 1
