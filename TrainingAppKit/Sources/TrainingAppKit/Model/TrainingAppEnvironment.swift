@@ -220,8 +220,13 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     }
 
     /// See ``ActivityRefreshing/hasUnansweredRouteAccess()``.
+    ///
+    /// Asks about routes together with workouts: HealthKit throws an Objective-C exception (which ends
+    /// the app) for a route request without its parent workout type. Workouts are answered on any
+    /// device that imports, so the status is the routes'.
     public func hasUnansweredRouteAccess() async -> Bool {
-        let status = try? await healthStore.statusForAuthorizationRequest(toShare: [], read: [HKSeriesType.workoutRoute()])
+        let types: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+        let status = try? await healthStore.statusForAuthorizationRequest(toShare: [], read: types)
         return status == .shouldRequest
     }
 
