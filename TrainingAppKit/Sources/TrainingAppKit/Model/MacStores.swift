@@ -37,4 +37,11 @@ final class MacStores {
             }
         )
     }
+
+    #if os(macOS)
+    /// The map blocks for the routes the iPhone sent (MVP4-106). Only the Mac builds maps.
+    func maps() async throws -> MacMapsModel {
+        MacMapsModel(routes: try await store(), builder: GeofabrikMacBuilder.app())
+    }
+    #endif
 }

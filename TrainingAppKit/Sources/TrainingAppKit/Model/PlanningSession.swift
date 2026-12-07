@@ -30,14 +30,25 @@ public final class PlanningSession {
     public private(set) var link: MacLinkViewModel?
     /// Made with the session, so it hears the imports that opening the stores starts.
     let download = CloudDownloadStatus()
+    /// The map blocks for the athlete's routes (MVP4-106); `nil` until the stores are open, and for tests and sample
+    /// data.
+    private(set) var maps: MacMapsModel?
     private let makeModel: @MainActor () async throws -> TrainingModel
     private let makeLink: MakeLink?
+    private let makeMaps: (@MainActor () async throws -> MacMapsModel)?
     private var isOpening = false
 
     /// A session on the app's own stores, synced through iCloud, with the link to the iPhone.
     public convenience init() {
         let stores = MacStores()
-        self.init(makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) })
+        #if os(macOS)
+        let makeMaps: (@MainActor () async throws -> MacMapsModel)? = { try await stores.maps() }
+        #else
+        let makeMaps: (@MainActor () async throws -> MacMapsModel)? = nil
+        #endif
+        self.init(
+            makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) }, makeMaps: makeMaps
+        )
     }
 
     /// A session on a model of the caller's making (tests, sample data).
@@ -45,9 +56,13 @@ public final class PlanningSession {
         self.init(makeModel: makeModel, makeLink: nil)
     }
 
-    init(makeModel: @escaping @MainActor () async throws -> TrainingModel, makeLink: MakeLink?) {
+    init(
+        makeModel: @escaping @MainActor () async throws -> TrainingModel, makeLink: MakeLink?,
+        makeMaps: (@MainActor () async throws -> MacMapsModel)? = nil
+    ) {
         self.makeModel = makeModel
         self.makeLink = makeLink
+        self.makeMaps = makeMaps
     }
 
     /// Opens the stores. Does nothing once open, or while another call is opening them; after a failure
@@ -71,11 +86,23 @@ public final class PlanningSession {
             link = try? await makeLink { [weak self] summary in await self?.received(summary) }
             await link?.start()
         }
+        // The blocks routes received earlier need; a build runs for minutes, so it isn't waited for.
+        if let makeMaps, maps == nil {
+            maps = try? await makeMaps()
+            updateMaps()
+        }
+    }
+
+    /// Builds the map blocks the routes need and that are missing (MVP4-106), in the background.
+    private func updateMaps() {
+        guard let maps else { return }
+        Task { await maps.update() }
     }
 
     /// Something came in from the iPhone. A new athlete profile needs a new model (only the model itself
     /// may change its athlete, and that would save it); otherwise a reload shows the workouts.
     func received(_ summary: LinkReceiver.Summary, asOf today: Date = .now) async {
+        if summary.routes > 0 { updateMaps() }
         guard case .ready(let viewModel) = state else { return }
         guard summary.profileChanged, let model = try? await makeModel() else {
             await viewModel.load(asOf: today)

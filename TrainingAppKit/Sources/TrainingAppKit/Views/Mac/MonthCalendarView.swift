@@ -16,6 +16,8 @@ struct MonthCalendarView: View {
     let download: CloudDownloadStatus
     /// The direct link with the iPhone (MAC-102); `nil` hides its button.
     var link: MacLinkViewModel?
+    /// The map blocks being built (MVP4-106), for the status bar.
+    var maps: MacMapsModel?
     @State private var showsLink = false
     @AppStorage("showsFitnessGraph") private var showsGraph = true
     @AppStorage("showsWorkoutInspector") private var showsInspector = true
@@ -257,7 +259,8 @@ struct MonthCalendarView: View {
                 Divider()
             }
             CalendarStatusBar(
-                isDownloading: showsDownload, receiving: link?.receiving, errorMessage: viewModel.statusError
+                isDownloading: showsDownload, receiving: link?.receiving, errorMessage: viewModel.statusError,
+                maps: maps?.status ?? .idle
             )
         }
     }

@@ -233,6 +233,25 @@ largest of 1 GB; the blocks round Utrecht are about 50 to 500 MB. So the iPhone 
 block and asks before a big one. A zoomed-out view over many single blocks reads their base cells (the set's coarse levels are not
 sent in the first version).
 
+**Decided 2026-12-07:** blocks of zoom 9 (about 40 km, roughly a quarter of a zoom-8 block: some 15 to 125 MB round
+Utrecht); the Mac builds the missing blocks by itself while it is open; the iPhone fetches new blocks quietly up to 200 MB in
+a session and asks above that.
+
+**Built 2026-12-07, the Mac's part:**
+
+- `MapBlockNeeds`: the blocks a route passes through, as tiles of zoom 9.
+- `MacMapsModel`: when the app opens and when routes come in, it lists the blocks the stored routes need, compares them with
+  the block set's manifest and builds the missing ones. A request while a build runs is done after it. A failure is shown in
+  the status bar and tried again at the next opening or the next routes. Each route is read once per session.
+- A block without map data (open sea, a ferry's crossing) is remembered in `empty.json` beside the manifest and not tried again.
+- `GeofabrikMacBuilder` (macOS only; GeoMapKit's `MapBuilder` and `Regions` are linked into the Mac app only): downloads the
+  Geofabrik region files into Application Support/Maps/Sources and keeps them for the next blocks, then builds the blocks into
+  one block set in Application Support/Maps/Blocks, as many at once as `BlockRequest.recommendedJobs()` allows. GeoMapKit checks
+  the free space before downloading and fails with a message when there isn't enough.
+- The status bar shows "Downloading OpenStreetMap data for N map blocks… 35%" (no percentage when a file's size is unknown)
+  and then "Building N map blocks… 40%".
+- Not yet: sending the blocks to the iPhone (the iPhone's part), and showing the blocks on the Mac.
+
 ## Built
 
 2026-12-03, MAC-100 and MAC-101:
@@ -427,6 +446,5 @@ tooltip, selection by VoiceOver, light appearance, a window at its smallest.
 ## To decide
 
 - When routes, courses and maps are built relative to the planning tools.
-- Block size: whether zoom 8 is small enough for the iPhone, or the Mac should cut smaller blocks round the routes.
 - Whether routes and courses on the iPhone must be kept out of the iCloud device backup (check how the local-only store is
   treated now).
