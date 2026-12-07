@@ -366,6 +366,23 @@ struct OnboardingViewModelTests {
         #expect(viewModel.bottomBanner == nil)
     }
 
+    @Test("without plans the Dashboard asks to connect Health while the week screen's empty state does it instead (IOS-116)")
+    func dashboardConnectHealthWithoutPlans() async throws {
+        let progress = FakeProgress()
+        progress.hasCompletedOnboarding = true
+        let viewModel = MicroCycleViewModel(
+            model: makeModel(), refresher: StubRefresher(), onboardingProgress: progress, today: day(0)
+        )
+        await viewModel.load(asOf: day(0))
+        #expect(viewModel.showsEmptyState)
+
+        #expect(viewModel.bottomBanner == nil)  // the week screen's empty state has its own button
+        #expect(viewModel.bottomBanner(showsCalendar: true) == .connectHealth)  // the Dashboard has none
+
+        viewModel.onboarding.dismissHealthBanner()
+        #expect(viewModel.bottomBanner(showsCalendar: true) == nil)
+    }
+
     @Test("with Health connected, the Allow distance banner outranks the iCloud one")
     func distanceOutranksICloud() async throws {
         let (store, stores) = makeStores()

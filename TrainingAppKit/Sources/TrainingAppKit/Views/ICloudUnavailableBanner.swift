@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shown at the bottom of the week view when there is no usable iCloud account (MVP2-147): plans,
+/// Shown at the bottom of the Dashboard and the week screen (IOS-116) when there is no usable iCloud account (MVP2-147): plans,
 /// templates, races and goals stay on this device and don't sync. Workouts from Health never go to
 /// iCloud in any case (the local-only store), so they are not mentioned. Everything still works.
 ///

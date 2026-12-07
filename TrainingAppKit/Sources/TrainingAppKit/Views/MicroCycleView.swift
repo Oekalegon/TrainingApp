@@ -95,7 +95,7 @@ public struct MicroCycleView: View {
             // cards have something to stand out against.
             .background(microCycleViewBackground.ignoresSafeArea())
             // One banner at a time (MVP2-146), as on the Dashboard (IOS-116).
-            .bottomBanner(viewModel, onShowWatchSettings: onShowWatchSettings)
+            .bottomBanner(viewModel, showsCalendar: !viewModel.showsEmptyState, onShowWatchSettings: onShowWatchSettings)
             // Covers the empty-state -> week-content swap once `showsEmptyState` flips (e.g. after
             // "Connect Health Data" completes, or a first plan is made): that happens asynchronously, well after the button's
             // own `Task` returns, so there's no synchronous call site to wrap in `withAnimation` —

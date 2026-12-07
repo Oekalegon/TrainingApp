@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// A dismissible banner at the bottom of the week view about a permission or an account the app needs
-/// (MVP2-117, MVP2-147): an icon, a title, a sentence, a text button for the main action and a close
+/// A dismissible banner at the bottom of the Dashboard and the week screen (IOS-116) about a permission or an
+/// account the app needs (MVP2-117, MVP2-147): an icon, a title, a sentence, a text button for the main action and a close
 /// button.
 ///
 /// Yellow with black content whatever the color scheme (the iPhone is always dark, IOS-100), so it stands out
-/// from the grey week background behind it. ``WatchPermissionBanner``, ``HealthConnectBanner``, ``HealthDistanceBanner`` and
-/// ``ICloudUnavailableBanner`` are this with their own words. The week view shows one at a time
-/// (``MicroCycleViewModel/bottomBanner``).
+/// from the background behind it. ``WatchPermissionBanner``, ``HealthConnectBanner``, ``HealthDistanceBanner``,
+/// ``HealthRouteBanner`` and ``ICloudUnavailableBanner`` are this with their own words. One shows at a time
+/// (``MicroCycleViewModel/bottomBanner(showsCalendar:)``), placed by `BottomBannerInset`.
 struct PermissionBanner: View {
     let symbolName: String
     let title: String

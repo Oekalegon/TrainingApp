@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shown at the bottom of the week view when the athlete declined permission to schedule workouts
+/// Shown at the bottom of the Dashboard and the week screen (IOS-116) when the athlete declined permission to schedule workouts
 /// (MVP2-117): planned workouts won't reach the Watch until it's allowed again. The same kind of
 /// dismissible banner as ``HealthConnectBanner`` and ``ICloudUnavailableBanner`` (MVP2-147): a
 /// ``PermissionBanner``.

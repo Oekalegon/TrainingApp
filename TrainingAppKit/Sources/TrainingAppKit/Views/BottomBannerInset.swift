@@ -1,13 +1,16 @@
 import SwiftUI
 
 /// The banner at the bottom of the Dashboard and the week screen (IOS-116): connecting Health, allowing distance or
-/// routes, the Watch's permission, or iCloud. One at a time, chosen by ``MicroCycleViewModel/bottomBanner``.
+/// routes, the Watch's permission, or iCloud. One at a time, chosen by ``MicroCycleViewModel/bottomBanner(showsCalendar:)``.
 ///
 /// Both screens show the same banner from the same view model, so one dismissed or answered on either is gone from
 /// both. It was on the week screen only, from before the Dashboard was the first tab, where the routes banner
 /// (MAC-108) went unseen.
 struct BottomBannerInset: ViewModifier {
     let viewModel: MicroCycleViewModel
+    /// `false` while the week screen shows its empty state, which has its own "Connect Health Data" button; the
+    /// Dashboard passes `true`, having no such state.
+    let showsCalendar: Bool
     /// Opens the More tab's Apple Watch synchronisation screen, from the Watch permission banner's button.
     let onShowWatchSettings: () -> Void
     @Environment(\.openURL) private var openURL
@@ -20,12 +23,16 @@ struct BottomBannerInset: ViewModifier {
                 banner
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .animation(.default, value: viewModel.bottomBanner)
+            .animation(.default, value: current)
+    }
+
+    private var current: MicroCycleViewModel.BottomBanner? {
+        viewModel.bottomBanner(showsCalendar: showsCalendar)
     }
 
     @ViewBuilder
     private var banner: some View {
-        switch viewModel.bottomBanner {
+        switch current {
         case .connectHealth:
             HealthConnectBanner(
                 isConnecting: viewModel.isRefreshing,
@@ -61,8 +68,11 @@ struct BottomBannerInset: ViewModifier {
 }
 
 extension View {
-    /// Shows ``MicroCycleViewModel/bottomBanner`` at the bottom of the screen (IOS-116); see ``BottomBannerInset``.
-    func bottomBanner(_ viewModel: MicroCycleViewModel, onShowWatchSettings: @escaping () -> Void) -> some View {
-        modifier(BottomBannerInset(viewModel: viewModel, onShowWatchSettings: onShowWatchSettings))
+    /// Shows ``MicroCycleViewModel/bottomBanner(showsCalendar:)`` at the bottom of the screen (IOS-116); see
+    /// ``BottomBannerInset``.
+    func bottomBanner(
+        _ viewModel: MicroCycleViewModel, showsCalendar: Bool, onShowWatchSettings: @escaping () -> Void
+    ) -> some View {
+        modifier(BottomBannerInset(viewModel: viewModel, showsCalendar: showsCalendar, onShowWatchSettings: onShowWatchSettings))
     }
 }

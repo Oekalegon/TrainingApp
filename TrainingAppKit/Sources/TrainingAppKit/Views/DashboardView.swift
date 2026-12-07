@@ -7,7 +7,7 @@ import TrainingCore
 struct DashboardView: View {
     let viewModel: MicroCycleViewModel
     /// Opens the More tab's Apple Watch synchronisation screen, from the Watch permission banner.
-    var onShowWatchSettings: () -> Void = {}
+    let onShowWatchSettings: () -> Void
     @State private var planState = CurrentPlanState.loading
     /// What the lower cards list; `nil` until it has been read once, so that "nothing planned" isn't shown meanwhile. A
     /// failed read leaves what was there.
@@ -51,8 +51,9 @@ struct DashboardView: View {
                 .padding()
             }
             .navigationTitle("Dashboard")
-            // The same banner as the week screen's (IOS-116), so the first tab shows what Health or iCloud needs.
-            .bottomBanner(viewModel, onShowWatchSettings: onShowWatchSettings)
+            // The same banner as the week screen's (IOS-116), so the first tab shows what Health or iCloud needs. With
+            // no empty state of its own, it asks Health to be connected even before there are plans.
+            .bottomBanner(viewModel, showsCalendar: true, onShowWatchSettings: onShowWatchSettings)
             .sheet(item: $formDetails) { FormDetailsSheet(viewModel: viewModel, route: $0) }
             .sheet(item: $selectedActivity, onDismiss: { refreshes += 1 }) { ActivityDetailSheet(viewModel: viewModel, activity: $0) }
             .sheet(item: $selectedPlan, onDismiss: { refreshes += 1 }) { PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)) }
