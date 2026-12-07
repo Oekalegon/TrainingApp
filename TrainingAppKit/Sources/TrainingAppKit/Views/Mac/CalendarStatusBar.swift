@@ -59,10 +59,13 @@ struct CalendarStatusBar: View {
     }
 }
 
-/// The map blocks being built (MVP4-106), in the status bar.
+/// The map blocks being built (MVP4-106), in the status bar: a bar that fills as the phase goes on, since a download
+/// of several gigabytes can take hours; a spinner while how far it is isn't known yet.
 struct MapBuildingView: View {
     let count: Int
     let progress: MapBuildProgress
+    /// Wide enough to see it move at 1%, narrow enough to leave room for the text and other notices.
+    private static let barWidth: CGFloat = 120
 
     private var text: String {
         let blocks = count == 1 ? "1 map block" : "\(count) map blocks"
@@ -75,7 +78,16 @@ struct MapBuildingView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ProgressView().controlSize(.small)
+            if let fraction = progress.fraction {
+                ProgressView(value: min(max(fraction, 0), 1))
+                    .progressViewStyle(.linear)
+                    .controlSize(.small)
+                    .frame(width: Self.barWidth)
+                    // The text says the percentage already; VoiceOver would read it twice.
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView().controlSize(.small)
+            }
             Text(text)
         }
         .accessibilityElement(children: .combine)

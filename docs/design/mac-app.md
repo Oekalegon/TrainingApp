@@ -249,7 +249,8 @@ a session and asks above that.
   one block set in Application Support/Maps/Blocks, as many at once as `BlockRequest.recommendedJobs()` allows. GeoMapKit checks
   the free space before downloading and fails with a message when there isn't enough.
 - The status bar shows "Downloading OpenStreetMap data for N map blocks… 35%" (no percentage when a file's size is unknown)
-  and then "Building N map blocks… 40%".
+  and then "Building N map blocks… 40%", after a bar that fills as each phase goes on (a spinner while the percentage is
+  unknown): the download can be several gigabytes and take hours.
 - Not yet: sending the blocks to the iPhone (the iPhone's part), and showing the blocks on the Mac.
 
 ## Built
