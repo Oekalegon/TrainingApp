@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shown at the bottom of the week view when Health is connected but the athlete was never asked to
+/// Shown at the bottom of the Dashboard and the week screen (IOS-116) when Health is connected but the athlete was never asked to
 /// allow workout routes (MAC-108): every install that connected before the app read them. With routes the
 /// Mac can make the maps for the places the athlete trains (MVP4-106).
 ///

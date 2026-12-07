@@ -89,7 +89,7 @@ holds Plans (MVP5-125), the Workout Library (§2.4, MVP2-21) and what the Athlet
 and the search results via `MicroCycleViewModel.workoutLibraryViewModel()` and `searchViewModel(library:)`),
 owned by `AppTabView` and constructed once for the app's lifetime, as are the Library and search
 tabs' view models. `AppTabView` holds the selected tab and the More tab's pushed screens
-(`[MoreRoute]`) only so the micro-cycle view's Watch permission banner can open the More tab's Apple
+(`[MoreRoute]`) only so the Watch permission banner (on the Dashboard and the micro-cycle view, IOS-116) can open the More tab's Apple
 Watch ▸ Synchronisation screen directly (MVP2-117, MVP2-123); neither is remembered or restored
 across launches.
 
@@ -459,7 +459,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   - **Continue** leaves it, connected or not. Nothing is required and nothing blocks the app: the
     sheet can't be swiped away, so leaving it is always Continue, which is remembered
     (`OnboardingProgress`, `UserDefaults`, per device).
-- **Banners** at the bottom of the micro-cycle view, all the same dismissible `PermissionBanner`, **one at a
+- **Banners** at the bottom of the micro-cycle view and the Dashboard (IOS-116, `BottomBannerInset`), all the same dismissible `PermissionBanner`, **one at a
   time** (`MicroCycleViewModel.bottomBanner`, MVP2-146): several can apply at once and stacked they would
   cover most of the calendar, so the most important shows (Health, then the Watch (MVP2-117), then
   iCloud) and dismissing it brings up the next:
@@ -800,7 +800,7 @@ The screens:
       permission: turning it off removes the app's workouts from the Watch and stops the sync and the
       planned-workout sheets from scheduling (§3.5), without changing the permission. Turning it on
       asks for permission if the athlete hasn't been asked yet, then syncs. With the permission
-      refused, the switch stays on but nothing is sent; the footer and the micro-cycle view's banner say why.
+      refused, the switch stays on but nothing is sent; the footer and the banner on the Dashboard and the micro-cycle view say why.
       Hidden on a device that can't schedule workouts.
     - A **Watch Permission** row: "Allowed", "Not asked yet", "Not allowed" or "Unavailable". While
       the switch is on and the athlete hasn't been asked, an "Allow Sending to Apple Watch" button
@@ -810,7 +810,7 @@ The screens:
       switch off, the footer says planned workouts aren't sent instead.
 
     The section reads the permission when it appears (`refreshAuthorization()`), and the sync that
-    runs when the app becomes active updates it. The micro-cycle view's Watch permission banner opens the
+    runs when the app becomes active updates it. The Watch permission banner (Dashboard and micro-cycle view) opens the
     tab with this screen already pushed (`AthleteRoute.watchSettings`).
 - **Calendar** (`CalendarSettingsView`, MVP2-132 editing): week-starts-on (a picker) and time zone (a
   searchable list of every identifier, `TimeZonePickerView`). Both are single values that apply to all
@@ -1170,7 +1170,7 @@ next run (TrainingKit keeps the completed workouts of every plan in that set, wh
   while it's off (`MicroCycleViewModel.plannedWorkoutScheduler`), so saving a plan neither checks the
   workout against the Watch nor schedules it. The permission banner doesn't show while it's off.
 - **Permission denied (MVP2-117).** Each run records the permission (`WatchScheduleSync.authorization`).
-  While it's denied and sending is on, `MicroCycleView` shows a yellow `WatchPermissionBanner` at the bottom of the screen,
+  While it's denied and sending is on, the Dashboard and `MicroCycleView` show a yellow `WatchPermissionBanner` at the bottom of the screen (IOS-116),
   explaining that planned workouts won't reach the Watch, with an "Open Watch Settings" button to the
   More tab's Apple Watch ▸ Synchronisation screen (§2.3). The banner can be dismissed; the dismissal is kept in
   `UserDefaults` and cleared once permission is granted, so declining again later brings the banner

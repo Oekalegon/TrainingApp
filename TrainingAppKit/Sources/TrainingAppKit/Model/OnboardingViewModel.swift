@@ -117,12 +117,12 @@ public final class OnboardingViewModel {
         iCloudStatus == .noAccount || iCloudStatus == .restricted
     }
 
-    /// Whether the week view shows the "Connect Health Data" banner: nothing imported, not dismissed,
+    /// Whether the "Connect Health Data" banner shows: nothing imported, not dismissed,
     /// and the calendar is showing. Without plans the full empty state is shown instead, which has
     /// its own "Connect Health Data" button.
     ///
-    /// - Parameter showsCalendar: Whether the week view is showing the calendar, not the empty state
-    ///   (`!MicroCycleViewModel.showsEmptyState`).
+    /// - Parameter showsCalendar: Whether the week screen is showing the calendar, not the empty state
+    ///   (`!MicroCycleViewModel.showsEmptyState`). The Dashboard, which has no empty state, passes `true` (IOS-116).
     public func showsHealthBanner(showsCalendar: Bool) -> Bool {
         showsCalendar && !model.hasEverImportedActivities && !hasDismissedHealthBanner && !showsOnboarding
     }
@@ -133,7 +133,7 @@ public final class OnboardingViewModel {
         progress.hasDismissedHealthBanner = true
     }
 
-    /// Whether the week view shows the "iCloud isn't available" banner: iCloud is known to be
+    /// Whether the Dashboard and the week screen show the "iCloud isn't available" banner: iCloud is known to be
     /// unusable, it wasn't dismissed, and the introduction isn't up.
     public var showsICloudBanner: Bool {
         isICloudUnavailable && !hasDismissedICloudBanner && !showsOnboarding
@@ -151,7 +151,7 @@ public final class OnboardingViewModel {
         hasUnansweredDistanceAccess = value
     }
 
-    /// Whether the week view shows the "Allow distance" banner (MVP2-146): Health is connected but
+    /// Whether the Dashboard and the week screen show the "Allow distance" banner (MVP2-146): Health is connected but
     /// the distance types were never asked about (the install predates reading them), it wasn't
     /// dismissed, and the introduction isn't up. It goes away once the athlete has answered the
     /// request, whichever way: a refusal only leaves steps without distance and pace.
@@ -171,7 +171,7 @@ public final class OnboardingViewModel {
         hasUnansweredRouteAccess = value
     }
 
-    /// Whether the week view shows the "Allow routes" banner (MAC-108): Health is connected but routes
+    /// Whether the Dashboard and the week screen show the "Allow routes" banner (MAC-108): Health is connected but routes
     /// were never asked about (the install predates reading them), it wasn't dismissed, and the
     /// introduction isn't up. It goes away once the athlete has answered, whichever way.
     public var showsRouteBanner: Bool {

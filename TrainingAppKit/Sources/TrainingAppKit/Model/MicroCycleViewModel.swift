@@ -1047,14 +1047,15 @@ public final class MicroCycleViewModel {
         onboarding.setHasUnansweredRouteAccess(await refresher.hasUnansweredRouteAccess())
     }
 
-    /// Whether the week view shows the "Allow distance" banner (see ``OnboardingViewModel/showsDistanceBanner``).
+    /// Whether the "Allow distance" banner applies (see ``OnboardingViewModel/showsDistanceBanner``).
     public var showsDistanceBanner: Bool {
         onboarding.showsDistanceBanner
     }
 
-    /// The banner at the bottom of the week view (MVP2-117, MVP2-147, MVP2-146).
+    /// The banner at the bottom of the Dashboard and the week screen (MVP2-117, MVP2-147, MVP2-146, IOS-116; see
+    /// `BottomBannerInset`).
     public enum BottomBanner: Equatable, Sendable {
-        /// Nothing has been imported from Health but plans exist.
+        /// Nothing has been imported from Health (and, on the week screen, plans exist).
         case connectHealth
         /// Health is connected but distance was never asked for.
         case allowDistance
@@ -1066,12 +1067,22 @@ public final class MicroCycleViewModel {
         case iCloud
     }
 
-    /// The one banner the week view shows, if any. Several can apply at once, and stacked they would
-    /// cover most of the calendar, so only the most important shows (distance before routes, which add less): Health (without it there is no
-    /// training data) before the Watch (planned workouts won't arrive) before iCloud (data stays on
-    /// the device). Dismissing or resolving it brings up the next.
+    /// The one banner the week screen shows, if any: ``bottomBanner(showsCalendar:)`` for its calendar or its empty
+    /// state.
     public var bottomBanner: BottomBanner? {
-        if showsConnectHealthBanner { return .connectHealth }
+        bottomBanner(showsCalendar: !showsEmptyState)
+    }
+
+    /// The one banner to show, if any. Several can apply at once, and stacked they would cover most of the screen, so
+    /// only the most important shows (distance before routes, which add less): Health (without it there is no
+    /// training data) before the Watch (planned workouts won't arrive) before iCloud (data stays on the device).
+    /// Dismissing or resolving it brings up the next.
+    ///
+    /// - Parameter showsCalendar: `false` where the week screen's empty state is up instead, which has its own
+    ///   "Connect Health Data" button, so the Health banner is left out. The Dashboard has no such empty state and
+    ///   passes `true` (IOS-116).
+    public func bottomBanner(showsCalendar: Bool) -> BottomBanner? {
+        if onboarding.showsHealthBanner(showsCalendar: showsCalendar) { return .connectHealth }
         if showsDistanceBanner { return .allowDistance }
         if onboarding.showsRouteBanner { return .allowRoutes }
         if showsWatchPermissionBanner { return .watchPermission }
@@ -1113,9 +1124,10 @@ public final class MicroCycleViewModel {
     /// shows it and ignores further taps.
     public private(set) var isAllowingHealthData = false
 
-    /// Whether the week view shows the "Connect Health Data" banner (MVP2-147): nothing has been
+    /// Whether the week screen shows the "Connect Health Data" banner (MVP2-147): nothing has been
     /// imported from Health, the athlete hasn't dismissed it, and the calendar is showing because a
-    /// plan is loaded (see ``showsEmptyState``).
+    /// plan is loaded (see ``showsEmptyState``). The Dashboard shows it without plans too
+    /// (``bottomBanner(showsCalendar:)``).
     public var showsConnectHealthBanner: Bool {
         onboarding.showsHealthBanner(showsCalendar: !showsEmptyState)
     }
