@@ -158,7 +158,7 @@ the Mac is not on the Watch before that.
    - Import `HKWorkoutRoute` (needs the read permission `HKSeriesType.workoutRoute()`, and a one-time pass over the workouts
      already imported), store the route locally and set `Activity.geographicBounds`.
    - A course for a planned workout, in the local-only store. Planned workouts have no course today.
-2. **The direct link** (built, in TrainingAppKit: see "The direct link"): still to carry routes, courses and map blocks.
+2. **The direct link** (built, in TrainingAppKit: see "The direct link"): still to carry courses.
 3. **The Mac target:** project and signing in `project.yml`, TrainingAppKit building for macOS beyond what its tests need (its
    iOS-only code gets Mac counterparts or stays out), the screens above, and a build in CI.
 4. **The iPhone side:** pairing, the upload sheet and its setting, receiving courses and map blocks.
@@ -251,7 +251,22 @@ a session and asks above that.
 - The status bar shows "Downloading OpenStreetMap data for N map blocks… 35%" (no percentage when a file's size is unknown)
   and then "Building N map blocks… 40%", after a bar that fills as each phase goes on (a spinner while the percentage is
   unknown): the download can be several gigabytes and take hours.
-- Not yet: sending the blocks to the iPhone (the iPhone's part), and showing the blocks on the Mac.
+- Not yet: showing the blocks on the Mac.
+
+**Built 2026-12-07, the iPhone's part** (link version 3, so both apps must be updated together):
+
+- Each check of the Mac also asks for its block list (the manifest without coarse levels and source files). A block is
+  fetched when the iPhone lacks it, or when its size or build date differs.
+- Fetching follows the upload (or a check that found nothing to upload), in a session of its own. A block's file goes in parts
+  of 4 MB, because a block can be larger than one message may be, and is stored once it is whole: a connection that breaks
+  keeps the blocks before it.
+- Up to 200 MB is fetched unasked each time the app is opened. If what is missing is more than is left of that, an alert asks
+  for all of it, with the size; after "Not now" it is not asked again until the app is opened again, and More ▸ Mac keeps a
+  "Download Maps" button. Declining the workout upload also puts off the maps.
+- `MacMapBlocks`: the blocks form one block set, "From Your Mac", in Application Support/Maps/Built (out of backups), which
+  is linked into the map library and so is part of the one map (MVP4-104). Deleting that map deletes the files, and they are
+  fetched again.
+- The screen stays on during the download; progress is on More ▸ Mac. The Mac's status bar says it is sending maps.
 
 ## Built
 

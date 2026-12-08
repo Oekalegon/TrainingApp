@@ -259,7 +259,8 @@ struct MonthCalendarView: View {
                 Divider()
             }
             CalendarStatusBar(
-                isDownloading: showsDownload, receiving: link?.receiving, errorMessage: viewModel.statusError,
+                isDownloading: showsDownload, receiving: link?.receiving, sentMapBlocks: link?.sentMapBlocks ?? 0,
+                errorMessage: viewModel.statusError,
                 maps: maps?.status ?? .idle
             )
         }

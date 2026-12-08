@@ -13,6 +13,8 @@ struct MapsView: View {
     /// The maps that can't be opened, by id, with the reason.
     @State private var broken: [String: String] = [:]
 
+    static let openStreetMapCopyright = URL(string: "https://www.openstreetmap.org/copyright")!
+
     private static let mapType = UTType(filenameExtension: "gmk") ?? .data
 
     var body: some View {
@@ -26,15 +28,22 @@ struct MapsView: View {
             } header: {
                 Text("Maps")
             } footer: {
-                Text((library.maps.isEmpty
+                Text(library.maps.isEmpty
                     ? "Add a .gmk map file, or a folder of map blocks, from Files. Maps are made with GeoMapKit."
-                    : "All maps are shown together. A map you linked stays where it is: deleting it here doesn't delete the original. A map built on this phone is deleted with its files.")
-                    + " Map data © OpenStreetMap contributors, available under the Open Database Licence.")
+                    : "All maps are shown together. A map you linked stays where it is: deleting it here doesn't delete the original. A map fetched from your Mac or built on this phone is deleted with its files.")
             }
             if !library.maps.isEmpty {
                 Section {
                     NavigationLink("Show a GPX Route") { GPXRouteMapScreen(library: library) }
                 }
+            }
+            // The credit the activity sheet's map shows only briefly stays findable here.
+            Section {
+                Link("OpenStreetMap Copyright and Licence", destination: Self.openStreetMapCopyright)
+            } header: {
+                Text("Map Data")
+            } footer: {
+                Text("Map data © OpenStreetMap contributors, available under the Open Database Licence. World overview made with Natural Earth.")
             }
             if !errors.isEmpty {
                 Section {
@@ -84,7 +93,7 @@ struct MapsView: View {
     static func deleteMessage(_ map: MapItem) -> String {
         switch map.kind {
         case .file: "The copy in the app is deleted."
-        case .blocks: "If this map was built on this phone, it is deleted with its files. If you linked a folder, only the link is removed and the original stays where it is."
+        case .blocks: "A map fetched from your Mac or built on this phone is deleted with its files; maps from your Mac are fetched again. If you linked a folder, only the link is removed and the original stays where it is."
         case .linkedFile: "Only the link is removed. The file stays where it is."
         }
     }

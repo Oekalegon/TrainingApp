@@ -1,3 +1,4 @@
+import FeatureStore
 import Foundation
 import TrainingCore
 
@@ -14,6 +15,9 @@ struct LinkSender: Sendable {
         var sendsProfile = false
         /// Workouts whose route the Mac lacks, newest first (MAC-108).
         var routeIDs: [UUID] = []
+        /// The map blocks the Mac has built (MVP4-106), as ``check(_:)`` found them. Not something to upload, so it
+        /// doesn't count in ``isEmpty``.
+        var mapBlocks: StoreManifest?
         var isEmpty: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && routeIDs.isEmpty }
         /// Whether only routes are to be sent: of workouts the athlete already sent, so not asked about.
         var isOnlyRoutes: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && !routeIDs.isEmpty }
@@ -36,7 +40,10 @@ struct LinkSender: Sendable {
 
     /// Asks the Mac what it has and ends the session.
     func check(_ channel: any LinkChannel) async throws -> Pending {
-        let pending = try await open(channel).pending
+        var pending = try await open(channel).pending
+        try await channel.send(.listMapBlocks)
+        guard case .mapBlocks(let blocks) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
+        pending.mapBlocks = blocks
         try await finish(channel)
         return pending
     }
@@ -85,6 +92,54 @@ struct LinkSender: Sendable {
         }
         try await finish(channel)
         return pending
+    }
+
+    /// Fetches map blocks from the Mac and puts them with the iPhone's maps (MVP4-106). Each block is stored as soon
+    /// as it is whole, so a connection that breaks keeps the ones before it.
+    ///
+    /// - Parameters:
+    ///   - blocks: The blocks wanted, of `set`.
+    ///   - set: The Mac's block set.
+    ///   - progress: Called with the bytes received so far.
+    ///   - added: Called after each stored block with its size.
+    func fetch(
+        _ blocks: [StoreManifest.Block], of set: StoreManifest, into maps: MacMapBlocks, on channel: any LinkChannel,
+        progress: @Sendable (Int64) async -> Void = { _ in }, added: @Sendable (Int64) async -> Void = { _ in }
+    ) async throws {
+        try await channel.send(.hello(version: LinkMessage.version))
+        guard case .manifest(let version, _, _, _) = try await channel.receiveMessage() else {
+            throw LinkError.unexpectedMessage
+        }
+        guard version == LinkMessage.version else { throw LinkError.versionMismatch }
+        var received: Int64 = 0
+        for block in blocks {
+            try Task.checkCancellation()
+            try await channel.send(.sendMapBlock(x: block.x, y: block.y))
+            guard case .mapBlock(let bytes) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
+            // Gone, or rebuilt since the list was made: the next check lists it again.
+            guard let bytes else { continue }
+            let incoming = try maps.incomingFile()
+            do {
+                let file = try FileHandle(forWritingTo: incoming)
+                defer { try? file.close() }
+                var left = bytes
+                while left > 0 {
+                    let part = try await channel.receive()
+                    guard !part.isEmpty, Int64(part.count) <= left else { throw LinkError.unexpectedMessage }
+                    try file.write(contentsOf: part)
+                    left -= Int64(part.count)
+                    received += Int64(part.count)
+                    await progress(received)
+                }
+            }
+            if bytes == block.bytes {
+                try maps.add(block, from: incoming, of: set)
+                await added(bytes)
+            } else {
+                try? FileManager.default.removeItem(at: incoming)
+            }
+        }
+        try await finish(channel)
     }
 
     private func open(_ channel: any LinkChannel) async throws -> (pending: Pending, profile: AthleteProfile?) {

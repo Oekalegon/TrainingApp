@@ -1,3 +1,4 @@
+import FeatureStore
 import Foundation
 import TrainingCore
 
@@ -13,6 +14,8 @@ struct LinkReceiver: Sendable {
         var profileChanged = false
         /// Routes stored (MAC-108).
         var routes = 0
+        /// Map blocks sent to the iPhone (MVP4-106). They change nothing here.
+        var sentMapBlocks = 0
         var changedSomething: Bool { received > 0 || removed > 0 || profileChanged || routes > 0 }
     }
 
@@ -20,6 +23,8 @@ struct LinkReceiver: Sendable {
     let store: any ActivityStore
     /// Where routes go (MAC-108), local-only like the workouts; `nil` keeps none.
     var routes: (any RouteStore)? = nil
+    /// The folder of the Mac's block set (MVP4-106); `nil` offers no maps.
+    var mapBlocksFolder: URL? = nil
 
     /// Serves the session on `channel` until the iPhone finishes.
     ///
@@ -54,15 +59,61 @@ struct LinkReceiver: Sendable {
             case .profile(let profile):
                 try await inbox.save(profile)
                 summary.profileChanged = true
+            // Map blocks go the other way: each is answered with what was asked for, not with `done`.
+            case .listMapBlocks:
+                try await channel.send(.mapBlocks(mapBlocks()))
+                continue
+            case .sendMapBlock(let x, let y):
+                if try await sendMapBlock(x: x, y: y, on: channel) {
+                    summary.sentMapBlocks += 1
+                    await progress(summary)
+                }
+                continue
             case .finish:
                 try await channel.send(.done)
                 return
-            case .hello, .manifest, .done:
+            case .hello, .manifest, .mapBlocks, .mapBlock, .done:
                 throw LinkError.unexpectedMessage
             }
             await progress(summary)
             try await channel.send(.done)
         }
+    }
+
+    /// The block set as the iPhone needs it: no coarse levels (they aren't sent) and no source files. `nil` while
+    /// there is none, also when it can't be read.
+    private func mapBlocks() -> StoreManifest? {
+        guard let folder = mapBlocksFolder,
+              let data = try? Data(contentsOf: folder.appending(path: "manifest.json")),
+              var manifest = try? StoreManifest(json: data) else { return nil }
+        manifest.levels = []
+        for index in manifest.blocks.indices { manifest.blocks[index].sources = [] }
+        return manifest
+    }
+
+    /// Sends one block's file in parts.
+    ///
+    /// - Returns: Whether the Mac had the block.
+    private func sendMapBlock(x: Int, y: Int, on channel: any LinkChannel) async throws -> Bool {
+        // The path comes from the Mac's own manifest, never from the iPhone.
+        guard let folder = mapBlocksFolder,
+              let block = mapBlocks()?.blocks.first(where: { $0.x == x && $0.y == y }),
+              let file = try? FileHandle(forReadingFrom: folder.appending(path: block.file)),
+              (try? file.seekToEnd()) == UInt64(block.bytes), (try? file.seek(toOffset: 0)) != nil
+        else {
+            try await channel.send(.mapBlock(bytes: nil))
+            return false
+        }
+        defer { try? file.close() }
+        try await channel.send(.mapBlock(bytes: block.bytes))
+        var left = block.bytes
+        while left > 0 {
+            let count = Int(min(left, Int64(LinkMessage.mapBlockChunkBytes)))
+            guard let part = try file.read(upToCount: count), !part.isEmpty else { throw LinkError.connectionLost }
+            try await channel.send(part)
+            left -= Int64(part.count)
+        }
+        return true
     }
 
     /// The received workouts that have a route here.

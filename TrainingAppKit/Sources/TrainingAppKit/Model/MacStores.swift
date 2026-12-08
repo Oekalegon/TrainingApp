@@ -29,13 +29,22 @@ final class MacStores {
         let store = try await store()
         return MacLinkViewModel(
             secrets: KeychainLinkSecrets(account: "mac"),
-            receiver: LinkReceiver(inbox: inbox, store: store, routes: store),
+            receiver: LinkReceiver(inbox: inbox, store: store, routes: store, mapBlocksFolder: Self.mapBlocksFolder),
             onChange: { summary in
                 // The workouts went in behind the model's back: its saved fitness figures are stale.
                 try? await store.markDirty(from: .distantPast)
                 await onChange(summary)
             }
         )
+    }
+
+    /// The blocks the Mac has built, for the iPhone to fetch (MVP4-106); only the Mac builds any.
+    private static var mapBlocksFolder: URL? {
+        #if os(macOS)
+        GeofabrikMacBuilder.app().blocksFolder
+        #else
+        nil
+        #endif
     }
 
     #if os(macOS)

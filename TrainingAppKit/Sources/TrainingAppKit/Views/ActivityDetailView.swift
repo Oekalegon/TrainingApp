@@ -1,8 +1,8 @@
 import SwiftUI
 import TrainingCore
 
-/// The activity detail screen (design doc §2.2): text/stat rows only — no map/route, no
-/// cadence/elevation charts in MVP 1.
+/// The activity detail screen (design doc §2.2): the route on a map at the top (MVP4-109), charts and stat rows; no
+/// cadence/elevation charts yet.
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
@@ -38,6 +38,15 @@ struct ActivityDetailView: View {
     @Environment(\.dismiss) private var dismiss
     /// The pieces this activity was joined from, loaded once by `.task`; empty for an ordinary one.
     @State private var components: [Activity] = []
+    /// The map of the route, made by `.task`; `nil` for a workout without a route (MVP4-109).
+    @State private var routeMap: RouteMapViewModel?
+    @State private var routeNameHeight = 41.0
+    /// Whether `.task` has looked for a route: until then the title bar stays empty, so the name doesn't jump from it
+    /// into the map.
+    @State private var hasLookedForRoute = false
+    /// Whether the name over the map has scrolled away, so the title bar takes it over.
+    @State private var isHeaderScrolledAway = false
+    @Environment(\.activityRouteSource) private var routeSource
     /// Set when a join/unjoin was refused, so the sheet stays open and says so rather than
     /// closing as if it had worked.
     @State private var joinFailureMessage: String?
@@ -70,6 +79,10 @@ struct ActivityDetailView: View {
 
     var body: some View {
         List {
+            if let routeMap {
+                ActivityRouteHeader(name: viewModel.title, map: routeMap, nameHeight: $routeNameHeight)
+            }
+
             if let overlapContext = viewModel.overlapContext {
                 Section("Overlap") {
                     OverlapSectionContent(
@@ -251,8 +264,17 @@ struct ActivityDetailView: View {
         }
         // The planned step cards' spacer rows are one point high (``WorkoutStepListSpacerRow``).
         .environment(\.defaultMinListRowHeight, 1)
-        .navigationTitle(viewModel.title)
-        .task { components = await loadComponents() }
+        .navigationTitle(isTitleInBar ? viewModel.title : "")
+        .modifier(ActivityRouteBackdrop(map: routeMap, nameHeight: routeNameHeight, isScrolledAway: $isHeaderScrolledAway))
+        .task {
+            components = await loadComponents()
+            if let routeSource,
+               let line = await ActivityRouteLine.load(
+                   of: viewModel.activity.id, parts: components.map(\.id), from: routeSource.route) {
+                routeMap = RouteMapViewModel(route: line, library: routeSource.library)
+            }
+            hasLookedForRoute = true
+        }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -269,6 +291,11 @@ struct ActivityDetailView: View {
         } message: {
             Text("This can't be undone.")
         }
+    }
+
+    private var isTitleInBar: Bool {
+        if routeSource == nil { return true }
+        return hasLookedForRoute && (routeMap == nil || isHeaderScrolledAway)
     }
 
     /// The "Planned Workout" section (MVP2-42): which plan this activity completed, with the means to

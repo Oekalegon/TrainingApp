@@ -9,6 +9,7 @@ struct CalendarStatusBar: View {
     let isDownloading: Bool
     /// The workouts received so far while an upload is coming in; `nil` when none is.
     let receiving: Int?
+    var sentMapBlocks = 0
     let errorMessage: String?
     /// The map blocks being built (MVP4-106).
     var maps = MacMapsModel.Status.idle
@@ -19,7 +20,7 @@ struct CalendarStatusBar: View {
     var body: some View {
         HStack(spacing: 16) {
             if let receiving {
-                ReceivingView(count: receiving)
+                ReceivingView(count: receiving, sentMapBlocks: sentMapBlocks)
             }
             if isDownloading {
                 HStack(spacing: 8) {

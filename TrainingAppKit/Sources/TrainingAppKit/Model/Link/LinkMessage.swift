@@ -1,3 +1,4 @@
+import FeatureStore
 import Foundation
 import TrainingCore
 
@@ -17,13 +18,24 @@ enum LinkMessage: Codable, Sendable {
     case routes([ActivityRoute])
     /// iPhone: the athlete's profile.
     case profile(AthleteProfile)
+    /// iPhone: which map blocks has the Mac built (MVP4-106)?
+    case listMapBlocks
+    /// Mac: its block set, without coarse levels and sources; `nil` when it has built none.
+    case mapBlocks(StoreManifest?)
+    /// iPhone: send the file of the block at this column and row.
+    case sendMapBlock(x: Int, y: Int)
+    /// Mac: the block's file follows as raw messages of at most ``mapBlockChunkBytes``, `bytes` in all;
+    /// `nil` when the Mac no longer has the block, and then nothing follows.
+    case mapBlock(bytes: Int64?)
     /// iPhone: nothing more follows.
     case finish
     /// Mac: the last message has been stored.
     case done
 
-    /// 2 since routes (MAC-108).
-    static let version = 2
+    /// 2 since routes (MAC-108), 3 since map blocks (MVP4-106).
+    static let version = 3
+    /// A block can be larger than one message may be, so its file goes in parts.
+    static let mapBlockChunkBytes = 4 * 1024 * 1024
 }
 
 /// A completed workout with the digest the Mac remembers it by.

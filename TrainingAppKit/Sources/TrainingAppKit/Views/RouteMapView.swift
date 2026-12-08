@@ -1,5 +1,6 @@
 import GeoCore
 import MapLibrary
+import MapStyle
 import MapUI
 import SwiftUI
 
@@ -9,15 +10,32 @@ public struct RouteMapView: View {
     /// Not `@State`: the model is `@Observable` and owned by the caller, and a `@State` copy would keep the first model when the caller
     /// passes another one (a second GPX file) into the same view.
     private let viewModel: RouteMapViewModel
+    private let topInset: Double
+    private let bottomInset: Double
+    private let showsCredit: Bool
+
     public init(viewModel: RouteMapViewModel) {
+        self.init(viewModel: viewModel, topInset: 0, bottomInset: 0, showsCredit: true)
+    }
+
+    /// - Parameters:
+    ///   - topInset: Points at the top the route and the messages stay out of.
+    ///   - bottomInset: The same at the bottom.
+    ///   - showsCredit: `false` when the caller covers the map's corner and shows the data credit itself.
+    init(viewModel: RouteMapViewModel, topInset: Double, bottomInset: Double, showsCredit: Bool) {
         self.viewModel = viewModel
+        self.topInset = topInset
+        self.bottomInset = bottomInset
+        self.showsCredit = showsCredit
     }
 
     public var body: some View {
         GeometryReader { geometry in
             content
                 .frame(width: geometry.size.width, height: geometry.size.height)
-                .task(id: LoadKey(size: geometry.size, maps: viewModel.library.allMapsKey)) { viewModel.load(viewSize: geometry.size) }
+                .task(id: LoadKey(size: geometry.size, maps: viewModel.library.allMapsKey, top: topInset, bottom: bottomInset)) {
+                    viewModel.load(viewSize: geometry.size, topInset: topInset, bottomInset: bottomInset)
+                }
         }
     }
 
@@ -27,13 +45,13 @@ public struct RouteMapView: View {
         case .idle:
             ProgressView()
         case .noMap:
-            message("No Map", systemImage: "map", text: "Add a map in Athlete, under Maps, to see your route on it.")
+            message("No Map", systemImage: "map", text: "Maps of where you train come from your Mac: see More, under Mac.")
         case .outsideMaps:
-            message("Outside Your Maps", systemImage: "map", text: "This route is not on any of your maps. Add one that covers it.")
+            message("Outside Your Maps", systemImage: "map", text: "This route is not on any of your maps yet. Your Mac makes them once it has the route.")
         case .failed(let text):
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
-            RouteMapReadyView(ready: ready)
+            RouteMapReadyView(ready: ready, showsCredit: showsCredit)
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 .id(ready.maps.key)
         }
@@ -43,28 +61,45 @@ public struct RouteMapView: View {
     private struct LoadKey: Equatable {
         let size: CGSize
         let maps: String
+        let top: Double
+        let bottom: Double
     }
 
     private func message(_ title: LocalizedStringKey, systemImage: String, text: String) -> some View {
         ContentUnavailableView(title, systemImage: systemImage, description: Text(text))
+            .padding(.top, topInset)
+            .padding(.bottom, bottomInset)
     }
 }
 
 /// The map itself, with the centre and zoom the athlete changes by panning and pinching, starting where the route fits.
 private struct RouteMapReadyView: View {
     let ready: RouteMapViewModel.Ready
+    let showsCredit: Bool
     @State private var center: Coordinate
     @State private var zoom: Double
 
-    init(ready: RouteMapViewModel.Ready) {
+    init(ready: RouteMapViewModel.Ready, showsCredit: Bool) {
         self.ready = ready
+        self.showsCredit = showsCredit
         _center = State(initialValue: ready.center)
         _zoom = State(initialValue: ready.zoom)
     }
 
     var body: some View {
-        MapView(source: ready.source, center: $center, zoom: $zoom, bearing: .constant(0), overlays: [ready.overlay])
+        MapView(source: ready.source, style: style, center: $center, zoom: $zoom, bearing: .constant(0), overlays: [ready.overlay])
+            // A view of another size puts the route elsewhere.
+            .onChange(of: [ready.center.latitude, ready.center.longitude, ready.zoom]) {
+                center = ready.center
+                zoom = ready.zoom
+            }
             .accessibilityLabel("Map of the route")
             .accessibilityHint("Pan and pinch to look around.")
+    }
+
+    private var style: MapStyle {
+        var style = MapStyle.standard
+        if !showsCredit { style.attribution = .hidden }
+        return style
     }
 }

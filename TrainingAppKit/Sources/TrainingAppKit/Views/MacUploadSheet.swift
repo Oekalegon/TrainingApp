@@ -48,7 +48,15 @@ extension MacUploadViewModel.Question {
     }
 }
 
-/// Puts ``MacUploadSheet`` up while the link has a question, and keeps the screen on during an upload: a
+extension MacUploadViewModel.MapDownload {
+    /// "3 maps, 420 MB".
+    var description: String {
+        "\(blocks == 1 ? "1 map" : "\(blocks) maps"), \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))"
+    }
+}
+
+/// Puts ``MacUploadSheet`` up while the link has a question, asks before big maps are fetched (MVP4-106), and keeps
+/// the screen on during a transfer: a
 /// locked iPhone suspends the app, which ends the transfer.
 struct MacUploadPresentation: ViewModifier {
     let viewModel: MacUploadViewModel?
@@ -61,9 +69,22 @@ struct MacUploadPresentation: ViewModifier {
         )) { question in
             if let viewModel { MacUploadSheet(viewModel: viewModel, question: question) }
         }
+        .alert(
+            "Download Maps from Your Mac?",
+            isPresented: Binding(
+                get: { viewModel?.mapQuestion != nil },
+                set: { if !$0, viewModel?.mapQuestion != nil { viewModel?.declineMaps() } }
+            ),
+            presenting: viewModel?.mapQuestion
+        ) { _ in
+            Button("Download") { Task { await viewModel?.downloadMaps() } }
+            Button("Not Now", role: .cancel) { viewModel?.declineMaps() }
+        } message: { download in
+            Text("\(download.description) of the places you train. This app stays open until they have arrived.")
+        }
         #if os(iOS)
-        .onChange(of: viewModel?.isUploading ?? false) { _, isUploading in
-            UIApplication.shared.isIdleTimerDisabled = isUploading
+        .onChange(of: viewModel?.isTransferring ?? false) { _, isTransferring in
+            UIApplication.shared.isIdleTimerDisabled = isTransferring
         }
         #endif
     }

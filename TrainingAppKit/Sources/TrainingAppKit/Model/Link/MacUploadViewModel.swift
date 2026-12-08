@@ -1,5 +1,7 @@
+import FeatureStore
 import Foundation
 import Observation
+import Synchronization
 import TrainingCore
 
 /// The iPhone's side of the direct link (MAC-102, MAC-103): pairing with the Mac, and sending it the
@@ -8,6 +10,9 @@ import TrainingCore
 /// Each time the app is opened it looks for the paired Mac. If the Mac lacks something, the athlete is
 /// asked (``question``), unless they chose to upload without asking. "Not now" holds until the app is
 /// opened again.
+///
+/// It also fetches the map blocks the Mac has built and the iPhone lacks (MVP4-106), after the upload: quietly up
+/// to ``mapBytesWithoutAsking`` each time the app is opened, and above that it asks (``mapQuestion``).
 @Observable
 @MainActor
 public final class MacUploadViewModel {
@@ -16,6 +21,8 @@ public final class MacUploadViewModel {
         case idle
         case searching
         case uploading(sent: Int, total: Int)
+        /// Fetching map blocks from the Mac, in bytes.
+        case fetchingMaps(received: Int64, total: Int64)
         case upToDate(Date)
         case failed(String)
     }
@@ -30,21 +37,35 @@ public final class MacUploadViewModel {
         public let sendsProfile: Bool
     }
 
+    /// Map blocks the Mac has and the iPhone lacks.
+    public struct MapDownload: Equatable, Sendable {
+        public let blocks: Int
+        public let bytes: Int64
+    }
+
     private static let automaticKey = "macUploadsWithoutAsking"
     /// Removing more workouts than this from the Mac is asked about, also when uploading without asking:
     /// an iPhone set up anew, with only part of its history, mustn't empty the Mac unnoticed.
     static let removalsWithoutAsking = 20
+    /// How much of the Mac's maps is fetched without asking, each time the app is opened (decided 2026-12-07).
+    static let mapBytesWithoutAsking: Int64 = 200_000_000
 
     public private(set) var isPaired = false
     public private(set) var status = Status.idle
     public var question: Question?
+    /// Set when the maps to fetch are too big to fetch unasked.
+    public var mapQuestion: MapDownload?
+    /// The maps that could be fetched, also after "Not now".
+    public private(set) var availableMaps: MapDownload?
+    /// Goes up when blocks have arrived, so the map can open them.
+    public private(set) var mapsRevision = 0
     public var uploadsWithoutAsking: Bool {
         didSet { defaults.set(uploadsWithoutAsking, forKey: Self.automaticKey) }
     }
 
     public var isBusy: Bool {
         switch status {
-        case .searching, .uploading: true
+        case .searching, .uploading, .fetchingMaps: true
         default: false
         }
     }
@@ -65,9 +86,27 @@ public final class MacUploadViewModel {
         return false
     }
 
+    /// Whether something is on its way between the two, which a locked iPhone would end.
+    public var isTransferring: Bool {
+        switch status {
+        case .uploading, .fetchingMaps: true
+        default: false
+        }
+    }
+
+    /// Where the Mac's blocks are kept; `nil` fetches none.
+    let maps: MacMapBlocks?
+    /// The Mac's block set as the last check found it.
+    private var macBlocks: StoreManifest?
+    /// Fetched without asking since the app was opened.
+    private var quietMapBytes: Int64 = 0
+    private var wereMapsDeclined = false
+
     init(
-        secrets: any LinkSecretStoring, connector: any LinkConnecting, sender: LinkSender, defaults: UserDefaults = .standard
+        secrets: any LinkSecretStoring, connector: any LinkConnecting, sender: LinkSender, maps: MacMapBlocks? = nil,
+        defaults: UserDefaults = .standard
     ) {
+        self.maps = maps
         self.secrets = secrets
         self.connector = connector
         self.sender = sender
@@ -106,6 +145,9 @@ public final class MacUploadViewModel {
             key = nil
             isPaired = false
             question = nil
+            mapQuestion = nil
+            availableMaps = nil
+            macBlocks = nil
             status = .idle
         } catch {
             status = .failed(error.localizedDescription)
@@ -139,6 +181,64 @@ public final class MacUploadViewModel {
     /// The app left the screen.
     public func appWasClosed() {
         wasDeclined = false
+        wereMapsDeclined = false
+        quietMapBytes = 0
+    }
+
+    /// "Not now" to the maps: asked again the next time the app is opened.
+    public func declineMaps() {
+        mapQuestion = nil
+        wereMapsDeclined = true
+    }
+
+    /// Fetches the maps the iPhone lacks: the athlete agreed, or asked for them.
+    public func downloadMaps(asOf today: Date = .now) async {
+        mapQuestion = nil
+        _ = await fetchMaps(asOf: today)
+        await checkAgainIfRequested(asOf: today)
+    }
+
+    private func offerMaps(asOf today: Date) async {
+        guard let download = missingMaps() else { return }
+        if quietMapBytes + download.bytes <= Self.mapBytesWithoutAsking {
+            quietMapBytes += await fetchMaps(asOf: today)
+        } else if !wereMapsDeclined {
+            mapQuestion = download
+        }
+    }
+
+    /// Works out ``availableMaps``.
+    @discardableResult
+    private func missingMaps() -> MapDownload? {
+        let missing = macBlocks.flatMap { maps?.missing(from: $0) } ?? []
+        availableMaps = missing.isEmpty
+            ? nil : MapDownload(blocks: missing.count, bytes: missing.reduce(0) { $0 + $1.bytes })
+        return availableMaps
+    }
+
+    /// - Returns: The bytes of the blocks that were stored.
+    private func fetchMaps(asOf today: Date) async -> Int64 {
+        guard isPaired, let maps, let set = macBlocks else { return 0 }
+        let missing = maps.missing(from: set)
+        guard !missing.isEmpty else { return 0 }
+        let total = missing.reduce(0) { $0 + $1.bytes }
+        let stored = LinkByteCount()
+        let fetched: Void? = await work {
+            let key = try storedKey()
+            try await session(key: key) { channel in
+                status = .fetchingMaps(received: 0, total: total)
+                try await current(asOf: today).fetch(
+                    missing, of: set, into: maps, on: channel,
+                    progress: { [weak self] received in await self?.show(received: received, of: total) },
+                    added: { stored.add($0) }
+                )
+            }
+        }
+        // What arrived before a broken connection counts too.
+        if stored.value > 0 { mapsRevision += 1 }
+        missingMaps()
+        if fetched != nil { status = .upToDate(today) }
+        return stored.value
     }
 
     /// Sends the Mac everything it lacks. A question stays up while this runs, and when it fails.
@@ -155,6 +255,7 @@ public final class MacUploadViewModel {
         guard sent != nil else { return }
         status = .upToDate(today)
         question = nil
+        await offerMaps(asOf: today)
         await checkAgainIfRequested(asOf: today)
     }
 
@@ -165,8 +266,11 @@ public final class MacUploadViewModel {
     }
 
     private func offer(_ pending: LinkSender.Pending, asOf today: Date) async {
+        macBlocks = pending.mapBlocks
+        missingMaps()
         if pending.isEmpty {
             status = .upToDate(today)
+            await offerMaps(asOf: today)
         } else if pending.isOnlyRoutes || (uploadsWithoutAsking && pending.removedIDs.count <= Self.removalsWithoutAsking) {
             await upload(asOf: today)
         } else {
@@ -217,4 +321,17 @@ public final class MacUploadViewModel {
     private func show(sent: Int, of total: Int) {
         status = .uploading(sent: sent, total: total)
     }
+
+    /// Progress that arrives after the fetch ended is dropped.
+    private func show(received: Int64, of total: Int64) {
+        guard case .fetchingMaps = status else { return }
+        status = .fetchingMaps(received: received, total: total)
+    }
+}
+
+/// Bytes counted from outside the main actor.
+private final class LinkByteCount: Sendable {
+    private let count = Mutex<Int64>(0)
+    var value: Int64 { count.withLock { $0 } }
+    func add(_ bytes: Int64) { count.withLock { $0 += bytes } }
 }

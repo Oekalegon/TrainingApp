@@ -30,6 +30,10 @@ struct MacUploadStatusView: View {
             ProgressView(value: Double(sent), total: Double(max(total, 1))) {
                 Text(total == 0 ? "Uploading…" : "Uploading workout \(sent) of \(total)")
             }
+        case .fetchingMaps(let received, let total):
+            ProgressView(value: Double(min(received, total)), total: Double(max(total, 1))) {
+                Text("Downloading maps: \(ByteCountFormatter.string(fromByteCount: received, countStyle: .file)) of \(ByteCountFormatter.string(fromByteCount: total, countStyle: .file))")
+            }
         case .upToDate(let date):
             Label("The Mac was up to date at \(date.formatted(date: .omitted, time: .shortened)).", systemImage: "checkmark.circle")
         case .failed(let message):

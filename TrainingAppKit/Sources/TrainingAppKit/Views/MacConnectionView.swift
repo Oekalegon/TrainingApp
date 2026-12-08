@@ -50,6 +50,14 @@ struct MacConnectionView: View {
             Text("Completed workouts go straight from this iPhone to your Mac over your network, never through iCloud. Training on the Mac must be open, and this app stays open until the upload is done. The first upload sends your whole history.")
         }
         MacUploadStatusSection(status: viewModel.status)
+        if let download = viewModel.availableMaps {
+            Section {
+                Button("Download Maps") { Task { await viewModel.downloadMaps() } }
+                    .disabled(viewModel.isBusy)
+            } footer: {
+                Text("Your Mac has \(download.description) of the places you train that this iPhone lacks.")
+            }
+        }
         Section {
             Button("Forget This Mac", role: .destructive) { confirmsForgetting = true }
                 .disabled(viewModel.isBusy)
