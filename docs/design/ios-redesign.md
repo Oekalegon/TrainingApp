@@ -41,7 +41,7 @@ warning stays under the name. Then:
 | Training | Plans, Workout Library |
 | General | Personal Information (name, sex, age, picture, main sport, usual venue), Heart Rate Zones, Pace Zones, Calendar |
 | Integrations | Apple Health, Apple Watch, Mac |
-| (none) | Developer |
+| (none) | Map Data, Developer |
 
 - Icons are in the primary color, without tinted tiles.
 - "Library" is now called "Workout Library", on the row and as the screen's title.
@@ -54,13 +54,14 @@ As built (IOS-112, `MoreView`, `MoreRoute`):
 - The Athlete tab became More (ellipsis icon). The Plans and Library tabs are gone. The overlap count is still the badge of the More tab.
 - Plans and the Workout Library no longer have a navigation stack of their own; they are pushed onto More's. The Workout Library has its own search field again (IOS-114): while it is in use the results take the place of the list on the same screen, rather than lying over it (which hid the field of a pushed screen), and a template result is pushed by the library, since a link inside the results did not push while the field was in use (the cause is unknown; this is a workaround). The field appears when the list is pulled down, as on the Week tab.
 - The Watch permission banner opens More ▸ Apple Watch ▸ Synchronisation (`MoreRoute.watchSettings`).
-- Maps stays as a row under Integrations until the Mac manages the maps (IOS-113).
+- Map Data holds the OpenStreetMap credit and licence (IOS-113); there is no Maps row any more.
 
 ## The map
 
 Maps are managed from the Mac. The iPhone shows them as one map: detailed where it has the blocks, and where it lacks them the
-low-resolution world map, as today (MVP4-104). The iPhone no longer lists, adds or deletes maps; "Show a GPX Route" moves to
-Developer. The Mac cannot send maps yet (MVP4-106), so the map management is only removed after that is built.
+low-resolution world map, as today (MVP4-104). The iPhone no longer lists, adds or deletes maps on its normal screens, and
+the Map tab only has the button that centres on the athlete. **As built (IOS-113):** Developer ▸ Maps on This Phone keeps the list
+with delete (decided 2026-12-08, so that maps added or built earlier can still be removed) and "Show a GPX Route".
 
 ## The form card
 

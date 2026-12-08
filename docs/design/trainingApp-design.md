@@ -498,8 +498,8 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
   and the route reader reach every activity sheet through the environment (`ActivityRouteSource`, set by `AppTabView`).
   - **Map credit:** a small "© OpenStreetMap" link at the top right of the map, in the sheet and full screen, that fades
     out after eight seconds. The [OSM attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
-    don't allow a credit only in settings, but allow one that leaves after five seconds if it stays findable: More ▸ Maps
-    has a "Map Data" section with the full credit and the link. The Map tab keeps the map's own corner credit.
+    don't allow a credit only in settings, but allow one that leaves after five seconds if it stays findable: More ▸ Map Data
+    (`MapDataView`) has the full credit and the link. The Map tab keeps the map's own corner credit.
 - **Charts over time** (MVP2-146): a "Heart Rate Over Time" chart and, with speed, a "Pace Over Time"
   chart (fastest at the top, in min/km or min/mi), against time since the start, one under the other
   with their plots lined up. The steps the Watch recorded show as a coloured band each (yellow
@@ -667,7 +667,7 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
 
 ### 2.3 Athlete account (the More tab since IOS-112)
 
-Since IOS-112 the Athlete tab is the **More** tab (`MoreView`, `MoreRoute`; `docs/design/ios-redesign.md` has the layout). It lists Plans and Workout Library (Training), Personal Information, Heart Rate Zones, Pace Zones and Calendar (General), Apple Health, Apple Watch and Mac (Integrations, replacing the Connected Services screen) and Developer. The zones are rows of their own, no longer inside Personal Information. Below, "the Athlete tab" means this tab.
+Since IOS-112 the Athlete tab is the **More** tab (`MoreView`, `MoreRoute`; `docs/design/ios-redesign.md` has the layout). It lists Plans and Workout Library (Training), Personal Information, Heart Rate Zones, Pace Zones and Calendar (General), Apple Health, Apple Watch and Mac (Integrations, replacing the Connected Services screen) and, last, Map Data and Developer. The zones are rows of their own, no longer inside Personal Information. Below, "the Athlete tab" means this tab.
 
 Reachable via the "Athlete" tab in the app's bottom tab bar (§2.0). A settings-style list of groups
 (MVP2-123), each opening its own screen on the tab's `NavigationStack`, whose path (`[AthleteRoute]`)
@@ -696,14 +696,14 @@ The list itself (`MoreView`):
   (`OverlapReviewView`) §2.1 used to open from its old banner; tapping a row opens that activity's own
   detail sheet (§2.2). The same live count is mirrored as a `.badge(_:)` on the More tab's own
   tab-bar icon (§2.0), so it's visible without switching tabs.
-- The rows, each pushing a screen: Training (**Plans**, **Workout Library**), General (**Personal Information**, **Heart Rate Zones**, **Pace Zones**, **Calendar**), Integrations (**Apple Health**, **Apple Watch** and **Mac** where available; **Maps**, MVP4-101, where a `MapLibrary` is given, until IOS-113) and, in a section of its own, **Developer**. The icons are in the primary color.
+- The rows, each pushing a screen: Training (**Plans**, **Workout Library**), General (**Personal Information**, **Heart Rate Zones**, **Pace Zones**, **Calendar**), Integrations (**Apple Health**, **Apple Watch** and **Mac** where available) and, in a section of their own, **Map Data** (the OpenStreetMap credit and licence, IOS-113, where a `MapLibrary` is given) and **Developer**. The icons are in the primary color.
 
 The screens:
 
-- **The Map tab** (MVP4-101, `MapTabView`; the fifth tab, between Library and Athlete, only where a `MapLibrary` is given): all the athlete's maps shown as one (MVP4-104: there is no map to choose; GeoMapKit's `MapLibrary.openAll()` and `CombinedSource`) with the world overview wherever none was downloaded, across the whole screen, under the status bar and the tab bar (`ignoresSafeArea`; the tab bar floats over it). The athlete's position is a blue dot with a white ring, a pulsing halo and a circle for how far off the position can be (`UserLocationDotView`, a view over the map placed with the map's own viewport, as the kit's overlays are part of a cached image); `LocationModel` follows the position while the tab is shown and the app is active, and asks for "when in use" the first time the tab opens. The map opens at the position, or at all the maps while it isn't known; the first position found moves the map to it, once (a neighbourhood where a map covers it, else zoom 6). A map added later appears without moving the view. The glass buttons at the top right centre on the position (filled while it is followed, crossed out and an alert with the way to Settings when location is off) and open Maps. Without a map the tab shows the world overview alone (MVP4-103) with the same buttons; only if the overview can't be read does it say "No Map" and offer to add one. A map that can't be opened is left out, and Maps says why.
+- **The Map tab** (MVP4-101, `MapTabView`; the third tab, between Week and More, only where a `MapLibrary` is given): all the athlete's maps shown as one (MVP4-104: there is no map to choose; GeoMapKit's `MapLibrary.openAll()` and `CombinedSource`) with the world overview wherever none was downloaded, across the whole screen, under the status bar and the tab bar (`ignoresSafeArea`; the tab bar floats over it). The athlete's position is a blue dot with a white ring, a pulsing halo and a circle for how far off the position can be (`UserLocationDotView`, a view over the map placed with the map's own viewport, as the kit's overlays are part of a cached image); `LocationModel` follows the position while the tab is shown and the app is active, and asks for "when in use" the first time the tab opens. The map opens at the position, or at all the maps while it isn't known; the first position found moves the map to it, once (a neighbourhood where a map covers it, else zoom 6). A map added later appears without moving the view. The glass button at the top right centres on the position (filled while it is followed, crossed out and an alert with the way to Settings when location is off). Without a map the tab shows the world overview alone (MVP4-103) with the same button; only if the overview can't be read does it say "No Map", and that maps come from the Mac. A map that can't be opened is left out, and Maps on This Phone says why.
 - **Where maps come from** (MVP4-105, MVP4-106): the Mac app builds map blocks for the places the athlete trains, and the iPhone
   fetches them over the direct link (`MacMapBlocks`; the map "From Your Mac" in the library, up to 200 MB unasked each time the app
-  is opened, above that an alert asks). A map can still be added from Files. The phone doesn't build them. It did from MVP4-102 (a framed area, the current position or a route, built from Geofabrik region files on the phone),
+  is opened, above that an alert asks). The phone neither adds maps (IOS-113) nor builds them. It did from MVP4-102 (a framed area, the current position or a route, built from Geofabrik region files on the phone),
   and that was removed because a build took far too long to be usable (35 minutes for 20 km round Andorra la Vella, measured on a
   Mac). A map built before stays until it is deleted, with its files (`BuiltMaps`); region files a failed or cancelled build kept are
   deleted when the Map tab first opens. GeoMapKit still has `MapDownload`; the app no longer depends on it. How the Mac builds and sends them is in `docs/design/mac-app.md`.
@@ -711,14 +711,14 @@ The screens:
   made from Natural Earth, public domain, with GeoMapKit's `geomapkit world-overview`) when the athlete has no map, and under their
   maps (GeoMapKit's `LayeredSource`: the overview alone at zoom 7 and below; above it the detailed maps, with the overview wherever
   they hold no cell, MVP4-104). Where no map covers a position it is looked at at zoom 6, as far in as the overview draws.
-- **Maps** (MVP4-101, `MapsView`): the maps on the phone, which GeoMapKit draws (`../GeoMapKit`, a package dependency of
+- **Maps on This Phone** (MVP4-101, `MapsView`; under More ▸ Developer since IOS-113): the maps on the phone, which GeoMapKit draws (`../GeoMapKit`, a package dependency of
   `TrainingAppKit` on its `develop` branch). GeoMapKit's `MapLibrary` keeps them as files in `Documents/Maps`, the way the kit's demo app does: a
-  `.gmk` store file is copied in, a folder of blocks (`manifest.json` and block files, several gigabytes for a big area) or a file over
-  100 MB is linked with a bookmark and left where it is, so deleting it in the app doesn't delete the original. Add Map opens the
-  Files picker for `.gmk` files and folders; each map that can't be added gets a reason (`MapLibraryError`). All maps are shown together (MVP4-104), so none is
+  map from the Mac is a folder of blocks. Earlier versions could add a map from Files: a `.gmk` store file was copied in, a folder of
+  blocks (several gigabytes for a big area) or a file over 100 MB was linked with a bookmark and left where it is, so deleting it in
+  the app doesn't delete the original. Nothing is added here any more; the screen stays to delete a map. All maps are shown together (MVP4-104), so none is
   selected; a map that can't be opened says why in its row. A tap on a map (`MapPreviewView`) looks at its area, **Show a GPX Route**
   (`GPXRouteMapScreen`, `GPXRouteLoader`) draws the first route or track of a GPX file on it. The data credit the licence asks for is
-  drawn by the kit in a corner of every map and written in the screen's footer. **`RouteMapView`** (with `RouteMapViewModel`, tested) is
+  drawn by the kit in a corner of every map and written under More ▸ Map Data. **`RouteMapView`** (with `RouteMapViewModel`, tested) is
   what the activity sheet (MVP4-100), a planned workout and, later, a course will show: the athlete's maps with the route as a
   `RouteOverlay`, fitted to the view (`MapFit`, Web Mercator), and, where there is no map, a message that says why (no map yet; the route
   is outside all maps, `RouteMapPlan`; no map can be opened). The Watch's map is WATCH-151.

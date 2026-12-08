@@ -60,7 +60,8 @@ public struct AppTabView: View {
     ///     becomes active and when changed; `nil` hides them.
     ///   - watchScreens: The athlete's run screens for the watch (WATCH-109), sent when the app becomes
     ///     active and when changed; `nil` skips it.
-    ///   - mapLibrary: The maps on the phone (MVP4-101), listed under More ▸ Maps; `nil` hides them.
+    ///   - mapLibrary: The maps on the phone (MVP4-101): the Map tab, the activity sheet's route, the maps fetched from
+    ///     the Mac, and More ▸ Map Data and Developer ▸ Maps on This Phone (IOS-113); `nil` hides all of them.
     ///   - iCloud: Looks up the iCloud account, for the first-run introduction and the warning banner
     ///     (MVP2-147); `nil` never warns.
     ///   - workoutInspector: Reads what HealthKit recorded for recent workouts, for the Developer

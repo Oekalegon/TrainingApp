@@ -11,7 +11,7 @@ struct MoreRouteTests {
     @Test("every route has its own title and icon")
     func titlesAndIconsAreDistinct() {
         let routes: [MoreRoute] = [
-            .plans, .workoutLibrary, .personalInformation, .heartRateZones, .paceZones, .appleHealth, .mac, .maps,
+            .plans, .workoutLibrary, .personalInformation, .heartRateZones, .paceZones, .appleHealth, .mac, .mapData,
             .appleWatch, .synchronisation, .watchAlerts, .watchScreens, .calendar, .developer,
         ]
 

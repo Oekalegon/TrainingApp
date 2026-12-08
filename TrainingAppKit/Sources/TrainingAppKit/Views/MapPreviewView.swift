@@ -4,7 +4,7 @@ import MapUI
 import SwiftUI
 
 /// Where one of the athlete's maps is (MVP4-101, MVP4-104): all maps as one, looking at the area of the one chosen in
-/// More ▸ Maps.
+/// More ▸ Developer ▸ Maps on This Phone.
 struct MapPreviewView: View {
     let library: MapLibrary
     let map: MapItem

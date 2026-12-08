@@ -171,12 +171,12 @@ struct ActivityRouteBackdrop: ViewModifier {
 }
 
 /// The short credit on a route's map, which leaves after a few seconds. The OpenStreetMap Foundation's attribution
-/// guidelines allow that when the credit stays findable in the app, which it does under More ▸ Maps.
+/// guidelines allow that when the credit stays findable in the app, which it does under More ▸ Map Data.
 private struct MapCredit: View {
     @State private var isShown = true
 
     var body: some View {
-        Link("© OpenStreetMap", destination: MapsView.openStreetMapCopyright)
+        Link("© OpenStreetMap", destination: MapDataView.openStreetMapCopyright)
             .font(.caption2)
             .foregroundStyle(.secondary)
             .buttonStyle(.borderless)
