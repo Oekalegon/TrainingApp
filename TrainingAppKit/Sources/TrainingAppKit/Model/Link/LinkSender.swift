@@ -37,10 +37,15 @@ struct LinkSender: Sendable {
     var asOf = Date.now
     /// Where the routes are (MAC-108); `nil` sends none.
     var routes: (any RouteStore)? = nil
+    /// The map blocks the iPhone has missed (MVP4-107); `nil` asks for none.
+    var wanted: WantedMapBlocks? = nil
 
-    /// Asks the Mac what it has and ends the session.
+    /// Asks the Mac what it has, tells it which map blocks were missed, and ends the session.
     func check(_ channel: any LinkChannel) async throws -> Pending {
         var pending = try await open(channel).pending
+        if let places = await wanted?.blocks(), !places.isEmpty {
+            try await send(.wantMapBlocks(places), on: channel)
+        }
         try await channel.send(.listMapBlocks)
         guard case .mapBlocks(let blocks) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
         pending.mapBlocks = blocks
@@ -112,7 +117,10 @@ struct LinkSender: Sendable {
         }
         guard version == LinkMessage.version else { throw LinkError.versionMismatch }
         var received: Int64 = 0
-        for block in blocks {
+        // The missed ones first, so that a connection that breaks has most likely brought them.
+        let places = Set(await wanted?.blocks() ?? [])
+        let missed = blocks.filter { places.contains(MapBlockPlace(x: $0.x, y: $0.y)) }
+        for block in missed + blocks.filter({ !places.contains(MapBlockPlace(x: $0.x, y: $0.y)) }) {
             try Task.checkCancellation()
             try await channel.send(.sendMapBlock(x: block.x, y: block.y))
             guard case .mapBlock(let bytes) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }

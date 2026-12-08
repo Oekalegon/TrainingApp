@@ -276,6 +276,16 @@ a session and asks above that.
   fetched again.
 - The screen stays on during the download; progress is on More ▸ Mac. The Mac's status bar says it is sending maps.
 
+**Built 2026-12-08, asking for a missing map** (MVP4-107; link version 4, so both apps must be updated together):
+
+- Opening a workout on the iPhone notes the blocks its route needs that haven't come from the Mac (`WantedMapBlocks`,
+  kept in Application Support/Maps/wanted.json until they have).
+- The next check of the Mac sends that list. The Mac puts those blocks at the front of its queue, ahead of the newest
+  workouts' (`MacMapsModel.request`), also when it has no route for them. The iPhone fetches them first.
+- The Mac keeps no list of its own: the iPhone asks again at each check until it has the blocks.
+- The Mac still builds the whole history by itself (decided 2026-12-08). Asking from the Mac, by opening a workout there,
+  waits until the Mac shows a workout's map.
+
 ## Built
 
 2026-12-03, MAC-100 and MAC-101:

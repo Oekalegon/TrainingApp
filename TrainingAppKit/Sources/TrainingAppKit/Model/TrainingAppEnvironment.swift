@@ -60,7 +60,8 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         self.macUpload = MacUploadViewModel(
             secrets: KeychainLinkSecrets(account: "phone"),
             connector: AdvertisingLinkConnector(),
-            sender: LinkSender(store: store, profile: { try await store.athleteProfile() }, routes: store),
+            sender: LinkSender(
+                store: store, profile: { try await store.athleteProfile() }, routes: store, wanted: .app),
             maps: .app
         )
         self.importer = importer

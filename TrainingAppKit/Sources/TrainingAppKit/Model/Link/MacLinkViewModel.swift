@@ -152,7 +152,7 @@ public final class MacLinkViewModel {
             errorMessage = "The upload broke off: \(error.localizedDescription) The iPhone sends the rest next time."
         }
         receiving = nil
-        if total.value.changedSomething { await onChange(total.value) }
+        if total.value.changedSomething || !total.value.wantedBlocks.isEmpty { await onChange(total.value) }
     }
 
     private func show(_ summary: LinkReceiver.Summary) {

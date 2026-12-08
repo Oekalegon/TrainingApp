@@ -181,6 +181,21 @@ struct MacMapsModelTests {
         #expect(model.status == .idle)
     }
 
+    @Test("Blocks the iPhone asked for are built first, also one no route here needs (MVP4-107)")
+    func requested() async throws {
+        let store = InMemoryStore()
+        for column in 0..<6 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        let model = MacMapsModel(routes: store, builder: builder)
+        model.request([block(column: 0), block(column: 20)])
+
+        await model.update()
+
+        #expect(builder.requests.first == Set([0, 20, 5, 4].map(block)))
+        #expect(builder.requests.last == Set([3, 2, 1].map(block)))
+        #expect(try await model.missingTiles().isEmpty)
+    }
+
     @Test("A workout that arrives during a build is in the next batch")
     func arrivesDuringBuild() async throws {
         let store = InMemoryStore()

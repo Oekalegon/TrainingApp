@@ -16,6 +16,8 @@ enum LinkMessage: Codable, Sendable {
     case remove([UUID])
     /// iPhone: routes of workouts the Mac has (MAC-108). Never through iCloud, like the workouts.
     case routes([ActivityRoute])
+    /// iPhone: build these map blocks before the others (MVP4-107).
+    case wantMapBlocks([MapBlockPlace])
     /// iPhone: the athlete's profile.
     case profile(AthleteProfile)
     /// iPhone: which map blocks has the Mac built (MVP4-106)?
@@ -32,8 +34,8 @@ enum LinkMessage: Codable, Sendable {
     /// Mac: the last message has been stored.
     case done
 
-    /// 2 since routes (MAC-108), 3 since map blocks (MVP4-106).
-    static let version = 3
+    /// 2 since routes (MAC-108), 3 since map blocks (MVP4-106), 4 since asking for blocks (MVP4-107).
+    static let version = 4
     /// A block can be larger than one message may be, so its file goes in parts.
     static let mapBlockChunkBytes = 4 * 1024 * 1024
 }
