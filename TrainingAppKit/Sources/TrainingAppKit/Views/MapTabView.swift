@@ -26,8 +26,8 @@ struct MapTabView: View {
     var body: some View {
         ZStack {
             mapLayer.ignoresSafeArea()
-            // Left out, not hidden, while the empty state shows: it has its own buttons, and a hidden one would still be tapped and
-            // read out by VoiceOver.
+            // Left out, not hidden, while the empty state shows: there is nothing to centre on, and a hidden button would still be
+            // tapped and read out by VoiceOver.
             if hasSomethingToDraw { controls }
         }
         .alert("Location Is Off", isPresented: $isShowingLocationOff) {
@@ -77,15 +77,13 @@ struct MapTabView: View {
         .background(.background)
     }
 
-    /// The button over the map, in the safe area so the status bar and the tab bar don't cover them.
+    /// The button over the map, in the safe area so the status bar and the tab bar don't cover it.
     private var controls: some View {
-        VStack(spacing: 12) {
-            Button { centreOnMe() } label: {
-                Image(systemName: location.denied ? "location.slash" : (location.isFollowing && location.coordinate != nil ? "location.fill" : "location"))
-                    .frame(width: 24, height: 24)
-            }
-            .accessibilityLabel("Centre on my location")
+        Button { centreOnMe() } label: {
+            Image(systemName: location.denied ? "location.slash" : (location.isFollowing && location.coordinate != nil ? "location.fill" : "location"))
+                .frame(width: 24, height: 24)
         }
+        .accessibilityLabel("Centre on my location")
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
         .controlSize(.large)

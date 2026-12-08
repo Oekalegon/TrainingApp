@@ -55,7 +55,7 @@ struct MoreView: View {
     var watchCues: WatchCueSync?
     /// The athlete's run screens for the watch (WATCH-134).
     var watchScreens: WatchScreenSetSync?
-    /// The maps on the phone (MVP4-101), listed on the Developer screen; `nil` hides them there.
+    /// The maps on the phone (MVP4-101), listed on the Developer screen; `nil` hides them there and the Map Data row.
     var mapLibrary: MapLibrary?
     /// The link with the Mac app (MAC-102); `nil` hides the Mac row.
     var macUpload: MacUploadViewModel?
@@ -116,7 +116,7 @@ struct MoreView: View {
                 }
 
                 Section {
-                    MoreRouteRow(route: .mapData)
+                    if mapLibrary != nil { MoreRouteRow(route: .mapData) }
                     MoreRouteRow(route: .developer)
                 }
             }
@@ -206,7 +206,7 @@ struct MoreView: View {
                 WatchScreensView(screens: watchScreens, model: microCycleViewModel.model)
             }
         case .mapData:
-            MapDataView()
+            if mapLibrary != nil { MapDataView() }
         case .calendar:
             CalendarSettingsView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .developer:
