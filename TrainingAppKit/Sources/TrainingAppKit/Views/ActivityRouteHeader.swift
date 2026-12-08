@@ -5,9 +5,15 @@ import TrainingCore
 
 /// What the activity sheet needs to put a route on a map (MVP4-109). Set once on the app's tabs and read by every
 /// activity sheet, wherever it is opened from.
-struct ActivityRouteSource {
+/// A class, so that the environment sees the same one from render to render.
+final class ActivityRouteSource {
     let library: MapLibrary
     let route: @MainActor (UUID) async throws -> ActivityRoute?
+
+    init(library: MapLibrary, route: @escaping @MainActor (UUID) async throws -> ActivityRoute?) {
+        self.library = library
+        self.route = route
+    }
 }
 
 extension EnvironmentValues {
@@ -35,18 +41,15 @@ struct ActivityRouteHeader: View {
     let map: RouteMapViewModel
     /// The name's height, which grows with the text size. The route stays above the fade.
     @Binding var nameHeight: Double
-    @State private var isShowingMap = false
+    /// Opens the map full screen. The destination is the sheet's, outside its list: a list makes its rows only when
+    /// they are on screen, so a destination in one can be missed.
+    let onShowMap: () -> Void
 
     var body: some View {
         Section {
             Color.clear
                 .frame(height: ActivityRouteLayout.headerHeight)
-                .overlay {
-                    Button { isShowingMap = true } label: { Color.clear.contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Map of the route")
-                        .accessibilityHint("Opens the map full screen.")
-                }
+                .overlay { mapAccess }
                 .overlay(alignment: .bottomLeading) {
                     Text(name)
                         .font(.largeTitle.bold())
@@ -71,8 +74,23 @@ struct ActivityRouteHeader: View {
         .listSectionMargins(.horizontal, 0)
         .listSectionMargins(.top, 0)
         #endif
-        .navigationDestination(isPresented: $isShowingMap) {
-            ActivityRouteMapScreen(line: map.route, library: map.library)
+    }
+
+    /// The tap that opens the map, where there is a map; where there is none, VoiceOver says so.
+    @ViewBuilder
+    private var mapAccess: some View {
+        switch map.state {
+        case .ready:
+            Button(action: onShowMap) { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Map of the route")
+                .accessibilityHint("Opens the map full screen.")
+        case .idle:
+            EmptyView()
+        case .noMap, .outsideMaps, .failed:
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel("No map of the route")
         }
     }
 }
@@ -117,8 +135,8 @@ struct ActivityRouteBackdrop: ViewModifier {
             .ignoresSafeArea(edges: map == nil ? [] : .top)
             // The title bar's blur would lie over the map.
             .scrollEdgeEffectHidden(map != nil && !isScrolledAway, for: .top)
-            .onScrollGeometryChange(for: Double.self) { geometry in
-                min(Double(geometry.contentOffset.y + geometry.contentInsets.top), ActivityRouteLayout.mapHeight)
+            .onScrollGeometryChange(for: Double.self) { [hasMap = map != nil] geometry in
+                !hasMap ? 0 : min(Double(geometry.contentOffset.y + geometry.contentInsets.top), ActivityRouteLayout.mapHeight)
             } action: { _, new in
                 offset = new
                 isScrolledAway = new > ActivityRouteLayout.headerHeight - 100
@@ -178,7 +196,7 @@ private struct MapCredit: View {
 }
 
 /// The route on a map that can be panned and zoomed.
-private struct ActivityRouteMapScreen: View {
+struct ActivityRouteMapScreen: View {
     @State private var viewModel: RouteMapViewModel
 
     init(line: Route, library: MapLibrary) {

@@ -119,6 +119,8 @@ struct LinkSender: Sendable {
             // Gone, or rebuilt since the list was made: the next check lists it again.
             guard let bytes else { continue }
             let incoming = try maps.incomingFile()
+            // Gone once the block is in place; this removes what is left of one that didn't arrive whole.
+            defer { try? FileManager.default.removeItem(at: incoming) }
             do {
                 let file = try FileHandle(forWritingTo: incoming)
                 defer { try? file.close() }
@@ -135,8 +137,6 @@ struct LinkSender: Sendable {
             if bytes == block.bytes {
                 try maps.add(block, from: incoming, of: set)
                 await added(bytes)
-            } else {
-                try? FileManager.default.removeItem(at: incoming)
             }
         }
         try await finish(channel)

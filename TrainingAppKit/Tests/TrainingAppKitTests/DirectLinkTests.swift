@@ -67,7 +67,7 @@ final class MemorySecrets: LinkSecretStoring {
 }
 
 /// Holds the first caller back until opened.
-private actor Gate {
+actor LinkGate {
     private(set) var arrivals = 0
     private var isOpen = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -360,7 +360,7 @@ struct DirectLinkTests {
     @Test("A check asked for while another runs follows it")
     func checkWhileBusy() async throws {
         let phone = InMemoryStore(), mac = InMemoryStore()
-        let gate = Gate()
+        let gate = LinkGate()
         var connector = MemoryConnector(receiver: LinkReceiver(inbox: inbox(), store: mac))
         connector.beforeConnecting = { await gate.pass() }
         let secrets = MemorySecrets()

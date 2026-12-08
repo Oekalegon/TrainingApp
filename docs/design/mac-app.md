@@ -262,7 +262,8 @@ a session and asks above that.
   keeps the blocks before it.
 - Up to 200 MB is fetched unasked each time the app is opened. If what is missing is more than is left of that, an alert asks
   for all of it, with the size; after "Not now" it is not asked again until the app is opened again, and More ▸ Mac keeps a
-  "Download Maps" button. Declining the workout upload also puts off the maps.
+  "Download Maps" button. "Not now" to the workout upload still fetches maps that fit what is left of the 200 MB; more
+  than that waits. A download asked for while the iPhone is busy with the Mac follows once it is done.
 - `MacMapBlocks`: the blocks form one block set, "From Your Mac", in Application Support/Maps/Built (out of backups), which
   is linked into the map library and so is part of the one map (MVP4-104). Deleting that map deletes the files, and they are
   fetched again.

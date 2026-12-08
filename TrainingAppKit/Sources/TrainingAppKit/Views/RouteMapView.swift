@@ -33,7 +33,10 @@ public struct RouteMapView: View {
         GeometryReader { geometry in
             content
                 .frame(width: geometry.size.width, height: geometry.size.height)
-                .task(id: LoadKey(size: geometry.size, maps: viewModel.library.allMapsKey, top: topInset, bottom: bottomInset)) {
+                .task(id: LoadKey(
+                    model: ObjectIdentifier(viewModel), size: geometry.size, maps: viewModel.library.allMapsKey,
+                    top: topInset, bottom: bottomInset
+                )) {
                     viewModel.load(viewSize: geometry.size, topInset: topInset, bottomInset: bottomInset)
                 }
         }
@@ -57,8 +60,9 @@ public struct RouteMapView: View {
         }
     }
 
-    /// What the map is loaded for: another size, or another set of maps, loads it again.
+    /// What the map is loaded for: another model, size or set of maps loads it again.
     private struct LoadKey: Equatable {
+        let model: ObjectIdentifier
         let size: CGSize
         let maps: String
         let top: Double

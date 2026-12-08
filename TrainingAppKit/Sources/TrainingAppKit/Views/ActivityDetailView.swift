@@ -41,6 +41,7 @@ struct ActivityDetailView: View {
     /// The map of the route, made by `.task`; `nil` for a workout without a route (MVP4-109).
     @State private var routeMap: RouteMapViewModel?
     @State private var routeNameHeight = 41.0
+    @State private var isShowingRouteMap = false
     /// Whether `.task` has looked for a route: until then the title bar stays empty, so the name doesn't jump from it
     /// into the map.
     @State private var hasLookedForRoute = false
@@ -80,7 +81,9 @@ struct ActivityDetailView: View {
     var body: some View {
         List {
             if let routeMap {
-                ActivityRouteHeader(name: viewModel.title, map: routeMap, nameHeight: $routeNameHeight)
+                ActivityRouteHeader(name: viewModel.title, map: routeMap, nameHeight: $routeNameHeight) {
+                    isShowingRouteMap = true
+                }
             }
 
             if let overlapContext = viewModel.overlapContext {
@@ -266,9 +269,13 @@ struct ActivityDetailView: View {
         .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(isTitleInBar ? viewModel.title : "")
         .modifier(ActivityRouteBackdrop(map: routeMap, nameHeight: routeNameHeight, isScrolledAway: $isHeaderScrolledAway))
+        .navigationDestination(isPresented: $isShowingRouteMap) {
+            if let routeMap { ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library) }
+        }
         .task {
             components = await loadComponents()
-            if let routeSource,
+            // The task runs again on the way back from the full-screen map; the map already made is kept.
+            if routeMap == nil, let routeSource,
                let line = await ActivityRouteLine.load(
                    of: viewModel.activity.id, parts: components.map(\.id), from: routeSource.route) {
                 routeMap = RouteMapViewModel(route: line, library: routeSource.library)

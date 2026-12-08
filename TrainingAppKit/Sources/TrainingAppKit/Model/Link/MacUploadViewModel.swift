@@ -101,11 +101,16 @@ public final class MacUploadViewModel {
     /// Fetched without asking since the app was opened.
     private var quietMapBytes: Int64 = 0
     private var wereMapsDeclined = false
+    /// The athlete asked for the maps while another exchange ran; they follow.
+    private var isDownloadRequested = false
+    /// ``mapBytesWithoutAsking``, smaller in tests.
+    private let quietMapLimit: Int64
 
     init(
         secrets: any LinkSecretStoring, connector: any LinkConnecting, sender: LinkSender, maps: MacMapBlocks? = nil,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard, quietMapLimit: Int64 = MacUploadViewModel.mapBytesWithoutAsking
     ) {
+        self.quietMapLimit = quietMapLimit
         self.maps = maps
         self.secrets = secrets
         self.connector = connector
@@ -134,6 +139,7 @@ public final class MacUploadViewModel {
         }
         guard let paired else { return false }
         await offer(paired, asOf: today)
+        await runRequested(asOf: today)
         return true
     }
 
@@ -148,6 +154,7 @@ public final class MacUploadViewModel {
             mapQuestion = nil
             availableMaps = nil
             macBlocks = nil
+            isDownloadRequested = false
             status = .idle
         } catch {
             status = .failed(error.localizedDescription)
@@ -169,13 +176,22 @@ public final class MacUploadViewModel {
             return try await session(key: key) { try await current(asOf: today).check($0) }
         }
         if let pending { await offer(pending, asOf: today) }
-        await checkAgainIfRequested(asOf: today)
+        await runRequested(asOf: today)
     }
 
-    /// The athlete answered "Not now": asked again the next time the app is opened.
-    public func decline() {
+    /// The athlete answered "Not now": asked again the next time the app is opened. It is the upload they turned
+    /// down, so maps small enough to fetch unasked are still fetched.
+    ///
+    /// - Returns: That fetching, for tests to wait on.
+    @discardableResult
+    public func decline(asOf today: Date = .now) -> Task<Void, Never> {
         question = nil
         wasDeclined = true
+        return Task {
+            // "Hide" during an upload: the maps follow when it ends.
+            guard !isWorking, let download = missingMaps(), fitsQuietly(download) else { return }
+            quietMapBytes += await fetchMaps(asOf: today)
+        }
     }
 
     /// The app left the screen.
@@ -183,6 +199,7 @@ public final class MacUploadViewModel {
         wasDeclined = false
         wereMapsDeclined = false
         quietMapBytes = 0
+        isDownloadRequested = false
     }
 
     /// "Not now" to the maps: asked again the next time the app is opened.
@@ -191,16 +208,36 @@ public final class MacUploadViewModel {
         wereMapsDeclined = true
     }
 
-    /// Fetches the maps the iPhone lacks: the athlete agreed, or asked for them.
+    /// "Download" to the maps' question. The question is gone when this returns, so that the alert closing is not
+    /// taken for "Not now".
+    ///
+    /// - Returns: The download, for tests to wait on.
+    @discardableResult
+    public func acceptMaps(asOf today: Date = .now) -> Task<Void, Never> {
+        mapQuestion = nil
+        return Task { await downloadMaps(asOf: today) }
+    }
+
+    /// Fetches the maps the iPhone lacks: the athlete agreed, or asked for them. While another exchange runs they
+    /// are fetched after it.
     public func downloadMaps(asOf today: Date = .now) async {
         mapQuestion = nil
+        guard !isWorking else {
+            isDownloadRequested = true
+            return
+        }
         _ = await fetchMaps(asOf: today)
-        await checkAgainIfRequested(asOf: today)
+        await runRequested(asOf: today)
+    }
+
+    private func fitsQuietly(_ download: MapDownload) -> Bool {
+        quietMapBytes + download.bytes <= quietMapLimit
     }
 
     private func offerMaps(asOf today: Date) async {
-        guard let download = missingMaps() else { return }
-        if quietMapBytes + download.bytes <= Self.mapBytesWithoutAsking {
+        // Already asked for: ``runRequested(asOf:)`` fetches them.
+        guard !isDownloadRequested, let download = missingMaps() else { return }
+        if fitsQuietly(download) {
             quietMapBytes += await fetchMaps(asOf: today)
         } else if !wereMapsDeclined {
             mapQuestion = download
@@ -237,7 +274,8 @@ public final class MacUploadViewModel {
         // What arrived before a broken connection counts too.
         if stored.value > 0 { mapsRevision += 1 }
         missingMaps()
-        if fetched != nil { status = .upToDate(today) }
+        // With an upload still to be decided on, the Mac is not up to date.
+        if fetched != nil { status = question == nil ? .upToDate(today) : .idle }
         return stored.value
     }
 
@@ -256,10 +294,15 @@ public final class MacUploadViewModel {
         status = .upToDate(today)
         question = nil
         await offerMaps(asOf: today)
-        await checkAgainIfRequested(asOf: today)
+        await runRequested(asOf: today)
     }
 
-    private func checkAgainIfRequested(asOf today: Date) async {
+    /// What was asked for while another exchange ran: the maps, then another look.
+    private func runRequested(asOf today: Date) async {
+        if isDownloadRequested, !isWorking {
+            isDownloadRequested = false
+            _ = await fetchMaps(asOf: today)
+        }
         guard isCheckRequested, !isWorking else { return }
         isCheckRequested = false
         await check(asOf: today)

@@ -56,8 +56,7 @@ extension MacUploadViewModel.MapDownload {
 }
 
 /// Puts ``MacUploadSheet`` up while the link has a question, asks before big maps are fetched (MVP4-106), and keeps
-/// the screen on during a transfer: a
-/// locked iPhone suspends the app, which ends the transfer.
+/// the screen on during a transfer: a locked iPhone suspends the app, which ends the transfer.
 struct MacUploadPresentation: ViewModifier {
     let viewModel: MacUploadViewModel?
 
@@ -77,7 +76,7 @@ struct MacUploadPresentation: ViewModifier {
             ),
             presenting: viewModel?.mapQuestion
         ) { _ in
-            Button("Download") { Task { await viewModel?.downloadMaps() } }
+            Button("Download") { viewModel?.acceptMaps() }
             Button("Not Now", role: .cancel) { viewModel?.declineMaps() }
         } message: { download in
             Text("\(download.description) of the places you train. This app stays open until they have arrived.")
