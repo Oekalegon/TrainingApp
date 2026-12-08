@@ -241,15 +241,19 @@ a session and asks above that.
 
 - `MapBlockNeeds`: the blocks within 10 km of a route, as tiles of zoom 9, and the holes they enclose (MVP4-108, decided
   2026-12-08; before that only the blocks a route passed through, which left the map cut off in straight lines next to a
-  route). The 10 km adds a neighbouring block only where a route is near an edge, about twice as many blocks. A hole is
+  route). The 10 km adds a neighbouring block only where a route is near an edge, about twice as many blocks (estimated, not
+  measured on a real history). A hole is
   filled up to 9 blocks; a larger enclosed area, inside a very long round tour, is left. Zoomed-out levels are still not
   built or sent.
 - `MacMapsModel`: when the app opens and when routes come in, it lists the blocks the stored routes need, compares them with
-  the block set's manifest and builds the missing ones, four at a time, those of the newest workouts first and filled holes
-  last (MVP4-108). Each batch downloads its region files and builds its blocks before the next, so the first maps are there
+  the block set's manifest and builds the missing ones, four at a time (GeoMapKit builds at most four blocks at once), those
+  of the newest workouts first (MVP4-107, part d). A filled hole goes with the newest of the blocks round it, so a gap next
+  to a recent workout is filled along with it (MVP4-108). Each batch downloads its region files and builds its blocks before the next, so the first maps are there
   long before the last, and the iPhone can fetch what is done. The list is made anew before each batch, so a workout that
-  arrives during a long build is next. A failed batch doesn't stop the next; two in a row end the run (no network, say),
-  and the next update tries again. A failure is shown in the status bar.
+  arrives during a long build is next. A failed batch doesn't stop the next, and the status bar says how many blocks
+  couldn't be built while the rest goes on; two failed batches in a row end the run (no network, say), routes that came in
+  meanwhile included, and the next update (the next routes, the next opening) tries again. When the run ends after a
+  failure, the status bar shows the last error.
 - A block without map data (open sea, a ferry's crossing) is remembered in `empty.json` beside the manifest and not tried again.
 - `GeofabrikMacBuilder` (macOS only; GeoMapKit's `MapBuilder` and `Regions` are linked into the Mac app only): downloads the
   Geofabrik region files into Application Support/Maps/Sources and keeps them for the next blocks, then builds the blocks into
@@ -257,7 +261,7 @@ a session and asks above that.
   the free space before downloading and fails with a message when there isn't enough.
 - The status bar shows "Downloading OpenStreetMap data for map blocks 5–8 of 30… 35%" (no percentage when a file's size is unknown)
   and then "Building map blocks 5–8 of 30… 40%", after a bar that fills as each phase goes on (a spinner while the percentage is
-  unknown): the download can be several gigabytes and take hours.
+  unknown): the download can be several gigabytes and take hours. After a failed batch it adds "(4 couldn't be built)".
 - Not yet: showing the blocks on the Mac.
 
 **Built 2026-12-07, the iPhone's part** (link version 3, so both apps must be updated together):

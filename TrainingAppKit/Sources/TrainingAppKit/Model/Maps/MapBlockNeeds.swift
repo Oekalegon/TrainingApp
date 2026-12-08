@@ -14,7 +14,8 @@ enum MapBlockNeeds {
     static let blockZoom = 9
 
     /// How far round a route the map reaches, at least, in metres (decided 2026-12-08). With blocks of 48 km this adds
-    /// a neighbouring block only for the routes near an edge: about twice as many blocks as the routes pass through.
+    /// a neighbouring block only for the routes near an edge: an estimate, not measured on a real history, is about
+    /// twice as many blocks as the routes pass through.
     static let margin = 10_000.0
 
     /// The largest hole that is filled, in blocks. A larger area that is enclosed, inside a very long round tour, is not
@@ -27,10 +28,10 @@ enum MapBlockNeeds {
         // A degree of latitude, and of longitude at the equator, in metres.
         let degree = 111_320.0
         let columns = 1 << blockZoom
+        let north = margin / degree
         var tiles = Set<TileID>()
         for route in routes {
             for point in route.points where point.hasValidCoordinate && abs(point.latitude) <= TileID.maximumLatitude {
-                let north = margin / degree
                 let east = margin / (degree * cos(point.latitude * .pi / 180))
                 // The corners of the square of `margin` round the point, and every tile between them.
                 guard let first = TileID.containing(
@@ -50,15 +51,21 @@ enum MapBlockNeeds {
         return tiles
     }
 
-    /// The tiles with the holes in them filled: tiles that are not in the set, joined to each other along their sides,
-    /// at most ``largestHole`` of them, with tiles of the set all round. Taken over all routes together, because several
-    /// routes can enclose a hole that none of them does alone.
+    /// The tiles with the holes in them filled: the tiles and every one of ``holes(in:)``.
     static func fillingHoles(in tiles: Set<TileID>) -> Set<TileID> {
-        var filled = tiles
-        // Tiles already found to be part of an open area.
-        var open = Set<TileID>()
+        holes(in: tiles).reduce(into: tiles) { $0.formUnion($1) }
+    }
+
+    /// The holes in the tiles: areas of tiles that are not in the set, joined to each other along their sides, at most
+    /// ``largestHole`` of them, with tiles of the set all round. Taken over all routes together, because several routes
+    /// can enclose a hole that none of them does alone. Each hole is returned on its own, so it can be built along with
+    /// the tiles round it.
+    static func holes(in tiles: Set<TileID>) -> [Set<TileID>] {
+        var holes: [Set<TileID>] = []
+        // Tiles already found to be part of a hole or of an open area.
+        var seen = Set<TileID>()
         for tile in tiles {
-            for start in neighbours(of: tile) where !filled.contains(start) && !open.contains(start) {
+            for start in neighbours(of: tile) where !tiles.contains(start) && !seen.contains(start) {
                 var area: Set<TileID> = [start]
                 var toVisit = [start]
                 var isHole = true
@@ -70,16 +77,17 @@ enum MapBlockNeeds {
                         area.insert(neighbour)
                         toVisit.append(neighbour)
                     }
-                    if area.count > largestHole || open.contains(next) { isHole = false }
+                    if area.count > largestHole || seen.contains(next) { isHole = false }
                 }
-                if isHole { filled.formUnion(area) } else { open.formUnion(area) }
+                if isHole { holes.append(area) }
+                seen.formUnion(area)
             }
         }
-        return filled
+        return holes
     }
 
     /// The tiles along the four sides, round the world east and west.
-    private static func neighbours(of tile: TileID) -> [TileID] {
+    static func neighbours(of tile: TileID) -> [TileID] {
         let columns = 1 << tile.zoom
         return [(-1, 0), (1, 0), (0, -1), (0, 1)].compactMap { dx, dy in
             TileID(zoom: tile.zoom, x: (tile.x + dx + columns) % columns, y: tile.y + dy)
