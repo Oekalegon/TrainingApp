@@ -104,6 +104,16 @@ struct MacMapsModelTests {
         #expect(MapBlockNeeds.tiles(for: [corner]) == [block, tile(264, 168), tile(263, 169), tile(264, 169)])
     }
 
+    @Test("A point at the edge of the tile grid needs the top row; one beyond it, none")
+    func edgeOfTheGrid() {
+        let top = MapBlockNeeds.tiles(for: [route([(85.0, 5)])])
+
+        // The rows are less than 0.1° high up here, so the margin reaches a few of them.
+        #expect(top.contains { $0.y == 0 })
+        #expect(top.contains(TileID.containing(Coordinate(latitude: 85.0, longitude: 5), zoom: 9)!))
+        #expect(MapBlockNeeds.tiles(for: [route([(85.1, 5)])]).isEmpty)
+    }
+
     @Test("The margin reaches across the antimeridian")
     func antimeridian() {
         let tiles = MapBlockNeeds.tiles(for: [route([(0.35, 179.99)])])
@@ -123,6 +133,7 @@ struct MacMapsModelTests {
 
         let small = ring(width: 2, height: 1)
         #expect(MapBlockNeeds.fillingHoles(in: small) == small.union([tile(101, 101), tile(102, 101)]))
+        #expect(MapBlockNeeds.holes(in: small) == [[tile(101, 101), tile(102, 101)]])
 
         let largest = ring(width: 3, height: 3)
         #expect(MapBlockNeeds.fillingHoles(in: largest).count == largest.count + 9)
@@ -156,8 +167,10 @@ struct MacMapsModelTests {
     }
 
     /// A route in the middle of the block `column` to the east of 200, 168, run `day` days after ``start``.
-    private func route(column: Int, day: Int) -> ActivityRoute {
-        let block = tile(200 + column * 2, 168)
+    private func route(column: Int, day: Int) -> ActivityRoute { route(in: block(column: column), day: day) }
+
+    /// A route in the middle of `block`, run `day` days after ``start``.
+    private func route(in block: TileID, day: Int) -> ActivityRoute {
         let point = RoutePoint(
             latitude: (block.northWest.latitude + block.southEast.latitude) / 2,
             longitude: (block.northWest.longitude + block.southEast.longitude) / 2,
@@ -179,6 +192,23 @@ struct MacMapsModelTests {
         #expect(builder.requests == [Set((2..<6).map(block)), Set((0..<2).map(block))])
         #expect(model.builtCount == 6)
         #expect(model.status == .idle)
+    }
+
+    @Test("A hole is built along with the newest of the blocks round it, not last")
+    func holeGoesWithItsSurroundings() async throws {
+        let store = InMemoryStore()
+        // Eight old routes round 263, 168, one of them (to its west) recent, and a route elsewhere in between.
+        for dx in -1...1 {
+            for dy in -1...1 where dx != 0 || dy != 0 {
+                try await store.saveRoute(route(in: tile(263 + dx, 168 + dy), day: dx == -1 && dy == 0 ? 10 : 0))
+            }
+        }
+        try await store.saveRoute(route(column: 0, day: 5))
+        let model = MacMapsModel(routes: store, builder: FakeBlockBuilder())
+
+        let missing = try await model.missingTiles()
+
+        #expect(Array(missing.prefix(3)) == [tile(262, 168), tile(263, 168), block(column: 0)])
     }
 
     @Test("A workout that arrives during a build is in the next batch")
@@ -219,12 +249,53 @@ struct MacMapsModelTests {
         #expect(offline.requests.count == 2)
     }
 
+    @Test("A batch that builds after a failed one starts the count of failures in a row again")
+    func failuresInARowStartAgain() async throws {
+        let store = InMemoryStore()
+        for column in 0..<16 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        builder.fail([block(column: 15), block(column: 7)])  // in the first and the third batch
+        let model = MacMapsModel(routes: store, builder: builder)
+        let failedShown = Mutex<[Int]>([])
+        builder.during.withLock {
+            $0 = { @MainActor in
+                if case .building(let batch, _) = model.status { failedShown.withLock { $0.append(batch.failed) } }
+            }
+        }
+
+        await model.update()
+
+        #expect(builder.requests.count == 4)
+        #expect(model.builtCount == 8)
+        #expect(failedShown.withLock { $0 } == [0, 4, 4, 8])
+        guard case .failed = model.status else {
+            Issue.record("expected a failure, got \(model.status)")
+            return
+        }
+    }
+
+    @Test("An update asked for during a build doesn't start a second build beside it")
+    func updateDuringBuild() async throws {
+        let store = InMemoryStore()
+        for column in 0..<6 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        let model = MacMapsModel(routes: store, builder: builder)
+        builder.during.withLock { $0 = { @MainActor in await model.update() } }
+
+        await model.update()
+
+        #expect(builder.requests == [Set((2..<6).map(block)), Set((0..<2).map(block))])
+        #expect(model.status == .idle)
+    }
+
     @Test("The status says which of the blocks are being built")
     func batchText() {
         #expect(MapBuildBatch(first: 1, count: 1, total: 1).text == "1 map block")
         #expect(MapBuildBatch(first: 1, count: 3, total: 3).text == "3 map blocks")
         #expect(MapBuildBatch(first: 5, count: 4, total: 30).text == "map blocks 5–8 of 30")
         #expect(MapBuildBatch(first: 9, count: 1, total: 9).text == "map block 9 of 9")
+        #expect(MapBuildBatch(first: 9, count: 4, total: 30).failedText == "")
+        #expect(MapBuildBatch(first: 9, count: 4, total: 30, failed: 4).failedText == " (4 couldn't be built)")
     }
 
     @Test("Only the missing blocks are built, once")

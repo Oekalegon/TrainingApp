@@ -7,7 +7,7 @@ import TrainingCore
 /// from the iPhone need, and builds the ones that are missing, by itself, while the app is open (decided 2026-12-07).
 /// The iPhone then fetches them over the direct link.
 ///
-/// It builds a few blocks at a time, those of the newest workouts first (MVP4-108): the region files of a batch are
+/// It builds a few blocks at a time, those of the newest workouts first (MVP4-107, part d): the region files of a batch are
 /// downloaded and its blocks built before the next are asked for, so maps appear while the rest are still to come,
 /// instead of all at the end of hours of downloading.
 @Observable
@@ -20,10 +20,11 @@ final class MacMapsModel {
         case failed(String)
     }
 
-    /// The blocks built at once: few enough that the first maps come soon, enough to build side by side.
+    /// The blocks built at once: few enough that the first maps come soon, enough to build side by side. GeoMapKit's
+    /// `BlockRequest.recommendedJobs()` builds at most four blocks at once, so a larger batch wouldn't build faster.
     static let batchSize = 4
     /// Failed batches in a row after which the rest is left for later: without a network every batch fails.
-    private static let failuresBeforeGivingUp = 2
+    static let failuresBeforeGivingUp = 2
 
     private(set) var status = Status.idle
     /// The blocks that are built.
@@ -33,7 +34,7 @@ final class MacMapsModel {
     /// The blocks each route needs and when it was run, by activity id: a route is read once, not at every update.
     private var needsByActivity: [UUID: (tiles: Set<TileID>, date: Date)] = [:]
     private var isUpdating = false
-    /// Routes arrived while a build ran: look again before ending.
+    /// Routes arrived while a build ran: look again before ending, unless the run gives up after failures.
     private var isUpdateRequested = false
 
     init(routes: any RouteStore, builder: any MapBlockBuilding) {
@@ -42,8 +43,9 @@ final class MacMapsModel {
     }
 
     /// The blocks the stored routes need that are neither built nor known to have no map data, those of the newest
-    /// routes first and the holes between them last. Reads only the routes it hasn't read before; a route that was
-    /// removed stops counting.
+    /// routes first. A hole between blocks (MVP4-108) goes with the newest of the blocks round it, so a gap in the map of
+    /// a recent workout is filled along with it, not after the whole history. Reads only the routes it hasn't read
+    /// before; a route that was removed stops counting.
     func missingTiles() async throws -> [TileID] {
         let ids = try await routes.activityIDsWithRoute()
         needsByActivity = needsByActivity.filter { ids.contains($0.key) }
@@ -56,7 +58,12 @@ final class MacMapsModel {
         for need in needsByActivity.values {
             for tile in need.tiles { newest[tile] = max(newest[tile] ?? .distantPast, need.date) }
         }
-        let needed = MapBlockNeeds.fillingHoles(in: Set(newest.keys))
+        var needed = Set(newest.keys)
+        for hole in MapBlockNeeds.holes(in: needed) {
+            let round = hole.flatMap(MapBlockNeeds.neighbours(of:)).compactMap { newest[$0] }.max() ?? .distantPast
+            for tile in hole { newest[tile] = round }
+            needed.formUnion(hole)
+        }
         let built = try await builder.builtTiles()
         builtCount = built.count
         return needed.subtracting(built).subtracting(try await builder.emptyTiles()).sorted {
@@ -68,8 +75,10 @@ final class MacMapsModel {
     /// Builds the missing blocks, batch by batch. Called when the app opens and when routes came in; the list is made
     /// anew before each batch, so a workout that arrives during a long build is next in line.
     ///
-    /// A batch that fails doesn't stop the ones after it, and each block is tried once in a call. The next call tries
-    /// the failed ones again.
+    /// A batch that fails doesn't stop the ones after it, and each block is tried once in a call; the status bar says
+    /// how many couldn't be built while the rest goes on. After ``failuresBeforeGivingUp`` failed batches in a row (no
+    /// network, say) the run ends, and so does a request for routes that came in meanwhile: their blocks wait for the
+    /// next call, at the next routes or the next opening, which also tries the failed ones again.
     func update() async {
         guard !isUpdating else {
             isUpdateRequested = true
@@ -79,17 +88,20 @@ final class MacMapsModel {
         defer { isUpdating = false }
         var tried = Set<TileID>()
         var failure: String?
+        var failedCount = 0
         var failuresInARow = 0
         while failuresInARow < Self.failuresBeforeGivingUp {
             isUpdateRequested = false
+            var batch = Set<TileID>()
             do {
                 let missing = try await missingTiles().filter { !tried.contains($0) }
                 guard !missing.isEmpty else {
                     if isUpdateRequested { continue }
                     break
                 }
-                let batch = Set(missing.prefix(Self.batchSize))
-                let place = MapBuildBatch(first: tried.count + 1, count: batch.count, total: tried.count + missing.count)
+                batch = Set(missing.prefix(Self.batchSize))
+                let place = MapBuildBatch(
+                    first: tried.count + 1, count: batch.count, total: tried.count + missing.count, failed: failedCount)
                 tried.formUnion(batch)
                 status = .building(place, progress: MapBuildProgress(phase: .downloading, fraction: nil))
                 try await builder.build(batch) { [weak self] progress in
@@ -102,6 +114,7 @@ final class MacMapsModel {
                 return
             } catch {
                 failure = "The maps couldn't be built: \(error.localizedDescription)"
+                failedCount += batch.count
                 failuresInARow += 1
             }
         }

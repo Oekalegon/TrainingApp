@@ -71,8 +71,8 @@ struct MapBuildingView: View {
     private var text: String {
         let done = progress.fraction.map { " \(Int(($0 * 100).rounded()))%" } ?? ""
         switch progress.phase {
-        case .downloading: return "Downloading OpenStreetMap data for \(batch.text)…\(done)"
-        case .building: return "Building \(batch.text)…\(done)"
+        case .downloading: return "Downloading OpenStreetMap data for \(batch.text)…\(done)\(batch.failedText)"
+        case .building: return "Building \(batch.text)…\(done)\(batch.failedText)"
         }
     }
 
