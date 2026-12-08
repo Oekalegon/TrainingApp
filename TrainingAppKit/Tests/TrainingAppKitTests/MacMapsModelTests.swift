@@ -196,6 +196,29 @@ struct MacMapsModelTests {
         #expect(try await model.missingTiles().isEmpty)
     }
 
+    @Test("A request from the iPhone starts a build and leaves the calendar alone (MVP4-107)")
+    func receivedRequest() async throws {
+        let builder = FakeBlockBuilder()
+        let maps = MacMapsModel(routes: InMemoryStore(), builder: builder)
+        let session = PlanningSession(
+            makeModel: {
+                let store = InMemoryStore()
+                return TrainingModel(
+                    stores: StoreSet(
+                        activityStore: store, planStore: store, workoutStore: store,
+                        cycleStore: store, raceStore: store, athleteStore: store, trainingPlanStore: store
+                    ),
+                    athlete: .fixture()
+                )
+            }, makeLink: nil, makeMaps: { maps })
+        await session.open(asOf: start)
+
+        await session.received(LinkReceiver.Summary(wantedBlocks: [MapBlockPlace(x: 200, y: 168)]), asOf: start)
+        for _ in 0..<1_000 where builder.requests.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+
+        #expect(builder.requests == [[block(column: 0)]])
+    }
+
     @Test("A workout that arrives during a build is in the next batch")
     func arrivesDuringBuild() async throws {
         let store = InMemoryStore()

@@ -29,7 +29,9 @@ actor WantedMapBlocks {
     /// Remembers the blocks the route needs that haven't come from the Mac.
     func note(_ route: ActivityRoute) {
         let needed = MapBlockNeeds.tiles(for: [route]).map { MapBlockPlace(x: $0.x, y: $0.y) }
-        save(stored().union(needed).subtracting(fetched()))
+        let stored = stored()
+        let missing = stored.union(needed).subtracting(fetched())
+        if missing != stored { save(missing) }
     }
 
     /// The blocks still missing, in a fixed order.

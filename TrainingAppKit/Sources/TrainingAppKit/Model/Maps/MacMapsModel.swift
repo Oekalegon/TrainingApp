@@ -58,7 +58,9 @@ final class MacMapsModel {
         needsByActivity = needsByActivity.filter { ids.contains($0.key) }
         for id in ids where needsByActivity[id] == nil {
             if let route = try await routes.route(activityID: id) {
-                needsByActivity[id] = (MapBlockNeeds.tiles(for: [route]), route.points.first?.timestamp ?? .distantPast)
+                // Off the main actor: years of routes are millions of points.
+                let tiles = await Task.detached { MapBlockNeeds.tiles(for: [route]) }.value
+                needsByActivity[id] = (tiles, route.points.first?.timestamp ?? .distantPast)
             }
         }
         var newest: [TileID: Date] = [:]

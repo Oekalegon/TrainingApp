@@ -44,7 +44,7 @@ public final class MacLinkViewModel {
     private var isBusy = false
 
     /// - Parameters:
-    ///   - onChange: A session changed what the Mac has; called once when it ends.
+    ///   - onChange: A session changed what the Mac has, or asked for maps; called once when it ends.
     init(
         secrets: any LinkSecretStoring, receiver: LinkReceiver,
         makeSearch: @escaping MakeSearch = { BonjourLinkSearch(key: $0, onProblem: $1, onChannel: $2) },

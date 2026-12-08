@@ -707,6 +707,8 @@ The screens:
   and that was removed because a build took far too long to be usable (35 minutes for 20 km round Andorra la Vella, measured on a
   Mac). A map built before stays until it is deleted, with its files (`BuiltMaps`); region files a failed or cancelled build kept are
   deleted when the Map tab first opens. GeoMapKit still has `MapDownload`; the app no longer depends on it. How the Mac builds and sends them is in `docs/design/mac-app.md`.
+- **Asking for a missing map** (MVP4-107): opening a workout whose map isn't there asks the Mac for it at the next
+  connection; `docs/design/mac-app.md` says how.
 - **The world overview** (MVP4-103): the Map tab shows a small map of the whole world (`WorldOverview`, a 1.5 MB file kept in the app,
   made from Natural Earth, public domain, with GeoMapKit's `geomapkit world-overview`) when the athlete has no map, and under their
   maps (GeoMapKit's `LayeredSource`: the overview alone at zoom 7 and below; above it the detailed maps, with the overview wherever

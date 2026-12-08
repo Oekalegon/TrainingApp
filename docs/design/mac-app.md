@@ -281,7 +281,9 @@ a session and asks above that.
 - Opening a workout on the iPhone notes the blocks its route needs that haven't come from the Mac (`WantedMapBlocks`,
   kept in Application Support/Maps/wanted.json until they have).
 - The next check of the Mac sends that list. The Mac puts those blocks at the front of its queue, ahead of the newest
-  workouts' (`MacMapsModel.request`), also when it has no route for them. The iPhone fetches them first.
+  workouts' (`MacMapsModel.request`), also when it has no route for them. The iPhone fetches them first, and those that
+  fit what is left of the 200 MB it fetches unasked, even when the rest is too much and is asked about, or was declined.
+- The activity sheet's "not on any of your maps" message says the Mac is asked only on a paired iPhone.
 - The Mac keeps no list of its own: the iPhone asks again at each check until it has the blocks.
 - The Mac still builds the whole history by itself (decided 2026-12-08). Asking from the Mac, by opening a workout there,
   waits until the Mac shows a workout's map.
