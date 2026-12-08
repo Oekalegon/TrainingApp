@@ -7,7 +7,8 @@ import TrainingCore
 /// from the iPhone need, and builds the ones that are missing, by itself, while the app is open (decided 2026-12-07).
 /// The iPhone then fetches them over the direct link.
 ///
-/// It builds a few blocks at a time, those of the newest workouts first (MVP4-107, part d): the region files of a batch are
+/// It builds a few blocks at a time, those the iPhone asked for first (MVP4-107), then those of the newest workouts
+/// (MVP4-107, part d): the region files of a batch are
 /// downloaded and its blocks built before the next are asked for, so maps appear while the rest are still to come,
 /// instead of all at the end of hours of downloading.
 @Observable
@@ -33,6 +34,8 @@ final class MacMapsModel {
     private let builder: any MapBlockBuilding
     /// The blocks each route needs and when it was run, by activity id: a route is read once, not at every update.
     private var needsByActivity: [UUID: (tiles: Set<TileID>, date: Date)] = [:]
+    /// The blocks the iPhone asked for. Not kept: the iPhone asks again until it has them.
+    private var requested = Set<TileID>()
     private var isUpdating = false
     /// Routes arrived while a build ran: look again before ending, unless the run gives up after failures.
     private var isUpdateRequested = false
@@ -42,16 +45,24 @@ final class MacMapsModel {
         self.builder = builder
     }
 
-    /// The blocks the stored routes need that are neither built nor known to have no map data, those of the newest
-    /// routes first. A hole between blocks (MVP4-108) goes with the newest of the blocks round it, so a gap in the map of
-    /// a recent workout is filled along with it, not after the whole history. Reads only the routes it hasn't read
-    /// before; a route that was removed stops counting.
+    /// Puts blocks the iPhone missed at the front of the line (MVP4-107), whether or not a route here needs them.
+    /// A build that runs takes them as its next batch; ``update()`` starts one otherwise.
+    func request(_ tiles: Set<TileID>) {
+        requested.formUnion(tiles)
+    }
+
+    /// The blocks the stored routes need, and those asked for, that are neither built nor known to have no map data:
+    /// the asked-for ones first, then those of the newest routes. A hole between blocks (MVP4-108) goes with the newest
+    /// of the blocks round it, so a gap in the map of a recent workout is filled along with it, not after the whole
+    /// history. Reads only the routes it hasn't read before; a route that was removed stops counting.
     func missingTiles() async throws -> [TileID] {
         let ids = try await routes.activityIDsWithRoute()
         needsByActivity = needsByActivity.filter { ids.contains($0.key) }
         for id in ids where needsByActivity[id] == nil {
             if let route = try await routes.route(activityID: id) {
-                needsByActivity[id] = (MapBlockNeeds.tiles(for: [route]), route.points.first?.timestamp ?? .distantPast)
+                // Off the main actor: years of routes are millions of points.
+                let tiles = await Task.detached { MapBlockNeeds.tiles(for: [route]) }.value
+                needsByActivity[id] = (tiles, route.points.first?.timestamp ?? .distantPast)
             }
         }
         var newest: [TileID: Date] = [:]
@@ -64,9 +75,11 @@ final class MacMapsModel {
             for tile in hole { newest[tile] = round }
             needed.formUnion(hole)
         }
+        needed.formUnion(requested)
         let built = try await builder.builtTiles()
         builtCount = built.count
         return needed.subtracting(built).subtracting(try await builder.emptyTiles()).sorted {
+            if requested.contains($0) != requested.contains($1) { return requested.contains($0) }
             let first = newest[$0] ?? .distantPast, second = newest[$1] ?? .distantPast
             return first != second ? first > second : ($0.y, $0.x) < ($1.y, $1.x)
         }

@@ -270,15 +270,18 @@ struct ActivityDetailView: View {
         .navigationTitle(isTitleInBar ? viewModel.title : "")
         .modifier(ActivityRouteBackdrop(map: routeMap, nameHeight: routeNameHeight, isScrolledAway: $isHeaderScrolledAway))
         .navigationDestination(isPresented: $isShowingRouteMap) {
-            if let routeMap { ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library) }
+            if let routeMap {
+                ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, asksMac: routeMap.asksMac)
+            }
         }
         .task {
             components = await loadComponents()
             // The task runs again on the way back from the full-screen map; the map already made is kept.
             if routeMap == nil, let routeSource,
                let line = await ActivityRouteLine.load(
-                   of: viewModel.activity.id, parts: components.map(\.id), from: routeSource.route) {
-                routeMap = RouteMapViewModel(route: line, library: routeSource.library)
+                   of: viewModel.activity.id, parts: components.map(\.id),
+                   from: routeSource.reader) {
+                routeMap = RouteMapViewModel(route: line, library: routeSource.library, asksMac: routeSource.asksMac())
             }
             hasLookedForRoute = true
         }

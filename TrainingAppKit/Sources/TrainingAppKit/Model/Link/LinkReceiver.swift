@@ -16,6 +16,8 @@ struct LinkReceiver: Sendable {
         var routes = 0
         /// Map blocks sent to the iPhone (MVP4-106). They change nothing here.
         var sentMapBlocks = 0
+        /// Map blocks the iPhone asked to have built first (MVP4-107). They change no data.
+        var wantedBlocks: Set<MapBlockPlace> = []
         var changedSomething: Bool { received > 0 || removed > 0 || profileChanged || routes > 0 }
     }
 
@@ -25,6 +27,9 @@ struct LinkReceiver: Sendable {
     var routes: (any RouteStore)? = nil
     /// The folder of the Mac's block set (MVP4-106); `nil` offers no maps.
     var mapBlocksFolder: URL? = nil
+
+    /// The most blocks one message asks for; far more than years of training in new places need.
+    static let mostWantedBlocks = 2_000
 
     /// Serves the session on `channel` until the iPhone finishes.
     ///
@@ -59,6 +64,8 @@ struct LinkReceiver: Sendable {
             case .profile(let profile):
                 try await inbox.save(profile)
                 summary.profileChanged = true
+            case .wantMapBlocks(let places):
+                summary.wantedBlocks.formUnion(places.prefix(Self.mostWantedBlocks))
             // Map blocks go the other way: each is answered with what was asked for, not with `done`.
             case .listMapBlocks:
                 try await channel.send(.mapBlocks(mapBlocks()))

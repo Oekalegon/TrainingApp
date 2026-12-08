@@ -492,6 +492,34 @@ struct DirectLinkTests {
         #expect(link.code != code)
     }
 
+    @Test("A session that only asks for maps is passed on, and no more of it than the limit (MVP4-107)")
+    func onlyAsks() async throws {
+        let found = FoundChannels()
+        let changes = Mutex<[LinkReceiver.Summary]>([])
+        let link = MacLinkViewModel(
+            secrets: MemorySecrets(), receiver: LinkReceiver(inbox: inbox(), store: InMemoryStore()),
+            makeSearch: { _, _, onChannel in
+                found.set(onChannel)
+                return NoSearch()
+            }
+        ) { summary in changes.withLock { $0.append(summary) } }
+        await link.start()
+        let (phone, mac) = MemoryLinkChannel.pair()
+        let served = Task { await found.connect(mac) }
+        let places = (0...LinkReceiver.mostWantedBlocks).map { MapBlockPlace(x: $0, y: 0) }
+
+        try await phone.send(.hello(version: LinkMessage.version))
+        _ = try await phone.receiveMessage()
+        try await phone.send(.wantMapBlocks(places))
+        _ = try await phone.receiveMessage()
+        try await phone.send(.finish)
+        _ = try await phone.receiveMessage()
+        await served.value
+
+        #expect(changes.withLock { $0.map(\.wantedBlocks.count) } == [LinkReceiver.mostWantedBlocks])
+        #expect(link.lastUpload == nil)
+    }
+
     @Test("A profile from the iPhone gives the Mac a new model on the same month")
     func session() async throws {
         let stores: @MainActor () async throws -> TrainingModel = {

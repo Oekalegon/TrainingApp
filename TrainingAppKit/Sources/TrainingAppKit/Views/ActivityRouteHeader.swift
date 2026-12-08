@@ -3,19 +3,6 @@ import SwiftUI
 import Tracks
 import TrainingCore
 
-/// What the activity sheet needs to put a route on a map (MVP4-109). Set once on the app's tabs and read by every
-/// activity sheet, wherever it is opened from.
-/// A class, so that the environment sees the same one from render to render.
-final class ActivityRouteSource {
-    let library: MapLibrary
-    let route: @MainActor (UUID) async throws -> ActivityRoute?
-
-    init(library: MapLibrary, route: @escaping @MainActor (UUID) async throws -> ActivityRoute?) {
-        self.library = library
-        self.route = route
-    }
-}
-
 extension EnvironmentValues {
     /// `nil` where there are no maps (the Mac, previews): the activity sheet then shows none.
     @Entry var activityRouteSource: ActivityRouteSource?
@@ -199,8 +186,8 @@ private struct MapCredit: View {
 struct ActivityRouteMapScreen: View {
     @State private var viewModel: RouteMapViewModel
 
-    init(line: Route, library: MapLibrary) {
-        _viewModel = State(initialValue: RouteMapViewModel(route: line, library: library))
+    init(line: Route, library: MapLibrary, asksMac: Bool) {
+        _viewModel = State(initialValue: RouteMapViewModel(route: line, library: library, asksMac: asksMac))
     }
 
     var body: some View {

@@ -1,4 +1,5 @@
 import Foundation
+import GeoCore
 import Observation
 import TrainingCore
 
@@ -102,7 +103,11 @@ public final class PlanningSession {
     /// Something came in from the iPhone. A new athlete profile needs a new model (only the model itself
     /// may change its athlete, and that would save it); otherwise a reload shows the workouts.
     func received(_ summary: LinkReceiver.Summary, asOf today: Date = .now) async {
-        if summary.routes > 0 { updateMaps() }
+        let wanted = summary.wantedBlocks.compactMap { TileID(zoom: MapBlockNeeds.blockZoom, x: $0.x, y: $0.y) }
+        maps?.request(Set(wanted))
+        if summary.routes > 0 || !wanted.isEmpty { updateMaps() }
+        // Asking for maps changes nothing the calendar shows.
+        guard summary.changedSomething else { return }
         guard case .ready(let viewModel) = state else { return }
         guard summary.profileChanged, let model = try? await makeModel() else {
             await viewModel.load(asOf: today)

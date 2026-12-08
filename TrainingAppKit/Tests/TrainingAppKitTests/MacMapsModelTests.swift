@@ -194,6 +194,44 @@ struct MacMapsModelTests {
         #expect(model.status == .idle)
     }
 
+    @Test("Blocks the iPhone asked for are built first, also one no route here needs (MVP4-107)")
+    func requested() async throws {
+        let store = InMemoryStore()
+        for column in 0..<6 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        let model = MacMapsModel(routes: store, builder: builder)
+        model.request([block(column: 0), block(column: 20)])
+
+        await model.update()
+
+        #expect(builder.requests.first == Set([0, 20, 5, 4].map(block)))
+        #expect(builder.requests.last == Set([3, 2, 1].map(block)))
+        #expect(try await model.missingTiles().isEmpty)
+    }
+
+    @Test("A request from the iPhone starts a build and leaves the calendar alone (MVP4-107)")
+    func receivedRequest() async throws {
+        let builder = FakeBlockBuilder()
+        let maps = MacMapsModel(routes: InMemoryStore(), builder: builder)
+        let session = PlanningSession(
+            makeModel: {
+                let store = InMemoryStore()
+                return TrainingModel(
+                    stores: StoreSet(
+                        activityStore: store, planStore: store, workoutStore: store,
+                        cycleStore: store, raceStore: store, athleteStore: store, trainingPlanStore: store
+                    ),
+                    athlete: .fixture()
+                )
+            }, makeLink: nil, makeMaps: { maps })
+        await session.open(asOf: start)
+
+        await session.received(LinkReceiver.Summary(wantedBlocks: [MapBlockPlace(x: 200, y: 168)]), asOf: start)
+        for _ in 0..<1_000 where builder.requests.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+
+        #expect(builder.requests == [[block(column: 0)]])
+    }
+
     @Test("A hole is built along with the newest of the blocks round it, not last")
     func holeGoesWithItsSurroundings() async throws {
         let store = InMemoryStore()

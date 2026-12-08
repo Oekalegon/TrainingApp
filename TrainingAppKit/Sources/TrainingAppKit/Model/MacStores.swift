@@ -32,7 +32,7 @@ final class MacStores {
             receiver: LinkReceiver(inbox: inbox, store: store, routes: store, mapBlocksFolder: Self.mapBlocksFolder),
             onChange: { summary in
                 // The workouts went in behind the model's back: its saved fitness figures are stale.
-                try? await store.markDirty(from: .distantPast)
+                if summary.changedSomething { try? await store.markDirty(from: .distantPast) }
                 await onChange(summary)
             }
         )

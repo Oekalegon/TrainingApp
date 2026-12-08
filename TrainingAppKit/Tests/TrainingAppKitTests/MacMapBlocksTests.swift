@@ -38,14 +38,15 @@ struct MacMapBlocksTests {
     private func model(
         mac: URL, maps: MacMapBlocks, phone: InMemoryStore = InMemoryStore(),
         quietMapLimit: Int64 = MacUploadViewModel.mapBytesWithoutAsking,
-        beforeConnecting: @escaping @Sendable () async -> Void = {}, breakingAfter: Int? = nil
+        beforeConnecting: @escaping @Sendable () async -> Void = {}, breakingAfter: Int? = nil,
+        wanted: WantedMapBlocks? = nil
     ) -> MacUploadViewModel {
         let receiver = LinkReceiver(inbox: LinkInbox(directory: mac.appending(path: "inbox")), store: InMemoryStore(), mapBlocksFolder: mac)
         let memory = MemoryConnector(receiver: receiver, beforeConnecting: beforeConnecting)
         let connector: any LinkConnecting = breakingAfter.map { BreakingConnector(base: memory, messages: $0) } ?? memory
         return MacUploadViewModel(
             secrets: MemorySecrets(), connector: connector,
-            sender: LinkSender(store: phone, profile: { nil }), maps: maps,
+            sender: LinkSender(store: phone, profile: { nil }, wanted: wanted), maps: maps,
             defaults: UserDefaults(suiteName: "maps-\(UUID().uuidString)")!, quietMapLimit: quietMapLimit
         )
     }
@@ -70,6 +71,22 @@ struct MacMapBlocksTests {
 
         await model.check(asOf: today)
         #expect(model.mapsRevision == 1)
+    }
+
+    @Test("A missed block is fetched unasked while the rest is too big and asked about (MVP4-107)")
+    func missed() async throws {
+        let mac = try macFolder([100, 20, 40])
+        let maps = MacMapBlocks(folder: try folder())
+        let file = try folder().appending(path: "wanted.json")
+        // The second fits the limit; the third doesn't fit what the second leaves.
+        try JSONEncoder().encode([MapBlockPlace(x: 1, y: 0), MapBlockPlace(x: 2, y: 0)]).write(to: file)
+        let model = model(
+            mac: mac.url, maps: maps, quietMapLimit: 50, wanted: WantedMapBlocks(file: file, maps: maps))
+
+        _ = await model.pair(code: LinkPairingCode.generate().formatted, asOf: today)
+
+        #expect(maps.manifest()?.blocks.map(\.x) == [1])
+        #expect(model.mapQuestion == MacUploadViewModel.MapDownload(blocks: 2, bytes: 140))
     }
 
     @Test("A block the Mac built again is missing again; one whose file is gone too")

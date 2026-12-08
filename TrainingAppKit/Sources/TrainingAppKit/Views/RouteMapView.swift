@@ -50,7 +50,7 @@ public struct RouteMapView: View {
         case .noMap:
             message("No Map", systemImage: "map", text: "Maps of where you train come from your Mac: see More, under Mac.")
         case .outsideMaps:
-            message("Outside Your Maps", systemImage: "map", text: "This route is not on any of your maps yet. Your Mac makes them once it has the route.")
+            message("Outside Your Maps", systemImage: "map", text: viewModel.outsideMapsText)
         case .failed(let text):
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):

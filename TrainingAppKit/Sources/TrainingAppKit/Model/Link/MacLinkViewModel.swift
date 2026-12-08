@@ -44,7 +44,7 @@ public final class MacLinkViewModel {
     private var isBusy = false
 
     /// - Parameters:
-    ///   - onChange: A session changed what the Mac has; called once when it ends.
+    ///   - onChange: A session changed what the Mac has, or asked for maps; called once when it ends.
     init(
         secrets: any LinkSecretStoring, receiver: LinkReceiver,
         makeSearch: @escaping MakeSearch = { BonjourLinkSearch(key: $0, onProblem: $1, onChannel: $2) },
@@ -152,7 +152,7 @@ public final class MacLinkViewModel {
             errorMessage = "The upload broke off: \(error.localizedDescription) The iPhone sends the rest next time."
         }
         receiving = nil
-        if total.value.changedSomething { await onChange(total.value) }
+        if total.value.changedSomething || !total.value.wantedBlocks.isEmpty { await onChange(total.value) }
     }
 
     private func show(_ summary: LinkReceiver.Summary) {

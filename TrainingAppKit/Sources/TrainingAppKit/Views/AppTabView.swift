@@ -84,7 +84,11 @@ public struct AppTabView: View {
         self.watchScreens = watchScreens
         self.mapLibrary = mapLibrary
         _activityRouteSource = State(initialValue: mapLibrary.map { library in
-            ActivityRouteSource(library: library, route: { try await model.route(activityID: $0) })
+            ActivityRouteSource(
+                library: library, asksMac: { macUpload?.isPaired == true },
+                route: { try await model.route(activityID: $0) },
+                // A map that isn't here is asked of the Mac the next time the two connect (MVP4-107).
+                note: { await WantedMapBlocks.app.note($0) })
         })
         self.workoutInspector = workoutInspector
         self.macUpload = macUpload

@@ -37,10 +37,24 @@ public final class RouteMapViewModel {
     public private(set) var state: State = .idle
     public let route: Route
     let library: MapLibrary
+    /// Whether a map the route lacks is asked of the athlete's Mac (MVP4-107): only for a workout's route on a paired
+    /// iPhone, not for a GPX file.
+    let asksMac: Bool
 
-    public init(route: Route, library: MapLibrary) {
+    public convenience init(route: Route, library: MapLibrary) {
+        self.init(route: route, library: library, asksMac: false)
+    }
+
+    init(route: Route, library: MapLibrary, asksMac: Bool) {
         self.route = route
         self.library = library
+        self.asksMac = asksMac
+    }
+
+    /// What is said when the route is outside all the maps.
+    var outsideMapsText: String {
+        let outside = "This route is not on any of your maps."
+        return asksMac ? outside + " Your Mac is asked for it the next time Training connects to it." : outside
     }
 
     /// Opens the maps and works out what to show; call again when the view's size or the library's maps change.

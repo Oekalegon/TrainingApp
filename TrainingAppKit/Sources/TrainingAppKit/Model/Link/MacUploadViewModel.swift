@@ -189,8 +189,12 @@ public final class MacUploadViewModel {
         wasDeclined = true
         return Task {
             // "Hide" during an upload: the maps follow when it ends.
-            guard !isWorking, let download = missingMaps(), fitsQuietly(download) else { return }
-            quietMapBytes += await fetchMaps(asOf: today)
+            guard !isWorking, let download = missingMaps() else { return }
+            if fitsQuietly(download) {
+                quietMapBytes += await fetchMaps(asOf: today)
+            } else {
+                await fetchMissedQuietly(asOf: today)
+            }
         }
     }
 
@@ -239,9 +243,27 @@ public final class MacUploadViewModel {
         guard !isDownloadRequested, let download = missingMaps() else { return }
         if fitsQuietly(download) {
             quietMapBytes += await fetchMaps(asOf: today)
-        } else if !wereMapsDeclined {
-            mapQuestion = download
+            return
         }
+        await fetchMissedQuietly(asOf: today)
+        guard !isDownloadRequested, !wereMapsDeclined, let rest = missingMaps() else { return }
+        mapQuestion = rest
+    }
+
+    /// Fetches, without asking, the missed blocks that fit what is left of the limit (MVP4-107): a workout was opened
+    /// for them, so they don't wait for the answer about all the rest.
+    private func fetchMissedQuietly(asOf today: Date) async {
+        guard let maps, let set = macBlocks, let places = await sender.wanted?.blocks(), !places.isEmpty else { return }
+        let wanted = Set(places)
+        var left = quietMapLimit - quietMapBytes
+        var fitting: [StoreManifest.Block] = []
+        for block in maps.missing(from: set)
+        where wanted.contains(MapBlockPlace(x: block.x, y: block.y)) && block.bytes <= left {
+            fitting.append(block)
+            left -= block.bytes
+        }
+        guard !fitting.isEmpty else { return }
+        quietMapBytes += await fetchMaps(fitting, asOf: today)
     }
 
     /// Works out ``availableMaps``.
@@ -253,10 +275,11 @@ public final class MacUploadViewModel {
         return availableMaps
     }
 
+    /// - Parameter blocks: The blocks to fetch; all that are missing when `nil`.
     /// - Returns: The bytes of the blocks that were stored.
-    private func fetchMaps(asOf today: Date) async -> Int64 {
+    private func fetchMaps(_ blocks: [StoreManifest.Block]? = nil, asOf today: Date) async -> Int64 {
         guard isPaired, let maps, let set = macBlocks else { return 0 }
-        let missing = maps.missing(from: set)
+        let missing = blocks ?? maps.missing(from: set)
         guard !missing.isEmpty else { return 0 }
         let total = missing.reduce(0) { $0 + $1.bytes }
         let stored = LinkByteCount()
