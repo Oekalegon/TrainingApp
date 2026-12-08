@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The Map tab (MVP4-101): all the athlete's maps as one (MVP4-104) across the whole screen, under the status bar and the tab bar,
 /// with the athlete's position highlighted and a button that centres on it. The world overview shows wherever no map
-/// was added (MVP4-103). Maps are made on the Mac and added from Files; the phone doesn't build them (MVP4-105).
+/// was added (MVP4-103). Maps come from the Mac (MVP4-106); the phone doesn't build
+/// or add them (MVP4-105, IOS-113).
 struct MapTabView: View {
     let library: MapLibrary
     @State private var location = LocationModel()
@@ -19,7 +20,6 @@ struct MapTabView: View {
     @State private var centresOnFirstFix = true
     /// The size of the map, for fitting a whole map into it (it spans the screen, so it is known once the view is on screen).
     @State private var viewSize = CGSize(width: 400, height: 800)
-    @State private var isShowingMaps = false
     @State private var isShowingLocationOff = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -29,12 +29,6 @@ struct MapTabView: View {
             // Left out, not hidden, while the empty state shows: it has its own buttons, and a hidden one would still be tapped and
             // read out by VoiceOver.
             if hasSomethingToDraw { controls }
-        }
-        .sheet(isPresented: $isShowingMaps) {
-            NavigationStack {
-                MapsView(library: library)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { isShowingMaps = false } } }
-            }
         }
         .alert("Location Is Off", isPresented: $isShowingLocationOff) {
             Button("OK", role: .cancel) {}
@@ -76,16 +70,14 @@ struct MapTabView: View {
                 ContentUnavailableView {
                     Label("No Map", systemImage: "map")
                 } description: {
-                    Text("Add a map to see where you are and where your routes go.")
-                } actions: {
-                    Button("Add a Map") { isShowingMaps = true }
+                    Text("Maps of where you train come from your Mac: see More, under Mac.")
                 }
             }
         }
         .background(.background)
     }
 
-    /// The buttons over the map, in the safe area so the status bar and the tab bar don't cover them.
+    /// The button over the map, in the safe area so the status bar and the tab bar don't cover them.
     private var controls: some View {
         VStack(spacing: 12) {
             Button { centreOnMe() } label: {
@@ -93,10 +85,6 @@ struct MapTabView: View {
                     .frame(width: 24, height: 24)
             }
             .accessibilityLabel("Centre on my location")
-            Button { isShowingMaps = true } label: {
-                Image(systemName: "map").frame(width: 24, height: 24)
-            }
-            .accessibilityLabel("Maps")
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)

@@ -3,7 +3,8 @@ import SwiftUI
 import Tracks
 import UniformTypeIdentifiers
 
-/// Picks a GPX file and shows its route on the selected map (MVP4-101), opened from More ▸ Maps: a way to see a course on the map
+/// Picks a GPX file and shows its route on the athlete's maps (MVP4-101), opened from More ▸ Developer ▸ Maps on
+/// This Phone (IOS-113): a way to see a course on the map
 /// before planned workouts and Health routes feed `RouteMapView`.
 struct GPXRouteMapScreen: View {
     let library: MapLibrary

@@ -16,7 +16,7 @@ enum MoreRoute: Hashable {
     case watchAlerts
     case watchScreens
     case calendar
-    case maps
+    case mapData
     case developer
 
     /// The path to the Apple Watch synchronisation settings, where the permission lives: what the
@@ -38,7 +38,7 @@ enum MoreRoute: Hashable {
         case .watchAlerts: "Alerts During a Run"
         case .watchScreens: "Run Screens"
         case .calendar: "Calendar"
-        case .maps: "Maps"
+        case .mapData: "Map Data"
         case .developer: "Developer"
         }
     }
@@ -58,7 +58,7 @@ enum MoreRoute: Hashable {
         case .watchAlerts: "speaker.wave.2"
         case .watchScreens: "rectangle.stack"
         case .calendar: "calendar"
-        case .maps: "map"
+        case .mapData: "map"
         case .developer: "wrench.and.screwdriver"
         }
     }

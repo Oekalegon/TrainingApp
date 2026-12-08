@@ -6,7 +6,7 @@ import MapLibrary
 /// The More tab (MVP2-123, IOS-112, design doc §2.3 and `docs/design/ios-redesign.md`): the avatar and name, the
 /// live overlap warning, and a settings-style list in four groups, each row opening its own screen:
 /// Training (Plans, Workout Library), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar),
-/// Integrations (Apple Health, Apple Watch, Mac) and Developer. The screens it opens edit the profile where
+/// Integrations (Apple Health, Apple Watch, Mac) and, last, Map Data and Developer. The screens it opens edit the profile where
 /// the athlete knows better than Health (MVP2-132); this list itself only navigates.
 ///
 /// The `NavigationStack`'s path is owned by `AppTabView` (``path``), so the week view's Watch
@@ -55,7 +55,7 @@ struct MoreView: View {
     var watchCues: WatchCueSync?
     /// The athlete's run screens for the watch (WATCH-134).
     var watchScreens: WatchScreenSetSync?
-    /// The maps on the phone (MVP4-101); `nil` hides the Maps row.
+    /// The maps on the phone (MVP4-101), listed on the Developer screen; `nil` hides them there.
     var mapLibrary: MapLibrary?
     /// The link with the Mac app (MAC-102); `nil` hides the Mac row.
     var macUpload: MacUploadViewModel?
@@ -113,11 +113,10 @@ struct MoreView: View {
                     MoreRouteRow(route: .appleHealth)
                     if watchSync != nil { MoreRouteRow(route: .appleWatch) }
                     if macUpload != nil { MoreRouteRow(route: .mac) }
-                    // Until the Mac manages the maps (IOS-113, MVP4-106).
-                    if mapLibrary != nil { MoreRouteRow(route: .maps) }
                 }
 
                 Section {
+                    MoreRouteRow(route: .mapData)
                     MoreRouteRow(route: .developer)
                 }
             }
@@ -206,15 +205,16 @@ struct MoreView: View {
             if let watchScreens {
                 WatchScreensView(screens: watchScreens, model: microCycleViewModel.model)
             }
-        case .maps:
-            if let mapLibrary { MapsView(library: mapLibrary) }
+        case .mapData:
+            MapDataView()
         case .calendar:
             CalendarSettingsView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .developer:
             DeveloperView(
                 isResyncing: isResyncing, onResync: onResync,
                 isDeduplicating: isDeduplicating, onDeduplicate: onDeduplicate,
-                workoutInspector: workoutInspector
+                workoutInspector: workoutInspector,
+                mapLibrary: mapLibrary
             )
         }
     }

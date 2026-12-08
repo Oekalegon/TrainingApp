@@ -1,21 +1,17 @@
 import MapLibrary
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// More ▸ Maps (MVP4-101): the maps on the phone, which are shown together as one (MVP4-104). A map is a `.gmk` file or a folder
-/// of blocks made with GeoMapKit (the kit's demo app builds them on the Mac); add one from Files. A map in the list opens the
-/// combined map at its area.
+/// More ▸ Developer ▸ Maps on This Phone (IOS-113): the maps on the phone, which are shown together as one (MVP4-104). Maps come
+/// from the Mac (MVP4-106), so nothing is added here. What stays is a way to delete a map, such as one added from Files or built
+/// on the phone by an earlier version, and the GPX viewer. A map in the list opens the combined map at its area.
 struct MapsView: View {
     let library: MapLibrary
-    @State private var isAdding = false
     @State private var errors: [MapLibraryError] = []
     @State private var pendingDelete: MapItem?
     /// The maps that can't be opened, by id, with the reason.
     @State private var broken: [String: String] = [:]
 
-    static let openStreetMapCopyright = URL(string: "https://www.openstreetmap.org/copyright")!
-
-    private static let mapType = UTType(filenameExtension: "gmk") ?? .data
+    static let title = "Maps on This Phone"
 
     var body: some View {
         List {
@@ -24,26 +20,15 @@ struct MapsView: View {
                     NavigationLink { MapPreviewView(library: library, map: map) } label: { row(map) }
                         .swipeActions { Button("Delete", role: .destructive) { pendingDelete = map } }
                 }
-                Button("Add Map", systemImage: "plus") { isAdding = true }
-            } header: {
-                Text("Maps")
             } footer: {
                 Text(library.maps.isEmpty
-                    ? "Add a .gmk map file, or a folder of map blocks, from Files. Maps are made with GeoMapKit."
+                    ? "No maps on this phone. They come from your Mac: see More, under Mac."
                     : "All maps are shown together. A map you linked stays where it is: deleting it here doesn't delete the original. A map fetched from your Mac or built on this phone is deleted with its files.")
             }
             if !library.maps.isEmpty {
                 Section {
                     NavigationLink("Show a GPX Route") { GPXRouteMapScreen(library: library) }
                 }
-            }
-            // The credit the activity sheet's map shows only briefly stays findable here.
-            Section {
-                Link("OpenStreetMap Copyright and Licence", destination: Self.openStreetMapCopyright)
-            } header: {
-                Text("Map Data")
-            } footer: {
-                Text("Map data © OpenStreetMap contributors, available under the Open Database Licence. World overview made with Natural Earth.")
             }
             if !errors.isEmpty {
                 Section {
@@ -53,16 +38,10 @@ struct MapsView: View {
                 }
             }
         }
-        .navigationTitle(MoreRoute.maps.title)
+        .navigationTitle(Self.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .fileImporter(isPresented: $isAdding, allowedContentTypes: [Self.mapType, .folder], allowsMultipleSelection: true) { result in
-            switch result {
-            case .success(let urls): errors = library.add(urls).errors
-            case .failure(let error): errors = [.unreadable("The file", error.localizedDescription)]
-            }
-        }
         .confirmationDialog(
             "Delete this map?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
             titleVisibility: .visible, presenting: pendingDelete

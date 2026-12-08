@@ -1,10 +1,11 @@
+import MapLibrary
 import SwiftUI
 
 /// Developer (MVP2-123, design doc §2.3): the two recovery actions that used to sit at the bottom of
 /// the More screen. Force Full Resync re-imports every activity from HealthKit from scratch, for a
 /// mapping fix that already-imported activities wouldn't pick up; Deduplicate Activities removes
 /// duplicates an older version of the app left behind. Each asks for confirmation first, and neither
-/// runs while the other does.
+/// runs while the other does. Also here: the maps on the phone (IOS-113).
 struct DeveloperView: View {
     let isResyncing: Bool
     let onResync: () -> Void
@@ -12,6 +13,8 @@ struct DeveloperView: View {
     let onDeduplicate: () -> Void
     /// Reads what HealthKit recorded for recent workouts (MVP2-146 spike); `nil` hides the row.
     var workoutInspector: (any WorkoutInspecting)?
+    /// The maps on the phone, to delete one or see a GPX route on them (IOS-113); `nil` hides the row.
+    var mapLibrary: MapLibrary?
     @State private var isConfirmingResync = false
     @State private var isConfirmingDeduplicate = false
 
@@ -45,6 +48,13 @@ struct DeveloperView: View {
                 .disabled(isResyncing || isDeduplicating)
             } footer: {
                 Text("Force Full Resync re-imports every activity from HealthKit from scratch. Use this if an activity's sport or name looks wrong after an app update. Deduplicate Activities removes any duplicate activities left over from an older version of the app.")
+            }
+            if let mapLibrary {
+                Section {
+                    NavigationLink(MapsView.title) { MapsView(library: mapLibrary) }
+                } footer: {
+                    Text("Deletes maps from this phone and shows a GPX file's route on them. New maps come from your Mac.")
+                }
             }
             if let workoutInspector {
                 Section {
