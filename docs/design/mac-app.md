@@ -239,17 +239,24 @@ a session and asks above that.
 
 **Built 2026-12-07, the Mac's part:**
 
-- `MapBlockNeeds`: the blocks a route passes through, as tiles of zoom 9.
+- `MapBlockNeeds`: the blocks within 10 km of a route, as tiles of zoom 9, and the holes they enclose (MVP4-108, decided
+  2026-12-08; before that only the blocks a route passed through, which left the map cut off in straight lines next to a
+  route). The 10 km adds a neighbouring block only where a route is near an edge, about twice as many blocks. A hole is
+  filled up to 9 blocks; a larger enclosed area, inside a very long round tour, is left. Zoomed-out levels are still not
+  built or sent.
 - `MacMapsModel`: when the app opens and when routes come in, it lists the blocks the stored routes need, compares them with
-  the block set's manifest and builds the missing ones. A request while a build runs is done after it. A failure is shown in
-  the status bar and tried again at the next opening or the next routes. Each route is read once per session.
+  the block set's manifest and builds the missing ones, four at a time, those of the newest workouts first and filled holes
+  last (MVP4-108). Each batch downloads its region files and builds its blocks before the next, so the first maps are there
+  long before the last, and the iPhone can fetch what is done. The list is made anew before each batch, so a workout that
+  arrives during a long build is next. A failed batch doesn't stop the next; two in a row end the run (no network, say),
+  and the next update tries again. A failure is shown in the status bar.
 - A block without map data (open sea, a ferry's crossing) is remembered in `empty.json` beside the manifest and not tried again.
 - `GeofabrikMacBuilder` (macOS only; GeoMapKit's `MapBuilder` and `Regions` are linked into the Mac app only): downloads the
   Geofabrik region files into Application Support/Maps/Sources and keeps them for the next blocks, then builds the blocks into
   one block set in Application Support/Maps/Blocks, as many at once as `BlockRequest.recommendedJobs()` allows. GeoMapKit checks
   the free space before downloading and fails with a message when there isn't enough.
-- The status bar shows "Downloading OpenStreetMap data for N map blocks… 35%" (no percentage when a file's size is unknown)
-  and then "Building N map blocks… 40%", after a bar that fills as each phase goes on (a spinner while the percentage is
+- The status bar shows "Downloading OpenStreetMap data for map blocks 5–8 of 30… 35%" (no percentage when a file's size is unknown)
+  and then "Building map blocks 5–8 of 30… 40%", after a bar that fills as each phase goes on (a spinner while the percentage is
   unknown): the download can be several gigabytes and take hours.
 - Not yet: showing the blocks on the Mac.
 
