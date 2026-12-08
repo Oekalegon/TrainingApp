@@ -18,6 +18,28 @@ protocol MapBlockBuilding: Sendable {
     func build(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws
 }
 
+/// Which of the blocks to build are being built (MVP4-107, part d).
+struct MapBuildBatch: Equatable, Sendable {
+    /// The number of the batch's first block among all that are to be built, from 1.
+    var first: Int
+    var count: Int
+    /// All blocks of this run: those built or tried, and those still to come.
+    var total: Int
+    /// The blocks of this run that couldn't be built so far, in batches that failed.
+    var failed = 0
+
+    /// The blocks, for the status bar: "3 map blocks", or "map blocks 5–8 of 30" when there are more than these.
+    var text: String {
+        if count == total { return count == 1 ? "1 map block" : "\(count) map blocks" }
+        return count == 1 ? "map block \(first) of \(total)" : "map blocks \(first)–\(first + count - 1) of \(total)"
+    }
+
+    /// The blocks that failed so far, after the progress in the status bar: " (4 couldn't be built)", or nothing.
+    var failedText: String {
+        failed == 0 ? "" : " (\(failed) couldn't be built)"
+    }
+}
+
 /// How far a build of map blocks is (MVP4-106).
 struct MapBuildProgress: Equatable, Sendable {
     enum Phase: Equatable, Sendable {

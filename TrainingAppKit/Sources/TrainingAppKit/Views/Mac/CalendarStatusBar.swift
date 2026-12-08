@@ -30,8 +30,8 @@ struct CalendarStatusBar: View {
                 .accessibilityElement(children: .combine)
                 .help(Self.downloadText)
             }
-            if case .building(let count, let progress) = maps {
-                MapBuildingView(count: count, progress: progress)
+            if case .building(let batch, let progress) = maps {
+                MapBuildingView(batch: batch, progress: progress)
             }
             if case .failed(let message) = maps {
                 warning(message)
@@ -63,17 +63,16 @@ struct CalendarStatusBar: View {
 /// The map blocks being built (MVP4-106), in the status bar: a bar that fills as the phase goes on, since a download
 /// of several gigabytes can take hours; a spinner while how far it is isn't known yet.
 struct MapBuildingView: View {
-    let count: Int
+    let batch: MapBuildBatch
     let progress: MapBuildProgress
     /// Wide enough to see it move at 1%, narrow enough to leave room for the text and other notices.
     private static let barWidth: CGFloat = 120
 
     private var text: String {
-        let blocks = count == 1 ? "1 map block" : "\(count) map blocks"
         let done = progress.fraction.map { " \(Int(($0 * 100).rounded()))%" } ?? ""
         switch progress.phase {
-        case .downloading: return "Downloading OpenStreetMap data for \(blocks)…\(done)"
-        case .building: return "Building \(blocks)…\(done)"
+        case .downloading: return "Downloading OpenStreetMap data for \(batch.text)…\(done)\(batch.failedText)"
+        case .building: return "Building \(batch.text)…\(done)\(batch.failedText)"
         }
     }
 
