@@ -45,8 +45,11 @@ public final class RouteMapViewModel {
 
     /// Opens the maps and works out what to show; call again when the view's size or the library's maps change.
     ///
-    /// - Parameter viewSize: The map view's size in points, so the route fits it.
-    public func load(viewSize: CGSize) {
+    /// - Parameters:
+    ///   - viewSize: The map view's size in points, so the route fits it.
+    ///   - topInset: Points at the top the route stays out of.
+    ///   - bottomInset: Points at the bottom the route stays out of.
+    public func load(viewSize: CGSize, topInset: Double = 0, bottomInset: Double = 0) {
         guard !library.maps.isEmpty else {
             state = .noMap
             return
@@ -59,7 +62,9 @@ public final class RouteMapViewModel {
             state = .failed(maps.failures.first?.message ?? MapLibraryError.noMap.localizedDescription)
             return
         }
-        switch RouteMapPlan.make(routeBounds: route.boundingBox, mapBounds: maps.bounds, viewSize: viewSize) {
+        let plan = RouteMapPlan.make(
+            routeBounds: route.boundingBox, mapBounds: maps.bounds, viewSize: viewSize, topInset: topInset, bottomInset: bottomInset)
+        switch plan {
         case .outsideMaps:
             state = .outsideMaps
         case .show(let center, let zoom):

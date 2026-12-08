@@ -19,6 +19,8 @@ public final class MacLinkViewModel {
     public private(set) var isPaired = false
     /// Workouts received in the session under way; `nil` when none is.
     public private(set) var receiving: Int?
+    /// Map blocks sent to the iPhone in the session under way (MVP4-106).
+    public private(set) var sentMapBlocks = 0
     /// When the last upload ended well.
     public private(set) var lastUpload: Date?
     public private(set) var errorMessage: String?
@@ -130,6 +132,7 @@ public final class MacLinkViewModel {
         // A connection made just before unpairing doesn't count.
         guard receiving == nil, var current = pairing, current.code == connectedCode else { return }
         receiving = 0
+        sentMapBlocks = 0
         if !current.isConfirmed {
             current.isConfirmed = true
             pairing = current
@@ -154,5 +157,6 @@ public final class MacLinkViewModel {
 
     private func show(_ summary: LinkReceiver.Summary) {
         receiving = summary.received
+        sentMapBlocks = summary.sentMapBlocks
     }
 }

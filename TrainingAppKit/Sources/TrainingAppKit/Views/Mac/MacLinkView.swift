@@ -25,7 +25,7 @@ struct MacLinkView: View {
                 Button("Forget iPhone") { Task { await link.unpair() } }
             }
             if let count = link.receiving {
-                ReceivingView(count: count)
+                ReceivingView(count: count, sentMapBlocks: link.sentMapBlocks)
             }
             if let message = link.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle")
@@ -40,16 +40,22 @@ struct MacLinkView: View {
     }
 }
 
-/// That an upload is coming in.
+/// That an exchange with the iPhone is under way.
 struct ReceivingView: View {
     let count: Int
+    var sentMapBlocks = 0
 
     var body: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(count == 0 ? "Receiving from the iPhone…" : "Receiving from the iPhone… \(count) workouts so far.")
+            Text(text)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var text: String {
+        if sentMapBlocks > 0 { return "Sending maps to the iPhone… \(sentMapBlocks) so far." }
+        return count == 0 ? "Receiving from the iPhone…" : "Receiving from the iPhone… \(count) workouts so far."
     }
 }
 #endif

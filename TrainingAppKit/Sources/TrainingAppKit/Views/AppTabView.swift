@@ -44,6 +44,9 @@ public struct AppTabView: View {
     private let watchCues: WatchCueSync?
     private let watchScreens: WatchScreenSetSync?
     private let mapLibrary: MapLibrary?
+    /// For the route on the map in every activity sheet (MVP4-109). Made once: a new one on every render would
+    /// redraw the open sheet.
+    @State private var activityRouteSource: ActivityRouteSource?
     private let macUpload: MacUploadViewModel?
     private let workoutInspector: (any WorkoutInspecting)?
 
@@ -79,6 +82,9 @@ public struct AppTabView: View {
         self.watchCues = watchCues
         self.watchScreens = watchScreens
         self.mapLibrary = mapLibrary
+        _activityRouteSource = State(initialValue: mapLibrary.map { library in
+            ActivityRouteSource(library: library, route: { try await model.route(activityID: $0) })
+        })
         self.workoutInspector = workoutInspector
         self.macUpload = macUpload
     }
@@ -213,7 +219,12 @@ public struct AppTabView: View {
         .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
             if !isRefreshing, scenePhase == .active { Task { await macUpload?.check() } }
         }
+        // Blocks fetched from the Mac join the one map (MVP4-106); also at launch, for what an earlier run fetched.
+        .onChange(of: macUpload?.mapsRevision, initial: true) { _, _ in
+            if let mapLibrary { macUpload?.maps?.show(in: mapLibrary) }
+        }
         .modifier(MacUploadPresentation(viewModel: macUpload))
+        .environment(\.activityRouteSource, activityRouteSource)
     }
 }
 

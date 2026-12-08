@@ -486,6 +486,20 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
 Presented as a sheet when an activity in the micro-cycle view is tapped (dismissed via the standard
 swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
 
+- **Route** (MVP4-109, `ActivityRouteHeader`, `ActivityRouteBackdrop`): where a route is stored (not for indoor
+  workouts), the sheet starts with a map of it, the full width and up to the sheet's top edge. The activity's name is over
+  it, and a long gradient, starting almost invisibly well above the name, fades the map into the sheet's background, reaching on under the first
+  sections: the list keeps 340 points for map and name, and the map behind it is 600 points high and scrolls with it. The
+  route is fitted into the part above the name, so the view reaches further south than the route needs; it fills at most
+  85% of that part and is shown no closer than zoom 16. The title bar is empty until the name has scrolled away; without
+  a route it shows the name as before. A joined activity draws the routes of its parts, with no line across the break.
+  The map in the sheet doesn't pan, so that swipes still scroll and close the sheet; a tap pushes a full-screen map that
+  does (the sheet can't be swiped away there). Where there is no map for the route it says why (`RouteMapView`). The maps
+  and the route reader reach every activity sheet through the environment (`ActivityRouteSource`, set by `AppTabView`).
+  - **Map credit:** a small "© OpenStreetMap" link at the top right of the map, in the sheet and full screen, that fades
+    out after eight seconds. The [OSM attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
+    don't allow a credit only in settings, but allow one that leaves after five seconds if it stays findable: More ▸ Maps
+    has a "Map Data" section with the full credit and the link. The Map tab keeps the map's own corner credit.
 - **Charts over time** (MVP2-146): a "Heart Rate Over Time" chart and, with speed, a "Pace Over Time"
   chart (fastest at the top, in min/km or min/mi), against time since the start, one under the other
   with their plots lined up. The steps the Watch recorded show as a coloured band each (yellow
@@ -520,7 +534,7 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
   bands), so the row itself carries the same color association as the chart above it. Its section
   footer additionally rolls that same breakdown up into the 80/20 low vs. moderate-to-high split
   (MVP1-48, `TimeInZone.polarizedSplit`).
-- No map/route rendering, no cadence/elevation charts — text/stat rows only for MVP 1.
+- No cadence or elevation charts yet.
 - **Overlap section** (MVP1-63): shown when `MicroCycleViewModel.overlapContext(for:)` finds this
   activity part of a pair — unlike the day-list badge above, this includes `.possibleMultisport`
   (informational only, no action), since the detail sheet is where all five
@@ -687,12 +701,12 @@ The list itself (`MoreView`):
 The screens:
 
 - **The Map tab** (MVP4-101, `MapTabView`; the fifth tab, between Library and Athlete, only where a `MapLibrary` is given): all the athlete's maps shown as one (MVP4-104: there is no map to choose; GeoMapKit's `MapLibrary.openAll()` and `CombinedSource`) with the world overview wherever none was downloaded, across the whole screen, under the status bar and the tab bar (`ignoresSafeArea`; the tab bar floats over it). The athlete's position is a blue dot with a white ring, a pulsing halo and a circle for how far off the position can be (`UserLocationDotView`, a view over the map placed with the map's own viewport, as the kit's overlays are part of a cached image); `LocationModel` follows the position while the tab is shown and the app is active, and asks for "when in use" the first time the tab opens. The map opens at the position, or at all the maps while it isn't known; the first position found moves the map to it, once (a neighbourhood where a map covers it, else zoom 6). A map added later appears without moving the view. The glass buttons at the top right centre on the position (filled while it is followed, crossed out and an alert with the way to Settings when location is off) and open Maps. Without a map the tab shows the world overview alone (MVP4-103) with the same buttons; only if the overview can't be read does it say "No Map" and offer to add one. A map that can't be opened is left out, and Maps says why.
-- **Where maps come from** (MVP4-105): maps are made on the Mac with GeoMapKit and added from Files. The phone doesn't download or
-  build them. It did from MVP4-102 (a framed area, the current position or a route, built from Geofabrik region files on the phone),
+- **Where maps come from** (MVP4-105, MVP4-106): the Mac app builds map blocks for the places the athlete trains, and the iPhone
+  fetches them over the direct link (`MacMapBlocks`; the map "From Your Mac" in the library, up to 200 MB unasked each time the app
+  is opened, above that an alert asks). A map can still be added from Files. The phone doesn't build them. It did from MVP4-102 (a framed area, the current position or a route, built from Geofabrik region files on the phone),
   and that was removed because a build took far too long to be usable (35 minutes for 20 km round Andorra la Vella, measured on a
   Mac). A map built before stays until it is deleted, with its files (`BuiltMaps`); region files a failed or cancelled build kept are
-  deleted when the Map tab first opens. GeoMapKit still has `MapDownload`; the app no longer depends on it. The Mac making the maps
-  for the places the athlete trains is MVP4-106, part of the proposed Mac planning app (`docs/design/mac-app.md`).
+  deleted when the Map tab first opens. GeoMapKit still has `MapDownload`; the app no longer depends on it. How the Mac builds and sends them is in `docs/design/mac-app.md`.
 - **The world overview** (MVP4-103): the Map tab shows a small map of the whole world (`WorldOverview`, a 1.5 MB file kept in the app,
   made from Natural Earth, public domain, with GeoMapKit's `geomapkit world-overview`) when the athlete has no map, and under their
   maps (GeoMapKit's `LayeredSource`: the overview alone at zoom 7 and below; above it the detailed maps, with the overview wherever

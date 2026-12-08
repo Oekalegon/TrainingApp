@@ -6,7 +6,7 @@ import TrainingCore
 @testable import TrainingAppKit
 
 /// One end of a connection within the test: what one end sends, the other receives.
-private struct MemoryLinkChannel: LinkChannel {
+struct MemoryLinkChannel: LinkChannel {
     let incoming: Pipe
     let outgoing: Pipe
 
@@ -43,7 +43,7 @@ private struct MemoryLinkChannel: LinkChannel {
 }
 
 /// Connects to a receiver in the same process.
-private struct MemoryConnector: LinkConnecting {
+struct MemoryConnector: LinkConnecting {
     let receiver: LinkReceiver
     var failure: LinkError?
     var beforeConnecting: @Sendable () async -> Void = {}
@@ -60,14 +60,14 @@ private struct MemoryConnector: LinkConnecting {
     }
 }
 
-private final class MemorySecrets: LinkSecretStoring {
+final class MemorySecrets: LinkSecretStoring {
     private let data = Mutex<Data?>(nil)
     func read() throws -> Data? { data.withLock { $0 } }
     func write(_ new: Data?) throws { data.withLock { $0 = new } }
 }
 
 /// Holds the first caller back until opened.
-private actor Gate {
+actor LinkGate {
     private(set) var arrivals = 0
     private var isOpen = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -360,7 +360,7 @@ struct DirectLinkTests {
     @Test("A check asked for while another runs follows it")
     func checkWhileBusy() async throws {
         let phone = InMemoryStore(), mac = InMemoryStore()
-        let gate = Gate()
+        let gate = LinkGate()
         var connector = MemoryConnector(receiver: LinkReceiver(inbox: inbox(), store: mac))
         connector.beforeConnecting = { await gate.pass() }
         let secrets = MemorySecrets()

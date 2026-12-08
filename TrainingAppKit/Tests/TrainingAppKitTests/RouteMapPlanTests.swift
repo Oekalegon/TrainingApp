@@ -23,6 +23,34 @@ struct RouteMapPlanTests {
         if case .show = RouteMapPlan.make(routeBounds: outside, mapBounds: [map, other], viewSize: size) {} else { Issue.record("any map counts") }
         if case .show = RouteMapPlan.make(routeBounds: outside, mapBounds: [], viewSize: size) {} else { Issue.record("an unknown area is tried") }
     }
+
+    @Test("room kept at the bottom puts the route above it: the view looks further south and not closer (MVP4-109)")
+    func insets() {
+        let box = BoundingBox(south: 47.1, west: 9.5, north: 47.2, east: 9.52)
+        guard case .show(let plain, let plainZoom) = RouteMapPlan.make(routeBounds: box, mapBounds: [], viewSize: size),
+              case .show(let raised, let zoom) = RouteMapPlan.make(
+                routeBounds: box, mapBounds: [], viewSize: size, bottomInset: 100)
+        else {
+            Issue.record("a route is shown")
+            return
+        }
+        #expect(zoom < plainZoom && raised.latitude < plain.latitude && raised.longitude == plain.longitude)
+        // The route's southern end is above the 100 points kept free.
+        let world = WebMercator.tileSize * pow(2, zoom)
+        let south = size.height / 2 + (WebMercator.y(latitude: box.south) - WebMercator.y(latitude: raised.latitude)) * world
+        #expect(south < size.height - 100)
+        // And it takes up the 85% of the 300 points left, not less.
+        let north = size.height / 2 + (WebMercator.y(latitude: box.north) - WebMercator.y(latitude: raised.latitude)) * world
+        #expect(abs((south - north) - 300 * RouteMapPlan.fill) < 1)
+    }
+
+    @Test("a very short route is not zoomed in on closer than a few streets (MVP4-109)")
+    func short() {
+        let steps = BoundingBox(south: 47.1, west: 9.5, north: 47.10001, east: 9.50001)
+        if case .show(_, let zoom) = RouteMapPlan.make(routeBounds: steps, mapBounds: [], viewSize: size) {
+            #expect(zoom == RouteMapPlan.closestZoom)
+        } else { Issue.record("a short route is shown") }
+    }
 }
 
 @Suite("Map tab plan and location access (MVP4-101)")
