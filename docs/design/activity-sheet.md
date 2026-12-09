@@ -1,0 +1,204 @@
+# The activity sheet redesign (IOS-117 to IOS-137)
+
+**Status:** direction, scope and tickets agreed 2026-12-09. Nothing is built yet. This replaces MVP4-100 (a full activity
+sheet designed as one piece); what it asked for is taken up below. The map at the top is already built (MVP4-109).
+
+It started from a handwritten sketch that compares the activity screens of Strava, Apple Fitness and this app, and draws a
+new design. The questions it left open were answered one by one on 2026-12-09; the answers are below.
+
+## Need
+
+Today's activity sheet (`ActivityDetailSheet`, `ActivityDetailView`) is one long grouped Form: overlap, plan link, a sport
+picker, heart rate over time, the workout steps, load, heart-rate zones and a red Delete button. The sport can be changed in
+the middle of what should be a read-only view, the background is dark grey, the planned workout is far down, and the graphs
+have no histograms or splits.
+
+## Scope
+
+The work is split in two projects (decided 2026-12-09):
+
+1. **The new sheet with the data stored today.** An `Activity` holds heart rate (`heartRate`) and speed (`speed`) over time.
+   Elevation and cadence are only totals and averages (`ElevationStats`, `CadenceStats`); power, vertical oscillation and
+   ground contact time aren't stored. Everything that needs only heart rate, speed and the steps is built first.
+2. **The data that's missing.** Elevation, cadence, power and running dynamics over time are stored in TrainingKit and
+   imported from HealthKit and Strava (see also FIT-4). Their cards appear as each lands.
+
+- Later, each its own ticket: "other times you did this template", grade-adjusted pace, the Mac, and similar runs and
+  segments.
+- Not touched: the Watch app. The Mac keeps its current activity view until it adopts the shared views (IOS-135).
+- The views are built in TrainingAppKit so the Mac can use them later.
+
+## Presentation
+
+- The activity still opens as a sheet, but at full height, with no half-height step. It has its own navigation stack:
+  detail screens are pushed inside it. It closes with a swipe down or the close button.
+- The background is pure black, and the cards are dark grey. Pure black applies to every screen of the iPhone app, not only
+  this sheet (IOS-117). The app stays dark only (IOS-100).
+
+## Layout
+
+The main sheet is a column of compact cards. Each card has a small chart and two or three figures; tapping it pushes its
+detail screen. The cards on the main sheet don't react to dragging.
+
+From top to bottom:
+
+1. **The map**, or a header for activities without a route.
+2. **The title**, sport and place, with the **tags** as chips under it.
+3. **The weather line.**
+4. **The overlap banner**, only while the activity overlaps another.
+5. **The details grid.**
+6. **The planned workout**, only when the activity is linked to one, or a card suggesting a link (see below).
+7. **Elevation** (project 2).
+8. **Heart rate.**
+9. **Pace** (speed for cycling).
+10. **Power** (project 2).
+11. **Running dynamics** (project 2).
+
+A card without data is left out.
+
+### The top
+
+- **With a route:** the map, fading into the black below it, with the close button and the ⋯ menu over it. This is
+  `ActivityRouteHeader` (MVP4-109), which already shows a still map with the activity's name over its faded lower part and
+  opens full screen on a tap; the redesign builds on it.
+- **The map never downloads or asks to download when the sheet opens.** If the map blocks for the route aren't on the
+  phone, the route line is drawn on a plain dark background. A download can only be offered from the map's own full screen.
+- **Without a route** (treadmill, pool swim, strength, indoor ride, calendar import): a shorter header in the sport's
+  workout color (IOS-101) with the sport's icon.
+
+### The weather line
+
+- One line under the title (decided 2026-12-09, from the sketch): the condition's icon, temperature and humidity.
+- HealthKit puts the weather in a workout's metadata (`HKMetadataKeyWeatherTemperature`, `…Humidity`, `…Condition`);
+  nothing imports it today (IOS-137). Wind isn't among them: it is shown only if a source for it is found.
+- Left out when there is no weather, as for most indoor workouts.
+
+### The details grid
+
+- There is no separate row of headline figures (decided 2026-12-09). The grid holds all the figures.
+- Time, distance, load and average heart rate come first. Load is among them because it feeds the form graph, and it isn't
+  always from heart rate (an estimate, or from how hard it felt). An estimated load is marked as such.
+- Then the rest, depending on the sport: pace or speed (pace per 100 m for swimming), climb, calories, average cadence and
+  so on.
+
+### The ⋯ menu
+
+- **Edit…** opens a screen to change:
+  - the sport (no longer changed on the sheet itself),
+  - the title,
+  - the tags,
+  - how hard it felt (`perceivedExertion`),
+  - notes (a new field on `Activity`).
+- **Link to Planned Workout…** (or unlink).
+- **Delete**, which replaces the red button at the bottom.
+
+### Tags
+
+- A few built-in tags (race, long run, workout, recovery) and tags of the athlete's own.
+- Shown as chips under the title; activity lists can be filtered on them, and "other times you did this template"
+  (IOS-134) can use them.
+- A linked planned workout sets the matching built-in tag, and a Strava activity's workout type is imported as a tag. The
+  athlete can change or remove either.
+
+### Overlap and the plan link
+
+- Overlap (duplicate, merge, conflict, join, possible multisport) needs the athlete's action, so it is a banner under the
+  title, not a menu item. It disappears once resolved.
+- Linking to a planned workout is in the ⋯ menu. If a planned workout on the same day looks like a match, a small card in
+  the planned workout's place suggests linking it.
+
+## Moving through the charts
+
+Within one detail screen the charts move together: dragging along one shows the same moment on the others, and moves a
+marker on the map where the screen shows one. So each detail screen keeps one shared moment that its charts and map read. The
+cards on the main sheet don't take part, and screens don't share a moment.
+
+## Heart rate
+
+- **Zones:** the ones that applied on the activity's date, not today's, so an old activity keeps its colors when the zones
+  change. This needs a history of the zones, or of the heart-rate values they come from (IOS-122).
+- **Colors:** the zone colors already used by the intensity profile and the workout cards (IOS-101, IOS-106).
+- **The card:** heart rate over time, colored by zone, with average and maximum.
+- **The detail screen:** the same chart large; the continuous histogram (`HeartRateHistogramChartView`, a line, not bars);
+  and time in each zone.
+
+## Pace
+
+- **The card:** pace over time, with average pace.
+- **The detail screen:** pace over time; splits per kilometre (or mile); and a continuous pace histogram, drawn like heart
+  rate's but without zone colors.
+- **Splits:** the Watch's own kilometre and mile splits (its `HKWorkoutEvent` segments, see WATCH-116) where the workout
+  has them; otherwise worked out from the speed samples.
+- No pace zones on these charts yet.
+- Cycling shows speed. Swimming shows pace per 100 m.
+- Grade-adjusted pace comes later, with elevation over time (IOS-133).
+
+## The planned workout
+
+The card shows the planned figures against what was done, with the difference, and the two figures below. The template's
+name leads to the template.
+
+Its detail screen has one row per step. The heart rate and pace charts stay at the top while the steps scroll under them,
+and tapping a step highlights its span in the charts and fades the rest (MVP4-100 asked for this: today the highlight can
+be off screen, above a long list of steps). The steps come from what the Watch records (WATCH-116).
+
+### How well the plan was followed
+
+Two figures (decided 2026-12-09):
+
+- **Completed:** the share of the planned steps, and of their planned duration or distance, that was done.
+- **On target:** the share of time spent inside each step's target, weighted by time, over the steps that were done.
+
+Rules:
+
+- A step is judged on what its target sets: heart rate, pace or power. A step without a target counts only towards
+  completed.
+- **Heart-rate steps:** the start of a step isn't counted until heart rate first reaches the target, at most about 30 s per
+  zone of difference between this step's target and the last, and never more than 2 min. If it hasn't reached the target by
+  then, the rest counts as off target. Heart rate needs time to follow; the exact numbers are to be tried on real runs.
+- **Pace steps:** the first 10 s of a step aren't counted, and pace is judged on a 10 s rolling average, so GPS noise isn't
+  counted as off target. Pace changes almost at once.
+- A skipped or shortened step lowers completed, not on target.
+- Time after the plan's last step is shown, but not scored.
+
+## Later
+
+- **Other times you did this template** (IOS-134): earlier activities linked to the same template with the same steps and
+  each setting within ±10%. They are compared on pace (or power) at the same heart rate for each main step, which shows a
+  change in fitness rather than in conditions. The card is left out when nothing matches.
+- **Grade-adjusted pace** (IOS-133): a second line on the pace chart and a column in the splits.
+- **The Mac** (IOS-135): it adopts the shared cards and detail screens, probably in two columns (map and charts side by
+  side).
+- **Similar runs and segments** (IOS-136): needs routes matched against each other, a feature of its own.
+
+## Tickets
+
+Project 1, with the data stored today:
+
+| Ticket | Part | What |
+| --- | --- | --- |
+| IOS-117 | App | Pure black screen backgrounds everywhere on the iPhone; cards stay dark grey |
+| IOS-118 | App | The new sheet: full height with its own navigation stack, the map header of MVP4-109 or a sport header, title, details grid by sport |
+| IOS-119 | TrainingKit, App | The ⋯ menu and Edit screen: sport, title, how hard it felt, notes (new field); Delete moves here |
+| IOS-120 | TrainingKit, App | Tags: built-in and own, set from the plan and Strava, chips under the title, filtering in activity lists |
+| IOS-121 | App | Overlap as a banner; linking in the ⋯ menu; a card suggesting a matching planned workout |
+| IOS-122 | TrainingKit | Heart-rate zones as they were on a date |
+| IOS-123 | App | Heart rate card and detail screen |
+| IOS-124 | App | Pace card and detail screen: chart, splits (the Watch's where present), histogram; speed for cycling, per 100 m for swimming |
+| IOS-125 | TrainingKit | Completed and on target for an activity against its planned workout, with the ramp rules |
+| IOS-126 | App | The planned workout card; its detail screen with a row per step, charts that stay in view, a tapped step highlighted |
+| IOS-137 | TrainingKit, App | Weather: import temperature, humidity and condition from the workout's metadata; the weather line |
+
+Project 2, the missing data:
+
+| Ticket | Part | What |
+| --- | --- | --- |
+| IOS-127 | TrainingKit, App | Elevation and cadence over time, stored and imported from HealthKit and Strava |
+| IOS-128 | TrainingKit, App | Power over time, stored and imported |
+| IOS-129 | TrainingKit, App | Vertical oscillation, ground contact time and stride length over time, stored and imported |
+| IOS-130 | App | Elevation card and detail screen |
+| IOS-131 | App | Power card and detail screen, built like heart rate's |
+| IOS-132 | App | Running dynamics card and detail screen: cadence, vertical oscillation, ground contact time, stride length |
+
+Later: IOS-133 (grade-adjusted pace), IOS-134 (other times you did this template), IOS-135 (the Mac), IOS-136 (similar
+runs and segments).
