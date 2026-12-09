@@ -141,7 +141,7 @@ struct SearchView: View {
             // Closing a sheet that changed something reloads, so an edited or deleted plan or
             // activity shows that way in the results afterwards.
             .sheet(item: $selectedPlan, onDismiss: { Task { await viewModel.reloadIfChanged() } }) { plan in
-                PlannedWorkoutDetailSheet(viewModel: planDetailViewModel(for: plan))
+                PlannedWorkoutDetailSheet(viewModel: planDetailViewModel(for: plan)).baseInterfaceLevel()
             }
             .sheet(item: $selectedActivity, onDismiss: { Task { await viewModel.reloadIfChanged() } }) { activity in
                 // Its own NavigationStack, as on the week view and More tab. Every action that
@@ -185,6 +185,7 @@ struct SearchView: View {
                         }
                     )
                 }
+                .baseInterfaceLevel()
             }
             .alert(
                 "Couldn't Open Activity",

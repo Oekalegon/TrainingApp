@@ -143,6 +143,7 @@ struct MoreView: View {
                         onSetSport: { await onSetActivitySport(activity, $0, $1) }
                     )
                 }
+                .baseInterfaceLevel()
             }
             // Opens `pendingOverlapActivity`'s own detail sheet only once this one has actually
             // finished dismissing — see that property's own doc comment for why this two-step
@@ -166,6 +167,7 @@ struct MoreView: View {
                         }
                     )
                 }
+                .baseInterfaceLevel()
             }
         }
     }

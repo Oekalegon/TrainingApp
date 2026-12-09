@@ -201,7 +201,7 @@ struct PlansView: View {
             previewRefresh += 1
             Task { await viewModel.reload() }
         }) { entryDate in
-            AddRaceSheet(viewModel: microCycleViewModel.raceSheetViewModel(date: entryDate.date))
+            AddRaceSheet(viewModel: microCycleViewModel.raceSheetViewModel(date: entryDate.date)).baseInterfaceLevel()
         }
         .sheet(item: $creatingPlan) { creating in
             CreatePlanView(viewModel: creating.viewModel) { plan in
@@ -210,6 +210,7 @@ struct PlansView: View {
                     createdPlanID = plan.id
                 }
             }
+            .baseInterfaceLevel()
         }
         .alert("Couldn't Change the Plan", isPresented: Binding(
             get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } }

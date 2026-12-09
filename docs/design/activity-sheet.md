@@ -35,6 +35,12 @@ The work is split in two projects (decided 2026-12-09):
 - The background is pure black, and the cards are dark grey. Pure black applies to every screen of the iPhone app, not only
   this sheet (IOS-117). The app stays dark only (IOS-100).
 
+As built (IOS-117, `View.baseInterfaceLevel()`): the screens under the tabs were already black, since the dark grouped
+background is black at the base interface level. Sheets were grey because iOS draws them at the elevated level. Every
+iPhone sheet now applies `baseInterfaceLevel()`, which puts the sheet's presented controller back at the base level and
+makes its backdrop black, so its rows and cards are the same dark grey as on the tabs. A new sheet needs the modifier on its
+content too. The Mac is unchanged: the modifier does nothing there.
+
 ## Layout
 
 The main sheet is a column of compact cards. Each card has a small chart and two or three figures; tapping it pushes its

@@ -165,7 +165,7 @@ struct PlannedWorkoutDetailSheet: View {
             }
             .sheet(isPresented: Binding(get: { editor != nil }, set: { if !$0 { editor = nil } })) {
                 if let editor {
-                    PlannedWorkoutSheet(viewModel: editor)
+                    PlannedWorkoutSheet(viewModel: editor).baseInterfaceLevel()
                 }
             }
             .alert("Delete Planned Workout?", isPresented: $isConfirmingDelete) {

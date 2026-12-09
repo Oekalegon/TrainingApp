@@ -66,7 +66,7 @@ struct MacUploadPresentation: ViewModifier {
             // Swiped away: the same as "Not now".
             set: { if $0 == nil, viewModel?.question != nil { viewModel?.decline() } }
         )) { question in
-            if let viewModel { MacUploadSheet(viewModel: viewModel, question: question) }
+            if let viewModel { MacUploadSheet(viewModel: viewModel, question: question).baseInterfaceLevel() }
         }
         .alert(
             "Download Maps from Your Mac?",

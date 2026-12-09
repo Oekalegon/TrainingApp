@@ -93,6 +93,7 @@ struct WatchScreenSetEditorView: View {
             NavigationStack {
                 WatchStandardScreenPickerView(draft: $draft, userScreens: ScreenLibrary.userScreens(in: screens.config, editing: draft.screens))
             }
+            .baseInterfaceLevel()
         }
     }
 

@@ -49,7 +49,7 @@ struct WorkoutLibraryView: View {
                 }
             }
             .sheet(item: $editor) { editor in
-                WorkoutTemplateEditorSheet(viewModel: editor)
+                WorkoutTemplateEditorSheet(viewModel: editor).baseInterfaceLevel()
             }
     }
 }
@@ -336,11 +336,11 @@ struct WorkoutTemplateDetailView: View {
         #endif
         .sheet(isPresented: Binding(get: { planner != nil }, set: { if !$0 { planner = nil } })) {
             if let planner {
-                PlannedWorkoutSheet(viewModel: planner)
+                PlannedWorkoutSheet(viewModel: planner).baseInterfaceLevel()
             }
         }
         .sheet(item: $editor) { editor in
-            WorkoutTemplateEditorSheet(viewModel: editor)
+            WorkoutTemplateEditorSheet(viewModel: editor).baseInterfaceLevel()
         }
         .confirmationDialog(
             "Delete this workout template?", isPresented: $isConfirmingDelete, titleVisibility: .visible

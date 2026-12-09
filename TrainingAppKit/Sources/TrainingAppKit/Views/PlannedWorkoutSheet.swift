@@ -298,6 +298,7 @@ private struct SuggestionsSheet: ViewModifier {
         content.sheet(isPresented: Binding(get: { suggestions != nil }, set: { if !$0 { suggestions = nil } })) {
             if let suggestions {
                 WorkoutSuggestionsView(viewModel: suggestions, onPick: choose)
+                    .baseInterfaceLevel()
                     #if os(macOS)
                     // A sheet on the Mac takes its content's size, and a list has none of its own.
                     .frame(width: 520, height: 600)

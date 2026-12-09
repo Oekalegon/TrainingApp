@@ -83,6 +83,7 @@ struct WatchScreenItemsView: View {
                 WatchScreenItemPickerView(
                     draft: $draft, screenID: screenID, lastGroupID: $lastGroupID, onAdded: { isAdding = false })
             }
+            .baseInterfaceLevel()
         }
     }
 

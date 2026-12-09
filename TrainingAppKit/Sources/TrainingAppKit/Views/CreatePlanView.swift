@@ -101,6 +101,7 @@ struct CreatePlanView: View {
         .task { await viewModel.load() }
         .sheet(item: $newRace, onDismiss: nil) { sheet in
             AddRaceSheet(viewModel: sheet.viewModel)
+                .baseInterfaceLevel()
                 .onDisappear { Task { await viewModel.raceWasAdded(sheet.viewModel.lastSavedRace) } }
         }
     }

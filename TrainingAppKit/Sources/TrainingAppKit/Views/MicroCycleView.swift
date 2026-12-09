@@ -224,28 +224,29 @@ public struct MicroCycleView: View {
                 Text("Your heart rate settings weren't changed. You'll be asked again.")
             }
             .sheet(item: $formDetails) { route in
-                FormDetailsSheet(viewModel: viewModel, route: route)
+                FormDetailsSheet(viewModel: viewModel, route: route).baseInterfaceLevel()
             }
             .sheet(item: $selectedActivity) { activity in
-                ActivityDetailSheet(viewModel: viewModel, activity: activity)
+                ActivityDetailSheet(viewModel: viewModel, activity: activity).baseInterfaceLevel()
             }
             .sheet(item: $selectedPlan) { plan in
-                PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: plan))
+                PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: plan)).baseInterfaceLevel()
             }
             .sheet(isPresented: $isShowingDatePicker) {
-                datePickerSheet
+                datePickerSheet.baseInterfaceLevel()
             }
             .sheet(isPresented: $isShowingCalendarExport) {
-                CalendarExportSheet(viewModel: viewModel.calendarExportViewModel())
+                CalendarExportSheet(viewModel: viewModel.calendarExportViewModel()).baseInterfaceLevel()
             }
             .sheet(isPresented: $isShowingCalendarImport) {
-                CalendarImportSheet(viewModel: viewModel.calendarImportViewModel())
+                CalendarImportSheet(viewModel: viewModel.calendarImportViewModel()).baseInterfaceLevel()
             }
             .sheet(item: $addingEntryDate) { entryDate in
                 AddEntrySheet(
                     plannedWorkoutViewModel: viewModel.plannedWorkoutSheetViewModel(date: entryDate.date),
                     raceViewModel: viewModel.raceSheetViewModel(date: entryDate.date)
                 )
+                .baseInterfaceLevel()
             }
         }
     }
