@@ -56,7 +56,7 @@ struct ActivityHeader: View {
     let name: String
     /// Where the activity started, from Apple's geocoder; shown above the name with a compass.
     let place: String?
-    /// The sport and venue under the name, as large as the name but not bold.
+    /// The sport and venue under the name, a step smaller than the name and not bold.
     let sport: String?
     /// The activity's intensity colour, as on its card's sport badge; secondary when the intensity is unknown.
     let sportTint: Color?
@@ -88,10 +88,10 @@ struct ActivityHeader: View {
                             .accessibilityAddTraits(.isHeader)
                         if let sport {
                             Text(sport)
-                                .font(.largeTitle)
+                                .font(.title)
                                 .foregroundStyle(sportTint ?? .secondary)
                                 // Close under the name, as one heading: the large title's line height leaves room enough.
-                                .padding(.top, -8)
+                                .padding(.top, -6)
                         }
                         Text(date)
                             .font(.subheadline)
