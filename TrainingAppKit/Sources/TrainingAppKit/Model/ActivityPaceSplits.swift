@@ -29,24 +29,10 @@ extension ActivitySplit {
     /// - Returns: The splits in order; empty without enough distance for one. The last, shorter than a unit, is kept
     ///   when it is at least ``minimumPartialFraction`` of one.
     public static func make(speed: [SpeedSample], measure: ActivityPaceMeasure) -> [ActivitySplit] {
-        let samples = speed.filter { $0.metersPerSecond.isFinite && $0.metersPerSecond >= 0 }.sorted { $0.time < $1.time }
-        guard samples.count > 1 else { return [] }
-        let start = samples[0].time
-        let gap = ActivityChartData.gapThreshold(ofElapsed: samples.map { $0.time.timeIntervalSince(start) })
-
-        // The distance and moving time up to each sample.
-        var meters = [0.0]
-        var seconds = [0.0]
-        for (previous, current) in zip(samples, samples.dropFirst()) {
-            let dt = current.time.timeIntervalSince(previous.time)
-            if dt > 0, dt <= gap {
-                meters.append(meters[meters.count - 1] + (previous.metersPerSecond + current.metersPerSecond) / 2 * dt)
-                seconds.append(seconds[seconds.count - 1] + dt)
-            } else {
-                meters.append(meters[meters.count - 1])
-                seconds.append(seconds[seconds.count - 1])
-            }
-        }
+        let track = ActivityDistanceTrack(speed: speed, start: speed.map(\.time).min() ?? Date())
+        guard !track.isEmpty else { return [] }
+        let meters = track.meters
+        let seconds = track.movingSeconds
         let total = meters[meters.count - 1]
         let unit = measure.unitMeters
         guard total >= unit * minimumPartialFraction else { return [] }

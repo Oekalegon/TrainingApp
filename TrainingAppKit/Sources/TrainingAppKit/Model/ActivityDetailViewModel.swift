@@ -32,6 +32,8 @@ public struct ActivityDetailViewModel {
     public let planLinkContext: PlanLinkContext?
     /// What the heart-rate and pace charts draw, with the recorded steps as markers (MVP2-146).
     public let chartData: ActivityChartData
+    /// The distance over time, for the distances under the charts' time axis; empty without speed samples (IOS-124).
+    let distanceTrack: ActivityDistanceTrack
     /// The sheet's title: the linked plan's workout name, else the sport's name (MVP2-152); see
     /// ``MicroCycleViewModel/activityTitle(for:)``.
     public let title: String
@@ -86,6 +88,7 @@ public struct ActivityDetailViewModel {
         self.intensity = intensity
         self.sustainedMaximumHeartRate = Self.sustainedMaximum(of: activity.heartRate)
         self.chartData = ActivityChartData.make(for: activity, workout: planWorkout)
+        self.distanceTrack = ActivityDistanceTrack(speed: activity.speed, start: activity.start)
         self.heartRate = ActivityHeartRate.make(
             activity: activity, athlete: athlete, chartData: chartData,
             averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)

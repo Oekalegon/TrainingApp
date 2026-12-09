@@ -180,13 +180,22 @@ struct ActivityStepMarks: ChartContent {
 
 /// The time axis both charts share: elapsed time since the start, as m:ss or h:mm:ss, at round values.
 @AxisContentBuilder
-func activityTimeAxis(duration: TimeInterval) -> some AxisContent {
+func activityTimeAxis(
+    duration: TimeInterval, distance: ActivityDistanceTrack? = nil, system: DistanceSystem = .deviceDefault
+) -> some AxisContent {
     AxisMarks(values: ActivityChartData.niceTicks(in: 0...max(duration, 1), steps: ActivityChartData.timeTickSteps, maximumCount: 5)) { value in
         AxisGridLine()
         AxisTick(stroke: StrokeStyle(lineWidth: 1))
         AxisValueLabel {
             if let seconds = value.as(Double.self) {
-                Text(WorkoutBlockCard.durationText(seconds))
+                VStack(spacing: 0) {
+                    Text(WorkoutBlockCard.durationText(seconds))
+                    // The distance covered by then, under the time (IOS-124).
+                    if let meters = distance?.meters(atElapsed: seconds) {
+                        Text(ActivityDistanceTrack.axisText(meters: meters, in: system))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }

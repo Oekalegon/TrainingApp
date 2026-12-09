@@ -79,7 +79,7 @@ struct ActivityPaceCard: View {
         }
         .chartXScale(domain: 0...max(data.duration, 1))
         .chartYScale(domain: data.plottedPaceDomain(in: measure) ?? 0...1)
-        .chartXAxis { activityTimeAxis(duration: data.duration) }
+        .chartXAxis { activityTimeAxis(duration: data.duration, distance: viewModel.distanceTrack) }
         .activityTimeAxisLine()
         .chartYAxis(.hidden)
         .frame(height: 90)
@@ -199,7 +199,7 @@ struct ActivityPaceDetailScreen: View {
         }
         .chartXScale(domain: 0...max(data.duration, 1))
         .chartYScale(domain: data.plottedPaceDomain(in: measure) ?? 0...1)
-        .chartXAxis { activityTimeAxis(duration: data.duration) }
+        .chartXAxis { activityTimeAxis(duration: data.duration, distance: viewModel.distanceTrack) }
         .activityTimeAxisLine()
         .chartYAxis { valueAxis(position: .leading) }
         .chartXSelection(value: $selectedElapsed)

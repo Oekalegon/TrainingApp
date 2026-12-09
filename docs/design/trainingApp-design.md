@@ -537,6 +537,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   over the middle 96% of the time. The splits are worked out from the speed samples (the distance integrated by the
   trapezoid rule, a gap longer than the chart's adding neither distance nor time); the Watch's own `HKWorkoutEvent`
   segments come with WATCH-116. The best split is over whole units only.
+- **Time axis** of the heart rate and pace charts (cards and detail screens): at most five round times, each with a tick under the axis line and, where the activity has speed samples, the distance covered by then below it (`ActivityDistanceTrack`, the speed integrated over time, also what the splits are cut from).
 - **Route** (MVP4-109, IOS-118): where a route is stored (not for indoor
   workouts), the screen starts with a map of it, the full width and up to the top of the display, under the status and
   navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the
