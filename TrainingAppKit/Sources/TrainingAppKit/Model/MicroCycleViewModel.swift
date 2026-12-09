@@ -852,7 +852,8 @@ public final class MicroCycleViewModel {
             activity: activity, athlete: model.athlete, overlapContext: overlapContext(for: activity),
             planLinkContext: planLinkContext(for: activity), planWorkout: linkedWorkout(for: activity),
             title: activityTitle(for: activity),
-            fieldTestFailureMessage: fieldTestFailures[activity.id]?.explanation
+            fieldTestFailureMessage: fieldTestFailures[activity.id]?.explanation,
+            intensity: intensity(for: activity)
         )
     }
 

@@ -5,7 +5,8 @@ import MapUI
 import SwiftUI
 
 /// A route drawn over the athlete's maps (MVP4-101, MVP4-104). Where there is no map to show it says why, in words, and not an
-/// empty frame: no map yet, the route is outside the maps, or none can be opened.
+/// empty frame: no map yet, the route is outside the maps, or none can be opened. The activity screen asks for the route's
+/// line alone instead (``RouteSketchView``, IOS-118).
 public struct RouteMapView: View {
     /// Not `@State`: the model is `@Observable` and owned by the caller, and a `@State` copy would keep the first model when the caller
     /// passes another one (a second GPX file) into the same view.
@@ -13,6 +14,8 @@ public struct RouteMapView: View {
     private let topInset: Double
     private let bottomInset: Double
     private let showsCredit: Bool
+    /// Whether a route without a map is drawn on the background alone, rather than with a message why there is no map.
+    private let sketchesWithoutMap: Bool
 
     public init(viewModel: RouteMapViewModel) {
         self.init(viewModel: viewModel, topInset: 0, bottomInset: 0, showsCredit: true)
@@ -22,11 +25,16 @@ public struct RouteMapView: View {
     ///   - topInset: Points at the top the route and the messages stay out of.
     ///   - bottomInset: The same at the bottom.
     ///   - showsCredit: `false` when the caller covers the map's corner and shows the data credit itself.
-    init(viewModel: RouteMapViewModel, topInset: Double, bottomInset: Double, showsCredit: Bool) {
+    ///   - sketchesWithoutMap: Draws the route alone where there is no map, and nothing while the map opens.
+    init(
+        viewModel: RouteMapViewModel, topInset: Double, bottomInset: Double, showsCredit: Bool,
+        sketchesWithoutMap: Bool = false
+    ) {
         self.viewModel = viewModel
         self.topInset = topInset
         self.bottomInset = bottomInset
         self.showsCredit = showsCredit
+        self.sketchesWithoutMap = sketchesWithoutMap
     }
 
     public var body: some View {
@@ -45,6 +53,10 @@ public struct RouteMapView: View {
     @ViewBuilder
     private var content: some View {
         switch viewModel.state {
+        case .idle where sketchesWithoutMap:
+            Color.clear
+        case .noMap where sketchesWithoutMap, .outsideMaps where sketchesWithoutMap, .failed where sketchesWithoutMap:
+            RouteSketchView(route: viewModel.route, topInset: topInset, bottomInset: bottomInset)
         case .idle:
             ProgressView()
         case .noMap:
