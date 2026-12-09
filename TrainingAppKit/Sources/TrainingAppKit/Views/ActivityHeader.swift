@@ -139,8 +139,9 @@ struct ActivityHeader: View {
     }
 }
 
-/// Draws the header's picture behind the screen's list, from the top of the display, scrolling with the list and
-/// fading into the background below the name. Without a picture (while the screen still looks for a route) the list
+/// Draws the header's picture behind the screen's list, from the top of the display, fading into the background below
+/// the name. The picture stays where it is while the list scrolls over it, blurring and darkening until, once the
+/// header has scrolled away, only the background is left. Without a picture (while the screen still looks for a route) the list
 /// is left as it is.
 struct ActivityHeaderBackdrop: ViewModifier {
     let picture: ActivityHeaderPicture?
@@ -158,6 +159,17 @@ struct ActivityHeaderBackdrop: ViewModifier {
         layout.pictureHeight - layout.headerHeight + nameHeight + lead
     }
 
+    /// How blurred the picture is once the header has scrolled away, in points.
+    private static let maximumBlur = 24.0
+
+    /// How far the picture has gone into the background: 0 at the top, 1 once the list has scrolled `distance` (the
+    /// header's height under the bars), eased so the start is gentle.
+    static func progress(offset: Double, over distance: Double) -> Double {
+        guard distance > 0 else { return 0 }
+        let linear = min(max(offset / distance, 0), 1)
+        return linear * linear * (3 - 2 * linear)
+    }
+
     /// The background's opacity along the fade: an S-curve, so neither end shows an edge.
     private static let fade: [(location: Double, opacity: Double)] = [
         (0, 0), (0.08, 0.02), (0.16, 0.08), (0.25, 0.22), (0.35, 0.45), (0.46, 0.67), (0.58, 0.83), (0.72, 0.93),
@@ -171,13 +183,18 @@ struct ActivityHeaderBackdrop: ViewModifier {
             .scrollContentBackground(picture == nil ? .automatic : .hidden)
             .background(alignment: .top) {
                 if let picture, let layout {
+                    let progress = Self.progress(offset: offset, over: top + layout.headerHeight)
                     ZStack(alignment: .top) {
-                        background.ignoresSafeArea()
+                        background
                         drawing(picture, layout: layout)
                             // Pulled down past the top, the picture stretches rather than leaving a gap.
                             .scaleEffect(1 + max(-offset, 0) / reach, anchor: .top)
-                            .offset(y: -max(offset, 0))
                     }
+                    // Blurred with its background as one layer, so the half-clear sport colour keeps its shade.
+                    .compositingGroup()
+                    .blur(radius: Self.maximumBlur * progress, opaque: true)
+                    .overlay { background.opacity(progress) }
+                    .ignoresSafeArea()
                 }
             }
             .contentMargins(.top, picture == nil ? nil : 0, for: .scrollContent)

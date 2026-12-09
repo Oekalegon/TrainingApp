@@ -513,7 +513,9 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the
   bars (IOS-117). The activity's name is over
   it, and a long gradient, starting almost invisibly well above the name, fades the map into the screen's background, reaching on under the first
-  sections: the list keeps 340 points for map and name, and the map behind it is 600 points high and scrolls with it. The
+  sections: the list keeps 340 points for map and name, and the map behind it is 600 points high. The map (or the sport's
+  picture) stays where it is while the list scrolls over it, blurring and darkening as it goes, until it is only the
+  background once the header has scrolled away (IOS-118); pulled down past the top, it stretches. The
   route is fitted into the part above the name, so the view reaches further south than the route needs; it fills at most
   85% of that part and is shown no closer than zoom 16. The title bar is empty until the name has scrolled away, with or without a route. A joined activity draws the routes of its parts, with no line across the break.
   The map on the screen doesn't pan, so that swipes still scroll the screen; a tap pushes a full-screen map that does. Where the map's blocks for the route aren't on the phone, the route is drawn alone on the background
