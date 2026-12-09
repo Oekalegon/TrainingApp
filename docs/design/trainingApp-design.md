@@ -613,8 +613,8 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
 - **Sport and venue** (MVP2-151): a "Sport" section with a sport picker and, for a sport with venue variants, a venue picker, for the athlete to correct a recording (a treadmill run the Watch saved as outdoors). `MicroCycleViewModel.setActivitySport(_:sport:venue:)` saves through `TrainingModel.setSport`, which marks the activity as edited so a re-import keeps the choice, and refreshes the week's caches and the pace history, which the sport and venue feed. The pickers show a choice at once and put it back if the save fails. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
 - **Planned workout link** (MVP2-42): shown when the activity is linked to a plan or an unmatched plan
   exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked plan shows as the planned workout card (IOS-126,
-  `ActivityPlanComparison`), with the rows that confirm, switch or unlink the plan under it; there is no separate "Planned
-  Workout" section (IOS-138). Without a card (an unlinked activity, or a plan whose workout is gone) those rows are a "Planned
+  `ActivityPlanComparison`), with the rows that confirm or switch the plan under it (the unlink button is on the detail screen); there is no separate "Planned
+  Workout" section (IOS-138). Without a card (an unlinked activity, or a plan whose workout is gone) those rows, unlink included, are a "Planned
   Workout" section of their own. The card shows the plan's duration and distance planned against done, with the signed
   difference and its share of the plan ("+6 %"). A figure the steps do not fix is forecast from the athlete's paces (TrainingKit's
   `StatisticsCalculator.projection`) and written in a quieter color; a workout with an open step has neither figure, and the distance

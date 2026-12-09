@@ -51,11 +51,6 @@ struct ActivityPlanCard: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(figure.label)
                 .accessibilityValue("Planned \(EstimateMarker.spoken(figure.planned, isEstimated: figure.isPlannedEstimated)), done \(figure.done), difference \(figure.difference), \(figure.relativeDifference) of the plan")
-                // The name under its values, which then have the whole width; VoiceOver has it on the values already.
-                GridRow {
-                    Text(figure.label).font(.subheadline).foregroundStyle(.secondary).gridCellColumns(3)
-                }
-                .accessibilityHidden(true)
             }
         }
     }
@@ -88,6 +83,8 @@ struct ActivityPlanDetailScreen: View {
     let comparison: ActivityPlanComparison
     /// How the pace chart measures the sport, or `nil` for a sport without a pace.
     let measure: ActivityPaceMeasure?
+    /// Unlinks the activity from the plan; `nil` when it is not linked to one.
+    var onUnlink: (() -> Void)? = nil
     @State private var highlightedStepID: Int?
 
     var body: some View {
@@ -115,6 +112,11 @@ struct ActivityPlanDetailScreen: View {
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(after.recordedStepID) }
                         .modifier(HighlightsStep(isEnabled: true))
+                }
+            }
+            if let onUnlink {
+                Section {
+                    Button("Unlink from Planned Workout", role: .destructive, action: onUnlink)
                 }
             }
         }

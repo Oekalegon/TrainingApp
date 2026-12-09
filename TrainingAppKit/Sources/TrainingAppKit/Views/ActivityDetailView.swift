@@ -182,10 +182,10 @@ struct ActivityDetailView: View {
                 Section {
                     ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
                     if let planLinkContext = viewModel.planLinkContext {
-                        planLinkRows(planLinkContext, showsLinkedTitle: false)
+                        planLinkRows(planLinkContext, isUnderCard: true)
                     }
                 } header: {
-                    Text("Planned Workout")
+                    detailTitle("Planned Workout")
                 }
             }
             // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
@@ -199,7 +199,7 @@ struct ActivityDetailView: View {
                         isShowingHeartRate = true
                     }
                 } header: {
-                    Text("Heart Rate")
+                    detailTitle("Heart Rate")
                 }
             }
             if viewModel.chartData.hasPace, let measure = paceMeasure {
@@ -210,7 +210,7 @@ struct ActivityDetailView: View {
                         isShowingPace = true
                     }
                 } header: {
-                    Text(measure.style == .pace ? "Pace" : "Speed")
+                    detailTitle(measure.style == .pace ? "Pace" : "Speed")
                 }
                 // The splits on the same axis, a section of their own (IOS-138).
                 if !viewModel.paceSplits(measure: measure).isEmpty {
@@ -219,7 +219,7 @@ struct ActivityDetailView: View {
                             isShowingPace = true
                         }
                     } header: {
-                        Text("Splits")
+                        detailTitle("Splits")
                     }
                 }
             }
@@ -249,7 +249,9 @@ struct ActivityDetailView: View {
         }
         .navigationDestination(isPresented: $isShowingPlan) {
             if let comparison = viewModel.planComparison {
-                ActivityPlanDetailScreen(viewModel: viewModel, comparison: comparison, measure: paceMeasure)
+                ActivityPlanDetailScreen(
+                    viewModel: viewModel, comparison: comparison, measure: paceMeasure,
+                    onUnlink: viewModel.planLinkContext?.linkedPlan == nil ? nil : { changePlanLink { await onUnlinkPlan() } })
             }
         }
         .navigationDestination(isPresented: $isShowingRouteMap) {
@@ -302,13 +304,21 @@ struct ActivityDetailView: View {
             symbolName: currentSport.symbolName(venue: currentVenue), tint: viewModel.intensity?.tint)
     }
 
+    /// A section title with a chevron after it, for a card that opens a detail screen.
+    private func detailTitle(_ title: LocalizedStringKey) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+        }
+    }
+
     /// The "Planned Workout" section (MVP2-42) for an activity without a planned workout card: which plan this
     /// activity completed, with the means to confirm, change or undo that. Every action dismisses on success, since
     /// the screen's view model is a snapshot of the activity as it was when the screen opened.
     @ViewBuilder
     private func planLinkSection(_ context: PlanLinkContext) -> some View {
         Section {
-            planLinkRows(context, showsLinkedTitle: true)
+            planLinkRows(context, isUnderCard: false)
         } header: {
             Text("Planned Workout")
         } footer: {
@@ -318,12 +328,12 @@ struct ActivityDetailView: View {
         }
     }
 
-    /// The rows that confirm, change or undo the plan link. `showsLinkedTitle` is `false` under the planned workout
-    /// card, which already names the plan.
+    /// The rows that confirm, change or undo the plan link. Under the planned workout card (`isUnderCard`), which already
+    /// names the plan and whose detail screen has the unlink button, they are only those that confirm or change it.
     @ViewBuilder
-    private func planLinkRows(_ context: PlanLinkContext, showsLinkedTitle: Bool) -> some View {
+    private func planLinkRows(_ context: PlanLinkContext, isUnderCard: Bool) -> some View {
         if let linked = context.linkedPlan {
-            if showsLinkedTitle { LabeledContent("Completes", value: linked.title) }
+            if !isUnderCard { LabeledContent("Completes", value: linked.title) }
             if context.isAmbiguous {
                 Text("Other planned workouts that day fit about as well. Confirm this match or pick another.")
                     .foregroundStyle(.secondary)
@@ -341,7 +351,7 @@ struct ActivityDetailView: View {
                 }
             }
         }
-        if context.linkedPlan != nil {
+        if context.linkedPlan != nil, !isUnderCard {
             Button("Unlink from Planned Workout", role: .destructive) {
                 changePlanLink { await onUnlinkPlan() }
             }
