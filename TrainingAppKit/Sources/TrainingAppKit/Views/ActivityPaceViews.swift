@@ -46,7 +46,6 @@ struct ActivityPaceCard: View {
     let measure: ActivityPaceMeasure
     /// The average pace or speed as the details grid writes it ("6:12 /km"); `nil` when the grid has none.
     let averageText: String?
-    var highlightedStepID: Int?
     var system: DistanceSystem = .deviceDefault
     var onSelect: () -> Void
 
@@ -94,7 +93,7 @@ struct ActivityPaceCard: View {
     private var chart: some View {
         let data = viewModel.chartData
         return Chart {
-            ActivityStepMarks(steps: data.steps, highlightedID: highlightedStepID, showsBands: false)
+            ActivityStepMarks(steps: data.steps, showsBands: false)
             ActivityPaceLineMarks(data: data, measure: measure)
         }
         .chartXScale(domain: 0...max(data.duration, 1))
@@ -106,7 +105,7 @@ struct ActivityPaceCard: View {
         .frame(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
-        .accessibilityValue(measure.spokenSummary(of: data, highlightedStepID: highlightedStepID) + viewModel.spokenDistance(in: system))
+        .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))
     }
 }
 

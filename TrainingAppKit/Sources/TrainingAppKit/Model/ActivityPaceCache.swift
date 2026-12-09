@@ -1,7 +1,8 @@
 import Foundation
 import TrainingCore
 
-/// What ``ActivityDetailViewModel`` works out from the speed samples on first use and keeps (IOS-124).
+/// What ``ActivityDetailViewModel`` works out on first use and keeps: from the speed samples (IOS-124) and the plan
+/// comparison (IOS-126).
 ///
 /// The view model is a struct, so the results live in this reference: copies of the view model share them. It is used
 /// from the main actor (the views' bodies); the lock only keeps a stray background read honest.
@@ -10,6 +11,7 @@ final class ActivityPaceCache: @unchecked Sendable {
     private var splitsByMeasure: [String: [ActivitySplit]] = [:]
     private var histogramsByMeasure: [String: ActivityPaceHistogram?] = [:]
     private var ticksBySystem: [String: [(elapsed: Double, meters: Double)]] = [:]
+    private var planComparison: ActivityPlanComparison??
 
     /// The splits kept for `measure`, or `make()`'s, kept.
     func splits(for measure: ActivityPaceMeasure, make: () -> [ActivitySplit]) -> [ActivitySplit] {
@@ -24,6 +26,16 @@ final class ActivityPaceCache: @unchecked Sendable {
     /// The ticks kept for `system`, or `make()`'s, kept.
     func ticks(for system: DistanceSystem, make: () -> [(elapsed: Double, meters: Double)]) -> [(elapsed: Double, meters: Double)] {
         cached(&ticksBySystem, key: "\(system)", make: make)
+    }
+
+    /// The plan comparison kept (`nil` kept too), or `make()`'s, kept.
+    func comparison(make: () -> ActivityPlanComparison?) -> ActivityPlanComparison? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let kept = planComparison { return kept }
+        let value = make()
+        planComparison = .some(value)
+        return value
     }
 
     /// Everything a measure changes: its style, its unit and its bin width.

@@ -66,8 +66,6 @@ struct ActivityHeartRateLineMarks: ChartContent {
 struct ActivityHeartRateCard: View {
     let viewModel: ActivityDetailViewModel
     let heartRate: ActivityHeartRate
-    /// The step to emphasise (MVP2-146); the others fade.
-    var highlightedStepID: Int?
     /// Called on a tap, to push ``ActivityHeartRateDetailScreen``. A button rather than a `NavigationLink`, which would
     /// add a disclosure chevron to the row.
     var onSelect: () -> Void
@@ -93,7 +91,7 @@ struct ActivityHeartRateCard: View {
 
     private var chart: some View {
         Chart {
-            ActivityStepMarks(steps: viewModel.chartData.steps, highlightedID: highlightedStepID, showsBands: false)
+            ActivityStepMarks(steps: viewModel.chartData.steps, showsBands: false)
             ActivityHeartRateLineMarks(heartRate: heartRate)
         }
         .chartXScale(domain: 0...max(heartRate.duration, 1))
@@ -105,7 +103,7 @@ struct ActivityHeartRateCard: View {
         .frame(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Heart rate over time")
-        .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData, highlightedStepID: highlightedStepID) + viewModel.spokenDistance())
+        .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData) + viewModel.spokenDistance())
     }
 
     @ViewBuilder

@@ -82,21 +82,17 @@ struct WorkoutStepCardList: View {
 }
 
 /// A "Steps" section of a `Form` or `List` holding the step cards on the plain background, shared by
-/// the template detail, the planned-workout sheet and the activity detail's linked plan (MVP2-144). The enclosing list sets
+/// the template detail and the planned-workout sheet (MVP2-144). The enclosing list sets
 /// `defaultMinListRowHeight` to 1, or the spacer rows (``WorkoutStepListSpacerRow``) grow to the
 /// default row height.
 struct WorkoutStepCardSection: View {
     let blocks: [WorkoutBlockCard]
     var title: LocalizedStringKey = "Steps"
-    /// The recorded step highlighted on the activity's charts; see ``WorkoutStepCardList/selection``.
-    var selection: Binding<Int?>? = nil
-    /// The stretch after the last step; see ``WorkoutStepCardList/afterPlan``.
-    var afterPlan: WorkoutAfterPlanCard? = nil
 
     var body: some View {
         Section(title) {
             WorkoutStepListSpacerRow()
-            WorkoutStepCardList(blocks: blocks, selection: selection, afterPlan: afterPlan)
+            WorkoutStepCardList(blocks: blocks)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)

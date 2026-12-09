@@ -561,10 +561,9 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   since the start; the heart rate's chart is on its card (IOS-123). The steps the Watch recorded show as a coloured band each (yellow
   warm-up, red work, green recovery, blue cool-down, a legend under the pace chart; two greys
   for steps whose role the plan can't give) with a thin line where each began, so the plan's steps can
-  be read off the curves (the heart rate chart has only the lines). Tapping a recorded step's card highlights its span on both charts (a
+  be read off the curves (the heart rate chart has only the lines). Tapping a recorded step's row on the planned workout detail screen (IOS-126) highlights its span on both charts (a
   strong band between solid start and end lines, the other bands fading; tapping it again, or another
-  card, changes or clears it), and tints the card (a step whose span was clipped off the time axis highlights nothing, and the others don't fade for it; VoiceOver hears "step 3 highlighted" in each chart's summary); the charts sit above the step cards, which is the
-  order of the screen, so a long step list means scrolling back up to see the highlight. A card's id
+  row, changes or clears it), and tints the row (a step whose span was clipped off the time axis highlights nothing, and the others don't fade for it; VoiceOver hears "step 3 highlighted" in each chart's summary); the charts stay pinned above the rows, so the highlight is always in view. A card's id
   and its span's id are the same number, the step's position in the order performed
   (`Activity.orderedSteps`). `ActivityChartData` builds them once when the screen opens: heart rate is
   averaged into at most 400 points, speed is smoothed over about 35 seconds and turned into pace, a
@@ -611,16 +610,14 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
 - **Sport and venue** (MVP2-151): a "Sport" section with a sport picker and, for a sport with venue variants, a venue picker, for the athlete to correct a recording (a treadmill run the Watch saved as outdoors). `MicroCycleViewModel.setActivitySport(_:sport:venue:)` saves through `TrainingModel.setSport`, which marks the activity as edited so a re-import keeps the choice, and refreshes the week's caches and the pace history, which the sport and venue feed. The pickers show a choice at once and put it back if the save fails. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
 - **Planned workout link** (MVP2-42): a "Planned Workout" section, shown when the activity is linked
   to a plan or an unmatched plan exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked
-  plan's steps follow in a "Planned Steps" section of step cards, the same as the planned-workout
-  screen's (`PlanLinkContext.linkedPlanSteps`, MVP2-144). When the activity has the steps the Watch
-  recorded (`Activity.steps`, TrainingKit's `ActivityStepAligner` lays them over the plan's steps)
-  the section is "Recorded Steps" instead (MVP2-146): each step card also shows what was done in
-  it, as four figures under the plan: time, distance, average heart rate and average pace
-  (`WorkoutStepActual`, the Watch's own figures for that step, pace being time over distance), with
-  a figure the step didn't record left out. A repeating block is then one card per repetition
-  ("Repeat 2 of 5"), since each repetition has its own figures, and a planned step with no recorded
-  step says "Not recorded". An activity without recorded steps, or whose steps no longer fit the
-  plan (it was edited), shows the plan alone. Matching
+  plan shows as the planned workout card (IOS-126, `ActivityPlanComparison`): the plan's duration (and distance, when every step has a
+  distance) planned against done with the signed difference, then how much was completed and how much of the judged time was on
+  target (TrainingKit's `PlanAdherenceCalculator`, IOS-125). The card pushes a detail screen with the heart rate and pace charts
+  pinned at the top and one row per planned step under them (`PlanLinkContext.linkedPlanSteps`, MVP2-144): the step's role, goal and
+  target, what the Watch recorded for it (time, distance, average heart rate and pace, `WorkoutStepActual`, MVP2-146) and its completed
+  and on-target figures; a repeating block is one row per repetition ("2 of 5"), a planned step with no recorded step says
+  "Skipped", and the stretch after the plan is shown last, marked "not scored". An activity without recorded steps, or whose steps no
+  longer fit the plan (it was edited), shows the plan alone, without scores. The template's name does not yet lead to the template. Matching
   itself is automatic (TrainingKit's import runs `PlanReconciler`); this section is how the athlete
   checks and corrects it. A workout started from a scheduled Watch entry links to exactly that plan
   (MVP2-120): the importer reads the plan the workout came from, whose id is the `PlannedActivity`'s,

@@ -1,0 +1,261 @@
+import Charts
+import SwiftUI
+import TrainingCore
+
+extension ActivityPlanComparison {
+    /// "94 %", a share as the card writes it.
+    static func percentText(_ share: Double) -> String {
+        share.formatted(.percent.precision(.fractionLength(0)))
+    }
+}
+
+/// The planned workout card of the activity screen (IOS-126): the plan's figures against what was done with the
+/// difference, then how much of it was completed and how long was spent on target. Tapping it pushes
+/// ``ActivityPlanDetailScreen`` (through `onSelect`).
+struct ActivityPlanCard: View {
+    let comparison: ActivityPlanComparison
+    var onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Planned Workout", systemImage: "list.bullet.clipboard")
+                    .font(.headline)
+                    .foregroundStyle(.green)
+                Text(comparison.workoutName).font(.subheadline).foregroundStyle(.secondary)
+                if !comparison.figures.isEmpty { figures }
+                if comparison.isScored { scores }
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows each step of the plan against what was done")
+    }
+
+    private var figures: some View {
+        Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 4) {
+            GridRow {
+                Text("").gridCellUnsizedAxes(.horizontal)
+                Text("Planned").font(.caption).foregroundStyle(.secondary)
+                Text("Done").font(.caption).foregroundStyle(.secondary)
+                Text("Difference").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(comparison.figures) { figure in
+                GridRow {
+                    Text(figure.label).font(.subheadline)
+                    Text(figure.planned).monospacedDigit()
+                    Text(figure.done).monospacedDigit().fontWeight(.semibold)
+                    Text(figure.difference).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(figure.label)
+                .accessibilityValue("Planned \(figure.planned), done \(figure.done), difference \(figure.difference)")
+            }
+        }
+    }
+
+    private var scores: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 24) {
+            if let completed = comparison.completed { figure("Completed", ActivityPlanComparison.percentText(completed)) }
+            if let onTarget = comparison.onTarget { figure("On Target", ActivityPlanComparison.percentText(onTarget)) }
+        }
+    }
+
+    private func figure(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The planned workout detail screen (IOS-126): the heart rate and pace charts stay at the top while one row per step
+/// scrolls under them; tapping a row highlights that step's span in the charts and fades the rest.
+struct ActivityPlanDetailScreen: View {
+    let viewModel: ActivityDetailViewModel
+    let comparison: ActivityPlanComparison
+    /// How the pace chart measures the sport, or `nil` for a sport without a pace.
+    let measure: ActivityPaceMeasure?
+    @State private var highlightedStepID: Int?
+
+    var body: some View {
+        List {
+            Section {
+                HStack(alignment: .firstTextBaseline, spacing: 24) {
+                    if let completed = comparison.completed { figure("Completed", ActivityPlanComparison.percentText(completed)) }
+                    if let onTarget = comparison.onTarget { figure("On Target", ActivityPlanComparison.percentText(onTarget)) }
+                    Spacer()
+                }
+                if !comparison.isScored {
+                    Text("The Watch recorded no steps for this workout, so there is nothing to score.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Section("Steps") {
+                ForEach(comparison.steps) { step in
+                    StepRowView(step: step, isHighlighted: step.recordedStepID != nil && step.recordedStepID == highlightedStepID)
+                        .contentShape(Rectangle())
+                        .onTapGesture { toggle(step.recordedStepID) }
+                        .modifier(HighlightsStep(isEnabled: step.recordedStepID != nil))
+                }
+                if let after = comparison.afterPlan {
+                    AfterPlanRowView(after: after, isHighlighted: after.recordedStepID == highlightedStepID)
+                        .contentShape(Rectangle())
+                        .onTapGesture { toggle(after.recordedStepID) }
+                        .modifier(HighlightsStep(isEnabled: true))
+                }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { pinnedCharts }
+        .navigationTitle("Planned Workout")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private func toggle(_ id: Int?) {
+        guard let id else { return }
+        highlightedStepID = highlightedStepID == id ? nil : id
+    }
+
+    private func figure(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(text).font(.title2.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Whether there is a chart to pin: heart rate, or pace for a sport that has one.
+    private var hasCharts: Bool {
+        viewModel.heartRate != nil || (viewModel.chartData.hasPace && measure != nil)
+    }
+
+    /// The charts that stay in view above the steps; nothing without a chart.
+    @ViewBuilder
+    private var pinnedCharts: some View {
+        if hasCharts { chartStack }
+    }
+
+    private var chartStack: some View {
+        VStack(spacing: 4) {
+            if let heartRate = viewModel.heartRate {
+                Chart {
+                    ActivityStepMarks(steps: viewModel.chartData.steps, highlightedID: highlightedStepID)
+                    ActivityHeartRateLineMarks(heartRate: heartRate)
+                }
+                .chartXScale(domain: 0...max(heartRate.duration, 1))
+                .chartYScale(domain: heartRate.yDomain)
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(height: 64)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Heart rate over time")
+                .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData, highlightedStepID: highlightedStepID))
+            }
+            if viewModel.chartData.hasPace, let measure {
+                Chart {
+                    ActivityStepMarks(steps: viewModel.chartData.steps, highlightedID: highlightedStepID)
+                    ActivityPaceLineMarks(data: viewModel.chartData, measure: measure)
+                }
+                .chartXScale(domain: 0...max(viewModel.chartData.duration, 1))
+                .chartYScale(domain: viewModel.chartData.plottedPaceDomain(in: measure) ?? 0...1)
+                .chartXAxis { activityTimeAxis(duration: viewModel.chartData.duration) }
+                .chartYAxis(.hidden)
+                .frame(height: 80)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
+                .accessibilityValue(measure.spokenSummary(of: viewModel.chartData, highlightedStepID: highlightedStepID))
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .background(.regularMaterial)
+    }
+}
+
+/// Makes a row that highlights its step in the charts a button for VoiceOver; a row with no recorded step is left as text.
+private struct HighlightsStep: ViewModifier {
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Highlights this step in the charts")
+        } else {
+            content
+        }
+    }
+}
+
+/// A planned step with what was done in it and how well it was followed.
+private struct StepRowView: View {
+    let step: ActivityPlanComparison.StepRow
+    let isHighlighted: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(step.title).font(.headline)
+                if let repeatText = step.repeatText {
+                    Text(repeatText).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(step.goal).monospacedDigit().foregroundStyle(.secondary)
+            }
+            if let target = step.target {
+                Label(target, systemImage: step.targetSymbol ?? "target").font(.subheadline).foregroundStyle(.secondary)
+            }
+            if step.isSkipped {
+                Text("Skipped").font(.subheadline).foregroundStyle(.orange)
+            } else if let actual = step.actual {
+                Text(Self.doneText(actual)).font(.subheadline).monospacedDigit()
+            }
+            if step.completed != nil || step.onTarget != nil {
+                HStack(spacing: 16) {
+                    if let completed = step.completed {
+                        Text("Completed \(ActivityPlanComparison.percentText(completed))")
+                    }
+                    if let onTarget = step.onTarget {
+                        Text("On target \(ActivityPlanComparison.percentText(onTarget))")
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .padding(.vertical, 2)
+        .listRowBackground(isHighlighted ? Color.accentColor.opacity(0.18) : nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
+    }
+
+    /// "7:52 · 802 m · 152 bpm · 6:32 /km".
+    static func doneText(_ actual: WorkoutStepActual) -> String {
+        [actual.duration, actual.distance, actual.averageHeartRate.map { "\($0) bpm" }, actual.averagePace]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// The stretch after the plan: shown with the steps, not scored.
+private struct AfterPlanRowView: View {
+    let after: WorkoutAfterPlanCard
+    let isHighlighted: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("After the Plan").font(.headline)
+                Spacer()
+                Text("not scored").font(.caption).foregroundStyle(.secondary)
+            }
+            Text(StepRowView.doneText(after.actual)).font(.subheadline).monospacedDigit()
+        }
+        .padding(.vertical, 2)
+        .listRowBackground(isHighlighted ? Color.accentColor.opacity(0.18) : nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
+    }
+}

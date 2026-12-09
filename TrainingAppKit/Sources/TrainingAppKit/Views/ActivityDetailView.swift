@@ -3,7 +3,7 @@ import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
 /// header without a route; the name with the sport, place and date; the details grid; then the sections still to be
-/// turned into cards (overlap, plan link, sport, charts, steps, zones, Delete).
+/// turned into cards (overlap, plan link, sport, Delete).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
@@ -52,6 +52,8 @@ struct ActivityDetailView: View {
     /// Whether the heart rate detail screen (IOS-123) is pushed.
     @State private var isShowingHeartRate = false
     @State private var isShowingPace = false
+    /// Whether the planned workout detail screen (IOS-126) is pushed.
+    @State private var isShowingPlan = false
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
     /// name doesn't jump from one header into the other.
     @State private var hasLookedForRoute = false
@@ -63,8 +65,6 @@ struct ActivityDetailView: View {
     @State private var joinFailureMessage: String?
     /// Set when a link/unlink was refused, for the same reason as `joinFailureMessage`.
     @State private var planLinkFailureMessage: String?
-    /// The recorded step highlighted on the charts after a tap on its card (MVP2-146).
-    @State private var highlightedStepID: Int?
     /// The sport and venue the pickers show, seeded from the activity and kept after a save, since
     /// the view model doesn't change under the sheet.
     @State private var sport: Sport?
@@ -182,7 +182,7 @@ struct ActivityDetailView: View {
             if let heartRate = viewModel.heartRate {
                 Section {
                     ActivityHeartRateCard(
-                        viewModel: viewModel, heartRate: heartRate, highlightedStepID: highlightedStepID
+                        viewModel: viewModel, heartRate: heartRate
                     ) {
                         isShowingHeartRate = true
                     }
@@ -191,21 +191,18 @@ struct ActivityDetailView: View {
             if viewModel.chartData.hasPace, let measure = paceMeasure {
                 Section {
                     ActivityPaceCard(
-                        viewModel: viewModel, measure: measure, averageText: paceAverageText, highlightedStepID: highlightedStepID
+                        viewModel: viewModel, measure: measure, averageText: paceAverageText
                     ) {
                         isShowingPace = true
                     }
                 }
             }
 
-            if let planLinkContext = viewModel.planLinkContext, !planLinkContext.linkedPlanSteps.isEmpty {
-                WorkoutStepCardSection(
-                    blocks: planLinkContext.linkedPlanSteps,
-                    title: planLinkContext.linkedPlanStepsAreRecorded ? "Recorded Steps" : "Planned Steps",
-                    // Only recorded steps have a span to highlight.
-                    selection: planLinkContext.linkedPlanStepsAreRecorded ? $highlightedStepID : nil,
-                    afterPlan: planLinkContext.linkedPlanAfter
-                )
+            // The planned workout card (IOS-126); the steps are on its detail screen.
+            if let comparison = viewModel.planComparison {
+                Section {
+                    ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
+                }
             }
             // A centered red text button in its own section, not a toolbar icon (MVP1-65) --
             // matches the "Delete Account"-style destructive action at the bottom of a Settings
@@ -217,8 +214,6 @@ struct ActivityDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
             }
         }
-        // The planned step cards' spacer rows are one point high (``WorkoutStepListSpacerRow``).
-        .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(isTitleInBar ? viewModel.title : "")
         .modifier(ActivityHeaderBackdrop(
             picture: headerPicture, nameHeight: headerNameHeight, top: $headerTop, isScrolledAway: $isHeaderScrolledAway
@@ -230,6 +225,11 @@ struct ActivityDetailView: View {
             if let measure = paceMeasure {
                 ActivityPaceDetailScreen(
                     viewModel: viewModel, measure: measure, averageText: paceAverageText, system: .deviceDefault)
+            }
+        }
+        .navigationDestination(isPresented: $isShowingPlan) {
+            if let comparison = viewModel.planComparison {
+                ActivityPlanDetailScreen(viewModel: viewModel, comparison: comparison, measure: paceMeasure)
             }
         }
         .navigationDestination(isPresented: $isShowingRouteMap) {
