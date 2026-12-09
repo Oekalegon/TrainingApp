@@ -98,12 +98,14 @@ struct ActivityHeartRateCard: View {
         }
         .chartXScale(domain: 0...max(heartRate.duration, 1))
         .chartYScale(domain: heartRate.yDomain)
-        .chartXAxis(.hidden)
+        .chartXAxis { activityTimeAxis(duration: heartRate.duration, distance: viewModel.distanceTrack) }
+        .activityTimeAxisLine()
+        .activityDistanceRow(viewModel.distanceTicks(in: .deviceDefault))
         .chartYAxis(.hidden)
         .frame(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Heart rate over time")
-        .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData, highlightedStepID: highlightedStepID))
+        .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData, highlightedStepID: highlightedStepID) + viewModel.spokenDistance())
     }
 
     @ViewBuilder
@@ -207,13 +209,15 @@ struct ActivityHeartRateDetailScreen: View {
         }
         .chartXScale(domain: 0...max(heartRate.duration, 1))
         .chartYScale(domain: heartRate.yDomain)
-        .chartXAxis { activityTimeAxis(duration: heartRate.duration) }
+        .chartXAxis { activityTimeAxis(duration: heartRate.duration, distance: viewModel.distanceTrack) }
+        .activityTimeAxisLine()
+        .activityDistanceRow(viewModel.distanceTicks(in: .deviceDefault))
         .chartYAxis { AxisMarks(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
         .frame(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Heart rate over time")
-        .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData))
+        .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData) + viewModel.spokenDistance())
     }
 
     /// Every zone 1...5, not just the ones the activity reached (MVP1-70), with the 80/20 split under them.
