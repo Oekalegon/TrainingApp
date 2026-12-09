@@ -41,8 +41,9 @@ struct ActivityPlanCard: View {
             ForEach(comparison.figures) { figure in
                 GridRow {
                     Text(figure.label).font(.subheadline)
-                    Text(figure.planned).monospacedDigit().foregroundStyle(figure.isPlannedEstimated ? .tertiary : .primary)
-                    Text(figure.done).monospacedDigit().fontWeight(.semibold)
+                    Text(figure.planned).monospacedDigit()
+                        .foregroundStyle(figure.isPlannedEstimated ? AnyShapeStyle(.secondary) : AnyShapeStyle(color(of: figure)))
+                    Text(figure.done).monospacedDigit().fontWeight(.semibold).foregroundStyle(color(of: figure))
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(figure.difference)
                         Text(figure.relativeDifference).font(.caption)
@@ -54,6 +55,11 @@ struct ActivityPlanCard: View {
                 .accessibilityValue("Planned \(EstimateMarker.spoken(figure.planned, isEstimated: figure.isPlannedEstimated)), done \(figure.done), difference \(figure.difference), \(figure.relativeDifference) of the plan")
             }
         }
+    }
+
+    /// The color the activity's details give the figure: duration and distance each have their own.
+    private func color(of figure: ActivityPlanComparison.Figure) -> Color {
+        figure.label == "Duration" ? WorkoutColors.duration : WorkoutColors.distance
     }
 
     private var scores: some View {
