@@ -236,6 +236,31 @@ Design and decisions (agreed 2026-12-05): `docs/design/ios-redesign.md`. Scope: 
 - [x] **IOS-115** (Mac) The pairing text on the Mac names the iPhone's screen as More ▸ Integrations ▸ Mac (it said Athlete ▸ Connected Services ▸ Mac, which IOS-112 replaced); `MacLinkView` **Built 2026-12-07, PR 259**
 - [x] **IOS-116** (App) The permission banners (Health, distance, routes, Watch, iCloud) on the Dashboard too, not only on the week screen, where the routes banner of MAC-108 went unseen **Built 2026-12-07**: `BottomBannerInset`, shared by `DashboardView` and `MicroCycleView`.
 
+### The activity sheet (IOS-117 to IOS-136)
+
+Design and decisions (agreed 2026-12-09): `docs/design/activity-sheet.md`. Two projects: first the new sheet with the data stored today (heart rate and speed over time), then the missing data (elevation, cadence, power and running dynamics over time).
+
+- [ ] **IOS-117** (App) Pure black screen backgrounds on every iPhone screen; cards stay dark grey
+- [ ] **IOS-118** (App) The new activity sheet: full height with its own navigation stack; the map at the top fading to black (never downloads or asks; the route on a plain background when the blocks are missing), or a header in the sport's color without a route; title and place; headline row (time, distance, load, average heart rate); a details grid by sport with no repeats; compact cards that push detail screens (needs IOS-117)
+- [ ] **IOS-119** (TrainingKit, App) The ⋯ menu: Edit (sport, title, tags, how hard it felt, notes as a new `Activity` field), Link to Planned Workout, Delete; the sport picker and the red Delete button leave the sheet (needs IOS-118)
+- [ ] **IOS-120** (TrainingKit, App) Tags: built-in (race, long run, workout, recovery) and the athlete's own; set from a linked plan and from Strava's workout type, changeable; chips under the title; activity lists filtered on them (needs IOS-119)
+- [ ] **IOS-121** (App) Overlap as a banner under the title; a card suggesting a matching planned workout on the same day (needs IOS-118)
+- [ ] **IOS-122** (TrainingKit) Heart-rate zones as they were on a given date, so old activities keep their colors
+- [ ] **IOS-123** (App) Heart rate card (over time, colored by zone, average and maximum) and detail screen (large chart, `HeartRateHistogramChartView`, time in zone, charts moving together) (needs IOS-118, IOS-122)
+- [ ] **IOS-124** (App) Pace card and detail screen: pace over time, splits per km or mile, a continuous pace histogram, no zones; speed for cycling, per 100 m for swimming (needs IOS-118)
+- [ ] **IOS-125** (TrainingKit) Completed and on target for an activity against its planned workout: time in target per step; heart-rate steps ignore the start until first in target (about 30 s per zone of change, at most 2 min); pace steps ignore the first 10 s, judged on a 10 s rolling average; skipped steps lower completed only; time after the plan isn't scored
+- [ ] **IOS-126** (App) The planned workout card: planned against done with the difference, completed and on target, a row per step (needs IOS-118, IOS-125)
+- [ ] **IOS-127** (TrainingKit, App) Elevation and cadence over time: stored, imported from HealthKit and Strava (see FIT-4)
+- [ ] **IOS-128** (TrainingKit, App) Power over time: stored and imported
+- [ ] **IOS-129** (TrainingKit, App) Vertical oscillation and ground contact time over time: stored and imported
+- [ ] **IOS-130** (App) Elevation card and detail screen, with the map marker moving with the chart (needs IOS-118, IOS-127)
+- [ ] **IOS-131** (App) Power card and detail screen, built like heart rate's (needs IOS-123, IOS-128)
+- [ ] **IOS-132** (App) Running dynamics card and detail screen: cadence, vertical oscillation, ground contact time (needs IOS-127, IOS-129)
+- [ ] **IOS-133** (App) Later: grade-adjusted pace on the pace chart and in the splits (needs IOS-124, IOS-127)
+- [ ] **IOS-134** (TrainingKit, App) Later: other times you did this template: same steps, each setting within ±10%, compared on pace (or power) at the same heart rate per main step; hidden without matches (needs IOS-126)
+- [ ] **IOS-135** (Mac) Later: the Mac adopts the activity sheet's cards and detail screens, probably in two columns (needs IOS-118)
+- [ ] **IOS-136** (TrainingKit, App) Later: similar runs and segments, from routes matched against each other
+
 ## FIT: Garmin/COROS import
 
 - [ ] **FIT-1** FIT/TCX activity import
