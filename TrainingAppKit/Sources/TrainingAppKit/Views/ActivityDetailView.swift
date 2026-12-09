@@ -89,7 +89,8 @@ struct ActivityDetailView: View {
         List {
             if let headerPicture {
                 ActivityHeader(
-                    name: viewModel.title, details: headerDetails, picture: headerPicture, top: headerTop,
+                    name: viewModel.title, place: placeName, sport: headerSport, sportTint: viewModel.intensity?.tint,
+                    date: viewModel.activity.start.formatted(dateFormat), picture: headerPicture, top: headerTop,
                     nameHeight: $headerNameHeight
                 ) {
                     isShowingRouteMap = true
@@ -301,13 +302,11 @@ struct ActivityDetailView: View {
             symbolName: currentSport.symbolName(venue: currentVenue), tint: viewModel.intensity?.tint)
     }
 
-    /// The lines under the name: the sport and the place, once found, and the date. The sport's name is left out where
-    /// it is the name already (an activity without a plan), keeping only its venue.
-    private var headerDetails: [String] {
-        let sport = viewModel.title == currentSport.displayName
+    /// The sport under the name. The sport's name is left out where it is the name already (an activity without a
+    /// plan), keeping only its venue.
+    private var headerSport: String? {
+        viewModel.title == currentSport.displayName
             ? currentVenue?.displayName : currentSport.displayName(venue: currentVenue)
-        let line = [sport, placeName].compactMap(\.self).joined(separator: " · ")
-        return (line.isEmpty ? [] : [line]) + [viewModel.activity.start.formatted(dateFormat)]
     }
 
     /// Where an estimated load comes from, or why there is none, under the details grid (MVP2-8).

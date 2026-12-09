@@ -48,14 +48,20 @@ private struct ActivityHeaderLayout {
     static let gap = 8.0
 }
 
-/// The first row of the activity screen (MVP4-109, IOS-118): the activity's name, with the sport, place and date
-/// under it, over the picture that ``ActivityHeaderBackdrop`` draws behind the list. A tap on a route opens the map
+/// The first row of the activity screen (MVP4-109, IOS-118): the activity's name, with the place above it and the
+/// sport and date under it, over the picture that ``ActivityHeaderBackdrop`` draws behind the list. A tap on a route opens the map
 /// full screen, where a missing map can be asked for; the screen itself never asks. The map on the screen is still,
 /// because a map that pans would take the swipes that scroll the screen.
 struct ActivityHeader: View {
     let name: String
-    /// The lines under the name: the sport and place, and the date.
-    let details: [String]
+    /// Where the activity started, from Apple's geocoder; shown above the name with a compass.
+    let place: String?
+    /// The sport and venue under the name, as large as the name but not bold.
+    let sport: String?
+    /// The activity's intensity colour, as on its card's sport badge; secondary when the intensity is unknown.
+    let sportTint: Color?
+    /// The date, under the sport.
+    let date: String
     let picture: ActivityHeaderPicture
     /// The height of the status and navigation bars over the picture, from ``ActivityHeaderBackdrop``.
     let top: Double
@@ -72,14 +78,22 @@ struct ActivityHeader: View {
                 .overlay { mapAccess }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
+                        if let place {
+                            Label(place, systemImage: "location.north.circle")
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                        }
                         Text(name)
                             .font(.largeTitle.bold())
                             .accessibilityAddTraits(.isHeader)
-                        ForEach(details, id: \.self) { line in
-                            Text(line)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                        if let sport {
+                            Text(sport)
+                                .font(.largeTitle)
+                                .foregroundStyle(sportTint ?? .secondary)
                         }
+                        Text(date)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                     .allowsHitTesting(false)
                     .padding(.horizontal, 20)

@@ -76,7 +76,8 @@ A card without data is left out.
   workout color (IOS-101) with the sport's icon.
 
 As built (IOS-118): the sport's header takes the activity's intensity colour, as its card's badge does (IOS-101), since
-workouts are coloured by intensity, not by sport. Under the name are the sport and venue with the place, and the date.
+workouts are coloured by intensity, not by sport. Above the name is the place, with a compass; under it the sport and venue, at
+the name's size but not bold and in the intensity colour, and the date.
 The place is the town at the route's start from Apple's reverse geocoder (decided 2026-12-09), looked up once and kept;
 an activity without a route names none. Where the blocks are missing, the line is drawn on the background projected as
 the maps are, and a tap opens the full-screen map, which explains.

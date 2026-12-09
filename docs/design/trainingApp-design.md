@@ -490,8 +490,10 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
 - **Header** (IOS-118, `ActivityHeader`, `ActivityHeaderBackdrop`): the screen starts with the route's map (below), or,
   for an activity without a route (treadmill, pool, strength, an indoor ride, a calendar import), a shorter header (190
   points under the bars) with the sport's symbol on the activity's intensity colour, as its card's badge has it
-  (IOS-101; grey when the intensity isn't known), fading into the background the same way. Under the name: the sport
-  and venue (only the venue when the name is the sport's) with the place it started, and the date and time. The place
+  (IOS-101; grey when the intensity isn't known), fading into the background the same way. Above the name, with a
+  compass, the place it started, in the primary colour. Under the name, as large as the name but not bold and in the
+  intensity colour (secondary when unknown): the sport and venue (only the venue when the name is the sport's); then
+  the date and time. The place
   is the town at the route's start, found by Apple's reverse geocoder the first time the screen opens and kept in the
   app's caches (`ActivityPlaceNames`, set by `AppTabView`); a lookup that fails is tried again next time, and an
   activity without a route names no place.
