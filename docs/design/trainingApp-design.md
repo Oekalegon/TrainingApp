@@ -500,7 +500,8 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   (moving), distance, load and average heart rate first; then by sport pace (per km or mile; per 100 m or 100 yd
   swimming; per 500 m rowing) or speed for cycling, climb, maximum heart rate, average cadence (steps or revolutions
   per minute), the elapsed time when it is a minute or more longer than the moving time, and how hard it felt. A figure
-  without data is left out. An estimated load reads "estimated" to VoiceOver, and a footnote says where it came from,
+  without data is left out. The values take the cards' colours (IOS-101): time yellow, distance, pace and speed blue,
+  climb green, the load in the text colour after its bolt; heart rate red, as its chart draws it. An estimated load reads "estimated" to VoiceOver, and a footnote says where it came from,
   or that there is no load. Calories aren't stored, so they aren't shown. The sections below the grid (overlap, plan
   link, field test, sport, charts, steps, time in zone, Delete) stay until IOS-119 to IOS-126 turn them into cards
   and the ⋯ menu.

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The activity screen's details grid (IOS-118): every figure as a label over a value, in rows of three, or two at
-/// large text sizes. There is no separate row of headline figures; time, distance, load and average heart rate come
+/// large text sizes. The values take the colours the workout cards give them (``WorkoutFigures``, IOS-101): time
+/// yellow, distance blue, climb green, the load with its bolt; heart rate red and pace blue, as the charts draw them. There is no separate row of headline figures; time, distance, load and average heart rate come
 /// first in the grid (see ``ActivityDetailViewModel/figures(distanceSystem:)``).
 struct ActivityDetailsGrid: View {
     let figures: [ActivityDetailFigure]
@@ -18,11 +19,18 @@ struct ActivityDetailsGrid: View {
                         Text(figure.label)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(figure.value)
-                            .font(.title3.weight(.semibold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                        HStack(spacing: 3) {
+                            if let symbol = Self.symbolName(figure.kind) {
+                                Image(systemName: symbol)
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            Text(figure.value)
+                        }
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Self.color(figure.kind))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .ignore)
@@ -36,6 +44,22 @@ struct ActivityDetailsGrid: View {
                 Text(footnote)
             }
         }
+    }
+
+    /// The value's colour, as the cards and charts give it; the figures they don't show stay in the text colour.
+    static func color(_ kind: ActivityDetailFigure.Kind) -> Color {
+        switch kind {
+        case .time, .elapsedTime: WorkoutColors.duration
+        case .distance, .pace, .speed: WorkoutColors.distance
+        case .climb: WorkoutColors.climb
+        case .averageHeartRate, .maximumHeartRate: .red
+        case .load, .cadence, .perceivedEffort: .primary
+        }
+    }
+
+    /// The symbol before the value: the load's bolt, as on the cards, since it has no unit to name it.
+    static func symbolName(_ kind: ActivityDetailFigure.Kind) -> String? {
+        kind == .load ? TrainingMetricKind.load.icon : nil
     }
 
     private var columns: [GridItem] {
