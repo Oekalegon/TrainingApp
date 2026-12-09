@@ -32,9 +32,11 @@ final class SystemMapBuildConditions: MapBuildConditions {
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
             let new: Connection? = Connection(isExpensive: path.isExpensive, isConstrained: path.isConstrained)
-            let changed = connection.withLock {
-                defer { $0 = new }
-                return $0 != new
+            // A named parameter: Swift 6.3 (CI's Xcode 26.6) doesn't take `$0` inside a `defer`.
+            let changed = connection.withLock { current in
+                let changed = current != new
+                current = new
+                return changed
             }
             if changed { onChange() }
         }
