@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// Drives the read-only detail sheet shown when a planned activity's card is tapped (MVP2-38): the
+/// Drives the read-only detail screen pushed when a planned activity's card is tapped (MVP2-38): the
 /// workout's name, sport, date, expected duration/distance/load, its step cards, plus Delete and
 /// (via ``makeEditor()``) the hand-off to ``PlannedWorkoutSheetViewModel``'s edit mode.
 ///

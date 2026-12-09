@@ -5,13 +5,13 @@ import TrainingCore
 /// workouts and activities as the athlete types in the search field. `AppTabView` attaches the field to the Week tab
 /// and lays this view over it while it is in use (MVP2-145); the Workout Library has a field of its own, where this view
 /// replaces the list (IOS-114, ``Presentation/embedded(onSelectTemplate:)``). A template pushes its library detail; a
-/// planned workout opens its detail sheet and an activity its detail, as on the week view, once
+/// planned workout and an activity push their detail, as on the week view, once
 /// ``SearchViewModel`` has loaded the week view's model around the result's day.
 struct SearchView: View {
     let viewModel: SearchViewModel
-    /// Builds the planned-workout and activity detail sheets and runs their actions, exactly as the
-    /// week view does, so a result's sheet behaves like its card's. Passed whole rather than as
-    /// closures (unlike `MoreView`) because both sheets need it.
+    /// Builds the planned-workout and activity detail screens and runs their actions, exactly as the
+    /// week view does, so a result's detail behaves like its card's. Passed whole rather than as
+    /// closures (unlike `MoreView`) because both screens need it.
     let microCycleViewModel: MicroCycleViewModel
     let query: String
     /// Where the results are shown.
@@ -32,6 +32,8 @@ struct SearchView: View {
 
     @State private var selectedPlan: PlannedActivity?
     @State private var selectedActivity: Activity?
+    /// Whether the results were loaded since they appeared. The view is made anew each time the search field is used.
+    @State private var hasLoaded = false
 
     private static let measurementFormat = Measurement<UnitLength>.FormatStyle.measurement(width: .abbreviated)
 
@@ -137,54 +139,60 @@ struct SearchView: View {
                 }
             }
             // Each time the results appear (the search field is used), so plans and activities added since are found.
-            .task { await viewModel.reload() }
-            // Closing a sheet that changed something reloads, so an edited or deleted plan or
-            // activity shows that way in the results afterwards.
-            .sheet(item: $selectedPlan, onDismiss: { Task { await viewModel.reloadIfChanged() } }) { plan in
-                PlannedWorkoutDetailSheet(viewModel: planDetailViewModel(for: plan))
+            // Once only: coming back from a pushed result makes the list appear again, and a reload reads every plan
+            // and activity; a change made there reloads through `reloadIfChanged()` below.
+            .task {
+                guard !hasLoaded else { return }
+                hasLoaded = true
+                await viewModel.reload()
             }
-            .sheet(item: $selectedActivity, onDismiss: { Task { await viewModel.reloadIfChanged() } }) { activity in
-                // Its own NavigationStack, as on the week view and More tab. Every action that
-                // can change the results marks them for a reload.
-                NavigationStack {
-                    ActivityDetailView(
-                        viewModel: microCycleViewModel.activityDetailViewModel(for: activity),
-                        onResolveOverlap: { id in
-                            await microCycleViewModel.resolveOverlap(deleting: id)
-                            viewModel.markChanged()
-                        },
-                        onDelete: {
-                            await microCycleViewModel.deleteActivity(activity)
-                            viewModel.markChanged()
-                        },
-                        onJoin: { other in
-                            let joined = await microCycleViewModel.joinActivities(activity, with: other)
-                            if joined { viewModel.markChanged() }
-                            return joined
-                        },
-                        onUnjoin: {
-                            let unjoined = await microCycleViewModel.unjoinActivity(activity)
-                            if unjoined { viewModel.markChanged() }
-                            return unjoined
-                        },
-                        loadComponents: { await microCycleViewModel.joinedComponents(of: activity) },
-                        onLinkPlan: {
-                            let linked = await microCycleViewModel.linkActivity(activity, toPlan: $0)
-                            if linked { viewModel.markChanged() }
-                            return linked
-                        },
-                        onUnlinkPlan: {
-                            let unlinked = await microCycleViewModel.unlinkActivity(activity)
-                            if unlinked { viewModel.markChanged() }
-                            return unlinked
-                        },
-                        onSetSport: {
-                            let changed = await microCycleViewModel.setActivitySport(activity, sport: $0, venue: $1)
-                            if changed { viewModel.markChanged() }
-                            return changed
-                        }
-                    )
-                }
+            // Pushed, as on the week view (IOS-117). Coming back after a change reloads, so an edited or
+            // deleted plan or activity shows that way in the results afterwards.
+            .navigationDestination(item: $selectedPlan) { plan in
+                PlannedWorkoutDetailScreen(viewModel: planDetailViewModel(for: plan))
+            }
+            .navigationDestination(item: $selectedActivity) { activity in
+                // Every action that can change the results marks them for a reload.
+                ActivityDetailView(
+                    viewModel: microCycleViewModel.activityDetailViewModel(for: activity),
+                    onResolveOverlap: { id in
+                        await microCycleViewModel.resolveOverlap(deleting: id)
+                        viewModel.markChanged()
+                    },
+                    onDelete: {
+                        await microCycleViewModel.deleteActivity(activity)
+                        viewModel.markChanged()
+                    },
+                    onJoin: { other in
+                        let joined = await microCycleViewModel.joinActivities(activity, with: other)
+                        if joined { viewModel.markChanged() }
+                        return joined
+                    },
+                    onUnjoin: {
+                        let unjoined = await microCycleViewModel.unjoinActivity(activity)
+                        if unjoined { viewModel.markChanged() }
+                        return unjoined
+                    },
+                    loadComponents: { await microCycleViewModel.joinedComponents(of: activity) },
+                    onLinkPlan: {
+                        let linked = await microCycleViewModel.linkActivity(activity, toPlan: $0)
+                        if linked { viewModel.markChanged() }
+                        return linked
+                    },
+                    onUnlinkPlan: {
+                        let unlinked = await microCycleViewModel.unlinkActivity(activity)
+                        if unlinked { viewModel.markChanged() }
+                        return unlinked
+                    },
+                    onSetSport: {
+                        let changed = await microCycleViewModel.setActivitySport(activity, sport: $0, venue: $1)
+                        if changed { viewModel.markChanged() }
+                        return changed
+                    }
+                )
+            }
+            .onChange(of: selectedPlan == nil && selectedActivity == nil) { _, isBack in
+                if isBack { Task { await viewModel.reloadIfChanged() } }
             }
             .alert(
                 "Couldn't Open Activity",

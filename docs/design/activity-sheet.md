@@ -8,7 +8,7 @@ new design. The questions it left open were answered one by one on 2026-12-09; t
 
 ## Need
 
-Today's activity sheet (`ActivityDetailSheet`, `ActivityDetailView`) is one long grouped Form: overlap, plan link, a sport
+Today's activity sheet (`ActivityDetailSheet`, now `ActivityDetailScreen`, and `ActivityDetailView`) is one long grouped Form: overlap, plan link, a sport
 picker, heart rate over time, the workout steps, load, heart-rate zones and a red Delete button. The sport can be changed in
 the middle of what should be a read-only view, the background is dark grey, the planned workout is far down, and the graphs
 have no histograms or splits.
@@ -30,10 +30,18 @@ The work is split in two projects (decided 2026-12-09):
 
 ## Presentation
 
-- The activity still opens as a sheet, but at full height, with no half-height step. It has its own navigation stack:
-  detail screens are pushed inside it. It closes with a swipe down or the close button.
-- The background is pure black, and the cards are dark grey. Pure black applies to every screen of the iPhone app, not only
-  this sheet (IOS-117). The app stays dark only (IOS-100).
+- **Changed 2026-12-09 (IOS-117):** the activity is not a sheet. It is pushed onto the tab's navigation stack (Dashboard,
+  Week, More, and the search results), with the back button to return and the tab bar still showing. Its detail screens
+  are pushed onto the same stack. The planned-workout detail is pushed the same way.
+- The background is pure black, and the cards are dark grey. Pushed screens get this from the system: the dark grouped
+  background is black at the base interface level. Sheets that remain (adding a workout, editing, pickers) stay as iOS
+  draws them, dark grey. The app stays dark only (IOS-100).
+
+As built (IOS-117): `ActivityDetailScreen` and `PlannedWorkoutDetailScreen` (renamed from `…Sheet`) have no navigation
+stack or close button of their own; Dashboard, Week, More and search push them with `navigationDestination(item:)`.
+Deleting pops the screen. Dashboard and search reload when the athlete comes back, as they did when the sheet closed.
+The Mac is unchanged: it has its own views. An earlier attempt made every sheet black (a base interface level override);
+it was dropped in favour of pushing.
 
 ## Layout
 
@@ -177,8 +185,8 @@ Project 1, with the data stored today:
 
 | Ticket | Part | What |
 | --- | --- | --- |
-| IOS-117 | App | Pure black screen backgrounds everywhere on the iPhone; cards stay dark grey |
-| IOS-118 | App | The new sheet: full height with its own navigation stack, the map header of MVP4-109 or a sport header, title, details grid by sport |
+| IOS-117 | App | The activity and planned-workout details pushed instead of sheets, on black; cards stay dark grey |
+| IOS-118 | App | The new activity screen: pushed (IOS-117), the map header of MVP4-109 or a sport header, title, details grid by sport |
 | IOS-119 | TrainingKit, App | The ⋯ menu and Edit screen: sport, title, how hard it felt, notes (new field); Delete moves here |
 | IOS-120 | TrainingKit, App | Tags: built-in and own, set from the plan and Strava, chips under the title, filtering in activity lists |
 | IOS-121 | App | Overlap as a banner; linking in the ⋯ menu; a card suggesting a matching planned workout |

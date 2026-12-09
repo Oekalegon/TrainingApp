@@ -173,7 +173,7 @@ struct WorkoutTemplateDetailView: View {
     let templateID: UUID
     /// The planned-workout sheet's view model, created once when the button is tapped and kept for
     /// as long as the sheet is up — built inside the `.sheet` closure instead, a re-render would
-    /// reset its sliders (same reasoning as ``PlannedWorkoutDetailSheet``'s editor).
+    /// reset its sliders (same reasoning as ``PlannedWorkoutDetailScreen``'s editor).
     @State private var planner: PlannedWorkoutSheetViewModel?
     /// The creator's view model for Edit or Duplicate, kept while its sheet is up, like ``planner``.
     @State private var editor: WorkoutTemplateEditorViewModel?

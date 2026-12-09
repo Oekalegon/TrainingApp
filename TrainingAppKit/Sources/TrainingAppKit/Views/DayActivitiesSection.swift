@@ -35,8 +35,8 @@ struct DayActivitiesSection: View {
     /// sheet, not a navigation push, so this hands back the tapped `Activity` rather than this
     /// view building a `NavigationLink` itself.
     let onSelectActivity: (Activity) -> Void
-    /// Called when a planned activity's card is tapped (MVP2-38) — `MicroCycleView` presents the
-    /// planned-workout detail sheet, the same hand-back-the-value pattern as `onSelectActivity`.
+    /// Called when a planned activity's card is tapped (MVP2-38) — `MicroCycleView` pushes the
+    /// planned-workout detail screen, the same hand-back-the-value pattern as `onSelectActivity`.
     let onSelectPlan: (PlannedActivity) -> Void
 
     var body: some View {

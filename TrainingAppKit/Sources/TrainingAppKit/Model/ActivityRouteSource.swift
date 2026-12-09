@@ -2,7 +2,7 @@ import Foundation
 import MapLibrary
 import TrainingCore
 
-/// What a workout's screen needs to put its route on a map: the iPhone's activity sheet (MVP4-109) and the Mac's
+/// What a workout's screen needs to put its route on a map: the iPhone's activity screen (MVP4-109) and the Mac's
 /// workout inspector (MVP4-107, part b). Set once, on the iPhone's tabs and the Mac's planning window, and read by
 /// every such screen, wherever it is opened from.
 /// A class, so that the environment sees the same one from render to render.
