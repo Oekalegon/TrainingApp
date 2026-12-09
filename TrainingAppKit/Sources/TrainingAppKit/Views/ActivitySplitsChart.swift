@@ -22,7 +22,6 @@ struct ActivitySplitsChart: View {
                 y: .value("Split", label(split)), height: .fixed(Self.rowHeight - 6)
             )
             .foregroundStyle(Color.blue.opacity(0.45))
-            .clipShape(Capsule())
             .annotation(position: .overlay, alignment: .leading, spacing: 0) {
                 Text(label(split))
                     .font(.caption.weight(.medium)).monospacedDigit()
