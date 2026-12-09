@@ -273,14 +273,29 @@ extension View {
 }
 
 extension View {
-    /// The row of round distances under a chart's time axis (IOS-124): a dim tick under the time labels
-    /// at each distance, with the distance to the right of it, like the times above. Drawn over the chart (the axis's own
-    /// labels can't be offset and aligned like this), at the moment each distance was reached. The axis leaves the
-    /// room (see `activityTimeAxis(duration:distance:system:)`).
+    /// The row of round distances under a chart's time axis (IOS-124): a tick under the time labels at each distance,
+    /// with the distance to the right of it, like the times above. Drawn over the chart (the axis's own labels can't be
+    /// offset and aligned like this), at the moment each distance was reached. The axis leaves the room (see
+    /// `activityTimeAxis(duration:distance:system:)`).
     func activityDistanceRow(
         _ track: ActivityDistanceTrack, system: DistanceSystem = .deviceDefault
     ) -> some View {
-        chartOverlay { proxy in
+        modifier(ActivityDistanceRow(track: track, system: system))
+    }
+}
+
+/// ``View/activityDistanceRow(_:system:)``. A modifier of its own so the offsets follow the text size: the time labels
+/// above grow with it, and the row must stay under them.
+private struct ActivityDistanceRow: ViewModifier {
+    let track: ActivityDistanceTrack
+    let system: DistanceSystem
+    /// How far under the axis line the row starts: past the ticks and the time labels.
+    @ScaledMetric(relativeTo: .caption) private var rowOffset = 24.0
+    /// The height of the row: that of the distance text.
+    @ScaledMetric(relativeTo: .caption) private var rowHeight = 18.0
+
+    func body(content: Content) -> some View {
+        content.chartOverlay { proxy in
             GeometryReader { geometry in
                 if let frame = proxy.plotFrame {
                     let plot = geometry[frame]
@@ -288,15 +303,14 @@ extension View {
                         // None where the text wouldn't fit before the chart's edge.
                         if let x = proxy.position(forX: tick.elapsed), x <= plot.width * 0.85 {
                             // GeometryReader puts its children at the top left, so offsets are from the chart's corner.
-                            // The tick is dim and starts under the time labels, as tall as the distance text.
-                            Rectangle().fill(Color.secondary.opacity(0.4))
-                                .frame(width: 1, height: 18)
-                                .offset(x: plot.minX + x, y: plot.maxY + 22)
+                            Rectangle().fill(Color.secondary.opacity(0.8))
+                                .frame(width: 1, height: rowHeight)
+                                .offset(x: plot.minX + x, y: plot.maxY + rowOffset)
                             Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize()
-                                .offset(x: plot.minX + x + 4, y: plot.maxY + 22)
+                                .offset(x: plot.minX + x + 4, y: plot.maxY + rowOffset)
                         }
                     }
                 }
