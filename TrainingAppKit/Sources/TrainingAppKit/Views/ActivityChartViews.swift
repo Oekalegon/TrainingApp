@@ -297,15 +297,19 @@ private struct ActivityDistanceRow: ViewModifier {
             GeometryReader { geometry in
                 if let frame = proxy.plotFrame {
                     let plot = geometry[frame]
-                    ForEach(Array(track.ticks(in: system).enumerated()), id: \.offset) { _, tick in
-                        // None where the text wouldn't fit before the chart's edge.
-                        if let x = proxy.position(forX: tick.elapsed), x <= plot.width * 0.85 {
+                    // The start (0) and then the round distances.
+                    let ticks = [(elapsed: 0.0, meters: 0.0)] + track.ticks(in: system)
+                    ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
+                        // None where the text wouldn't fit before the chart's edge (a rough width: 7 pt a character).
+                        let text = ActivityDistanceTrack.axisText(meters: tick.meters, in: system)
+                        if let x = proxy.position(forX: tick.elapsed),
+                           plot.minX + x + 4 + CGFloat(text.count) * 7 <= geometry.size.width {
                             // GeometryReader puts its children at the top left, so offsets are from the chart's corner.
                             // From the axis line, through the time labels, down to the top of the distance text.
                             Rectangle().fill(Color.secondary.opacity(0.35))
                                 .frame(width: 1, height: rowOffset)
                                 .offset(x: plot.minX + x, y: plot.maxY)
-                            Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
+                            Text(text)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize()

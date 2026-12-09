@@ -104,8 +104,9 @@ struct ActivityDistanceTrack: Equatable, Sendable {
         return result
     }
 
-    /// "400 m", "5 km", "2.5 km" (or "0.5 mi", "3 mi"): a distance on an axis.
+    /// "0 km", "400 m", "5 km", "2.5 km" (or "0.5 mi", "3 mi"): a distance on an axis.
     static func axisText(meters: Double, in system: DistanceSystem) -> String {
+        if meters == 0 { return system == .metric ? "0 km" : "0 mi" }
         if system == .metric, meters < 1000 { return "\(Int(meters.rounded())) m" }
         let value = system == .metric ? meters / 1000 : meters / 1609.344
         let unit = system == .metric ? "km" : "mi"
