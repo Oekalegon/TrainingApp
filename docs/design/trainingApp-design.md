@@ -523,7 +523,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   (`HeartRateHistogramChartView`, the same chart as the week's, for this activity); and "Time in Zone" with the 80/20
   split (moved here from the main screen). Dragging along the line shows the bpm, zone and time at that moment and marks
   the same bpm on the histogram: one shared moment for the screen's charts, which the card doesn't take part in.
-- **Pace card** (IOS-124, `ActivityPaceCard`, `ActivityPaceMeasure`): replaces the "Pace Over Time" section, built like the
+- **Pace card** (IOS-124, `ActivityPaceCard`, `ActivityPaceMeasure`): replaces the "Pace Over Time" section, built like the The card also shows the splits as a horizontal bar chart (`ActivitySplitsChart`, up to 25 splits; the detail screen shows all of them).
   heart rate card: the sport's average (as the grid writes it) over a blue line with a gradient to clear and a thin line
   where each recorded step began; no chevron. What it shows follows the sport as picked: pace per kilometre or mile for
   running, walking and hiking, per 100 m (100 yd) swimming, per 500 m rowing, and speed (km/h or mph) for cycling; none

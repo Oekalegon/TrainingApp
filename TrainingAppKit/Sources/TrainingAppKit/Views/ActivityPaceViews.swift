@@ -47,7 +47,26 @@ struct ActivityPaceCard: View {
     /// The average pace or speed as the details grid writes it ("6:12 /km"); `nil` when the grid has none.
     let averageText: String?
     var highlightedStepID: Int?
+    var system: DistanceSystem = .deviceDefault
     var onSelect: () -> Void
+    /// The splits, worked out once; not shown on the card past ``maximumCardSplits`` (the detail screen has them all).
+    @State private var splits: [ActivitySplit]
+
+    /// The most splits the card shows: a long activity's many bars would make the card taller than the screen.
+    static let maximumCardSplits = 25
+
+    init(
+        viewModel: ActivityDetailViewModel, measure: ActivityPaceMeasure, averageText: String?,
+        highlightedStepID: Int? = nil, system: DistanceSystem = .deviceDefault, onSelect: @escaping () -> Void
+    ) {
+        self.viewModel = viewModel
+        self.measure = measure
+        self.averageText = averageText
+        self.highlightedStepID = highlightedStepID
+        self.system = system
+        self.onSelect = onSelect
+        _splits = State(initialValue: ActivitySplit.make(speed: viewModel.activity.speed, measure: measure))
+    }
 
     var body: some View {
         Button(action: onSelect) {
@@ -63,6 +82,10 @@ struct ActivityPaceCard: View {
                     .accessibilityElement(children: .combine)
                 }
                 chart
+                if !splits.isEmpty, splits.count <= Self.maximumCardSplits {
+                    Text("Splits (\(measure.unitText))").font(.subheadline.weight(.semibold)).padding(.top, 6)
+                    ActivitySplitsChart(splits: splits, measure: measure, system: system)
+                }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -225,25 +248,8 @@ struct ActivityPaceDetailScreen: View {
     }
 
     private var splitsSection: some View {
-        // The best split's figure, against which the others' bars are measured.
-        let values = content.splits.map(\.value)
-        let best = (measure.style == .pace ? values.min() : values.max()) ?? 1
-        return Section {
-            ForEach(content.splits) { split in
-                HStack(spacing: 12) {
-                    Text(split.isPartial ? "\(split.id) · \(WorkoutBlockCard.distanceText(split.meters, in: system))" : "\(split.id)")
-                        .font(.callout).monospacedDigit()
-                        .frame(width: split.isPartial ? 80 : 28, alignment: .leading)
-                    GeometryReader { geometry in
-                        Capsule().fill(Color.blue.opacity(0.35))
-                            .frame(width: geometry.size.width * Self.barFraction(split.value, best: best, style: measure.style))
-                    }
-                    .frame(height: 8)
-                    Text(measure.figureText(split.value)).font(.callout.weight(.semibold)).monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Split \(split.id), \(measure.text(split.value))")
-            }
+        Section {
+            ActivitySplitsChart(splits: content.splits, measure: measure, system: system)
         } header: {
             Text("Splits (\(measure.unitText))")
         } footer: {
