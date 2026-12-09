@@ -81,16 +81,20 @@ struct ActivityDistanceTrack: Equatable, Sendable {
     /// 50 km... Miles use 0.1, 0.25, 0.5, 1, 2, 5, 10... mi.
     static func tickSteps(in system: DistanceSystem) -> [Double] {
         switch system {
-        case .metric: [100, 200, 400, 800, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000]
+        case .metric: [100, 200, 400, 500, 800, 1000, 2000, 2500, 5000, 10_000, 20_000, 25_000, 50_000, 100_000, 200_000, 500_000]
         case .imperial: [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].map { $0 * 1609.344 }
         }
     }
 
-    /// The round distances to mark, no more than `maximumCount` of them, each with the time it was reached; none for
-    /// an empty track or one shorter than the smallest step.
-    func ticks(in system: DistanceSystem, maximumCount: Int = 4) -> [(elapsed: Double, meters: Double)] {
-        guard !isEmpty, let steps = Optional(Self.tickSteps(in: system)), let largest = steps.last else { return [] }
-        let step = steps.first { totalMeters / $0 <= Double(maximumCount) } ?? largest
+    /// The round distances to mark, each with the time it was reached: the smallest step that gives no more than
+    /// `maximumCount` of them, or the one before it if that would give only one (so a run isn't left with a single
+    /// distance). None for an empty track or one shorter than the smallest step.
+    func ticks(in system: DistanceSystem, maximumCount: Int = 5) -> [(elapsed: Double, meters: Double)] {
+        let steps = Self.tickSteps(in: system)
+        guard !isEmpty, let largest = steps.last else { return [] }
+        var index = steps.firstIndex { Int(totalMeters / $0) <= maximumCount } ?? steps.count - 1
+        if index > 0, Int(totalMeters / steps[index]) < 2 { index -= 1 }
+        let step = index < steps.count ? steps[index] : largest
         var result: [(elapsed: Double, meters: Double)] = []
         var distance = step
         while distance <= totalMeters + 1e-6 {

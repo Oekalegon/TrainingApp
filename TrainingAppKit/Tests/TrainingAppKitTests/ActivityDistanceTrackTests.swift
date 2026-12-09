@@ -62,13 +62,24 @@ struct ActivityDistanceTrackTests {
 
     @Test("ticks are round distances, few, and at the time each was reached")
     func ticks() {
-        // 4 m/s for 1000 s is 4 km: steps of 1 km give four ticks.
+        // 4 m/s for 1000 s is 4 km: steps of 800 m give five ticks.
         let long = track(Array(repeating: 4, count: 201))
         let ticks = long.ticks(in: .metric)
-        #expect(ticks.map(\.meters) == [1000, 2000, 3000, 4000])
-        #expect(abs(ticks[0].elapsed - 250) < 1e-9)
+        #expect(ticks.map(\.meters) == [800, 1600, 2400, 3200, 4000])
+        #expect(abs(ticks[0].elapsed - 200) < 1e-9)
         // 400 m: 100 m steps give four.
         #expect(track(Array(repeating: 4, count: 21)).ticks(in: .metric).map(\.meters) == [100, 200, 300, 400])
         #expect(track([4]).ticks(in: .metric).isEmpty)
+    }
+
+    @Test("a run is never left with a single distance when a smaller step gives more")
+    func notOneTick() {
+        // 9.9 km: steps of 5 km would give one tick; 2 km gives four.
+        let run = track(Array(repeating: 9.9, count: 201))
+        #expect(run.totalMeters > 9_800 && run.totalMeters < 10_000)
+        #expect(run.ticks(in: .metric).count >= 2)
+        // 21 km, ticks every 5 km (the step's own count is 4).
+        let half = track(Array(repeating: 21, count: 201))
+        #expect(half.ticks(in: .metric).map(\.meters) == [5000, 10_000, 15_000, 20_000])
     }
 }

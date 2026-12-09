@@ -196,10 +196,14 @@ func activityTimeAxis(
     // as the distance isn't a multiple of anything the time is (IOS-124).
     let ticks = distance?.ticks(in: system) ?? []
     AxisMarks(values: ticks.map(\.elapsed)) { value in
-        AxisValueLabel(verticalSpacing: 20) {
+        AxisValueLabel(verticalSpacing: 14) {
             if let seconds = value.as(Double.self), let tick = ticks.first(where: { abs($0.elapsed - seconds) < 1e-6 }) {
-                Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
-                    .foregroundStyle(.secondary)
+                // A tick of its own over the label: the axis's ticks belong to the times.
+                VStack(spacing: 2) {
+                    Rectangle().fill(Color.secondary).frame(width: 1, height: 6)
+                    Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
