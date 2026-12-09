@@ -53,6 +53,9 @@ public struct ActivityDetailViewModel {
     public let heartRate: ActivityHeartRate?
     /// This activity's heart-rate histogram over the same zones, for the heart rate detail screen (IOS-123).
     public let heartRateHistogram: HeartRateHistogram
+    /// The planned workout against what was done, for the planned workout card and its detail screen (IOS-126); `nil`
+    /// without a linked workout.
+    public let planComparison: ActivityPlanComparison?
 
     /// Creates a detail view model for `activity`.
     ///
@@ -96,6 +99,10 @@ public struct ActivityDetailViewModel {
             averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)
         self.heartRateHistogram = HeartRateHistogram.aggregating(
             [activity], athlete: athlete, asOf: activity.start, statisticsCalculator: calculator)
+        self.planComparison = ActivityPlanComparison.make(
+            activity: activity, workout: planWorkout, athlete: athlete,
+            blocks: planLinkContext?.linkedPlanSteps ?? [], areRecorded: planLinkContext?.linkedPlanStepsAreRecorded ?? false,
+            afterPlan: planLinkContext?.linkedPlanAfter)
     }
 
 }

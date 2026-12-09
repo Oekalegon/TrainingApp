@@ -1,0 +1,136 @@
+import Foundation
+import Testing
+import TrainingCore
+@testable import TrainingAppKit
+
+/// The planned workout card's figures and rows (IOS-126).
+@MainActor
+@Suite("ActivityPlanComparison")
+struct ActivityPlanComparisonTests {
+    private let base = Date(timeIntervalSince1970: 1_699_920_000)
+    private let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
+    private func at(_ seconds: Double) -> Date { base.addingTimeInterval(seconds) }
+
+    private let workout = StructuredWorkout(name: "Easy Run", sport: .running, blocks: [
+        WorkoutBlock(steps: [WorkoutStep(kind: .warmup, goal: .time(300))]),
+        WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(600), target: .heartRateRange(150, 160))]),
+        WorkoutBlock(steps: [WorkoutStep(kind: .cooldown, goal: .time(300))])
+    ])
+
+    private func recorded(_ ends: [Double]) -> [ActivityStep] {
+        var start = 0.0
+        return ends.enumerated().map { index, end in
+            defer { start = end }
+            return ActivityStep(block: index, repetition: 0, step: 0, start: at(start), end: at(end))
+        }
+    }
+
+    private func comparison(
+        steps: [ActivityStep], duration: Double, heartRate: Double = 155, workout override: StructuredWorkout? = nil
+    ) -> ActivityPlanComparison? {
+        let plan = override ?? workout
+        let samples = stride(from: 0.0, through: duration, by: 5).map { HeartRateSample(time: at($0), bpm: heartRate) }
+        let activity = Activity(source: .manual, sport: .running, start: base, duration: duration, heartRate: samples, steps: steps)
+        let linked = MicroCycleViewModel.linkedSteps(of: activity, workout: plan)
+        return ActivityPlanComparison.make(
+            activity: activity, workout: plan, athlete: athlete, blocks: linked.blocks, areRecorded: linked.areRecorded,
+            afterPlan: linked.after, system: .metric
+        )
+    }
+
+    @Test("planned and done duration are shown with the signed difference")
+    func durationFigure() throws {
+        let result = try #require(comparison(steps: recorded([300, 900, 1272]), duration: 1272))
+        let duration = try #require(result.figures.first { $0.label == "Duration" })
+        #expect(duration.planned == "20:00")
+        #expect(duration.done == "21:12")
+        #expect(duration.difference == "+1:12")
+
+        let short = try #require(comparison(steps: recorded([300, 900, 1140]), duration: 1140))
+        #expect(short.figures[0].difference == "−1:00")
+        let exact = try #require(comparison(steps: recorded([300, 900, 1200]), duration: 1200))
+        #expect(exact.figures[0].difference == "0")
+    }
+
+    @Test("a distance is planned only when every step has a distance")
+    func distanceFigure() throws {
+        #expect(try #require(comparison(steps: [], duration: 1200)).figures.map(\.label) == ["Duration"])
+
+        let distances = StructuredWorkout(name: "5 k", sport: .running, blocks: [
+            WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .distance(5000))])
+        ])
+        let activity = Activity(source: .manual, sport: .running, start: base, duration: 1500, distanceMeters: 5400)
+        let result = try #require(ActivityPlanComparison.make(
+            activity: activity, workout: distances, athlete: athlete, blocks: [], areRecorded: false, afterPlan: nil, system: .metric
+        ))
+        let distance = try #require(result.figures.first { $0.label == "Distance" })
+        #expect(distance.planned == "5 km")
+        #expect(distance.done == "5.4 km")
+        #expect(distance.difference == "+400 m")
+    }
+
+    @Test("with recorded steps each row carries its figures and score, and the card its two shares")
+    func scored() throws {
+        let result = try #require(comparison(steps: recorded([300, 900, 1200]), duration: 1200))
+        #expect(result.isScored)
+        #expect(result.completed == 1)
+        #expect(result.steps.map(\.title) == ["Warm-up", "Work", "Cool-down"])
+        #expect(result.steps.map(\.id) == [0, 1, 2])
+        #expect(result.steps[1].actual?.duration == "10:00")
+        #expect(result.steps[1].onTarget == 1)
+        #expect(result.steps[0].onTarget == nil)
+        // Each row names the recorded step a tap highlights.
+        #expect(result.steps.map(\.recordedStepID) == [0, 1, 2])
+        #expect(result.onTarget == 1)
+    }
+
+    @Test("a skipped step is marked and lowers completed only")
+    func skipped() throws {
+        let result = try #require(comparison(steps: recorded([300, 900]), duration: 900))
+        #expect(result.steps[2].isSkipped)
+        #expect(result.steps[2].completed == 0)
+        #expect(result.steps[2].recordedStepID == nil)
+        #expect(abs((result.completed ?? 0) - 15.0 / 20.0) < 0.001)
+        #expect(result.onTarget == 1)
+    }
+
+    @Test("without recorded steps the plan is shown alone, with no scores")
+    func unscored() throws {
+        let result = try #require(comparison(steps: [], duration: 1200))
+        #expect(!result.isScored)
+        #expect(result.completed == nil && result.onTarget == nil)
+        #expect(result.steps.count == 3)
+        #expect(result.steps.allSatisfy { $0.actual == nil && !$0.isSkipped && $0.completed == nil })
+        #expect(result.steps[1].target != nil)
+    }
+
+    @Test("a repeating block's rows say which repetition they are, and the time after the plan is kept apart")
+    func repeatsAndAfterPlan() throws {
+        let intervals = StructuredWorkout(name: "2x", sport: .running, blocks: [
+            WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(120), target: .heartRateRange(150, 160))], repetitions: 2)
+        ])
+        let steps = [
+            ActivityStep(block: 0, repetition: 0, step: 0, start: at(0), end: at(120)),
+            ActivityStep(block: 0, repetition: 1, step: 0, start: at(120), end: at(240))
+        ]
+        let result = try #require(comparison(steps: steps, duration: 400, workout: intervals))
+        #expect(result.steps.map(\.repeatText) == ["1 of 2", "2 of 2"])
+        #expect(result.afterPlan != nil)
+        #expect(result.steps.count == 2)
+    }
+
+    @Test("without a workout there is no comparison")
+    func noWorkout() {
+        let activity = Activity(source: .manual, sport: .running, start: base, duration: 600)
+        #expect(ActivityPlanComparison.make(
+            activity: activity, workout: nil, athlete: athlete, blocks: [], areRecorded: false, afterPlan: nil
+        ) == nil)
+    }
+
+    @Test("a share is written as a whole percent")
+    func percent() {
+        // The separator before the sign follows the device's locale.
+        let text = ActivityPlanComparison.percentText(0.944)
+        #expect(text.hasPrefix("94") && text.hasSuffix("%") && !text.contains("."))
+    }
+}
