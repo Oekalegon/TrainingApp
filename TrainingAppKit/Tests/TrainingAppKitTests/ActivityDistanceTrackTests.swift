@@ -46,6 +46,8 @@ struct ActivityDistanceTrackTests {
 
     @Test("distances are written in m, km or mi")
     func text() {
+        #expect(ActivityDistanceTrack.axisText(meters: 0, in: .metric) == "0 km")
+        #expect(ActivityDistanceTrack.axisText(meters: 0, in: .imperial) == "0 mi")
         #expect(ActivityDistanceTrack.axisText(meters: 400, in: .metric) == "400 m")
         #expect(ActivityDistanceTrack.axisText(meters: 5000, in: .metric) == "5 km")
         #expect(ActivityDistanceTrack.axisText(meters: 2500, in: .metric) == "2.5 km")
