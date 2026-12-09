@@ -21,8 +21,7 @@ struct ActivityPlanCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Planned Workout", systemImage: "list.bullet.clipboard")
                     .font(.headline)
-                    .foregroundStyle(.green)
-                Text(comparison.workoutName).font(.subheadline).foregroundStyle(.secondary)
+                Text(comparison.workoutName).font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
                 if !comparison.figures.isEmpty { figures }
                 if comparison.isScored { scores }
             }
@@ -46,11 +45,15 @@ struct ActivityPlanCard: View {
                     Text(figure.label).font(.subheadline)
                     Text(figure.planned).monospacedDigit()
                     Text(figure.done).monospacedDigit().fontWeight(.semibold)
-                    Text(figure.difference).monospacedDigit().foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(figure.difference)
+                        Text(figure.relativeDifference).font(.caption)
+                    }
+                    .monospacedDigit().foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(figure.label)
-                .accessibilityValue("Planned \(figure.planned), done \(figure.done), difference \(figure.difference)")
+                .accessibilityValue("Planned \(figure.planned), done \(figure.done), difference \(figure.difference), \(figure.relativeDifference) of the plan")
             }
         }
     }

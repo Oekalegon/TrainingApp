@@ -45,11 +45,14 @@ struct ActivityPlanComparisonTests {
         #expect(duration.planned == "20:00")
         #expect(duration.done == "21:12")
         #expect(duration.difference == "+1:12")
+        #expect(duration.relativeDifference == "+6 %")
 
         let short = try #require(comparison(steps: recorded([300, 900, 1140]), duration: 1140))
         #expect(short.figures[0].difference == "−1:00")
+        #expect(short.figures[0].relativeDifference == "−5 %")
         let exact = try #require(comparison(steps: recorded([300, 900, 1200]), duration: 1200))
         #expect(exact.figures[0].difference == "0")
+        #expect(exact.figures[0].relativeDifference == "0 %")
     }
 
     @Test("a distance is planned only when every step has a distance")
@@ -67,6 +70,34 @@ struct ActivityPlanComparisonTests {
         #expect(distance.planned == "5 km")
         #expect(distance.done == "5.4 km")
         #expect(distance.difference == "+400 m")
+        #expect(distance.relativeDifference == "+8 %")
+        // The duration of a distance workout is a forecast.
+        #expect(result.figures.first { $0.label == "Duration" }?.planned.hasPrefix("~") == true)
+    }
+
+    @Test("a workout of time steps plans an estimated distance from the athlete's paces")
+    func estimatedDistance() throws {
+        let activity = Activity(source: .manual, sport: .running, start: base, duration: 1200, distanceMeters: 4000)
+        let result = try #require(ActivityPlanComparison.make(
+            activity: activity, workout: workout, athlete: athlete, blocks: [], areRecorded: false, afterPlan: nil, system: .metric
+        ))
+        let distance = try #require(result.figures.first { $0.label == "Distance" })
+        #expect(distance.planned.hasPrefix("~"))
+        #expect(distance.done == "4 km")
+        #expect(distance.relativeDifference.hasSuffix(" %"))
+        // Without a distance recorded there is nothing to compare.
+        let without = Activity(source: .manual, sport: .running, start: base, duration: 1200)
+        let none = try #require(ActivityPlanComparison.make(
+            activity: without, workout: workout, athlete: athlete, blocks: [], areRecorded: false, afterPlan: nil, system: .metric
+        ))
+        #expect(none.figures.map(\.label) == ["Duration"])
+    }
+
+    @Test("the relative difference rounds to a whole percent with its sign")
+    func relativeDifference() {
+        #expect(ActivityPlanComparison.relative(30, of: 1000) == "+3 %")
+        #expect(ActivityPlanComparison.relative(-125, of: 1000) == "−13 %")
+        #expect(ActivityPlanComparison.relative(2, of: 1000) == "0 %")
     }
 
     @Test("with recorded steps each row carries its figures and score, and the card its two shares")

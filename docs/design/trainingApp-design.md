@@ -608,10 +608,14 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   screen only closes when they worked — a refused join (different sports, a piece already joined
   elsewhere) leaves it open with an inline message.
 - **Sport and venue** (MVP2-151): a "Sport" section with a sport picker and, for a sport with venue variants, a venue picker, for the athlete to correct a recording (a treadmill run the Watch saved as outdoors). `MicroCycleViewModel.setActivitySport(_:sport:venue:)` saves through `TrainingModel.setSport`, which marks the activity as edited so a re-import keeps the choice, and refreshes the week's caches and the pace history, which the sport and venue feed. The pickers show a choice at once and put it back if the save fails. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
-- **Planned workout link** (MVP2-42): a "Planned Workout" section, shown when the activity is linked
-  to a plan or an unmatched plan exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked
-  plan shows as the planned workout card (IOS-126, `ActivityPlanComparison`): the plan's duration (and distance, when every step has a
-  distance) planned against done with the signed difference, then how much was completed and how much of the judged time was on
+- **Planned workout link** (MVP2-42): shown when the activity is linked to a plan or an unmatched plan
+  exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked plan shows as the planned workout card (IOS-126,
+  `ActivityPlanComparison`), with the rows that confirm, switch or unlink the plan under it; there is no separate "Planned
+  Workout" section (IOS-138). Without a card (an unlinked activity, or a plan whose workout is gone) those rows are a "Planned
+  Workout" section of their own. The card shows the plan's duration and distance planned against done, with the signed
+  difference and its share of the plan ("+6 %"). A figure the steps do not fix is forecast from the athlete's paces (TrainingKit's
+  `StatisticsCalculator.projection`) and written with a "~"; a workout with an open step has neither figure, and the distance
+  needs a recorded distance. Then how much was completed and how much of the judged time was on
   target (TrainingKit's `PlanAdherenceCalculator`, IOS-125). The card pushes a detail screen with the heart rate and pace charts
   pinned at the top and one row per planned step under them (`PlanLinkContext.linkedPlanSteps`, MVP2-144): the step's role, goal and
   target, what the Watch recorded for it (time, distance, average heart rate and pace, `WorkoutStepActual`, MVP2-146) and its completed

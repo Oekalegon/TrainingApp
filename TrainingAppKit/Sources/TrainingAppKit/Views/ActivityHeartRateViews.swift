@@ -75,7 +75,6 @@ struct ActivityHeartRateCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Heart Rate", systemImage: "heart.fill")
                     .font(.headline)
-                    .foregroundStyle(.red)
                 HStack(spacing: 24) {
                     figure("Average", heartRate.averageBPM)
                     figure("Maximum", heartRate.maximumBPM)

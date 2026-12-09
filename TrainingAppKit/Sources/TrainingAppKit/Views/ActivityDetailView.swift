@@ -158,7 +158,8 @@ struct ActivityDetailView: View {
                 }
             }
 
-            if let planLinkContext = viewModel.planLinkContext {
+            // With a planned workout card the link's controls sit under it; without one, they are a section of their own.
+            if let planLinkContext = viewModel.planLinkContext, viewModel.planComparison == nil {
                 planLinkSection(planLinkContext)
             }
 
@@ -176,9 +177,18 @@ struct ActivityDetailView: View {
 
             sportSection
 
-            // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step,
-            // above the step cards: a tap on a card highlights its span here. Time in zone is on the heart rate
-            // card's detail screen.
+            // The planned workout card (IOS-126); the steps are on its detail screen.
+            if let comparison = viewModel.planComparison {
+                Section {
+                    ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
+                    if let planLinkContext = viewModel.planLinkContext {
+                        planLinkRows(planLinkContext, showsLinkedTitle: false)
+                    }
+                }
+            }
+            // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
+            // the planned workout card: a tap on a step of its detail screen highlights its span here. Time in zone is
+            // on the heart rate card's detail screen.
             if let heartRate = viewModel.heartRate {
                 Section {
                     ActivityHeartRateCard(
@@ -198,12 +208,6 @@ struct ActivityDetailView: View {
                 }
             }
 
-            // The planned workout card (IOS-126); the steps are on its detail screen.
-            if let comparison = viewModel.planComparison {
-                Section {
-                    ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
-                }
-            }
             // A centered red text button in its own section, not a toolbar icon (MVP1-65) --
             // matches the "Delete Account"-style destructive action at the bottom of a Settings
             // list, rather than a trash icon sitting next to everyday navigation controls.
@@ -282,45 +286,52 @@ struct ActivityDetailView: View {
             symbolName: currentSport.symbolName(venue: currentVenue), tint: viewModel.intensity?.tint)
     }
 
-    /// The "Planned Workout" section (MVP2-42): which plan this activity completed, with the means to
-    /// confirm, change or undo that. Every action dismisses on success, since the screen's view
-    /// model is a snapshot of the activity as it was when the screen opened.
+    /// The "Planned Workout" section (MVP2-42) for an activity without a planned workout card: which plan this
+    /// activity completed, with the means to confirm, change or undo that. Every action dismisses on success, since
+    /// the screen's view model is a snapshot of the activity as it was when the screen opened.
     @ViewBuilder
     private func planLinkSection(_ context: PlanLinkContext) -> some View {
         Section {
-            if let linked = context.linkedPlan {
-                LabeledContent("Completes", value: linked.title)
-                if context.isAmbiguous {
-                    Text("Other planned workouts that day fit about as well. Confirm this match or pick another.")
-                        .foregroundStyle(.secondary)
-                    Button("Confirm Match") { changePlanLink { await onLinkPlan(linked.id) } }
-                }
-            }
-            ForEach(context.candidates) { option in
-                Button {
-                    changePlanLink { await onLinkPlan(option.id) }
-                } label: {
-                    let extent = extentText(option.extent)
-                    LabeledContent(context.linkedPlan == nil ? "Link to \(option.title)" : "Switch to \(option.title)") {
-                        Text(extent)
-                            .accessibilityLabel(EstimateMarker.spoken(extent, isEstimated: option.isExtentEstimated))
-                    }
-                }
-            }
-            if context.linkedPlan != nil {
-                Button("Unlink from Planned Workout", role: .destructive) {
-                    changePlanLink { await onUnlinkPlan() }
-                }
-            }
-            if let planLinkFailureMessage {
-                Text(planLinkFailureMessage).foregroundStyle(.red)
-            }
+            planLinkRows(context, showsLinkedTitle: true)
         } header: {
             Text("Planned Workout")
         } footer: {
             if context.linkedPlan == nil {
                 Text("This activity isn't linked to a planned workout. Only plans on the same day can be linked.")
             }
+        }
+    }
+
+    /// The rows that confirm, change or undo the plan link. `showsLinkedTitle` is `false` under the planned workout
+    /// card, which already names the plan.
+    @ViewBuilder
+    private func planLinkRows(_ context: PlanLinkContext, showsLinkedTitle: Bool) -> some View {
+        if let linked = context.linkedPlan {
+            if showsLinkedTitle { LabeledContent("Completes", value: linked.title) }
+            if context.isAmbiguous {
+                Text("Other planned workouts that day fit about as well. Confirm this match or pick another.")
+                    .foregroundStyle(.secondary)
+                Button("Confirm Match") { changePlanLink { await onLinkPlan(linked.id) } }
+            }
+        }
+        ForEach(context.candidates) { option in
+            Button {
+                changePlanLink { await onLinkPlan(option.id) }
+            } label: {
+                let extent = extentText(option.extent)
+                LabeledContent(context.linkedPlan == nil ? "Link to \(option.title)" : "Switch to \(option.title)") {
+                    Text(extent)
+                        .accessibilityLabel(EstimateMarker.spoken(extent, isEstimated: option.isExtentEstimated))
+                }
+            }
+        }
+        if context.linkedPlan != nil {
+            Button("Unlink from Planned Workout", role: .destructive) {
+                changePlanLink { await onUnlinkPlan() }
+            }
+        }
+        if let planLinkFailureMessage {
+            Text(planLinkFailureMessage).foregroundStyle(.red)
         }
     }
 

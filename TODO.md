@@ -261,6 +261,7 @@ Design and decisions (agreed 2026-12-09): `docs/design/activity-sheet.md`. Repla
 - [ ] **IOS-135** (Mac) Later: the Mac adopts the activity sheet's cards and detail screens, probably in two columns (needs IOS-118)
 - [ ] **IOS-136** (TrainingKit, App) Later: similar runs and segments, from routes matched against each other
 - [ ] **IOS-137** (TrainingKit, App) Weather: import temperature, humidity and condition from the workout's HealthKit metadata (wind only if a source is found); a weather line under the title, left out without weather (needs IOS-118)
+- [x] **IOS-138** (App) Improve the planned workout card: remove the "Planned Workout" section above it, add the distance planned (estimated when the steps do not fix it) and done, and the relative difference between planned and done for both **Done 2026-12-09:** the link rows (confirm, switch, unlink) sit under the card, with no separate section; a section of their own remains only without a card. The card shows duration and distance, each planned ("~" when forecast from the athlete's paces) against done, with the signed difference and its share of the plan ("+6 %"). A workout with an open step shows neither figure. The cards' titles are in the primary color and the cards follow the order Activity Details, Planned Workout, Heart Rate, Pace; the workout's name is larger and in the accent color.
 
 ## FIT: Garmin/COROS import
 
