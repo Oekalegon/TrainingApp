@@ -271,7 +271,7 @@ struct ActivityDetailView: View {
         .modifier(ActivityRouteBackdrop(map: routeMap, nameHeight: routeNameHeight, isScrolledAway: $isHeaderScrolledAway))
         .navigationDestination(isPresented: $isShowingRouteMap) {
             if let routeMap {
-                ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, asksMac: routeMap.asksMac)
+                ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, supply: routeMap.supply)
             }
         }
         .task {
@@ -281,7 +281,7 @@ struct ActivityDetailView: View {
                let line = await ActivityRouteLine.load(
                    of: viewModel.activity.id, parts: components.map(\.id),
                    from: routeSource.reader) {
-                routeMap = RouteMapViewModel(route: line, library: routeSource.library, asksMac: routeSource.asksMac())
+                routeMap = RouteMapViewModel(route: line, library: routeSource.library, supply: routeSource.supply())
             }
             hasLookedForRoute = true
         }

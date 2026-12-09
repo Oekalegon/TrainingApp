@@ -48,7 +48,7 @@ public struct RouteMapView: View {
         case .idle:
             ProgressView()
         case .noMap:
-            message("No Map", systemImage: "map", text: "Maps of where you train come from your Mac: see More, under Mac.")
+            message("No Map", systemImage: "map", text: viewModel.noMapText)
         case .outsideMaps:
             message("Outside Your Maps", systemImage: "map", text: viewModel.outsideMapsText)
         case .failed(let text):

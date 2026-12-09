@@ -33,6 +33,11 @@ struct CalendarStatusBar: View {
             if case .building(let batch, let progress) = maps {
                 MapBuildingView(batch: batch, progress: progress)
             }
+            if case .paused(let message) = maps {
+                Label(message, systemImage: "pause.circle")
+                    .foregroundStyle(.secondary)
+                    .help(message)
+            }
             if case .failed(let message) = maps {
                 warning(message)
             }

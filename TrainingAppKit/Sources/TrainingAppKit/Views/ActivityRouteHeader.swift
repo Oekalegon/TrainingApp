@@ -186,8 +186,8 @@ private struct MapCredit: View {
 struct ActivityRouteMapScreen: View {
     @State private var viewModel: RouteMapViewModel
 
-    init(line: Route, library: MapLibrary, asksMac: Bool) {
-        _viewModel = State(initialValue: RouteMapViewModel(route: line, library: library, asksMac: asksMac))
+    init(line: Route, library: MapLibrary, supply: RouteMapViewModel.Supply) {
+        _viewModel = State(initialValue: RouteMapViewModel(route: line, library: library, supply: supply))
     }
 
     var body: some View {

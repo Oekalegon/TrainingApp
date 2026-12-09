@@ -16,6 +16,18 @@ protocol MapBlockBuilding: Sendable {
     ///
     /// - Parameter progress: Called with what is being done and the part of it that is done.
     func build(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws
+
+    /// Downloads the region files these blocks need and builds nothing, so that a later ``build(_:progress:)`` of them
+    /// finds them there (MVP4-107): the next batch's files download while a batch builds. Files that are there and
+    /// recent enough are not downloaded again.
+    func download(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws
+}
+
+/// What may hold the building of map blocks back (MVP4-107): a metered connection, too little free disk space. A seam,
+/// so ``MacMapsModel`` can be tested without them.
+protocol MapBuildConditions: Sendable {
+    /// Why no batch should start now, in words for the status bar; `nil` when one may.
+    func pauseReason() async -> String?
 }
 
 /// Which of the blocks to build are being built (MVP4-107, part d).

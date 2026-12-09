@@ -56,33 +56,13 @@ actor GeofabrikMacBuilder: MapBlockBuilding {
         try JSONEncoder().encode(all).write(to: emptyURL, options: .atomic)
     }
 
+    func download(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws {
+        _ = try await fetch(tiles, marksEmpty: false, progress: progress)
+    }
+
     func build(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws {
-        guard !tiles.isEmpty else { return }
-        try FileManager.default.createDirectory(at: sourcesFolder, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: blocksFolder, withIntermediateDirectories: true)
-        let downloader = URLSessionDownloader(userAgent: Self.userAgent)
-        let cache = SourceCache(directory: sourcesFolder)
-        let catalog = GeofabrikCatalog(directory: sourcesFolder, downloader: downloader)
-        let index = try await catalog.index()
-
-        // Blocks no region file covers are never built.
-        var buildable = Set<TileID>()
-        for tile in tiles {
-            let regions = try MapBuilder.requiredRegions(area: .tiles([tile]), blockZoom: MapBlockNeeds.blockZoom, in: index, cache: cache)
-            if !regions.isEmpty { buildable.insert(tile) }
-        }
-        try await addEmpty(tiles.subtracting(buildable))
-        guard !buildable.isEmpty else { return }
-        let area = BlockRequest.Area.tiles(buildable.sorted { ($0.y, $0.x) < ($1.y, $1.x) })
-
-        let regions = try MapBuilder.requiredRegions(area: area, blockZoom: MapBlockNeeds.blockZoom, in: index, cache: cache)
-        let plan = try await SourceManager(cache: cache, downloader: downloader)
-            .plan(for: RegionSelection(regions: regions, coveredShare: 1))
-        let totals = DownloadTotals(plan: plan)
-        progress(MapBuildProgress(phase: .downloading, fraction: totals.fraction))
-        _ = try await SourceManager(cache: cache, downloader: downloader).fetch(plan) { region, bytes, _ in
-            progress(MapBuildProgress(phase: .downloading, fraction: totals.add(region: region, bytes: bytes)))
-        }
+        guard let fetched = try await fetch(tiles, marksEmpty: true, progress: progress) else { return }
+        let (area, catalog, downloader) = (fetched.area, fetched.catalog, fetched.downloader)
         try Task.checkCancellation()
 
         progress(MapBuildProgress(phase: .building, fraction: 0))
@@ -98,6 +78,50 @@ actor GeofabrikMacBuilder: MapBlockBuilding {
         try await addEmpty(Set(report.outcomes.filter { $0.status == .empty }.compactMap {
             TileID(zoom: MapBlockNeeds.blockZoom, x: $0.x, y: $0.y)
         }))
+    }
+
+    /// What ``fetch(_:marksEmpty:progress:)`` leaves for the build.
+    private struct Fetched {
+        let area: BlockRequest.Area
+        let catalog: GeofabrikCatalog
+        let downloader: URLSessionDownloader
+    }
+
+    /// Downloads the region files the blocks need.
+    ///
+    /// - Parameter marksEmpty: Whether blocks no region file covers are added to ``emptyTiles()``. Only the build
+    ///   does: a download ahead of it runs beside another build, which writes the same file.
+    /// - Returns: `nil` when none of the blocks has map data.
+    private func fetch(
+        _ tiles: Set<TileID>, marksEmpty: Bool, progress: @escaping @Sendable (MapBuildProgress) -> Void
+    ) async throws -> Fetched? {
+        guard !tiles.isEmpty else { return nil }
+        try FileManager.default.createDirectory(at: sourcesFolder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: blocksFolder, withIntermediateDirectories: true)
+        let downloader = URLSessionDownloader(userAgent: Self.userAgent)
+        let cache = SourceCache(directory: sourcesFolder)
+        let catalog = GeofabrikCatalog(directory: sourcesFolder, downloader: downloader)
+        let index = try await catalog.index()
+
+        // Blocks no region file covers are never built.
+        var buildable = Set<TileID>()
+        for tile in tiles {
+            let regions = try MapBuilder.requiredRegions(area: .tiles([tile]), blockZoom: MapBlockNeeds.blockZoom, in: index, cache: cache)
+            if !regions.isEmpty { buildable.insert(tile) }
+        }
+        if marksEmpty { try await addEmpty(tiles.subtracting(buildable)) }
+        guard !buildable.isEmpty else { return nil }
+        let area = BlockRequest.Area.tiles(buildable.sorted { ($0.y, $0.x) < ($1.y, $1.x) })
+
+        let regions = try MapBuilder.requiredRegions(area: area, blockZoom: MapBlockNeeds.blockZoom, in: index, cache: cache)
+        let plan = try await SourceManager(cache: cache, downloader: downloader)
+            .plan(for: RegionSelection(regions: regions, coveredShare: 1))
+        let totals = DownloadTotals(plan: plan)
+        progress(MapBuildProgress(phase: .downloading, fraction: totals.fraction))
+        _ = try await SourceManager(cache: cache, downloader: downloader).fetch(plan) { region, bytes, _ in
+            progress(MapBuildProgress(phase: .downloading, fraction: totals.add(region: region, bytes: bytes)))
+        }
+        return Fetched(area: area, catalog: catalog, downloader: downloader)
     }
 }
 

@@ -262,7 +262,7 @@ a session and asks above that.
 - The status bar shows "Downloading OpenStreetMap data for map blocks 5–8 of 30… 35%" (no percentage when a file's size is unknown)
   and then "Building map blocks 5–8 of 30… 40%", after a bar that fills as each phase goes on (a spinner while the percentage is
   unknown): the download can be several gigabytes and take hours. After a failed batch it adds "(4 couldn't be built)".
-- Not yet: showing the blocks on the Mac.
+- Showing the blocks on the Mac: built 2026-12-09, see below.
 
 **Built 2026-12-07, the iPhone's part** (link version 3, so both apps must be updated together):
 
@@ -291,6 +291,21 @@ a session and asks above that.
 - The Mac keeps no list of its own: the iPhone asks again at each check until it has the blocks.
 - The Mac still builds the whole history by itself (decided 2026-12-08). Asking from the Mac, by opening a workout there,
   waits until the Mac shows a workout's map.
+
+**Built 2026-12-09, route maps on the Mac** (MVP4-107, part b, and the rest of MVP4-107):
+
+- The workout inspector shows a completed workout's route on a map at the top (220 points high, still, so it doesn't take the
+  inspector's scrolling); a click opens it in a sheet to pan and zoom. A joined workout shows the routes of its parts.
+- The map is the Mac's own block set, linked into a map library of the Mac's own (Application Support/Maps/Library, the same
+  `MacMapBlocks.show(in:)` as the iPhone) with the world overview under it. It is linked again after each batch, so a map that
+  was being built shows once it is done. The Mac app has the `com.apple.security.files.bookmarks.app-scope` entitlement for
+  that link.
+- Opening a workout puts the blocks its route needs first in line (`MacMapsModel.want`), and starts a build when none runs.
+  Until they are built the inspector says the map is built next.
+- The next batch's region files are downloaded while a batch builds, once that batch's own files are there, so two
+  downloads never fetch the same file. The batch after is still chosen anew; files downloaded for another are kept.
+- Building pauses on a metered connection, in Low Data Mode and with less than 5 GB free (`SystemMapBuildConditions`); the
+  status bar says why. A change of network ends the pause; otherwise it looks again after 15 minutes. It can't be turned off.
 
 ## Built
 

@@ -77,11 +77,11 @@ struct MacMapBlocks: Sendable {
 
     /// Puts the set among the maps of the library, or opens it anew there: the library notices a change only by the
     /// entry's own date. The entry is made again each time, which also mends a link broken by an app update that moved
-    /// the app's container.
+    /// the app's container. The Mac shows the blocks it built the same way (MVP4-107, part b).
     @MainActor
     func show(in library: MapLibrary) {
         guard manifest() != nil else { return }
-        if let old = library.maps.first(where: { $0.name == Self.name && $0.kind == .blocks }) {
+        if let old = library.maps.first(where: { $0.name == folder.lastPathComponent && $0.kind == .blocks }) {
             try? library.delete(old)
         }
         library.add([folder])

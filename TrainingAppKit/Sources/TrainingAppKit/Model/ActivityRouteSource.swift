@@ -8,8 +8,9 @@ import TrainingCore
 @MainActor
 final class ActivityRouteSource {
     let library: MapLibrary
-    /// Whether a map that isn't here will be asked of a Mac: the iPhone is paired with one (MVP4-107).
-    let asksMac: @MainActor () -> Bool
+    /// Where a map that isn't here comes from: asked of the Mac when the iPhone is paired with one, built by the Mac
+    /// itself on the Mac (MVP4-107).
+    let supply: @MainActor () -> RouteMapViewModel.Supply
     private let load: @MainActor (UUID) async throws -> ActivityRoute?
     private let note: @Sendable (ActivityRoute) async -> Void
     /// The last route's noting, for tests to wait on.
@@ -17,14 +18,15 @@ final class ActivityRouteSource {
 
     /// - Parameters:
     ///   - route: Reads a workout's route.
-    ///   - note: Remembers the map blocks a route lacks (``WantedMapBlocks``).
+    ///   - note: Called with every route read: on the iPhone it remembers the map blocks the route lacks
+    ///     (``WantedMapBlocks``), on the Mac it puts them first in line to be built.
     init(
-        library: MapLibrary, asksMac: @escaping @MainActor () -> Bool,
+        library: MapLibrary, supply: @escaping @MainActor () -> RouteMapViewModel.Supply,
         route: @escaping @MainActor (UUID) async throws -> ActivityRoute?,
         note: @escaping @Sendable (ActivityRoute) async -> Void
     ) {
         self.library = library
-        self.asksMac = asksMac
+        self.supply = supply
         self.load = route
         self.note = note
     }

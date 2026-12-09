@@ -34,27 +34,52 @@ public final class RouteMapViewModel {
         case failed(String)
     }
 
+    /// Where a map the route lacks comes from, which decides what is said while there is none.
+    enum Supply: Equatable {
+        /// Nowhere: the athlete's maps are what they are (a GPX file, an iPhone that isn't paired with a Mac).
+        case fixed
+        /// The athlete's Mac is asked for it (MVP4-107): a workout's route on a paired iPhone.
+        case askedOfMac
+        /// It is built here, by itself (MVP4-107, part b): a workout's route on the Mac.
+        case builtHere
+    }
+
     public private(set) var state: State = .idle
     public let route: Route
     let library: MapLibrary
-    /// Whether a map the route lacks is asked of the athlete's Mac (MVP4-107): only for a workout's route on a paired
-    /// iPhone, not for a GPX file.
-    let asksMac: Bool
+    let supply: Supply
 
     public convenience init(route: Route, library: MapLibrary) {
-        self.init(route: route, library: library, asksMac: false)
+        self.init(route: route, library: library, supply: .fixed)
     }
 
-    init(route: Route, library: MapLibrary, asksMac: Bool) {
+    init(route: Route, library: MapLibrary, supply: Supply) {
         self.route = route
         self.library = library
-        self.asksMac = asksMac
+        self.supply = supply
+    }
+
+    /// What is said when there are no maps at all.
+    var noMapText: String {
+        switch supply {
+        case .fixed, .askedOfMac:
+            "Maps of where you train come from your Mac: see More, under Mac."
+        case .builtHere:
+            "Maps are built for the places of your workouts while Training is open, a few at a time. This one is next."
+        }
     }
 
     /// What is said when the route is outside all the maps.
     var outsideMapsText: String {
         let outside = "This route is not on any of your maps."
-        return asksMac ? outside + " Your Mac is asked for it the next time Training connects to it." : outside
+        switch supply {
+        case .fixed:
+            return outside
+        case .askedOfMac:
+            return outside + " Your Mac is asked for it the next time Training connects to it."
+        case .builtHere:
+            return "The map of this route hasn't been built yet. It is built next, and shows here when it is done."
+        }
     }
 
     /// Opens the maps and works out what to show; call again when the view's size or the library's maps change.

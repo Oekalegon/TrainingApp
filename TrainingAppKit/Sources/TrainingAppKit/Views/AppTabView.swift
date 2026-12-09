@@ -85,7 +85,7 @@ public struct AppTabView: View {
         self.mapLibrary = mapLibrary
         _activityRouteSource = State(initialValue: mapLibrary.map { library in
             ActivityRouteSource(
-                library: library, asksMac: { macUpload?.isPaired == true },
+                library: library, supply: { macUpload?.isPaired == true ? .askedOfMac : .fixed },
                 route: { try await model.route(activityID: $0) },
                 // A map that isn't here is asked of the Mac the next time the two connect (MVP4-107).
                 note: { await WantedMapBlocks.app.note($0) })

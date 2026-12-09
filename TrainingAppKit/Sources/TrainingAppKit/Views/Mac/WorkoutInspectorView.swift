@@ -11,6 +11,12 @@ struct WorkoutInspectorView: View {
     @State private var hasRead = false
     /// The recorded step picked among the cards, shown on the charts.
     @State private var highlightedStepID: Int?
+    @Environment(\.activityRouteSource) private var routeSource
+    /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
+    @State private var routeMap: RouteMapViewModel?
+    /// The workout ``routeMap`` was made for, so a reload of the same workout keeps it.
+    @State private var routeActivityID: UUID?
+    @State private var isShowingRouteMap = false
 
     var body: some View {
         Group {
@@ -27,7 +33,49 @@ struct WorkoutInspectorView: View {
             await viewModel.openEditor(for: entry)
             details = await viewModel.details(of: entry)
             hasRead = true
+            await loadRoute()
         }
+        .sheet(isPresented: $isShowingRouteMap) {
+            if let routeMap {
+                MacRouteMapSheet(title: entry.title, map: routeMap)
+            }
+        }
+    }
+
+    /// Reads the route of the completed workout shown, or of the parts it was joined from. Reading it puts the blocks
+    /// its map lacks first in line to be built.
+    private func loadRoute() async {
+        guard case .completed(let completed) = details?.content, let routeSource else {
+            routeMap = nil
+            routeActivityID = nil
+            return
+        }
+        let id = completed.activity.activity.id
+        guard id != routeActivityID else { return }
+        routeMap = nil
+        routeActivityID = id
+        let parts = (try? await viewModel.model.components(ofJoinedActivity: id))?.map(\.id) ?? []
+        let line = await ActivityRouteLine.load(of: id, parts: parts, from: routeSource.reader)
+        // Another workout may have been picked meanwhile.
+        guard id == routeActivityID, let line else { return }
+        routeMap = RouteMapViewModel(route: line, library: routeSource.library, supply: routeSource.supply())
+    }
+
+    /// The route at the top of a completed workout: a still map, because it would take the inspector's scrolling.
+    /// A click opens it larger, to pan and zoom.
+    private func routeMapPreview(_ map: RouteMapViewModel) -> some View {
+        Button {
+            isShowingRouteMap = true
+        } label: {
+            Color.clear
+                .frame(height: 220)
+                .overlay { RouteMapView(viewModel: map).allowsHitTesting(false) }
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Map of the route")
+        .accessibilityHint("Opens the map larger.")
     }
 
     private func details(of entry: MonthCalendarViewModel.Entry) -> some View {
@@ -99,6 +147,9 @@ struct WorkoutInspectorView: View {
 
     @ViewBuilder private func completedContent(_ completed: MonthCalendarViewModel.EntryDetails.Completed) -> some View {
         let activity = completed.activity
+        if let routeMap {
+            routeMapPreview(routeMap)
+        }
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
             row("Sport", activity.activity.sport.displayName)
             if let venue = activity.activity.venue {
@@ -182,6 +233,26 @@ struct WorkoutInspectorView: View {
         }
     }
 }
+/// A workout's route on a map to pan and zoom, opened from the inspector.
+private struct MacRouteMapSheet: View {
+    let title: String
+    let map: RouteMapViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ActivityRouteMapScreen(line: map.route, library: map.library, supply: map.supply)
+                .navigationTitle(title)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
+        .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
+    }
+}
+
 /// A plan not yet done in the inspector: the fields of the iPhone's sheet, saved as they are changed, and
 /// the steps they give.
 private struct PlanEditorView: View {
