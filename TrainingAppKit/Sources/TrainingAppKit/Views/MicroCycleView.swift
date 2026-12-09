@@ -20,15 +20,12 @@ public struct MicroCycleView: View {
     /// The date picked in the "Select Date" sheet — seeded from `displayedPeriodStart` each time
     /// the sheet opens, so the picker starts near whatever week is currently on screen.
     @State private var pickedDate = Date()
-    /// The activity currently shown in the detail sheet, or `nil` when none is presented.
-    /// `Activity` is `Identifiable`, so `.sheet(item:)` handles show/dismiss from this alone.
+    /// The activity whose detail is pushed (IOS-117), or `nil` when none is.
     @State private var selectedActivity: Activity?
-    /// The planned activity whose detail sheet is presented (MVP2-38), or `nil` when none is —
-    /// `PlannedActivity` is `Identifiable`, so `.sheet(item:)` drives it like `selectedActivity`.
+    /// The planned workout whose detail is pushed (MVP2-38, IOS-117), like `selectedActivity`.
     @State private var selectedPlan: PlannedActivity?
     /// The day the add button (MVP2-15, MVP2-22, IOS-107) opened `AddEntrySheet` on, or `nil` when it isn't
-    /// presented — wrapped in `DayAddDate` (`Date` alone isn't `Identifiable`) so `.sheet(item:)` can drive it the same
-    /// way `selectedActivity` drives the activity sheet.
+    /// presented — wrapped in `DayAddDate` (`Date` alone isn't `Identifiable`) so `.sheet(item:)` can drive it.
     @State private var addingEntryDate: DayAddDate?
     /// Horizontal offset applied to the previous/current/next page `HStack`, on top of its base
     /// "current page centered" position — 0 while idle, tracking the finger during a drag, then
@@ -224,29 +221,29 @@ public struct MicroCycleView: View {
                 Text("Your heart rate settings weren't changed. You'll be asked again.")
             }
             .sheet(item: $formDetails) { route in
-                FormDetailsSheet(viewModel: viewModel, route: route).baseInterfaceLevel()
+                FormDetailsSheet(viewModel: viewModel, route: route)
             }
-            .sheet(item: $selectedActivity) { activity in
-                ActivityDetailSheet(viewModel: viewModel, activity: activity).baseInterfaceLevel()
+            // Pushed, not sheets (IOS-117).
+            .navigationDestination(item: $selectedActivity) { activity in
+                ActivityDetailScreen(viewModel: viewModel, activity: activity)
             }
-            .sheet(item: $selectedPlan) { plan in
-                PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: plan)).baseInterfaceLevel()
+            .navigationDestination(item: $selectedPlan) { plan in
+                PlannedWorkoutDetailScreen(viewModel: viewModel.plannedWorkoutDetailViewModel(for: plan))
             }
             .sheet(isPresented: $isShowingDatePicker) {
-                datePickerSheet.baseInterfaceLevel()
+                datePickerSheet
             }
             .sheet(isPresented: $isShowingCalendarExport) {
-                CalendarExportSheet(viewModel: viewModel.calendarExportViewModel()).baseInterfaceLevel()
+                CalendarExportSheet(viewModel: viewModel.calendarExportViewModel())
             }
             .sheet(isPresented: $isShowingCalendarImport) {
-                CalendarImportSheet(viewModel: viewModel.calendarImportViewModel()).baseInterfaceLevel()
+                CalendarImportSheet(viewModel: viewModel.calendarImportViewModel())
             }
             .sheet(item: $addingEntryDate) { entryDate in
                 AddEntrySheet(
                     plannedWorkoutViewModel: viewModel.plannedWorkoutSheetViewModel(date: entryDate.date),
                     raceViewModel: viewModel.raceSheetViewModel(date: entryDate.date)
                 )
-                .baseInterfaceLevel()
             }
         }
     }
@@ -510,7 +507,7 @@ public struct MicroCycleView: View {
 }
 
 /// `MicroCycleView.addingEntryDate`'s value (MVP2-15, MVP2-22) — just wraps a `Date` so `.sheet(item:)`
-/// can drive presentation the way it does for `selectedActivity`.
+/// can drive presentation.
 struct DayAddDate: Identifiable, Hashable {
     let id = UUID()
     let date: Date

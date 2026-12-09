@@ -65,7 +65,6 @@ struct PaceZonesView: View {
                     secondsPerKilometer: draft.thresholdPaceSecondsPerKilometer, from: draft.effectiveDate
                 )
             }
-            .baseInterfaceLevel()
         }
         .alert("Couldn't Save", isPresented: $isShowingError) {
             Button("OK", role: .cancel) {}

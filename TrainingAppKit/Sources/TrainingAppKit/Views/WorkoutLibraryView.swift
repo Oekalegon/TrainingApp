@@ -49,7 +49,7 @@ struct WorkoutLibraryView: View {
                 }
             }
             .sheet(item: $editor) { editor in
-                WorkoutTemplateEditorSheet(viewModel: editor).baseInterfaceLevel()
+                WorkoutTemplateEditorSheet(viewModel: editor)
             }
     }
 }
@@ -173,7 +173,7 @@ struct WorkoutTemplateDetailView: View {
     let templateID: UUID
     /// The planned-workout sheet's view model, created once when the button is tapped and kept for
     /// as long as the sheet is up — built inside the `.sheet` closure instead, a re-render would
-    /// reset its sliders (same reasoning as ``PlannedWorkoutDetailSheet``'s editor).
+    /// reset its sliders (same reasoning as ``PlannedWorkoutDetailScreen``'s editor).
     @State private var planner: PlannedWorkoutSheetViewModel?
     /// The creator's view model for Edit or Duplicate, kept while its sheet is up, like ``planner``.
     @State private var editor: WorkoutTemplateEditorViewModel?
@@ -336,11 +336,11 @@ struct WorkoutTemplateDetailView: View {
         #endif
         .sheet(isPresented: Binding(get: { planner != nil }, set: { if !$0 { planner = nil } })) {
             if let planner {
-                PlannedWorkoutSheet(viewModel: planner).baseInterfaceLevel()
+                PlannedWorkoutSheet(viewModel: planner)
             }
         }
         .sheet(item: $editor) { editor in
-            WorkoutTemplateEditorSheet(viewModel: editor).baseInterfaceLevel()
+            WorkoutTemplateEditorSheet(viewModel: editor)
         }
         .confirmationDialog(
             "Delete this workout template?", isPresented: $isConfirmingDelete, titleVisibility: .visible

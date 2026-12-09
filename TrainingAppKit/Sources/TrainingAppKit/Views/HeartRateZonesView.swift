@@ -165,7 +165,6 @@ struct HeartRateZonesView: View {
             ) { draft in
                 await microCycleViewModel.recordHeartRateSettings(draft.settings())
             }
-            .baseInterfaceLevel()
         }
         .alert("Couldn't Save", isPresented: $isShowingError) {
             Button("OK", role: .cancel) {}

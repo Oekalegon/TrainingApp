@@ -54,9 +54,11 @@ struct DashboardView: View {
             // The same banner as the week screen's (IOS-116), so the first tab shows what Health or iCloud needs. With
             // no empty state of its own, it asks Health to be connected even before there are plans.
             .bottomBanner(viewModel, showsCalendar: true, onShowWatchSettings: onShowWatchSettings)
-            .sheet(item: $formDetails) { FormDetailsSheet(viewModel: viewModel, route: $0).baseInterfaceLevel() }
-            .sheet(item: $selectedActivity, onDismiss: { refreshes += 1 }) { ActivityDetailSheet(viewModel: viewModel, activity: $0).baseInterfaceLevel() }
-            .sheet(item: $selectedPlan, onDismiss: { refreshes += 1 }) { PlannedWorkoutDetailSheet(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)).baseInterfaceLevel() }
+            .sheet(item: $formDetails) { FormDetailsSheet(viewModel: viewModel, route: $0) }
+            // Pushed, not a sheet (IOS-117). Coming back reloads, so an edit or a delete shows.
+            .navigationDestination(item: $selectedActivity) { ActivityDetailScreen(viewModel: viewModel, activity: $0) }
+            .navigationDestination(item: $selectedPlan) { PlannedWorkoutDetailScreen(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)) }
+            .onChange(of: selectedActivity == nil && selectedPlan == nil) { _, isBack in if isBack { refreshes += 1 } }
             .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidImportWorkouts)) { _ in refreshes += 1 }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 today = .now

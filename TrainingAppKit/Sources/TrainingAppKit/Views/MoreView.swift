@@ -65,11 +65,10 @@ struct MoreView: View {
     /// presented.
     @State private var isShowingOverlapReview = false
     /// Set by a row tap in the overlap-review sheet, then consumed by that sheet's `onDismiss` to
-    /// open `selectedActivity`'s own detail sheet — chained this way (rather than presenting the
-    /// detail sheet directly from on top of the review sheet) since SwiftUI only reliably supports
-    /// one sheet on a view at a time. Same pattern `MicroCycleView` used before this moved here.
+    /// push `selectedActivity`'s detail — chained this way so the push happens once the review sheet
+    /// has gone, onto the More tab's own stack.
     @State private var pendingOverlapActivity: Activity?
-    /// The activity currently shown in the detail sheet, or `nil` when none is presented.
+    /// The activity whose detail is pushed (IOS-117), or `nil` when none is.
     @State private var selectedActivity: Activity?
 
     var body: some View {
@@ -127,25 +126,21 @@ struct MoreView: View {
             .navigationDestination(for: MoreRoute.self) { route in
                 destination(for: route)
             }
-            .sheet(item: $selectedActivity) { activity in
-                // Its own NavigationStack: a sheet doesn't inherit the presenting view's
-                // navigation bar. Same pattern as MicroCycleView's own activity detail sheet.
-                NavigationStack {
-                    ActivityDetailView(
-                        viewModel: activityDetailViewModel(activity),
-                        onResolveOverlap: { id in await onResolveOverlap(id) },
-                        onDelete: { await onDeleteActivity(activity) },
-                        onJoin: { other in await onJoinActivities(activity, other) },
-                        onUnjoin: { await onUnjoinActivity(activity) },
-                        loadComponents: { await loadJoinedComponents(activity) },
-                        onLinkPlan: { await onLinkPlan(activity, $0) },
-                        onUnlinkPlan: { await onUnlinkPlan(activity) },
-                        onSetSport: { await onSetActivitySport(activity, $0, $1) }
-                    )
-                }
-                .baseInterfaceLevel()
+            // Pushed, as on the week view (IOS-117).
+            .navigationDestination(item: $selectedActivity) { activity in
+                ActivityDetailView(
+                    viewModel: activityDetailViewModel(activity),
+                    onResolveOverlap: { id in await onResolveOverlap(id) },
+                    onDelete: { await onDeleteActivity(activity) },
+                    onJoin: { other in await onJoinActivities(activity, other) },
+                    onUnjoin: { await onUnjoinActivity(activity) },
+                    loadComponents: { await loadJoinedComponents(activity) },
+                    onLinkPlan: { await onLinkPlan(activity, $0) },
+                    onUnlinkPlan: { await onUnlinkPlan(activity) },
+                    onSetSport: { await onSetActivitySport(activity, $0, $1) }
+                )
             }
-            // Opens `pendingOverlapActivity`'s own detail sheet only once this one has actually
+            // Pushes `pendingOverlapActivity`'s detail only once this sheet has actually
             // finished dismissing — see that property's own doc comment for why this two-step
             // handoff, rather than presenting straight from on top of this sheet.
             .sheet(
@@ -167,7 +162,6 @@ struct MoreView: View {
                         }
                     )
                 }
-                .baseInterfaceLevel()
             }
         }
     }

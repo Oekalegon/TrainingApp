@@ -125,7 +125,7 @@ struct OnboardingPresentation<Content: View>: ViewModifier {
 
     func body(content base: Self.Content) -> some View {
         #if os(iOS)
-        base.fullScreenCover(isPresented: .constant(isPresented)) { content().baseInterfaceLevel() }
+        base.fullScreenCover(isPresented: .constant(isPresented), content: content)
         #else
         base.sheet(isPresented: .constant(isPresented), content: content).interactiveDismissDisabled()
         #endif
