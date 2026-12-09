@@ -40,7 +40,7 @@ struct ActivityPlanCard: View {
             }
             ForEach(comparison.figures) { figure in
                 GridRow {
-                    Text(figure.label).font(.subheadline)
+                    Text(figure.label).font(.subheadline).foregroundStyle(.secondary)
                     Text(figure.planned).monospacedDigit()
                         .foregroundStyle(figure.isPlannedEstimated ? AnyShapeStyle(.secondary) : AnyShapeStyle(color(of: figure)))
                     Text(figure.done).monospacedDigit().fontWeight(.semibold).foregroundStyle(color(of: figure))
