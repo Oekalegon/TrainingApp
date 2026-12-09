@@ -89,7 +89,7 @@ struct ActivityDetailView: View {
         List {
             if let headerPicture {
                 ActivityHeader(
-                    name: viewModel.title, place: placeName, sport: headerSport, sportTint: viewModel.intensity?.tint,
+                    name: viewModel.title, place: placeName, sport: viewModel.headerSport(currentSport, venue: currentVenue), sportTint: viewModel.intensity?.tint,
                     date: viewModel.activity.start.formatted(dateFormat), picture: headerPicture, top: headerTop,
                     nameHeight: $headerNameHeight
                 ) {
@@ -125,7 +125,8 @@ struct ActivityDetailView: View {
                 }
             }
 
-            ActivityDetailsGrid(figures: viewModel.figures(), footnote: loadFootnote)
+            // The sport as the pickers show it, so the grid follows a change at once (pace or speed, the cadence's unit).
+            ActivityDetailsGrid(figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote)
 
             if !components.isEmpty {
                 Section {
@@ -300,21 +301,6 @@ struct ActivityDetailView: View {
         if let routeMap { return .route(routeMap) }
         return .sport(
             symbolName: currentSport.symbolName(venue: currentVenue), tint: viewModel.intensity?.tint)
-    }
-
-    /// The sport under the name. The sport's name is left out where it is the name already (an activity without a
-    /// plan), keeping only its venue.
-    private var headerSport: String? {
-        viewModel.title == currentSport.displayName
-            ? currentVenue?.displayName : currentSport.displayName(venue: currentVenue)
-    }
-
-    /// Where an estimated load comes from, or why there is none, under the details grid (MVP2-8).
-    private var loadFootnote: String? {
-        if viewModel.summary.load.confidence <= 0 { return "Load could not be computed for this activity." }
-        if viewModel.isLoadFromPerceivedEffort { return "Load estimated from perceived effort rather than heart rate." }
-        if viewModel.isLoadEstimated { return "Load is an estimate." }
-        return nil
     }
 
     /// The "Planned Workout" section (MVP2-42): which plan this activity completed, with the means to

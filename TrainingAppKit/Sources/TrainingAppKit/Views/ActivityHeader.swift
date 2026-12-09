@@ -90,6 +90,8 @@ struct ActivityHeader: View {
                             Text(sport)
                                 .font(.largeTitle)
                                 .foregroundStyle(sportTint ?? .secondary)
+                                // Close under the name, as one heading: the large title's line height leaves room enough.
+                                .padding(.top, -8)
                         }
                         Text(date)
                             .font(.subheadline)

@@ -34,8 +34,12 @@ extension ActivityDetailViewModel {
     /// heart rate; then climb, cadence, the elapsed time when the activity stood still for a while, and how hard it
     /// felt. Load is near the top because it feeds the form graph. A figure without data is left out.
     ///
-    /// - Parameter distanceSystem: Kilometres or miles; the caller's choice, so tests don't depend on the device.
-    func figures(distanceSystem: DistanceSystem = .deviceDefault) -> [ActivityDetailFigure] {
+    /// - Parameters:
+    ///   - sport: The sport the screen shows, which the athlete may have changed since it opened; the activity's own
+    ///     when `nil`. It decides between pace and speed, and the cadence's unit.
+    ///   - distanceSystem: Kilometres or miles; the caller's choice, so tests don't depend on the device.
+    func figures(sport: Sport? = nil, distanceSystem: DistanceSystem = .deviceDefault) -> [ActivityDetailFigure] {
+        let sport = sport ?? activity.sport
         var figures: [ActivityDetailFigure] = []
         let moving = summary.movingTime
         figures.append(.init(kind: .time, label: "Time", value: Self.timeText(moving)))
@@ -44,7 +48,9 @@ extension ActivityDetailViewModel {
             figures.append(.init(
                 kind: .distance, label: "Distance", value: WorkoutBlockCard.distanceText(distance, in: distanceSystem)))
         }
-        if let distance, moving > 0, let pace = paceFigure(meters: distance, seconds: moving, in: distanceSystem) {
+        // Not from a few metres of drift (a treadmill run with GPS on), which would give a pace of hours per km.
+        if let distance, distance >= Self.minimumPaceDistance, moving > 0,
+           let pace = paceFigure(sport: sport, meters: distance, seconds: moving, in: distanceSystem) {
             figures.append(pace)
         }
         if summary.load.confidence > 0 {
@@ -53,13 +59,13 @@ extension ActivityDetailViewModel {
         if let average = summary.averageHeartRateBPM {
             figures.append(.init(kind: .averageHeartRate, label: "Avg Heart Rate", value: Self.bpmText(average)))
         }
-        if let maximum = activity.heartRate.map(\.bpm).max() {
+        if let maximum = sustainedMaximumHeartRate {
             figures.append(.init(kind: .maximumHeartRate, label: "Max Heart Rate", value: Self.bpmText(maximum)))
         }
         if let gain = activity.elevation?.gainMeters, gain >= 1 {
             figures.append(.init(kind: .climb, label: "Climb", value: Self.climbText(gain, in: distanceSystem)))
         }
-        if let cadence = activity.cadence?.mean, cadence > 0, let unit = cadenceUnit {
+        if let cadence = activity.cadence?.mean, cadence > 0, let unit = Self.cadenceUnit(sport) {
             figures.append(.init(kind: .cadence, label: "Avg Cadence", value: "\(Int(cadence.rounded())) \(unit)"))
         }
         // Only when it differs enough to say something: a pause, or a stop at a crossing or two.
@@ -73,8 +79,10 @@ extension ActivityDetailViewModel {
     }
 
     /// Pace, or speed for cycling, from the distance and the time moving.
-    private func paceFigure(meters: Double, seconds: Double, in system: DistanceSystem) -> ActivityDetailFigure? {
-        switch activity.sport {
+    private func paceFigure(
+        sport: Sport, meters: Double, seconds: Double, in system: DistanceSystem
+    ) -> ActivityDetailFigure? {
+        switch sport {
         case .running, .walking, .hiking:
             return .init(
                 kind: .pace, label: "Avg Pace",
@@ -98,14 +106,17 @@ extension ActivityDetailViewModel {
     }
 
     /// Steps or strokes per minute for the sports where the Watch counts them; revolutions for cycling.
-    private var cadenceUnit: String? {
-        switch activity.sport {
+    private static func cadenceUnit(_ sport: Sport) -> String? {
+        switch sport {
         case .running, .walking, .hiking: "spm"
         case .cycling: "rpm"
         case .rowing: "spm"
         case .swimming, .strength, .coreStrengthTraining, .other: nil
         }
     }
+
+    /// The shortest distance a pace is given for, in metres.
+    static let minimumPaceDistance = 100.0
 
     /// The locale of the numbers, as ``WorkoutBlockCard/distanceText(_:in:)`` writes them: the distance system is the
     /// app's choice, not the device's.

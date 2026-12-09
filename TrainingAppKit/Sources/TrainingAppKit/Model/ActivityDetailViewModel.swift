@@ -41,6 +41,9 @@ public struct ActivityDetailViewModel {
     /// The activity's intensity as its card shows it (MVP2-43), whose colour the header of an activity without a route
     /// takes (IOS-118); `nil` when there is nothing to classify it from.
     public let intensity: IntensityAssessment?
+    /// The highest heart rate held for ``sustainedWindow`` (IOS-118), for the details grid: worked out once here, since
+    /// it reads every sample.
+    public let sustainedMaximumHeartRate: Double?
 
     /// Creates a detail view model for `activity`.
     ///
@@ -76,6 +79,7 @@ public struct ActivityDetailViewModel {
         self.title = title ?? activity.sport.displayName
         self.fieldTestFailureMessage = fieldTestFailureMessage
         self.intensity = intensity
+        self.sustainedMaximumHeartRate = Self.sustainedMaximum(of: activity.heartRate)
         self.chartData = ActivityChartData.make(for: activity, workout: planWorkout)
     }
 
