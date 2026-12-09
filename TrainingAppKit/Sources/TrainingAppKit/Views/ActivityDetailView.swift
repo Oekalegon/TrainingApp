@@ -51,6 +51,7 @@ struct ActivityDetailView: View {
     @State private var isShowingRouteMap = false
     /// Whether the heart rate detail screen (IOS-123) is pushed.
     @State private var isShowingHeartRate = false
+    @State private var isShowingPace = false
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
     /// name doesn't jump from one header into the other.
     @State private var hasLookedForRoute = false
@@ -187,14 +188,14 @@ struct ActivityDetailView: View {
                     }
                 }
             }
-            if viewModel.chartData.hasPace {
+            if viewModel.chartData.hasPace, let measure = paceMeasure {
                 Section {
-                    ActivityPaceChart(
-                        data: viewModel.chartData, distanceSystem: .deviceDefault, highlightedStepID: highlightedStepID
-                    )
+                    ActivityPaceCard(
+                        viewModel: viewModel, measure: measure, averageText: paceAverageText, highlightedStepID: highlightedStepID
+                    ) {
+                        isShowingPace = true
+                    }
                     ActivityStepLegend(steps: viewModel.chartData.steps)
-                } header: {
-                    Text(DistanceSystem.deviceDefault == .metric ? "Pace Over Time (min/km)" : "Pace Over Time (min/mi)")
                 }
             }
 
@@ -225,6 +226,12 @@ struct ActivityDetailView: View {
         ))
         .navigationDestination(isPresented: $isShowingHeartRate) {
             ActivityHeartRateDetailScreen(viewModel: viewModel)
+        }
+        .navigationDestination(isPresented: $isShowingPace) {
+            if let measure = paceMeasure {
+                ActivityPaceDetailScreen(
+                    viewModel: viewModel, measure: measure, averageText: paceAverageText, system: .deviceDefault)
+            }
         }
         .navigationDestination(isPresented: $isShowingRouteMap) {
             if let routeMap {
@@ -319,6 +326,12 @@ struct ActivityDetailView: View {
     }
 
     private var currentSport: Sport { sport ?? viewModel.activity.sport }
+    /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
+    private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
+    /// The average pace or speed as the details grid writes it, so the card and the grid agree.
+    private var paceAverageText: String? {
+        viewModel.figures(sport: currentSport).first { $0.kind == .pace || $0.kind == .speed }?.value
+    }
     private var currentVenue: Venue? { sport == nil ? viewModel.activity.venue : venue }
 
     /// The sport and venue the athlete can correct (MVP2-151), e.g. a treadmill run the Watch

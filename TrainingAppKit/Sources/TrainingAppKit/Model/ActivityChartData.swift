@@ -31,6 +31,9 @@ public struct ActivityChartData: Equatable, Sendable {
         /// Which unbroken stretch the point belongs to: a pause, or a stop for pace, starts a new one,
         /// so the chart draws a gap there instead of a line across it.
         public let segment: Int
+        /// For pace: the reading before it was drawn at the axis's edge (see ``paceDomain``), in seconds per kilometer;
+        /// `nil` when it wasn't moved, and always for heart rate. What a readout or a histogram should use (IOS-124).
+        public var unclamped: Double?
     }
 
     /// A recorded step as a stretch of the time axis.
@@ -152,10 +155,16 @@ public struct ActivityChartData: Equatable, Sendable {
     /// readings' usual spacing when that is longer, so a source that records a heart rate a minute
     /// draws a line instead of a row of one-point segments.
     private static func gapThreshold(of readings: [Reading]) -> TimeInterval {
+        gapThreshold(ofElapsed: readings.map(\.elapsed))
+    }
+
+    /// ``gapThreshold(of:)`` for readings' times alone, in seconds and in order, so the splits (IOS-124) break where
+    /// the pace chart does.
+    static func gapThreshold(ofElapsed times: [TimeInterval]) -> TimeInterval {
         var intervals: [TimeInterval] = []
-        intervals.reserveCapacity(readings.count)
-        for index in readings.indices.dropFirst() {
-            let interval = readings[index].elapsed - readings[index - 1].elapsed
+        intervals.reserveCapacity(times.count)
+        for index in times.indices.dropFirst() {
+            let interval = times[index] - times[index - 1]
             if interval > 0 { intervals.append(interval) }
         }
         guard !intervals.isEmpty else { return gapSeconds }
@@ -273,7 +282,7 @@ public struct ActivityChartData: Equatable, Sendable {
         clamped.reserveCapacity(points.count)
         for point in points {
             let value = min(max(point.value, domain.lowerBound), domain.upperBound)
-            clamped.append(Point(elapsed: point.elapsed, value: value, segment: point.segment))
+            clamped.append(Point(elapsed: point.elapsed, value: value, segment: point.segment, unclamped: point.value))
         }
         return (clamped, domain)
     }

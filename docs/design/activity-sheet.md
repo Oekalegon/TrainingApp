@@ -1,7 +1,7 @@
 # The activity sheet redesign (IOS-117 to IOS-137)
 
 **Status:** direction, scope and tickets agreed 2026-12-09. Built: IOS-117 (pushed screens), IOS-118 (the top, title
-and details grid) and IOS-123 (the heart rate card and its detail screen). This replaces MVP4-100 (a full activity
+and details grid), IOS-123 (the heart rate card and its detail screen) and IOS-124 (the pace card and its detail screen). This replaces MVP4-100 (a full activity
 sheet designed as one piece); what it asked for is taken up below. The map at the top is already built (MVP4-109).
 
 It started from a handwritten sketch that compares the activity screens of Strava, Apple Fitness and this app, and draws a

@@ -508,8 +508,8 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   follows the sport picker at once (pace or speed, the cadence's unit). The values take the cards' colours (IOS-101): time yellow, distance, pace and speed blue,
   climb green, the load in the text colour after its bolt; heart rate red, as its chart draws it. An estimated load reads "estimated" to VoiceOver, and a footnote says where it came from,
   or that there is no load. Calories aren't stored, so they aren't shown. The sections below the grid (overlap, plan
-  link, field test, sport, pace chart, steps, Delete) stay until IOS-119 to IOS-126 turn them into cards
-  and the ⋯ menu. The heart rate has its card (IOS-123, below).
+  link, field test, sport, steps, Delete) stay until IOS-119 to IOS-126 turn them into cards
+  and the ⋯ menu. The heart rate and the pace have their cards (IOS-123, IOS-124, below).
 - **Heart rate card** (IOS-123, `ActivityHeartRateCard`, `ActivityHeartRate`): replaces the "Heart Rate Over Time" section.
   The line over time is drawn in the colour of the zone each stretch is in, with the average and maximum (as the grid
   shows them) above it. Under the line a gradient runs from the zone's colour to clear, and, when the Watch recorded steps,
@@ -523,6 +523,20 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   (`HeartRateHistogramChartView`, the same chart as the week's, for this activity); and "Time in Zone" with the 80/20
   split (moved here from the main screen). Dragging along the line shows the bpm, zone and time at that moment and marks
   the same bpm on the histogram: one shared moment for the screen's charts, which the card doesn't take part in.
+- **Pace card** (IOS-124, `ActivityPaceCard`, `ActivityPaceMeasure`): replaces the "Pace Over Time" section, built like the
+  heart rate card: the sport's average (as the grid writes it) over a blue line with a gradient to clear and a thin line
+  where each recorded step began; no chevron. What it shows follows the sport as picked: pace per kilometre or mile for
+  running, walking and hiking, per 100 m (100 yd) swimming, per 500 m rowing, and speed (km/h or mph) for cycling; none
+  for strength work. A pace is plotted negated, so faster is higher like a speed is. The pace is the chart data's:
+  averaged over 35 s, cut at a stop or a gap, its axis the middle 90% of the readings; a reading past the axis is drawn
+  at its edge but keeps its real value (`ActivityChartData.Point.unclamped`) for readouts and the histogram. Tapping the
+  card pushes the **pace detail screen** (`ActivityPaceDetailScreen`): the line large (dragging shows the pace and time
+  at that moment and marks the pace on the histogram); the **splits**, one row per kilometre or mile (per unit of the
+  sport's pace) with a bar longer for a faster split, the last, shorter one with its distance (kept from a tenth of a
+  unit); and a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
+  over the middle 96% of the time. The splits are worked out from the speed samples (the distance integrated by the
+  trapezoid rule, a gap longer than the chart's adding neither distance nor time); the Watch's own `HKWorkoutEvent`
+  segments come with WATCH-116. The best split is over whole units only.
 - **Route** (MVP4-109, IOS-118): where a route is stored (not for indoor
   workouts), the screen starts with a map of it, the full width and up to the top of the display, under the status and
   navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the
