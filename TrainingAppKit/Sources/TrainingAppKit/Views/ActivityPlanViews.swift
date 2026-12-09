@@ -33,14 +33,12 @@ struct ActivityPlanCard: View {
     private var figures: some View {
         Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 4) {
             GridRow {
-                Text("").gridCellUnsizedAxes(.horizontal)
                 Text("Planned").font(.caption).foregroundStyle(.secondary)
                 Text("Done").font(.caption).foregroundStyle(.secondary)
                 Text("Difference").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(comparison.figures) { figure in
                 GridRow {
-                    Text(figure.label).font(.subheadline).foregroundStyle(.secondary)
                     Text(figure.planned).monospacedDigit()
                         .foregroundStyle(figure.isPlannedEstimated ? AnyShapeStyle(.secondary) : AnyShapeStyle(color(of: figure)))
                     Text(figure.done).monospacedDigit().fontWeight(.semibold).foregroundStyle(color(of: figure))
@@ -53,6 +51,11 @@ struct ActivityPlanCard: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(figure.label)
                 .accessibilityValue("Planned \(EstimateMarker.spoken(figure.planned, isEstimated: figure.isPlannedEstimated)), done \(figure.done), difference \(figure.difference), \(figure.relativeDifference) of the plan")
+                // The name under its values, which then have the whole width; VoiceOver has it on the values already.
+                GridRow {
+                    Text(figure.label).font(.subheadline).foregroundStyle(.secondary).gridCellColumns(3)
+                }
+                .accessibilityHidden(true)
             }
         }
     }
