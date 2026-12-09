@@ -132,6 +132,25 @@ struct ActivityDistanceTrackTests {
             ActivitySplit(id: 2, meters: 1000, seconds: 100, value: 36, isPartial: false),
         ]
         #expect(speed.fastestSplit(in: rides)?.id == 2)
+        // The slowest is the opposite end, and also skips the short last split.
+        #expect(measure.slowestSplit(in: splits)?.id == 1)
+        #expect(measure.slowestSplit(in: []) == nil)
+        #expect(speed.slowestSplit(in: rides)?.id == 1)
+    }
+
+    @Test("a split's bar spans the time it took, so a slow split is wider, and the bars follow one another")
+    func splitBars() throws {
+        // 4 m/s for 250 s (1 km), then 2 m/s for 500 s (1 km).
+        let speeds = Array(repeating: 4.0, count: 51) + Array(repeating: 2.0, count: 100)
+        let model = viewModel(speeds: speeds)
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let splits = model.paceSplits(measure: measure)
+        let bars = ActivitySplitsTimeChart.bars(of: splits, on: model.distanceTrack)
+        #expect(bars.count == splits.count)
+        #expect(bars[0].start == 0)
+        #expect(bars[0].end == bars[1].start)
+        #expect(bars[1].end - bars[1].start > bars[0].end - bars[0].start)
+        #expect(ActivitySplitsTimeChart.bars(of: splits, on: ActivityDistanceTrack(speed: [], start: Date())).isEmpty)
     }
 
     @Test("the spoken distance is the total, or nothing without speed")

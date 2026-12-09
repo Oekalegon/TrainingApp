@@ -135,4 +135,14 @@ extension ActivityPaceMeasure {
         case .speed: return whole.max { $0.value < $1.value }
         }
     }
+
+    /// The split at the worst figure (the highest pace, the lowest speed), over a whole unit: a short last split isn't
+    /// compared. `nil` when there is none.
+    func slowestSplit(in splits: [ActivitySplit]) -> ActivitySplit? {
+        let whole = splits.filter { !$0.isPartial }
+        switch style {
+        case .pace: return whole.max { $0.value < $1.value }
+        case .speed: return whole.min { $0.value < $1.value }
+        }
+    }
 }

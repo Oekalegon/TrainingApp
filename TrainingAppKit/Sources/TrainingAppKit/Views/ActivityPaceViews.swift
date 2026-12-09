@@ -49,27 +49,22 @@ struct ActivityPaceCard: View {
     var system: DistanceSystem = .deviceDefault
     var onSelect: () -> Void
 
-    /// The most splits the card shows: a long activity's many bars would make the card taller than the screen.
-    static let maximumCardSplits = 25
-
     var body: some View {
         // Worked out once by the view model, not on every render.
         let splits = viewModel.paceSplits(measure: measure)
         return Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 24) {
-                    if let averageText { figure("Average", averageText) }
-                    if let fastest = measure.fastestSplit(in: splits) { figure("Fastest Split", measure.text(fastest.value)) }
-                }
+                if let averageText { figure("Average", averageText) }
                 chart
-                if !splits.isEmpty {
-                    Text("Splits (\(measure.unitText))").font(.subheadline.weight(.semibold)).padding(.top, 6)
-                    if splits.count <= Self.maximumCardSplits {
-                        ActivitySplitsChart(splits: splits, measure: measure, system: system)
-                    } else {
-                        Text("\(splits.count) splits: see them all on the next screen.")
-                            .font(.caption).foregroundStyle(.secondary)
+                // The best and the worst whole split, between the pace chart and the splits drawn on the same axis.
+                if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
+                    HStack(alignment: .firstTextBaseline, spacing: 24) {
+                        figure("Fastest Split", measure.text(fastest.value))
+                        figure("Slowest Split", measure.text(slowest.value))
                     }
+                }
+                if !splits.isEmpty {
+                    ActivitySplitsTimeChart(viewModel: viewModel, splits: splits, measure: measure, system: system)
                 }
             }
             .padding(.vertical, 4)
