@@ -3,7 +3,7 @@ import SwiftUI
 import TrainingCore
 
 /// The splits as a bar chart (IOS-124): one horizontal bar per kilometre or mile, longer the faster, with the split's
-/// number in the bar and its figure after it. On the pace card and on the pace detail screen.
+/// number before it and its figure after it. On the pace card and on the pace detail screen.
 struct ActivitySplitsChart: View {
     let splits: [ActivitySplit]
     let measure: ActivityPaceMeasure
@@ -22,11 +22,10 @@ struct ActivitySplitsChart: View {
                 y: .value("Split", label(split)), height: .fixed(Self.rowHeight - 6)
             )
             .foregroundStyle(Color.blue.opacity(0.45))
-            .annotation(position: .overlay, alignment: .leading, spacing: 0) {
+            .annotation(position: .leading, spacing: 6) {
                 Text(label(split))
                     .font(.caption.weight(.medium)).monospacedDigit()
-                    .foregroundStyle(.white)
-                    .padding(.leading, 8)
+                    .foregroundStyle(.secondary)
             }
             .annotation(position: .trailing, spacing: 6) {
                 Text(measure.figureText(split.value))
@@ -34,7 +33,8 @@ struct ActivitySplitsChart: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .chartXScale(domain: 0...Self.barRoom)
+        // Room before the bars (x = 0) for the split numbers, more where one has a distance ("7 · 0.4 km").
+        .chartXScale(domain: (splits.contains(where: \.isPartial) ? -0.4 : -0.1)...Self.barRoom)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .frame(height: CGFloat(splits.count) * Self.rowHeight + 4)
