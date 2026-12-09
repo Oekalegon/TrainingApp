@@ -62,11 +62,49 @@ struct ActivityDistanceTrack: Equatable, Sendable {
         return meters[low] + (meters[high] - meters[low]) * (seconds - elapsed[low]) / span
     }
 
-    /// "0 km", "4.2 km", "12 km" (or "mi"): the distance a time axis writes under a time. One decimal under 10.
+    /// The elapsed seconds at which `meters` were covered, interpolated; `nil` for an empty track or a distance
+    /// the track never reaches.
+    func elapsed(atMeters target: Double) -> Double? {
+        guard let last = meters.last, target >= 0, target <= last else { return nil }
+        var low = 0
+        var high = meters.count - 1
+        while high - low > 1 {
+            let mid = (low + high) / 2
+            if meters[mid] < target { low = mid } else { high = mid }
+        }
+        let span = meters[high] - meters[low]
+        guard span > 0 else { return elapsed[high] }
+        return elapsed[low] + (elapsed[high] - elapsed[low]) * (target - meters[low]) / span
+    }
+
+    /// Round distances to mark on an axis, in metres: 100 m, 200 m, 400 m, 800 m, 1 km, 2 km, 5 km, 10 km, 20 km,
+    /// 50 km... Miles use 0.1, 0.25, 0.5, 1, 2, 5, 10... mi.
+    static func tickSteps(in system: DistanceSystem) -> [Double] {
+        switch system {
+        case .metric: [100, 200, 400, 800, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000]
+        case .imperial: [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].map { $0 * 1609.344 }
+        }
+    }
+
+    /// The round distances to mark, no more than `maximumCount` of them, each with the time it was reached; none for
+    /// an empty track or one shorter than the smallest step.
+    func ticks(in system: DistanceSystem, maximumCount: Int = 4) -> [(elapsed: Double, meters: Double)] {
+        guard !isEmpty, let steps = Optional(Self.tickSteps(in: system)), let largest = steps.last else { return [] }
+        let step = steps.first { totalMeters / $0 <= Double(maximumCount) } ?? largest
+        var result: [(elapsed: Double, meters: Double)] = []
+        var distance = step
+        while distance <= totalMeters + 1e-6 {
+            if let time = elapsed(atMeters: min(distance, totalMeters)) { result.append((time, distance)) }
+            distance += step
+        }
+        return result
+    }
+
+    /// "400 m", "5 km", "2.5 km" (or "0.5 mi", "3 mi"): a distance on an axis.
     static func axisText(meters: Double, in system: DistanceSystem) -> String {
+        if system == .metric, meters < 1000 { return "\(Int(meters.rounded())) m" }
         let value = system == .metric ? meters / 1000 : meters / 1609.344
         let unit = system == .metric ? "km" : "mi"
-        let digits = value < 10 && value > 0 ? 1 : 0
-        return "\(value.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "en_GB")))) \(unit)"
+        return "\(value.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "en_GB")))) \(unit)"
     }
 }

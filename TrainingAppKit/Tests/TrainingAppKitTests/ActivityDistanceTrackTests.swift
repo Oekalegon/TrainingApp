@@ -44,11 +44,31 @@ struct ActivityDistanceTrackTests {
         #expect(track.meters(atElapsed: 10) == nil)
     }
 
-    @Test("distances are written in km or mi, with a decimal under 10")
+    @Test("distances are written in m, km or mi")
     func text() {
-        #expect(ActivityDistanceTrack.axisText(meters: 0, in: .metric) == "0 km")
-        #expect(ActivityDistanceTrack.axisText(meters: 4240, in: .metric) == "4.2 km")
-        #expect(ActivityDistanceTrack.axisText(meters: 12_400, in: .metric) == "12 km")
-        #expect(ActivityDistanceTrack.axisText(meters: 1609.344 * 3, in: .imperial) == "3.0 mi")
+        #expect(ActivityDistanceTrack.axisText(meters: 400, in: .metric) == "400 m")
+        #expect(ActivityDistanceTrack.axisText(meters: 5000, in: .metric) == "5 km")
+        #expect(ActivityDistanceTrack.axisText(meters: 2500, in: .metric) == "2.5 km")
+        #expect(ActivityDistanceTrack.axisText(meters: 1609.344 * 3, in: .imperial) == "3 mi")
+        #expect(ActivityDistanceTrack.axisText(meters: 804.672, in: .imperial) == "0.5 mi")
+    }
+
+    @Test("the time a distance was reached is found, and not one beyond the track")
+    func inverse() throws {
+        let track = track(Array(repeating: 4, count: 21))
+        #expect(abs(try #require(track.elapsed(atMeters: 200)) - 50) < 1e-9)
+        #expect(track.elapsed(atMeters: 401) == nil)
+    }
+
+    @Test("ticks are round distances, few, and at the time each was reached")
+    func ticks() {
+        // 4 m/s for 1000 s is 4 km: steps of 1 km give four ticks.
+        let long = track(Array(repeating: 4, count: 201))
+        let ticks = long.ticks(in: .metric)
+        #expect(ticks.map(\.meters) == [1000, 2000, 3000, 4000])
+        #expect(abs(ticks[0].elapsed - 250) < 1e-9)
+        // 400 m: 100 m steps give four.
+        #expect(track(Array(repeating: 4, count: 21)).ticks(in: .metric).map(\.meters) == [100, 200, 300, 400])
+        #expect(track([4]).ticks(in: .metric).isEmpty)
     }
 }

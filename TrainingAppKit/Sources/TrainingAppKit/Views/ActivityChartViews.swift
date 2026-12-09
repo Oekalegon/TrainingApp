@@ -188,14 +188,18 @@ func activityTimeAxis(
         AxisTick(stroke: StrokeStyle(lineWidth: 1))
         AxisValueLabel {
             if let seconds = value.as(Double.self) {
-                VStack(spacing: 0) {
-                    Text(WorkoutBlockCard.durationText(seconds))
-                    // The distance covered by then, under the time (IOS-124).
-                    if let meters = distance?.meters(atElapsed: seconds) {
-                        Text(ActivityDistanceTrack.axisText(meters: meters, in: system))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                Text(WorkoutBlockCard.durationText(seconds))
+            }
+        }
+    }
+    // Under the times, round distances (100 m, 400 m, 5 km...) at the moments they were reached: a row of their own,
+    // as the distance isn't a multiple of anything the time is (IOS-124).
+    let ticks = distance?.ticks(in: system) ?? []
+    AxisMarks(values: ticks.map(\.elapsed)) { value in
+        AxisValueLabel(verticalSpacing: 20) {
+            if let seconds = value.as(Double.self), let tick = ticks.first(where: { abs($0.elapsed - seconds) < 1e-6 }) {
+                Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
+                    .foregroundStyle(.secondary)
             }
         }
     }

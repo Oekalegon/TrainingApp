@@ -195,7 +195,6 @@ struct ActivityDetailView: View {
                     ) {
                         isShowingPace = true
                     }
-                    ActivityStepLegend(steps: viewModel.chartData.steps)
                 }
             }
 
