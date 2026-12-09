@@ -1,4 +1,5 @@
 import Foundation
+import MapLibrary
 import TrainingCore
 import TrainingPersistence
 
@@ -50,7 +51,33 @@ final class MacStores {
     #if os(macOS)
     /// The map blocks for the routes the iPhone sent (MVP4-106). Only the Mac builds maps.
     func maps() async throws -> MacMapsModel {
-        MacMapsModel(routes: try await store(), builder: GeofabrikMacBuilder.app())
+        let conditions = SystemMapBuildConditions(folder: URL.applicationSupportDirectory)
+        let model = MacMapsModel(routes: try await store(), builder: GeofabrikMacBuilder.app(), conditions: conditions)
+        // A pause for the network ends when the connection changes (MVP4-107); the first report ends the wait for it
+        // at launch.
+        conditions.start { [weak model] in
+            Task { @MainActor in
+                guard let model, case .paused = model.status else { return }
+                await model.update()
+            }
+        }
+        return model
+    }
+
+    /// The route maps of the workout inspector (MVP4-107, part b): the blocks the Mac built, shown through a map
+    /// library of the Mac's own, which is shown the new blocks after each batch. A workout that is opened has its
+    /// missing blocks built first.
+    func routeSource(
+        maps: MacMapsModel, route: @escaping @MainActor (UUID) async throws -> ActivityRoute?
+    ) -> ActivityRouteSource {
+        let blocksFolder = GeofabrikMacBuilder.app().blocksFolder
+        let library = MapLibrary(root: blocksFolder.deletingLastPathComponent().appending(path: "Library"))
+        let blocks = MacMapBlocks(folder: blocksFolder)
+        blocks.show(in: library)
+        maps.onBuilt = { blocks.show(in: library) }
+        return ActivityRouteSource(
+            library: library, supply: { .builtHere }, route: route,
+            note: { [weak maps] route in await maps?.want(route) })
     }
     #endif
 }

@@ -248,8 +248,9 @@ a session and asks above that.
 - `MacMapsModel`: when the app opens and when routes come in, it lists the blocks the stored routes need, compares them with
   the block set's manifest and builds the missing ones, four at a time (GeoMapKit builds at most four blocks at once), those
   of the newest workouts first (MVP4-107, part d). A filled hole goes with the newest of the blocks round it, so a gap next
-  to a recent workout is filled along with it (MVP4-108). Each batch downloads its region files and builds its blocks before the next, so the first maps are there
-  long before the last, and the iPhone can fetch what is done. The list is made anew before each batch, so a workout that
+  to a recent workout is filled along with it (MVP4-108). Each batch's blocks are built as soon as its region files are there (the next batch's download
+  runs beside the build, see "Route maps on the Mac"), so the first maps are there long before the last, and the iPhone
+  can fetch what is done. The list is made anew before each batch, so a workout that
   arrives during a long build is next. A failed batch doesn't stop the next, and the status bar says how many blocks
   couldn't be built while the rest goes on; two failed batches in a row end the run (no network, say), routes that came in
   meanwhile included, and the next update (the next routes, the next opening) tries again. When the run ends after a
@@ -262,7 +263,7 @@ a session and asks above that.
 - The status bar shows "Downloading OpenStreetMap data for map blocks 5–8 of 30… 35%" (no percentage when a file's size is unknown)
   and then "Building map blocks 5–8 of 30… 40%", after a bar that fills as each phase goes on (a spinner while the percentage is
   unknown): the download can be several gigabytes and take hours. After a failed batch it adds "(4 couldn't be built)".
-- Not yet: showing the blocks on the Mac.
+- Showing the blocks on the Mac: built 2026-12-09, see below.
 
 **Built 2026-12-07, the iPhone's part** (link version 3, so both apps must be updated together):
 
@@ -291,6 +292,27 @@ a session and asks above that.
 - The Mac keeps no list of its own: the iPhone asks again at each check until it has the blocks.
 - The Mac still builds the whole history by itself (decided 2026-12-08). Asking from the Mac, by opening a workout there,
   waits until the Mac shows a workout's map.
+
+**Built 2026-12-09, route maps on the Mac** (MVP4-107, part b, and the rest of MVP4-107):
+
+- The workout inspector shows a completed workout's route on a map at the top (220 points high, still, so it doesn't take the
+  inspector's scrolling); a click opens it in a sheet to pan and zoom. A joined workout shows the routes of its parts.
+  The iPhone's activity sheet and the inspector make the map the same way (`ActivityRouteSource.map(activityID:parts:)`).
+- The map is the Mac's own block set, linked into a map library of the Mac's own (Application Support/Maps/Library, the same
+  `MacMapBlocks.show(in:)` as the iPhone) with the world overview under it. It is linked again after each batch, so a map that
+  was being built shows once it is done; a map the athlete moved stays where it was (`RouteMapViewModel.keep`), unless its
+  view changed size. The Mac app has the `com.apple.security.files.bookmarks.app-scope` entitlement for
+  that link.
+- Opening a workout puts the blocks its route needs first in line (`MacMapsModel.want`), and starts a build when none runs.
+  Until they are built the inspector says the map is built next. Blocks asked for leave the front of the line once they
+  were tried, so one that keeps failing doesn't hold up the rest.
+- The next batch's region files are downloaded while a batch builds, once that batch's own files are there, so two
+  downloads never fetch the same file. The batch after is still chosen anew; files downloaded for another are kept. If that
+  download is still running when the batch is built, the status bar shows it as the next batch's download.
+- Building pauses on a metered connection, in Low Data Mode, with less than 5 GB free (`SystemMapBuildConditions`) and at
+  launch until the network has been reported; the status bar says why, with the blocks that couldn't be built so far. A
+  change of network ends the pause; otherwise it looks again after 15 minutes. The download ahead isn't started during a
+  pause. It can't be turned off.
 
 ## Built
 

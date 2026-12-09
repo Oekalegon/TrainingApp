@@ -15,6 +15,8 @@ public struct PlanningWindowView: View {
             MonthCalendarView(viewModel: $0, download: session.download, link: session.link, maps: session.maps)
                 .id(ObjectIdentifier($0))
         }
+        // The inspector's route maps (MVP4-107, part b).
+        .environment(\.activityRouteSource, session.routeSource)
         .frame(minWidth: 760, minHeight: 600)
     }
 }

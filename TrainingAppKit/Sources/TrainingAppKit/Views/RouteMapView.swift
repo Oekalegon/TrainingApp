@@ -48,13 +48,13 @@ public struct RouteMapView: View {
         case .idle:
             ProgressView()
         case .noMap:
-            message("No Map", systemImage: "map", text: "Maps of where you train come from your Mac: see More, under Mac.")
+            message("No Map", systemImage: "map", text: viewModel.noMapText)
         case .outsideMaps:
             message("Outside Your Maps", systemImage: "map", text: viewModel.outsideMapsText)
         case .failed(let text):
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
-            RouteMapReadyView(ready: ready, showsCredit: showsCredit)
+            RouteMapReadyView(ready: ready, showsCredit: showsCredit) { viewModel.keep(center: $0, zoom: $1) }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 .id(ready.maps.key)
         }
@@ -80,12 +80,15 @@ public struct RouteMapView: View {
 private struct RouteMapReadyView: View {
     let ready: RouteMapViewModel.Ready
     let showsCredit: Bool
+    /// Told where the athlete moved the map, so a new map view opens there.
+    let onMove: (Coordinate, Double) -> Void
     @State private var center: Coordinate
     @State private var zoom: Double
 
-    init(ready: RouteMapViewModel.Ready, showsCredit: Bool) {
+    init(ready: RouteMapViewModel.Ready, showsCredit: Bool, onMove: @escaping (Coordinate, Double) -> Void) {
         self.ready = ready
         self.showsCredit = showsCredit
+        self.onMove = onMove
         _center = State(initialValue: ready.center)
         _zoom = State(initialValue: ready.zoom)
     }
@@ -97,6 +100,7 @@ private struct RouteMapReadyView: View {
                 center = ready.center
                 zoom = ready.zoom
             }
+            .onChange(of: [center.latitude, center.longitude, zoom]) { onMove(center, zoom) }
             .accessibilityLabel("Map of the route")
             .accessibilityHint("Pan and pinch to look around.")
     }

@@ -2,14 +2,16 @@ import Foundation
 import MapLibrary
 import TrainingCore
 
-/// What the activity sheet needs to put a route on a map (MVP4-109). Set once on the app's tabs and read by every
-/// activity sheet, wherever it is opened from.
+/// What a workout's screen needs to put its route on a map: the iPhone's activity sheet (MVP4-109) and the Mac's
+/// workout inspector (MVP4-107, part b). Set once, on the iPhone's tabs and the Mac's planning window, and read by
+/// every such screen, wherever it is opened from.
 /// A class, so that the environment sees the same one from render to render.
 @MainActor
 final class ActivityRouteSource {
     let library: MapLibrary
-    /// Whether a map that isn't here will be asked of a Mac: the iPhone is paired with one (MVP4-107).
-    let asksMac: @MainActor () -> Bool
+    /// Where a map that isn't here comes from: asked of the Mac when the iPhone is paired with one, built by the Mac
+    /// itself on the Mac (MVP4-107).
+    let supply: @MainActor () -> RouteMapViewModel.Supply
     private let load: @MainActor (UUID) async throws -> ActivityRoute?
     private let note: @Sendable (ActivityRoute) async -> Void
     /// The last route's noting, for tests to wait on.
@@ -17,14 +19,15 @@ final class ActivityRouteSource {
 
     /// - Parameters:
     ///   - route: Reads a workout's route.
-    ///   - note: Remembers the map blocks a route lacks (``WantedMapBlocks``).
+    ///   - note: Called with every route read: on the iPhone it remembers the map blocks the route lacks
+    ///     (``WantedMapBlocks``), on the Mac it puts them first in line to be built.
     init(
-        library: MapLibrary, asksMac: @escaping @MainActor () -> Bool,
+        library: MapLibrary, supply: @escaping @MainActor () -> RouteMapViewModel.Supply,
         route: @escaping @MainActor (UUID) async throws -> ActivityRoute?,
         note: @escaping @Sendable (ActivityRoute) async -> Void
     ) {
         self.library = library
-        self.asksMac = asksMac
+        self.supply = supply
         self.load = route
         self.note = note
     }
@@ -32,6 +35,15 @@ final class ActivityRouteSource {
     /// ``route(activityID:)`` as a value, for ``ActivityRouteLine`` to read with.
     var reader: @MainActor (UUID) async throws -> ActivityRoute? {
         { try await self.route(activityID: $0) }
+    }
+
+    /// The map of a workout's route, or of the routes of the parts it was joined from; `nil` without a route.
+    /// One place for both screens, so they can't come to differ.
+    ///
+    /// - Parameter parts: The ids of the activities it was joined from; empty for an ordinary one.
+    func map(activityID: UUID, parts: [UUID]) async -> RouteMapViewModel? {
+        guard let line = await ActivityRouteLine.load(of: activityID, parts: parts, from: reader) else { return nil }
+        return RouteMapViewModel(route: line, library: library, supply: supply())
     }
 
     /// A workout's route. The blocks it lacks are noted on the side, so that the map isn't kept waiting.

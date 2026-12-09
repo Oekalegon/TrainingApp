@@ -34,9 +34,16 @@ public final class PlanningSession {
     /// The map blocks for the athlete's routes (MVP4-106); `nil` until the stores are open, and for tests and sample
     /// data.
     private(set) var maps: MacMapsModel?
+    /// The maps of workout routes, for the inspector (MVP4-107, part b); `nil` along with ``maps``.
+    private(set) var routeSource: ActivityRouteSource?
     private let makeModel: @MainActor () async throws -> TrainingModel
     private let makeLink: MakeLink?
     private let makeMaps: (@MainActor () async throws -> MacMapsModel)?
+    /// Makes the inspector's route maps on the blocks the maps model builds, given how to read a workout's route.
+    typealias MakeRouteSource = @MainActor (
+        MacMapsModel, @escaping @MainActor (UUID) async throws -> ActivityRoute?
+    ) -> ActivityRouteSource
+    private let makeRouteSource: MakeRouteSource?
     private var isOpening = false
 
     /// A session on the app's own stores, synced through iCloud, with the link to the iPhone.
@@ -44,11 +51,14 @@ public final class PlanningSession {
         let stores = MacStores()
         #if os(macOS)
         let makeMaps: (@MainActor () async throws -> MacMapsModel)? = { try await stores.maps() }
+        let makeRouteSource: MakeRouteSource? = { stores.routeSource(maps: $0, route: $1) }
         #else
         let makeMaps: (@MainActor () async throws -> MacMapsModel)? = nil
+        let makeRouteSource: MakeRouteSource? = nil
         #endif
         self.init(
-            makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) }, makeMaps: makeMaps
+            makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) }, makeMaps: makeMaps,
+            makeRouteSource: makeRouteSource
         )
     }
 
@@ -59,11 +69,12 @@ public final class PlanningSession {
 
     init(
         makeModel: @escaping @MainActor () async throws -> TrainingModel, makeLink: MakeLink?,
-        makeMaps: (@MainActor () async throws -> MacMapsModel)? = nil
+        makeMaps: (@MainActor () async throws -> MacMapsModel)? = nil, makeRouteSource: MakeRouteSource? = nil
     ) {
         self.makeModel = makeModel
         self.makeLink = makeLink
         self.makeMaps = makeMaps
+        self.makeRouteSource = makeRouteSource
     }
 
     /// Opens the stores. Does nothing once open, or while another call is opening them; after a failure
@@ -90,6 +101,13 @@ public final class PlanningSession {
         // The blocks routes received earlier need; a build runs for minutes, so it isn't waited for.
         if let makeMaps, maps == nil {
             maps = try? await makeMaps()
+            if let maps, let makeRouteSource {
+                // The model of the moment: a new athlete profile replaces it (``received(_:asOf:)``).
+                routeSource = makeRouteSource(maps) { [weak self] id in
+                    guard case .ready(let viewModel) = self?.state else { return nil }
+                    return try await viewModel.model.route(activityID: id)
+                }
+            }
             updateMaps()
         }
     }

@@ -4,7 +4,8 @@ import Tracks
 import TrainingCore
 
 extension EnvironmentValues {
-    /// `nil` where there are no maps (the Mac, previews): the activity sheet then shows none.
+    /// The source of route maps: set on the iPhone's tabs and the Mac's planning window; `nil` where there are no maps
+    /// (previews, tests), and the screen then shows none.
     @Entry var activityRouteSource: ActivityRouteSource?
 }
 
@@ -186,8 +187,11 @@ private struct MapCredit: View {
 struct ActivityRouteMapScreen: View {
     @State private var viewModel: RouteMapViewModel
 
-    init(line: Route, library: MapLibrary, asksMac: Bool) {
-        _viewModel = State(initialValue: RouteMapViewModel(route: line, library: library, asksMac: asksMac))
+    private let title: String
+
+    init(line: Route, library: MapLibrary, supply: RouteMapViewModel.Supply, title: String = "Route") {
+        _viewModel = State(initialValue: RouteMapViewModel(route: line, library: library, supply: supply))
+        self.title = title
     }
 
     var body: some View {
@@ -198,7 +202,7 @@ struct ActivityRouteMapScreen: View {
                     MapCredit().padding(8)
                 }
             }
-            .navigationTitle("Route")
+            .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

@@ -34,27 +34,57 @@ public final class RouteMapViewModel {
         case failed(String)
     }
 
+    /// Where a map the route lacks comes from, which decides what is said while there is none.
+    enum Supply: Equatable {
+        /// Nowhere: the athlete's maps are what they are (a GPX file, an iPhone that isn't paired with a Mac).
+        case fixed
+        /// The athlete's Mac is asked for it (MVP4-107): a workout's route on a paired iPhone.
+        case askedOfMac
+        /// It is built here, by itself (MVP4-107, part b): a workout's route on the Mac.
+        case builtHere
+    }
+
     public private(set) var state: State = .idle
     public let route: Route
     let library: MapLibrary
-    /// Whether a map the route lacks is asked of the athlete's Mac (MVP4-107): only for a workout's route on a paired
-    /// iPhone, not for a GPX file.
-    let asksMac: Bool
+    let supply: Supply
+    /// Where the athlete moved the map to, in a view of `size`. A new set of maps (more blocks built on the Mac,
+    /// MVP4-107) makes a new map view, which opens here instead of jumping back to the route; a view of another size
+    /// fits the route again. Not observed: the map view itself shows where it is.
+    @ObservationIgnored private var moved: (center: Coordinate, zoom: Double, size: CGSize)?
+    @ObservationIgnored private var lastSize: CGSize?
 
     public convenience init(route: Route, library: MapLibrary) {
-        self.init(route: route, library: library, asksMac: false)
+        self.init(route: route, library: library, supply: .fixed)
     }
 
-    init(route: Route, library: MapLibrary, asksMac: Bool) {
+    init(route: Route, library: MapLibrary, supply: Supply) {
         self.route = route
         self.library = library
-        self.asksMac = asksMac
+        self.supply = supply
+    }
+
+    /// What is said when there are no maps at all.
+    var noMapText: String {
+        switch supply {
+        case .fixed, .askedOfMac:
+            "Maps of where you train come from your Mac: see More, under Mac."
+        case .builtHere:
+            "Maps are built for the places of your workouts while Training is open, a few at a time. This one is next."
+        }
     }
 
     /// What is said when the route is outside all the maps.
     var outsideMapsText: String {
         let outside = "This route is not on any of your maps."
-        return asksMac ? outside + " Your Mac is asked for it the next time Training connects to it." : outside
+        switch supply {
+        case .fixed:
+            return outside
+        case .askedOfMac:
+            return outside + " Your Mac is asked for it the next time Training connects to it."
+        case .builtHere:
+            return "The map of this route hasn't been built yet. It is built next, and shows here when it is done."
+        }
     }
 
     /// Opens the maps and works out what to show; call again when the view's size or the library's maps change.
@@ -64,6 +94,7 @@ public final class RouteMapViewModel {
     ///   - topInset: Points at the top the route stays out of.
     ///   - bottomInset: Points at the bottom the route stays out of.
     public func load(viewSize: CGSize, topInset: Double = 0, bottomInset: Double = 0) {
+        defer { lastSize = viewSize }
         guard !library.maps.isEmpty else {
             state = .noMap
             return
@@ -82,8 +113,18 @@ public final class RouteMapViewModel {
         case .outsideMaps:
             state = .outsideMaps
         case .show(let center, let zoom):
+            if lastSize != viewSize { moved = nil }
+            let kept = moved.flatMap { $0.size == viewSize ? $0 : nil }
             state = .ready(Ready(
-                maps: maps, source: source, center: center, zoom: zoom, overlay: previous?.overlay ?? RouteOverlay(route: route)))
+                maps: maps, source: source, center: kept?.center ?? center, zoom: kept?.zoom ?? zoom,
+                overlay: previous?.overlay ?? RouteOverlay(route: route)))
         }
+    }
+
+    /// Remembers where the athlete moved the map, so that the next ``load(viewSize:topInset:bottomInset:)`` in a view of
+    /// the same size opens there.
+    func keep(center: Coordinate, zoom: Double) {
+        guard let lastSize else { return }
+        moved = (center, zoom, lastSize)
     }
 }

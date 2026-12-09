@@ -64,4 +64,26 @@ struct RouteMapViewModelTests {
         guard case .failed(let text) = model.state else { Issue.record("failed"); return }
         #expect(!text.isEmpty)
     }
+
+    @Test("a map the athlete moved opens where it was when more maps arrive, and fits the route again at another size")
+    func keepsWhereMoved() throws {
+        let (library, _) = try MapTestSupport.library()
+        let source = try MapTestSupport.folder()
+        library.add([try MapTestSupport.storeFile(named: "a.gmk", in: source)])
+        let model = RouteMapViewModel(route: try MapTestSupport.route(), library: library)
+        model.load(viewSize: size)
+        guard case .ready(let fitted) = model.state else { Issue.record("ready"); return }
+        let moved = Coordinate(latitude: 47.2, longitude: 9.6)
+        model.keep(center: moved, zoom: 12)
+
+        library.add([try MapTestSupport.storeFile(named: "b.gmk", in: source)])
+        model.load(viewSize: size)
+        guard case .ready(let again) = model.state else { Issue.record("ready again"); return }
+        #expect(again.maps !== fitted.maps)
+        #expect(again.center.latitude == moved.latitude && again.center.longitude == moved.longitude && again.zoom == 12)
+
+        model.load(viewSize: CGSize(width: 200, height: 200))
+        guard case .ready(let resized) = model.state else { Issue.record("ready resized"); return }
+        #expect(resized.center.latitude != moved.latitude)
+    }
 }
