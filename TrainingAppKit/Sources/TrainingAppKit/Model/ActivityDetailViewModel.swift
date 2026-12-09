@@ -44,6 +44,11 @@ public struct ActivityDetailViewModel {
     /// The highest heart rate held for ``sustainedWindow`` (IOS-118), for the details grid: worked out once here, since
     /// it reads every sample.
     public let sustainedMaximumHeartRate: Double?
+    /// The heart rate card's line, in the zones that applied when the activity started (IOS-123); `nil` without
+    /// enough heart rate to draw.
+    public let heartRate: ActivityHeartRate?
+    /// This activity's heart-rate histogram over the same zones, for the heart rate detail screen (IOS-123).
+    public let heartRateHistogram: HeartRateHistogram
 
     /// Creates a detail view model for `activity`.
     ///
@@ -81,6 +86,11 @@ public struct ActivityDetailViewModel {
         self.intensity = intensity
         self.sustainedMaximumHeartRate = Self.sustainedMaximum(of: activity.heartRate)
         self.chartData = ActivityChartData.make(for: activity, workout: planWorkout)
+        self.heartRate = ActivityHeartRate.make(
+            activity: activity, athlete: athlete, chartData: chartData,
+            averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)
+        self.heartRateHistogram = HeartRateHistogram.aggregating(
+            [activity], athlete: athlete, asOf: activity.start, statisticsCalculator: calculator)
     }
 
 }

@@ -30,6 +30,9 @@ struct HeartRateHistogramChartView: View {
     /// `MetricDetailView`'s own detail charts (`LoadDetailChartView`/`FitnessTrendDetailChartView`)
     /// carry no such caption either.
     var showsCaption: Bool = true
+    /// A heart rate to mark with a dashed line, for the moment a drag on another chart of the same screen is at
+    /// (IOS-123); `nil` draws none.
+    var markerBPM: Double?
 
     private static let smoothedLineWidth: CGFloat = 3
     /// Thinner than `smoothedLineWidth` and drawn before it in `chart` (so it sits behind), per
@@ -142,6 +145,11 @@ struct HeartRateHistogramChartView: View {
                 RuleMark(x: .value("80th percentile", eightyPercentileBPM))
                     .foregroundStyle(Color.gray)
                     .lineStyle(StrokeStyle(lineWidth: Self.percentileLineWidth))
+            }
+            if let markerBPM {
+                RuleMark(x: .value("Selected", markerBPM))
+                    .foregroundStyle(Color.primary.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
             ForEach(densifiedMinutesByBPM, id: \.bpm) { point in
                 LineMark(x: .value("BPM", Double(point.bpm)), y: .value("Minutes", point.minutes))
