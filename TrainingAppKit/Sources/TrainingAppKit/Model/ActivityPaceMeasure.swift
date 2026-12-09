@@ -124,3 +124,15 @@ extension ActivityChartData {
         return low...high
     }
 }
+
+extension ActivityPaceMeasure {
+    /// The split at the best figure (the lowest pace, the highest speed), over a whole unit: a short last split isn't
+    /// compared. `nil` when there is none.
+    func fastestSplit(in splits: [ActivitySplit]) -> ActivitySplit? {
+        let whole = splits.filter { !$0.isPartial }
+        switch style {
+        case .pace: return whole.min { $0.value < $1.value }
+        case .speed: return whole.max { $0.value < $1.value }
+        }
+    }
+}

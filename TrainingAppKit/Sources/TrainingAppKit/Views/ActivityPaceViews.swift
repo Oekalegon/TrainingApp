@@ -74,12 +74,9 @@ struct ActivityPaceCard: View {
                 Label(measure.style == .pace ? "Pace" : "Speed", systemImage: "speedometer")
                     .font(.headline)
                     .foregroundStyle(.blue)
-                if let averageText {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(averageText).font(.title3.weight(.semibold)).monospacedDigit()
-                        Text("Average").font(.caption).foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
+                HStack(alignment: .firstTextBaseline, spacing: 24) {
+                    if let averageText { figure("Average", averageText) }
+                    if let fastest = measure.fastestSplit(in: splits) { figure("Fastest Split", measure.text(fastest.value)) }
                 }
                 chart
                 if !splits.isEmpty, splits.count <= Self.maximumCardSplits {
@@ -92,6 +89,14 @@ struct ActivityPaceCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
+    }
+
+    private func figure(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var chart: some View {
@@ -186,7 +191,7 @@ struct ActivityPaceDetailScreen: View {
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
                 if let averageText { figure("Average", averageText) }
-                if let best = fastestSplit { figure("Best Split", measure.text(best.value)) }
+                if let best = fastestSplit { figure("Fastest Split", measure.text(best.value)) }
                 Spacer()
             }
         }
@@ -200,14 +205,7 @@ struct ActivityPaceDetailScreen: View {
         }
     }
 
-    /// The split at the best figure, over a whole unit: a short last split isn't compared.
-    private var fastestSplit: ActivitySplit? {
-        let whole = content.splits.filter { !$0.isPartial }
-        switch measure.style {
-        case .pace: return whole.min { $0.value < $1.value }
-        case .speed: return whole.max { $0.value < $1.value }
-        }
-    }
+    private var fastestSplit: ActivitySplit? { measure.fastestSplit(in: content.splits) }
 
     private var largeChart: some View {
         Chart {
