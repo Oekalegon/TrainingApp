@@ -44,4 +44,25 @@ struct ActivityRouteSourceTests {
         #expect(mac.noMapText.contains("built"))
         #expect(!mac.noMapText.contains("More"))
     }
+
+    @Test("Both screens' map: the workout's own route, else its parts', and none without a route")
+    func map() async throws {
+        let (library, _) = try MapTestSupport.library()
+        func recording(_ id: UUID, from start: Double) -> ActivityRoute {
+            ActivityRoute(activityID: id, points: (0..<3).map {
+                RoutePoint(latitude: 47.1, longitude: start + Double($0) * 0.001, altitude: nil, timestamp: .distantPast)
+            })
+        }
+        let own = UUID(), joined = UUID(), first = UUID(), second = UUID()
+        let routes = [own: recording(own, from: 9.50), first: recording(first, from: 9.51), second: recording(second, from: 9.52)]
+        let source = ActivityRouteSource(
+            library: library, supply: { .builtHere }, route: { routes[$0] }, note: { _ in })
+
+        let ownMap = try #require(await source.map(activityID: own, parts: []))
+        #expect(ownMap.route.points.count == 3)
+        #expect(ownMap.supply == .builtHere)
+        let joinedMap = try #require(await source.map(activityID: joined, parts: [first, second]))
+        #expect(joinedMap.route.points.count == 6)
+        #expect(await source.map(activityID: UUID(), parts: []) == nil)
+    }
 }

@@ -277,11 +277,8 @@ struct ActivityDetailView: View {
         .task {
             components = await loadComponents()
             // The task runs again on the way back from the full-screen map; the map already made is kept.
-            if routeMap == nil, let routeSource,
-               let line = await ActivityRouteLine.load(
-                   of: viewModel.activity.id, parts: components.map(\.id),
-                   from: routeSource.reader) {
-                routeMap = RouteMapViewModel(route: line, library: routeSource.library, supply: routeSource.supply())
+            if routeMap == nil, let routeSource {
+                routeMap = await routeSource.map(activityID: viewModel.activity.id, parts: components.map(\.id))
             }
             hasLookedForRoute = true
         }

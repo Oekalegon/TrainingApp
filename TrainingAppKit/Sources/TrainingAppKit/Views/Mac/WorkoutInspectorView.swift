@@ -14,8 +14,6 @@ struct WorkoutInspectorView: View {
     @Environment(\.activityRouteSource) private var routeSource
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
-    /// The workout ``routeMap`` was made for, so a reload of the same workout keeps it.
-    @State private var routeActivityID: UUID?
     @State private var isShowingRouteMap = false
 
     var body: some View {
@@ -33,7 +31,15 @@ struct WorkoutInspectorView: View {
             await viewModel.openEditor(for: entry)
             details = await viewModel.details(of: entry)
             hasRead = true
-            await loadRoute()
+        }
+        // Keyed on the workout alone: a reload of the same one keeps its map, and a read the reload cancels can't
+        // leave it without one.
+        .task(id: completedActivityID) {
+            routeMap = nil
+            guard let id = completedActivityID, let routeSource else { return }
+            let parts = (try? await viewModel.model.components(ofJoinedActivity: id))?.map(\.id) ?? []
+            let map = await routeSource.map(activityID: id, parts: parts)
+            if !Task.isCancelled { routeMap = map }
         }
         .sheet(isPresented: $isShowingRouteMap) {
             if let routeMap {
@@ -42,23 +48,11 @@ struct WorkoutInspectorView: View {
         }
     }
 
-    /// Reads the route of the completed workout shown, or of the parts it was joined from. Reading it puts the blocks
-    /// its map lacks first in line to be built.
-    private func loadRoute() async {
-        guard case .completed(let completed) = details?.content, let routeSource else {
-            routeMap = nil
-            routeActivityID = nil
-            return
-        }
-        let id = completed.activity.activity.id
-        guard id != routeActivityID else { return }
-        routeMap = nil
-        routeActivityID = id
-        let parts = (try? await viewModel.model.components(ofJoinedActivity: id))?.map(\.id) ?? []
-        let line = await ActivityRouteLine.load(of: id, parts: parts, from: routeSource.reader)
-        // Another workout may have been picked meanwhile.
-        guard id == routeActivityID, let line else { return }
-        routeMap = RouteMapViewModel(route: line, library: routeSource.library, supply: routeSource.supply())
+    /// The completed workout shown, whose route is put on a map. Reading the route puts the blocks its map lacks
+    /// first in line to be built.
+    private var completedActivityID: UUID? {
+        guard case .completed(let completed) = details?.content else { return nil }
+        return completed.activity.activity.id
     }
 
     /// The route at the top of a completed workout: a still map, because it would take the inspector's scrolling.
@@ -241,8 +235,7 @@ private struct MacRouteMapSheet: View {
 
     var body: some View {
         NavigationStack {
-            ActivityRouteMapScreen(line: map.route, library: map.library, supply: map.supply)
-                .navigationTitle(title)
+            ActivityRouteMapScreen(line: map.route, library: map.library, supply: map.supply, title: title)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }

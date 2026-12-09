@@ -47,7 +47,10 @@ struct MapBuildBatch: Equatable, Sendable {
     }
 
     /// The blocks that failed so far, after the progress in the status bar: " (4 couldn't be built)", or nothing.
-    var failedText: String {
+    var failedText: String { Self.failedText(failed) }
+
+    /// " (4 couldn't be built)" after a status, or nothing for none.
+    static func failedText(_ failed: Int) -> String {
         failed == 0 ? "" : " (\(failed) couldn't be built)"
     }
 }

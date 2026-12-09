@@ -53,7 +53,8 @@ final class MacStores {
     func maps() async throws -> MacMapsModel {
         let conditions = SystemMapBuildConditions(folder: URL.applicationSupportDirectory)
         let model = MacMapsModel(routes: try await store(), builder: GeofabrikMacBuilder.app(), conditions: conditions)
-        // A pause for the network ends when the connection changes (MVP4-107).
+        // A pause for the network ends when the connection changes (MVP4-107); the first report ends the wait for it
+        // at launch.
         conditions.start { [weak model] in
             Task { @MainActor in
                 guard let model, case .paused = model.status else { return }

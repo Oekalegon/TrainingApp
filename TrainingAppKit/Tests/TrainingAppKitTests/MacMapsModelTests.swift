@@ -34,8 +34,12 @@ private final class FakeBlockBuilder: MapBlockBuilding {
     func builtTiles() async throws -> Set<TileID> { state.withLock { $0.built } }
     func emptyTiles() async throws -> Set<TileID> { state.withLock { $0.empty } }
 
+    /// Run during each download, after it is recorded.
+    let duringDownload = Mutex<(@Sendable (Set<TileID>) async -> Void)?>(nil)
+
     func download(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws {
         state.withLock { $0.downloads.append(tiles) }
+        await duringDownload.withLock { $0 }?(tiles)
     }
 
     func build(_ tiles: Set<TileID>, progress: @escaping @Sendable (MapBuildProgress) -> Void) async throws {
@@ -355,19 +359,100 @@ struct MacMapsModelTests {
     }
 
     #if os(macOS)
-    @Test("The Mac waits on a metered connection, in Low Data Mode and with less than 5 GB free")
+    @Test("The Mac waits until the network is known, on a metered connection, in Low Data Mode and below 5 GB free")
     func systemConditions() {
+        typealias Conditions = SystemMapBuildConditions
         let plenty: Int64 = 50_000_000_000
-        #expect(SystemMapBuildConditions.reason(isExpensive: false, isConstrained: false, freeBytes: plenty) == nil)
-        #expect(SystemMapBuildConditions.reason(isExpensive: false, isConstrained: false, freeBytes: nil) == nil)
-        #expect(SystemMapBuildConditions.reason(isExpensive: true, isConstrained: false, freeBytes: plenty)?
-            .contains("metered") == true)
-        #expect(SystemMapBuildConditions.reason(isExpensive: false, isConstrained: true, freeBytes: plenty)?
-            .contains("Low Data Mode") == true)
-        #expect(SystemMapBuildConditions.reason(isExpensive: false, isConstrained: false, freeBytes: 1_000_000_000)?
-            .contains("disk space") == true)
+        let fine = Conditions.Connection()
+        #expect(Conditions.reason(connection: fine, freeBytes: plenty) == nil)
+        #expect(Conditions.reason(connection: fine, freeBytes: nil) == nil)
+        #expect(Conditions.reason(connection: nil, freeBytes: plenty)?.contains("network") == true)
+        #expect(Conditions.reason(connection: .init(isExpensive: true), freeBytes: plenty)?.contains("metered") == true)
+        #expect(Conditions.reason(connection: .init(isConstrained: true), freeBytes: plenty)?.contains("Low Data Mode") == true)
+        #expect(Conditions.reason(connection: fine, freeBytes: 1_000_000_000)?.contains("disk space") == true)
     }
     #endif
+
+    @Test("While the download ahead is waited for, the status bar shows it as the next batch's download")
+    func aheadStatus() async throws {
+        let store = InMemoryStore()
+        for column in 0..<8 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        let model = MacMapsModel(routes: store, builder: builder)
+        let second = Set((0..<4).map(block))
+        let seen = Mutex<MacMapsModel.Status?>(nil)
+        builder.duringDownload.withLock {
+            $0 = { [builder] tiles in
+                // Only the download ahead: it outlasts the first batch's build.
+                guard tiles == second, builder.downloads.count == 2 else { return }
+                for _ in 0..<1_000 {
+                    let status = await MainActor.run { model.status }
+                    if case .building(let batch, let progress) = status, batch.first == 5,
+                       progress.phase == .downloading {
+                        seen.withLock { $0 = status }
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(2))
+                }
+            }
+        }
+
+        await model.update()
+
+        guard case .building(let batch, _) = seen.withLock({ $0 }) else {
+            Issue.record("the next batch's download was not shown")
+            return
+        }
+        #expect(batch.count == 4 && batch.total == 8)
+        #expect(builder.requests.count == 1 || builder.requests.count == 2)
+    }
+
+    @Test("A block asked for leaves the front of the line once it was tried (MVP4-107)")
+    func requestedTried() async throws {
+        let store = InMemoryStore()
+        for column in 0..<6 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        builder.fail([block(column: 0)])
+        let model = MacMapsModel(routes: store, builder: builder)
+        model.request([block(column: 0)])
+
+        await model.update()
+
+        #expect(builder.requests.first == Set([0, 5, 4, 3].map(block)))
+        // The failed batch waits in the order of its workouts, the oldest last, no longer at the front.
+        #expect(try await model.missingTiles() == [5, 4, 3, 0].map(block))
+    }
+
+    @Test("A pause keeps the count of blocks that couldn't be built")
+    func pauseKeepsFailures() async throws {
+        let store = InMemoryStore()
+        for column in 0..<8 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        builder.fail([block(column: 7)])
+        let conditions = FakeConditions()
+        builder.during.withLock { $0 = { conditions.reason.withLock { $0 = "metered" } } }
+        let model = MacMapsModel(routes: store, builder: builder, conditions: conditions)
+
+        await model.update()
+
+        #expect(model.status == .paused("metered (4 couldn't be built)"))
+    }
+
+    @Test("No download ahead starts during a pause")
+    func noAheadWhenPaused() async throws {
+        let store = InMemoryStore()
+        for column in 0..<8 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        let conditions = FakeConditions()
+        builder.duringDownload.withLock { $0 = { _ in conditions.reason.withLock { $0 = "metered" } } }
+        let model = MacMapsModel(routes: store, builder: builder, conditions: conditions)
+
+        await model.update()
+
+        #expect(builder.downloads == [Set((4..<8).map(block))])
+        #expect(builder.requests.count == 1)
+        #expect(model.status == .paused("metered"))
+    }
 
     @Test("A hole is built along with the newest of the blocks round it, not last")
     func holeGoesWithItsSurroundings() async throws {

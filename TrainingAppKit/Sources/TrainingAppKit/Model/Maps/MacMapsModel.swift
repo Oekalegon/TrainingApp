@@ -8,9 +8,9 @@ import TrainingCore
 /// The iPhone then fetches them over the direct link.
 ///
 /// It builds a few blocks at a time, those the iPhone asked for first (MVP4-107), then those of the newest workouts
-/// (MVP4-107, part d): the region files of a batch are
-/// downloaded and its blocks built before the next are asked for, so maps appear while the rest are still to come,
-/// instead of all at the end of hours of downloading.
+/// (MVP4-107, part d): each batch's blocks are built as soon as its region files are there, so maps appear while the
+/// rest are still to come, instead of all at the end of hours of downloading. The next batch's files download while a
+/// batch builds.
 @Observable
 @MainActor
 final class MacMapsModel {
@@ -118,8 +118,13 @@ final class MacMapsModel {
     /// fetch the same file. The batch that follows is chosen anew all the same; files downloaded for another one are
     /// kept for when its turn comes.
     ///
-    /// Before each batch the ``MapBuildConditions`` are asked: on a metered connection or with little free disk space
-    /// the run pauses (MVP4-107), and looks again after ``pauseRetry``, or sooner when called.
+    /// Before each batch, and before a download ahead, the ``MapBuildConditions`` are asked: on a metered connection
+    /// or with little free disk space the run pauses (MVP4-107), and looks again after ``pauseRetry``, or sooner when
+    /// called. The pause keeps the count of blocks that couldn't be built.
+    ///
+    /// Blocks asked for (``request(_:)``, ``want(_:)``) leave the front of the line once they were tried, built or
+    /// not: one that keeps failing doesn't hold up the newest workouts. A failed one is still built in its turn, and
+    /// the iPhone asks again for what it lacks.
     func update() async {
         guard !isUpdating else {
             isUpdateRequested = true
@@ -136,20 +141,28 @@ final class MacMapsModel {
         /// The download ahead of the next batch. Waited for before the next build downloads, so that no two
         /// downloads fetch the same file.
         var ahead: Task<Void, Never>?
+        /// The blocks ``ahead`` downloads, for the status bar while it is waited for.
+        var aheadPlace: MapBuildBatch?
         defer { ahead?.cancel() }
         while failuresInARow < Self.failuresBeforeGivingUp {
             isUpdateRequested = false
             var batch = Set<TileID>()
             do {
-                await ahead?.value
+                if let running = ahead, var place = aheadPlace {
+                    // The download can take much longer than the build it ran beside: say so meanwhile.
+                    place.failed = failedCount
+                    status = .building(place, progress: MapBuildProgress(phase: .downloading, fraction: nil))
+                    await running.value
+                }
                 ahead = nil
+                aheadPlace = nil
                 let missing = try await missingTiles().filter { !tried.contains($0) }
                 guard !missing.isEmpty else {
                     if isUpdateRequested { continue }
                     break
                 }
                 if let reason = await conditions?.pauseReason() {
-                    status = .paused(reason)
+                    status = .paused(reason + MapBuildBatch.failedText(failedCount))
                     retry = Task { [weak self] in
                         try? await Task.sleep(for: Self.pauseRetry)
                         if !Task.isCancelled { await self?.update() }
@@ -165,9 +178,16 @@ final class MacMapsModel {
                     Task { @MainActor in self?.show(progress, of: place) }
                 }
                 let next = Set(missing.dropFirst(batch.count).prefix(Self.batchSize))
-                if !next.isEmpty {
-                    // A failure here shows when the next batch builds.
-                    ahead = Task { [builder] in try? await builder.download(next) { _ in } }
+                if !next.isEmpty, await conditions?.pauseReason() == nil {
+                    let nextPlace = MapBuildBatch(
+                        first: tried.count + 1, count: next.count, total: place.total, failed: failedCount)
+                    aheadPlace = nextPlace
+                    // A failure here shows when the next batch builds. Its progress shows once this batch is built.
+                    ahead = Task { [builder] in
+                        try? await builder.download(next) { [weak self] progress in
+                            Task { @MainActor in self?.show(progress, of: nextPlace) }
+                        }
+                    }
                 }
                 try await builder.build(batch) { [weak self] progress in
                     Task { @MainActor in self?.show(progress, of: place) }
@@ -183,13 +203,16 @@ final class MacMapsModel {
                 failedCount += batch.count
                 failuresInARow += 1
             }
+            requested.subtract(batch)
         }
         status = failure.map { .failed($0) } ?? .idle
     }
 
     /// Progress hops to the main actor in a task of its own, so it can arrive after its batch ended: then it is dropped.
     private func show(_ progress: MapBuildProgress, of batch: MapBuildBatch) {
-        guard case .building(let current, _) = status, current == batch else { return }
-        status = .building(batch, progress: progress)
+        // The failed count may have grown since the progress was sent; the blocks are what tell batches apart.
+        guard case .building(let current, _) = status, current.first == batch.first, current.count == batch.count
+        else { return }
+        status = .building(current, progress: progress)
     }
 }

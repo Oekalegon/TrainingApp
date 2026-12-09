@@ -48,6 +48,11 @@ public final class RouteMapViewModel {
     public let route: Route
     let library: MapLibrary
     let supply: Supply
+    /// Where the athlete moved the map to, in a view of `size`. A new set of maps (more blocks built on the Mac,
+    /// MVP4-107) makes a new map view, which opens here instead of jumping back to the route; a view of another size
+    /// fits the route again. Not observed: the map view itself shows where it is.
+    @ObservationIgnored private var moved: (center: Coordinate, zoom: Double, size: CGSize)?
+    @ObservationIgnored private var lastSize: CGSize?
 
     public convenience init(route: Route, library: MapLibrary) {
         self.init(route: route, library: library, supply: .fixed)
@@ -89,6 +94,7 @@ public final class RouteMapViewModel {
     ///   - topInset: Points at the top the route stays out of.
     ///   - bottomInset: Points at the bottom the route stays out of.
     public func load(viewSize: CGSize, topInset: Double = 0, bottomInset: Double = 0) {
+        defer { lastSize = viewSize }
         guard !library.maps.isEmpty else {
             state = .noMap
             return
@@ -107,8 +113,18 @@ public final class RouteMapViewModel {
         case .outsideMaps:
             state = .outsideMaps
         case .show(let center, let zoom):
+            if lastSize != viewSize { moved = nil }
+            let kept = moved.flatMap { $0.size == viewSize ? $0 : nil }
             state = .ready(Ready(
-                maps: maps, source: source, center: center, zoom: zoom, overlay: previous?.overlay ?? RouteOverlay(route: route)))
+                maps: maps, source: source, center: kept?.center ?? center, zoom: kept?.zoom ?? zoom,
+                overlay: previous?.overlay ?? RouteOverlay(route: route)))
         }
+    }
+
+    /// Remembers where the athlete moved the map, so that the next ``load(viewSize:topInset:bottomInset:)`` in a view of
+    /// the same size opens there.
+    func keep(center: Coordinate, zoom: Double) {
+        guard let lastSize else { return }
+        moved = (center, zoom, lastSize)
     }
 }
