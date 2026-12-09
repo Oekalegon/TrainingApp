@@ -1,5 +1,5 @@
 {
-  "originHash" : "0d7562cecf2109723617c9ca05ed90067cfe221219ee76ff2da294dcbf1c009a",
+  "originHash" : "080f1fb91fb7f8b722d4e87cd400bd6d20f5cf99f614af9260238f6d587b47c0",
   "pins" : [
     {
       "identity" : "geomapkit",
@@ -16,7 +16,7 @@
       "location" : "https://github.com/Oekalegon/TrainingKit.git",
       "state" : {
         "branch" : "develop",
-        "revision" : "f86ba01f4aa494d1d53b75c4e9fcd5d76038990c"
+        "revision" : "128f435d9773e788a9a8175996329db04e988d3d"
       }
     }
   ],

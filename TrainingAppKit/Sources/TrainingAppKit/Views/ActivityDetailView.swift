@@ -49,6 +49,8 @@ struct ActivityDetailView: View {
     @State private var placeName: String?
     @Environment(\.activityPlaceNames) private var placeNames
     @State private var isShowingRouteMap = false
+    /// Whether the heart rate detail screen (IOS-123) is pushed.
+    @State private var isShowingHeartRate = false
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
     /// name doesn't jump from one header into the other.
     @State private var hasLookedForRoute = false
@@ -173,12 +175,16 @@ struct ActivityDetailView: View {
 
             sportSection
 
-            // The heart rate and pace over time (MVP2-146), with a band for each recorded step, above
-            // the step cards: a tap on a card highlights its span here.
-            if viewModel.chartData.hasHeartRate {
-                Section("Heart Rate Over Time") {
-                    ActivityHeartRateChart(data: viewModel.chartData, highlightedStepID: highlightedStepID)
-                    ActivityStepLegend(steps: viewModel.chartData.steps)
+            // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step,
+            // above the step cards: a tap on a card highlights its span here. Time in zone is on the heart rate
+            // card's detail screen.
+            if let heartRate = viewModel.heartRate {
+                Section {
+                    ActivityHeartRateCard(
+                        viewModel: viewModel, heartRate: heartRate, highlightedStepID: highlightedStepID
+                    ) {
+                        isShowingHeartRate = true
+                    }
                 }
             }
             if viewModel.chartData.hasPace {
@@ -186,6 +192,7 @@ struct ActivityDetailView: View {
                     ActivityPaceChart(
                         data: viewModel.chartData, distanceSystem: .deviceDefault, highlightedStepID: highlightedStepID
                     )
+                    ActivityStepLegend(steps: viewModel.chartData.steps)
                 } header: {
                     Text(DistanceSystem.deviceDefault == .metric ? "Pace Over Time (min/km)" : "Pace Over Time (min/mi)")
                 }
@@ -200,43 +207,6 @@ struct ActivityDetailView: View {
                     afterPlan: planLinkContext.linkedPlanAfter
                 )
             }
-            if viewModel.summary.timeInZone.total > 0 {
-                Section {
-                    // Every zone 1...5, not just the ones this activity actually reached (MVP1-70)
-                    // -- unlike a zone breakdown of what happened, this is meant
-                    // to read as the full five-zone scale the athlete can compare a session against,
-                    // not just a summary of what happened. Iterates `HeartRateZone.allCases`, not a
-                    // bare `1...5`, so `zone.color` below never needs a fallback for an
-                    // out-of-range raw value -- there isn't one to guard against.
-                    ForEach(HeartRateZone.allCases, id: \.self) { zone in
-                        LabeledContent {
-                            Text(viewModel.zoneText(zone: zone.rawValue))
-                        } label: {
-                            HStack(spacing: 8) {
-                                Circle()
-                                    .fill(zone.color)
-                                    .frame(width: 8, height: 8)
-                                    // Decorative only -- the zone number right next to it already
-                                    // says what VoiceOver needs; without this it would add a
-                                    // second, unlabeled stop to the swipe order for every row.
-                                    .accessibilityHidden(true)
-                                Text("Zone \(zone.rawValue)")
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Time in Zone")
-                } footer: {
-                    // The same zone breakdown above, collapsed into the two-bucket 80/20
-                    // (polarized-training) model (MVP1-48) -- zone 0 (below zone 1) and zones 1-2
-                    // are "Low", zones 3-5 are "Moderate-High", matching
-                    // `TimeInZone.polarizedSplit`'s own zone grouping. A footer under the same
-                    // section, not a second `Section`, since it's a rollup of the rows above it
-                    // rather than new information.
-                    Text(viewModel.polarizedText)
-                }
-            }
-
             // A centered red text button in its own section, not a toolbar icon (MVP1-65) --
             // matches the "Delete Account"-style destructive action at the bottom of a Settings
             // list, rather than a trash icon sitting next to everyday navigation controls.
@@ -253,6 +223,9 @@ struct ActivityDetailView: View {
         .modifier(ActivityHeaderBackdrop(
             picture: headerPicture, nameHeight: headerNameHeight, top: $headerTop, isScrolledAway: $isHeaderScrolledAway
         ))
+        .navigationDestination(isPresented: $isShowingHeartRate) {
+            ActivityHeartRateDetailScreen(viewModel: viewModel)
+        }
         .navigationDestination(isPresented: $isShowingRouteMap) {
             if let routeMap {
                 ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, supply: routeMap.supply)
