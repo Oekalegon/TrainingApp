@@ -273,8 +273,8 @@ extension View {
 }
 
 extension View {
-    /// The row of round distances under a chart's time axis (IOS-124): a tick from the axis line down to each
-    /// distance, with the distance to the right of it, like the times above. Drawn over the chart (the axis's own
+    /// The row of round distances under a chart's time axis (IOS-124): a dim tick under the time labels
+    /// at each distance, with the distance to the right of it, like the times above. Drawn over the chart (the axis's own
     /// labels can't be offset and aligned like this), at the moment each distance was reached. The axis leaves the
     /// room (see `activityTimeAxis(duration:distance:system:)`).
     func activityDistanceRow(
@@ -285,20 +285,18 @@ extension View {
                 if let frame = proxy.plotFrame {
                     let plot = geometry[frame]
                     ForEach(Array(track.ticks(in: system).enumerated()), id: \.offset) { _, tick in
-                        if let x = proxy.position(forX: tick.elapsed) {
+                        // None where the text wouldn't fit before the chart's edge.
+                        if let x = proxy.position(forX: tick.elapsed), x <= plot.width * 0.85 {
                             // GeometryReader puts its children at the top left, so offsets are from the chart's corner.
-                            Rectangle().fill(Color.secondary)
-                                .frame(width: 1, height: 40)
-                                .offset(x: plot.minX + x, y: plot.maxY)
-                            // To the right of its tick like a time; to the left of it where there is no room for the
-                            // text before the chart's edge.
-                            let nearEnd = x > plot.width * 0.85
+                            // The tick is dim and starts under the time labels, as tall as the distance text.
+                            Rectangle().fill(Color.secondary.opacity(0.4))
+                                .frame(width: 1, height: 18)
+                                .offset(x: plot.minX + x, y: plot.maxY + 22)
                             Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize()
-                                .frame(width: 0, alignment: nearEnd ? .trailing : .leading)
-                                .offset(x: plot.minX + x + (nearEnd ? -4 : 4), y: plot.maxY + 22)
+                                .offset(x: plot.minX + x + 4, y: plot.maxY + 22)
                         }
                     }
                 }
