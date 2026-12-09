@@ -12,8 +12,11 @@ public struct ActivityPlanComparison: Equatable {
     public struct Figure: Equatable, Identifiable {
         /// "Duration" or "Distance".
         public let label: String
-        /// What the workout planned, e.g. "45:00", or "~45:00" when it is forecast from the athlete's paces.
+        /// What the workout planned, e.g. "45:00".
         public let planned: String
+        /// Whether ``planned`` is forecast from the athlete's paces rather than fixed by the steps; the card writes it in a
+        /// quieter color.
+        public let isPlannedEstimated: Bool
         /// What the activity did, e.g. "46:12".
         public let done: String
         /// Done minus planned with its sign, e.g. "+1:12" or "−0.4 km"; the zero difference is "0".
@@ -127,7 +130,7 @@ public struct ActivityPlanComparison: Equatable {
     /// A figure's planned and done values with the difference and its share of the plan.
     ///
     /// - Parameters:
-    ///   - isEstimated: Whether `planned` is a forecast, which puts a "~" before it.
+    ///   - isEstimated: Whether `planned` is a forecast, which the figure records.
     ///   - magnitude: Writes an unsigned difference.
     ///   - text: Writes a value.
     private static func figure(
@@ -135,7 +138,7 @@ public struct ActivityPlanComparison: Equatable {
         magnitude: (Double) -> String, text: (Double) -> String
     ) -> Figure {
         Figure(
-            label: label, planned: (isEstimated ? "~" : "") + text(planned), done: text(done),
+            label: label, planned: text(planned), isPlannedEstimated: isEstimated, done: text(done),
             difference: signed(done - planned, text: magnitude), relativeDifference: relative(done - planned, of: planned)
         )
     }

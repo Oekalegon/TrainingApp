@@ -41,7 +41,7 @@ struct ActivityPlanCard: View {
             ForEach(comparison.figures) { figure in
                 GridRow {
                     Text(figure.label).font(.subheadline)
-                    Text(figure.planned).monospacedDigit()
+                    Text(figure.planned).monospacedDigit().foregroundStyle(figure.isPlannedEstimated ? .tertiary : .primary)
                     Text(figure.done).monospacedDigit().fontWeight(.semibold)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(figure.difference)
@@ -51,7 +51,7 @@ struct ActivityPlanCard: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(figure.label)
-                .accessibilityValue("Planned \(figure.planned), done \(figure.done), difference \(figure.difference), \(figure.relativeDifference) of the plan")
+                .accessibilityValue("Planned \(EstimateMarker.spoken(figure.planned, isEstimated: figure.isPlannedEstimated)), done \(figure.done), difference \(figure.difference), \(figure.relativeDifference) of the plan")
             }
         }
     }

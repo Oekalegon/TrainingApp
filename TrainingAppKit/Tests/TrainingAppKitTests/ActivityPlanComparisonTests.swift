@@ -43,6 +43,7 @@ struct ActivityPlanComparisonTests {
         let result = try #require(comparison(steps: recorded([300, 900, 1272]), duration: 1272))
         let duration = try #require(result.figures.first { $0.label == "Duration" })
         #expect(duration.planned == "20:00")
+        #expect(!duration.isPlannedEstimated)
         #expect(duration.done == "21:12")
         #expect(duration.difference == "+1:12")
         #expect(duration.relativeDifference == "+6 %")
@@ -72,7 +73,7 @@ struct ActivityPlanComparisonTests {
         #expect(distance.difference == "+400 m")
         #expect(distance.relativeDifference == "+8 %")
         // The duration of a distance workout is a forecast.
-        #expect(result.figures.first { $0.label == "Duration" }?.planned.hasPrefix("~") == true)
+        #expect(result.figures.first { $0.label == "Duration" }?.isPlannedEstimated == true)
     }
 
     @Test("a workout of time steps plans an estimated distance from the athlete's paces")
@@ -82,7 +83,7 @@ struct ActivityPlanComparisonTests {
             activity: activity, workout: workout, athlete: athlete, blocks: [], areRecorded: false, afterPlan: nil, system: .metric
         ))
         let distance = try #require(result.figures.first { $0.label == "Distance" })
-        #expect(distance.planned.hasPrefix("~"))
+        #expect(distance.isPlannedEstimated)
         #expect(distance.done == "4 km")
         #expect(distance.relativeDifference.hasSuffix(" %"))
         // Without a distance recorded there is nothing to compare.

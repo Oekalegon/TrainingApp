@@ -614,7 +614,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   Workout" section (IOS-138). Without a card (an unlinked activity, or a plan whose workout is gone) those rows are a "Planned
   Workout" section of their own. The card shows the plan's duration and distance planned against done, with the signed
   difference and its share of the plan ("+6 %"). A figure the steps do not fix is forecast from the athlete's paces (TrainingKit's
-  `StatisticsCalculator.projection`) and written with a "~"; a workout with an open step has neither figure, and the distance
+  `StatisticsCalculator.projection`) and written in a quieter color; a workout with an open step has neither figure, and the distance
   needs a recorded distance. Then how much was completed and how much of the judged time was on
   target (TrainingKit's `PlanAdherenceCalculator`, IOS-125). The card pushes a detail screen with the heart rate and pace charts
   pinned at the top and one row per planned step under them (`PlanLinkContext.linkedPlanSteps`, MVP2-144): the step's role, goal and
