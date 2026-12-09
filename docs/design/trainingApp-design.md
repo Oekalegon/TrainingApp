@@ -487,16 +487,34 @@ Pushed onto the tab's navigation stack when an activity is tapped on the micro-c
 overlap review or the search results (`ActivityDetailScreen`; a sheet until IOS-117). The back button returns, and the
 tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
 
-- **Route** (MVP4-109, `ActivityRouteHeader`, `ActivityRouteBackdrop`): where a route is stored (not for indoor
+- **Header** (IOS-118, `ActivityHeader`, `ActivityHeaderBackdrop`): the screen starts with the route's map (below), or,
+  for an activity without a route (treadmill, pool, strength, an indoor ride, a calendar import), a shorter header (190
+  points under the bars) with the sport's symbol on the activity's intensity colour, as its card's badge has it
+  (IOS-101; grey when the intensity isn't known), fading into the background the same way. Under the name: the sport
+  and venue (only the venue when the name is the sport's) with the place it started, and the date and time. The place
+  is the town at the route's start, found by Apple's reverse geocoder the first time the screen opens and kept in the
+  app's caches (`ActivityPlaceNames`, set by `AppTabView`); a lookup that fails is tried again next time, and an
+  activity without a route names no place.
+- **Details grid** (IOS-118, `ActivityDetailsGrid`, `ActivityDetailViewModel.figures`): every figure as a label over
+  a value, three to a row (two at accessibility text sizes), right under the header and the overlap section. Time
+  (moving), distance, load and average heart rate first; then by sport pace (per km or mile; per 100 m or 100 yd
+  swimming; per 500 m rowing) or speed for cycling, climb, maximum heart rate, average cadence (steps or revolutions
+  per minute), the elapsed time when it is a minute or more longer than the moving time, and how hard it felt. A figure
+  without data is left out. An estimated load reads "estimated" to VoiceOver, and a footnote says where it came from,
+  or that there is no load. Calories aren't stored, so they aren't shown. The sections below the grid (overlap, plan
+  link, field test, sport, charts, steps, time in zone, Delete) stay until IOS-119 to IOS-126 turn them into cards
+  and the ⋯ menu.
+- **Route** (MVP4-109, IOS-118): where a route is stored (not for indoor
   workouts), the screen starts with a map of it, the full width and up to the top of the display, under the status and
   navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the
   bars (IOS-117). The activity's name is over
   it, and a long gradient, starting almost invisibly well above the name, fades the map into the screen's background, reaching on under the first
   sections: the list keeps 340 points for map and name, and the map behind it is 600 points high and scrolls with it. The
   route is fitted into the part above the name, so the view reaches further south than the route needs; it fills at most
-  85% of that part and is shown no closer than zoom 16. The title bar is empty until the name has scrolled away; without
-  a route it shows the name as before. A joined activity draws the routes of its parts, with no line across the break.
-  The map on the screen doesn't pan, so that swipes still scroll the screen; a tap pushes a full-screen map that does. Where there is no map for the route it says why (`RouteMapView`). The maps
+  85% of that part and is shown no closer than zoom 16. The title bar is empty until the name has scrolled away, with or without a route. A joined activity draws the routes of its parts, with no line across the break.
+  The map on the screen doesn't pan, so that swipes still scroll the screen; a tap pushes a full-screen map that does. Where the map's blocks for the route aren't on the phone, the route is drawn alone on the background
+  (`RouteSketchView`, projected as the maps are) and the screen never downloads or asks; a tap still pushes the full-screen
+  map, which says why there is no map and where one comes from (`RouteMapView`). The maps
   and the route reader reach every activity screen through the environment (`ActivityRouteSource`, set by `AppTabView`).
   - **Map credit:** a small "© OpenStreetMap" link at the top right of the map, on the screen and full screen, that fades
     out after eight seconds. The [OSM attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
@@ -528,8 +546,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   the activity's duration less the steps' own durations, so a pause isn't counted as time after the
   plan). The time axis of both charts runs to the end of the recording, not just the workout's
   duration, which leaves out paused time: readings and steps after a pause stay on the chart.
-- Sport, start time, duration, distance (if present).
-- Load/TRIMP for the activity, and time-in-zone breakdown if heart-rate samples are present
+- Time-in-zone breakdown if heart-rate samples are present
   (`Statistics`'s `TimeInZone`) — every zone 1 through 5 is listed, not just the ones this
   activity actually reached (MVP1-70), each preceded by a small dot in that zone's own color
   (`HeartRateZone.color`, the same ramp `HeartRateHistogramChartView` already uses for its zone

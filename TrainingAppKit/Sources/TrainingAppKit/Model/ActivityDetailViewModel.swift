@@ -38,6 +38,9 @@ public struct ActivityDetailViewModel {
     /// Why this test activity's result couldn't be measured, with what to do about it, or `nil` when
     /// it isn't a test or was measured (MVP2-157). See ``MicroCycleViewModel/checkForFieldTestResult()``.
     public let fieldTestFailureMessage: String?
+    /// The activity's intensity as its card shows it (MVP2-43), whose colour the header of an activity without a route
+    /// takes (IOS-118); `nil` when there is nothing to classify it from.
+    public let intensity: IntensityAssessment?
 
     /// Creates a detail view model for `activity`.
     ///
@@ -50,6 +53,7 @@ public struct ActivityDetailViewModel {
     ///     step was on the charts (MVP2-146).
     ///   - title: The sheet's title; the sport's name when `nil`.
     ///   - fieldTestFailureMessage: Why a field test's result couldn't be measured, if it couldn't.
+    ///   - intensity: The activity's intensity, for the header's colour.
     ///   - calculator: Computes the summary; defaults to `StatisticsCalculator()`'s standard
     ///     calculators (the same ones `TrainingModel` uses for the fitness series), so the load
     ///     shown here always agrees with what fed the week view's chart.
@@ -61,6 +65,7 @@ public struct ActivityDetailViewModel {
         planWorkout: StructuredWorkout? = nil,
         title: String? = nil,
         fieldTestFailureMessage: String? = nil,
+        intensity: IntensityAssessment? = nil,
         calculator: StatisticsCalculator = StatisticsCalculator()
     ) {
         self.activity = activity
@@ -70,6 +75,7 @@ public struct ActivityDetailViewModel {
         self.planLinkContext = planLinkContext
         self.title = title ?? activity.sport.displayName
         self.fieldTestFailureMessage = fieldTestFailureMessage
+        self.intensity = intensity
         self.chartData = ActivityChartData.make(for: activity, workout: planWorkout)
     }
 

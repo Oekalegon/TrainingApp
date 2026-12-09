@@ -1,8 +1,9 @@
 import SwiftUI
 import TrainingCore
 
-/// The activity detail screen (design doc §2.2): the route on a map at the top (MVP4-109), charts and stat rows; no
-/// cadence/elevation charts yet.
+/// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
+/// header without a route; the name with the sport, place and date; the details grid; then the sections still to be
+/// turned into cards (overlap, plan link, sport, charts, steps, zones, Delete).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
@@ -40,14 +41,18 @@ struct ActivityDetailView: View {
     @State private var components: [Activity] = []
     /// The map of the route, made by `.task`; `nil` for a workout without a route (MVP4-109).
     @State private var routeMap: RouteMapViewModel?
-    @State private var routeNameHeight = 41.0
-    /// The height of the bars over the route's map, which ``ActivityRouteBackdrop`` measures.
-    @State private var routeTop = 0.0
+    /// The height of the name and the lines under it, which ``ActivityHeader`` measures.
+    @State private var headerNameHeight = 90.0
+    /// The height of the bars over the header's picture, which ``ActivityHeaderBackdrop`` measures.
+    @State private var headerTop = 0.0
+    /// Where the activity started, such as "Utrecht", found by `.task` from the route's start (IOS-118).
+    @State private var placeName: String?
+    @Environment(\.activityPlaceNames) private var placeNames
     @State private var isShowingRouteMap = false
-    /// Whether `.task` has looked for a route: until then the title bar stays empty, so the name doesn't jump from it
-    /// into the map.
+    /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
+    /// name doesn't jump from one header into the other.
     @State private var hasLookedForRoute = false
-    /// Whether the name over the map has scrolled away, so the title bar takes it over.
+    /// Whether the name over the header has scrolled away, so the title bar takes it over.
     @State private var isHeaderScrolledAway = false
     @Environment(\.activityRouteSource) private var routeSource
     /// Set when a join/unjoin was refused, so the sheet stays open and says so rather than
@@ -82,8 +87,11 @@ struct ActivityDetailView: View {
 
     var body: some View {
         List {
-            if let routeMap {
-                ActivityRouteHeader(name: viewModel.title, map: routeMap, top: routeTop, nameHeight: $routeNameHeight) {
+            if let headerPicture {
+                ActivityHeader(
+                    name: viewModel.title, details: headerDetails, picture: headerPicture, top: headerTop,
+                    nameHeight: $headerNameHeight
+                ) {
                     isShowingRouteMap = true
                 }
             }
@@ -115,6 +123,8 @@ struct ActivityDetailView: View {
                     }
                 }
             }
+
+            ActivityDetailsGrid(figures: viewModel.figures(), footnote: loadFootnote)
 
             if !components.isEmpty {
                 Section {
@@ -188,38 +198,6 @@ struct ActivityDetailView: View {
                     afterPlan: planLinkContext.linkedPlanAfter
                 )
             }
-            Section {
-                LabeledContent("Start", value: viewModel.activity.start.formatted(dateFormat))
-                LabeledContent("Duration", value: viewModel.durationText)
-                if let distanceMeters = viewModel.summary.distanceMeters {
-                    LabeledContent("Distance", value: viewModel.distanceText(distanceMeters))
-                }
-            }
-
-            Section("Load") {
-                if viewModel.summary.load.confidence > 0 {
-                    LabeledContent("Training Load (TRIMP)") {
-                        Text(viewModel.loadText)
-                            .accessibilityLabel(EstimateMarker.spoken(viewModel.loadText, isEstimated: viewModel.isLoadEstimated))
-                    }
-                    // The load comes from how hard the athlete said it felt, not from heart rate (MVP2-8).
-                    if viewModel.isLoadFromPerceivedEffort {
-                        Text("Estimated from perceived effort rather than heart rate.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text("Load could not be computed for this activity.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let averageHeartRateBPM = viewModel.summary.averageHeartRateBPM {
-                Section("Heart Rate") {
-                    LabeledContent("Average", value: "\(Int(averageHeartRateBPM.rounded())) bpm")
-                }
-            }
-
             if viewModel.summary.timeInZone.total > 0 {
                 Section {
                     // Every zone 1...5, not just the ones this activity actually reached (MVP1-70)
@@ -270,7 +248,9 @@ struct ActivityDetailView: View {
         // The planned step cards' spacer rows are one point high (``WorkoutStepListSpacerRow``).
         .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(isTitleInBar ? viewModel.title : "")
-        .modifier(ActivityRouteBackdrop(map: routeMap, nameHeight: routeNameHeight, top: $routeTop, isScrolledAway: $isHeaderScrolledAway))
+        .modifier(ActivityHeaderBackdrop(
+            picture: headerPicture, nameHeight: headerNameHeight, top: $headerTop, isScrolledAway: $isHeaderScrolledAway
+        ))
         .navigationDestination(isPresented: $isShowingRouteMap) {
             if let routeMap {
                 ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, supply: routeMap.supply)
@@ -283,6 +263,13 @@ struct ActivityDetailView: View {
                 routeMap = await routeSource.map(activityID: viewModel.activity.id, parts: components.map(\.id))
             }
             hasLookedForRoute = true
+            if placeName == nil, let placeNames, let start = routeMap?.route.points.first?.coordinate {
+                let id = viewModel.activity.id
+                placeName = placeNames.cachedName(activityID: id)
+                if placeName == nil {
+                    placeName = await placeNames.name(activityID: id, start: start)
+                }
+            }
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -303,8 +290,32 @@ struct ActivityDetailView: View {
     }
 
     private var isTitleInBar: Bool {
-        if routeSource == nil { return true }
-        return hasLookedForRoute && (routeMap == nil || isHeaderScrolledAway)
+        hasLookedForRoute && isHeaderScrolledAway
+    }
+
+    /// The route's map, or the sport's header without a route (IOS-118); `nil` until `.task` has looked for a route.
+    private var headerPicture: ActivityHeaderPicture? {
+        guard hasLookedForRoute else { return nil }
+        if let routeMap { return .route(routeMap) }
+        return .sport(
+            symbolName: currentSport.symbolName(venue: currentVenue), tint: viewModel.intensity?.tint)
+    }
+
+    /// The lines under the name: the sport and the place, once found, and the date. The sport's name is left out where
+    /// it is the name already (an activity without a plan), keeping only its venue.
+    private var headerDetails: [String] {
+        let sport = viewModel.title == currentSport.displayName
+            ? currentVenue?.displayName : currentSport.displayName(venue: currentVenue)
+        let line = [sport, placeName].compactMap(\.self).joined(separator: " · ")
+        return (line.isEmpty ? [] : [line]) + [viewModel.activity.start.formatted(dateFormat)]
+    }
+
+    /// Where an estimated load comes from, or why there is none, under the details grid (MVP2-8).
+    private var loadFootnote: String? {
+        if viewModel.summary.load.confidence <= 0 { return "Load could not be computed for this activity." }
+        if viewModel.isLoadFromPerceivedEffort { return "Load estimated from perceived effort rather than heart rate." }
+        if viewModel.isLoadEstimated { return "Load is an estimate." }
+        return nil
     }
 
     /// The "Planned Workout" section (MVP2-42): which plan this activity completed, with the means to

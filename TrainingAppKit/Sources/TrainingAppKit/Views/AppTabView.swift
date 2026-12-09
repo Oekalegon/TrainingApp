@@ -47,6 +47,9 @@ public struct AppTabView: View {
     /// For the route on the map in every activity screen (MVP4-109). Made once: a new one on every render would
     /// redraw the open sheet.
     @State private var activityRouteSource: ActivityRouteSource?
+    /// The place each activity started, under its name on the activity screen (IOS-118); with the routes, since it is
+    /// found from the route's start. Made once, so lookups in flight and the names found are shared.
+    @State private var activityPlaceNames: ActivityPlaceNames?
     private let macUpload: MacUploadViewModel?
     private let workoutInspector: (any WorkoutInspecting)?
 
@@ -89,6 +92,9 @@ public struct AppTabView: View {
                 route: { try await model.route(activityID: $0) },
                 // A map that isn't here is asked of the Mac the next time the two connect (MVP4-107).
                 note: { await WantedMapBlocks.app.note($0) })
+        })
+        _activityPlaceNames = State(initialValue: mapLibrary.map { _ in
+            ActivityPlaceNames(lookup: ActivityPlaceNames.apple, file: ActivityPlaceNames.defaultFile)
         })
         self.workoutInspector = workoutInspector
         self.macUpload = macUpload
@@ -230,6 +236,7 @@ public struct AppTabView: View {
         }
         .modifier(MacUploadPresentation(viewModel: macUpload))
         .environment(\.activityRouteSource, activityRouteSource)
+        .environment(\.activityPlaceNames, activityPlaceNames)
     }
 }
 

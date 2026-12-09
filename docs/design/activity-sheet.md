@@ -1,6 +1,7 @@
 # The activity sheet redesign (IOS-117 to IOS-137)
 
-**Status:** direction, scope and tickets agreed 2026-12-09. Nothing is built yet. This replaces MVP4-100 (a full activity
+**Status:** direction, scope and tickets agreed 2026-12-09. Built: IOS-117 (pushed screens) and IOS-118 (the top, title
+and details grid). This replaces MVP4-100 (a full activity
 sheet designed as one piece); what it asked for is taken up below. The map at the top is already built (MVP4-109).
 
 It started from a handwritten sketch that compares the activity screens of Strava, Apple Fitness and this app, and draws a
@@ -67,12 +68,18 @@ A card without data is left out.
 ### The top
 
 - **With a route:** the map, fading into the black below it, with the close button and the ⋯ menu over it. This is
-  `ActivityRouteHeader` (MVP4-109), which already shows a still map with the activity's name over its faded lower part and
+  `ActivityHeader` (MVP4-109, `ActivityRouteHeader` until IOS-118), which already shows a still map with the activity's name over its faded lower part and
   opens full screen on a tap; the redesign builds on it.
 - **The map never downloads or asks to download when the sheet opens.** If the map blocks for the route aren't on the
   phone, the route line is drawn on a plain dark background. A download can only be offered from the map's own full screen.
 - **Without a route** (treadmill, pool swim, strength, indoor ride, calendar import): a shorter header in the sport's
   workout color (IOS-101) with the sport's icon.
+
+As built (IOS-118): the sport's header takes the activity's intensity colour, as its card's badge does (IOS-101), since
+workouts are coloured by intensity, not by sport. Under the name are the sport and venue with the place, and the date.
+The place is the town at the route's start from Apple's reverse geocoder (decided 2026-12-09), looked up once and kept;
+an activity without a route names none. Where the blocks are missing, the line is drawn on the background projected as
+the maps are, and a tap opens the full-screen map, which explains.
 
 ### The weather line
 
@@ -88,6 +95,9 @@ A card without data is left out.
   always from heart rate (an estimate, or from how hard it felt). An estimated load is marked as such.
 - Then the rest, depending on the sport: pace or speed (pace per 100 m for swimming), climb, calories, average cadence and
   so on.
+- As built (IOS-118): pace (per 500 m for rowing) or speed, climb, maximum heart rate, average cadence, the elapsed time
+  when it is a minute longer than the moving time, and how hard it felt. Calories aren't stored, so they wait for an
+  import. The old sections stay below the grid until their cards and the ⋯ menu replace them (decided 2026-12-09).
 
 ### The ⋯ menu
 
