@@ -533,11 +533,11 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   card pushes the **pace detail screen** (`ActivityPaceDetailScreen`): the line large (dragging shows the pace and time
   at that moment and marks the pace on the histogram); the **splits**, a horizontal bar chart with a bar per kilometre or mile (per unit of the
   sport's pace; `ActivitySplitsChart`), longer for a faster split, the number before the bar and the pace after it, the
-  last, shorter one with its distance inside its bar (kept from a tenth of a unit). The card shows the splits as vertical bars
-  under the pace chart on the same time and distance axis (`ActivitySplitsTimeChart`, IOS-138): a bar spans the time its split
-  took, so a slow split is wide, and is as high as the split's pace is on the line above; the fastest split is in the pace
-  chart's blue, the others fainter, and every bar fades to nothing at the bottom. The fastest and the slowest whole split
-  are written between the two charts. And a a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
+  last, shorter one with its distance inside its bar (kept from a tenth of a unit). The activity screen shows the splits as vertical bars in a "Splits" section of their own under the pace card, on the same
+  time and distance axis (`ActivitySplitsTimeChart`, `ActivitySplitsCard`, IOS-138): a bar spans the time its split took, so a slow
+  split is wide, and is as high as the split's pace is on the line above. Each bar's blue is as strong as its split is good between
+  the slowest (a fifth of full strength) and the fastest (full) whole split (`ActivityPaceMeasure.relativeStrength`), and every bar
+  fades to nothing at the bottom. The fastest and the slowest whole split are written above the bars. And a a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
   over the middle 96% of the time. The splits are worked out from the speed samples (the distance integrated by the
   trapezoid rule, a gap longer than the chart's adding neither distance nor time); the Watch's own `HKWorkoutEvent`
   segments come with WATCH-116. The fastest split is over whole units only.

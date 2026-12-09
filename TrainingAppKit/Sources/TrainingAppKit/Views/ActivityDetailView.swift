@@ -212,6 +212,16 @@ struct ActivityDetailView: View {
                 } header: {
                     Text(measure.style == .pace ? "Pace" : "Speed")
                 }
+                // The splits on the same axis, a section of their own (IOS-138).
+                if !viewModel.paceSplits(measure: measure).isEmpty {
+                    Section {
+                        ActivitySplitsCard(viewModel: viewModel, measure: measure) {
+                            isShowingPace = true
+                        }
+                    } header: {
+                        Text("Splits")
+                    }
+                }
             }
 
             // A centered red text button in its own section, not a toolbar icon (MVP1-65) --

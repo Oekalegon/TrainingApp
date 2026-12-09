@@ -138,6 +138,30 @@ struct ActivityDistanceTrackTests {
         #expect(speed.slowestSplit(in: rides)?.id == 1)
     }
 
+    @Test("a split's strength runs from 1 for the fastest to 0 for the slowest, in between by its figure")
+    func relativeStrength() throws {
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let splits = [
+            ActivitySplit(id: 1, meters: 1000, seconds: 300, value: 300, isPartial: false),
+            ActivitySplit(id: 2, meters: 1000, seconds: 330, value: 330, isPartial: false),
+            ActivitySplit(id: 3, meters: 1000, seconds: 360, value: 360, isPartial: false),
+            ActivitySplit(id: 4, meters: 200, seconds: 40, value: 200, isPartial: true),
+        ]
+        #expect(measure.relativeStrength(of: 300, in: splits) == 1)
+        #expect(measure.relativeStrength(of: 360, in: splits) == 0)
+        #expect(measure.relativeStrength(of: 330, in: splits) == 0.5)
+        // A short last split faster than the best is held to 1; all the same, or none, is 1.
+        #expect(measure.relativeStrength(of: 200, in: splits) == 1)
+        #expect(measure.relativeStrength(of: 300, in: [splits[0]]) == 1)
+        #expect(measure.relativeStrength(of: 300, in: []) == 1)
+        let speed = try #require(ActivityPaceMeasure(sport: .cycling, system: .metric))
+        let rides = [
+            ActivitySplit(id: 1, meters: 1000, seconds: 120, value: 30, isPartial: false),
+            ActivitySplit(id: 2, meters: 1000, seconds: 100, value: 36, isPartial: false),
+        ]
+        #expect(speed.relativeStrength(of: 33, in: rides) == 0.5)
+    }
+
     @Test("a split's bar spans the time it took, so a slow split is wider, and the bars follow one another")
     func splitBars() throws {
         // 4 m/s for 250 s (1 km), then 2 m/s for 500 s (1 km).

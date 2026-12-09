@@ -3,8 +3,8 @@ import SwiftUI
 import TrainingCore
 
 /// The splits on the pace card as bars over the pace chart's own axis (IOS-138): each bar spans the time its split took,
-/// so a slow split is wide, and is as high as the split's pace is on the pace chart. The fastest split is in the pace
-/// chart's blue; the others are fainter. Every bar fades to nothing at the bottom, like the area under the pace line.
+/// so a slow split is wide, and is as high as the split's pace is on the pace chart. Each bar is bluer the faster
+/// its split, from the fastest at full strength to the slowest at a fifth of it. Every bar fades to nothing at the bottom, like the area under the pace line.
 struct ActivitySplitsTimeChart: View {
     let viewModel: ActivityDetailViewModel
     let splits: [ActivitySplit]
@@ -39,7 +39,7 @@ struct ActivitySplitsTimeChart: View {
         let domain = data.plottedPaceDomain(in: measure) ?? 0...1
         let marks = SplitBarMarks(
             bars: Self.bars(of: splits, on: viewModel.distanceTrack), measure: measure, domain: domain,
-            fastestID: measure.fastestSplit(in: splits)?.id, gap: max(data.duration, 1) * 0.002)
+            splits: splits, gap: max(data.duration, 1) * 0.002)
         return Chart { marks }
             .chartXScale(domain: 0...max(data.duration, 1))
             .chartYScale(domain: domain)
@@ -55,12 +55,14 @@ struct ActivitySplitsTimeChart: View {
 }
 
 /// The bars of ``ActivitySplitsTimeChart``: from the pace chart's baseline up to the split's pace, fading to nothing at the
-/// bottom; the fastest split is solid blue, the rest fainter.
+/// bottom; each bar is bluer the faster its split, from the fastest at full strength to the slowest at a fifth of it.
 private struct SplitBarMarks: ChartContent {
     let bars: [ActivitySplitsTimeChart.Bar]
     let measure: ActivityPaceMeasure
     let domain: ClosedRange<Double>
-    let fastestID: Int?
+    let splits: [ActivitySplit]
+    /// The opacity of the slowest split's bar; the fastest's is 1.
+    static let faintest = 0.2
     /// Space between neighbouring bars, in seconds.
     let gap: Double
 
@@ -83,7 +85,8 @@ private struct SplitBarMarks: ChartContent {
     }
 
     private func fill(for bar: ActivitySplitsTimeChart.Bar) -> LinearGradient {
-        let opacity: Double = bar.id == fastestID ? 1 : 0.4
+        // From the slowest split's faint to the fastest's solid.
+        let opacity = Self.faintest + (1 - Self.faintest) * measure.relativeStrength(of: bar.split.value, in: splits)
         return LinearGradient(
             colors: [Color.blue.opacity(opacity), Color.blue.opacity(0)], startPoint: .top, endPoint: .bottom)
     }
