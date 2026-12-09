@@ -95,8 +95,9 @@ the maps are, and a tap opens the full-screen map, which explains.
   always from heart rate (an estimate, or from how hard it felt). An estimated load is marked as such.
 - Then the rest, depending on the sport: pace or speed (pace per 100 m for swimming), climb, calories, average cadence and
   so on.
-- As built (IOS-118): pace (per 500 m for rowing) or speed, climb, maximum heart rate, average cadence, the elapsed time
-  when it is a minute longer than the moving time, and how hard it felt. Calories aren't stored, so they wait for an
+- As built (IOS-118), under "Activity Details", with what belongs together side by side (decided 2026-12-09): time,
+  distance and pace (per 500 m for rowing) or speed; load, average and maximum heart rate; then climb, average cadence,
+  the elapsed time when it is a minute longer than the moving time, and how hard it felt. Calories aren't stored, so they wait for an
   import. The old sections stay below the grid until their cards and the ⋯ menu replace them (decided 2026-12-09).
 
 ### The ⋯ menu

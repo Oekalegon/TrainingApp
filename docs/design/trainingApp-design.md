@@ -495,11 +495,12 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   is the town at the route's start, found by Apple's reverse geocoder the first time the screen opens and kept in the
   app's caches (`ActivityPlaceNames`, set by `AppTabView`); a lookup that fails is tried again next time, and an
   activity without a route names no place.
-- **Details grid** (IOS-118, `ActivityDetailsGrid`, `ActivityDetailViewModel.figures`): every figure as a label over
-  a value, three to a row (two at accessibility text sizes), right under the header and the overlap section. Time
-  (moving), distance, load and average heart rate first; then by sport pace (per km or mile; per 100 m or 100 yd
-  swimming; per 500 m rowing) or speed for cycling, climb, maximum heart rate, average cadence (steps or revolutions
-  per minute), the elapsed time when it is a minute or more longer than the moving time, and how hard it felt. A figure
+- **Details grid** (IOS-118, `ActivityDetailsGrid`, `ActivityDetailViewModel.figures`): an "Activity Details" section
+  with every figure as a label over a value, three to a row (two at accessibility text sizes), right under the header
+  and the overlap section. What belongs together stands side by side: time (moving), distance and pace (per km or
+  mile; per 100 m or 100 yd swimming; per 500 m rowing) or speed for cycling; then load, average and maximum heart
+  rate; then climb, average cadence (steps or revolutions per minute), the elapsed time when it is a minute or more
+  longer than the moving time, and how hard it felt. A figure
   without data is left out. The values take the cards' colours (IOS-101): time yellow, distance, pace and speed blue,
   climb green, the load in the text colour after its bolt; heart rate red, as its chart draws it. An estimated load reads "estimated" to VoiceOver, and a footnote says where it came from,
   or that there is no load. Calories aren't stored, so they aren't shown. The sections below the grid (overlap, plan

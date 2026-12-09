@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The activity screen's details grid (IOS-118): every figure as a label over a value, in rows of three, or two at
-/// large text sizes. The values take the colours the workout cards give them (``WorkoutFigures``, IOS-101): time
-/// yellow, distance blue, climb green, the load with its bolt; heart rate red and pace blue, as the charts draw them. There is no separate row of headline figures; time, distance, load and average heart rate come
-/// first in the grid (see ``ActivityDetailViewModel/figures(distanceSystem:)``).
+/// large text sizes, under "Activity Details". The values take the colours the workout cards give them (``WorkoutFigures``, IOS-101): time
+/// yellow, distance blue, climb green, the load with its bolt; heart rate red and pace blue, as the charts draw them. There is no separate row of headline figures; the order (see
+/// ``ActivityDetailViewModel/figures(distanceSystem:)``) puts what belongs together side by side.
 struct ActivityDetailsGrid: View {
     let figures: [ActivityDetailFigure]
     /// Said under the grid, such as where an estimated load comes from.
@@ -39,6 +39,8 @@ struct ActivityDetailsGrid: View {
                 }
             }
             .padding(.vertical, 6)
+        } header: {
+            Text("Activity Details")
         } footer: {
             if let footnote {
                 Text(footnote)

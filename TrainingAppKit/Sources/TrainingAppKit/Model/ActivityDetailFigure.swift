@@ -8,12 +8,12 @@ public struct ActivityDetailFigure: Identifiable, Equatable, Sendable {
     public enum Kind: Hashable, Sendable {
         case time
         case distance
-        case load
-        case averageHeartRate
         case pace
         case speed
-        case climb
+        case load
+        case averageHeartRate
         case maximumHeartRate
+        case climb
         case cadence
         case elapsedTime
         case perceivedEffort
@@ -29,11 +29,10 @@ public struct ActivityDetailFigure: Identifiable, Equatable, Sendable {
 }
 
 extension ActivityDetailViewModel {
-    /// The figures of the details grid (IOS-118). Time, distance, load and average heart rate come first, as the
-    /// figures every endurance activity shares; load is among them because it feeds the form graph. Then the rest by
-    /// sport: pace (per 100 m swimming, per 500 m rowing) or speed for cycling, climb, maximum heart rate, cadence,
-    /// the elapsed time when the activity stood still for a while, and how hard it felt. A figure without data is left
-    /// out.
+    /// The figures of the details grid (IOS-118), what belongs together side by side (decided 2026-12-09): time,
+    /// distance and pace (per 100 m swimming, per 500 m rowing) or speed for cycling; then load, average and maximum
+    /// heart rate; then climb, cadence, the elapsed time when the activity stood still for a while, and how hard it
+    /// felt. Load is near the top because it feeds the form graph. A figure without data is left out.
     ///
     /// - Parameter distanceSystem: Kilometres or miles; the caller's choice, so tests don't depend on the device.
     func figures(distanceSystem: DistanceSystem = .deviceDefault) -> [ActivityDetailFigure] {
@@ -45,20 +44,20 @@ extension ActivityDetailViewModel {
             figures.append(.init(
                 kind: .distance, label: "Distance", value: WorkoutBlockCard.distanceText(distance, in: distanceSystem)))
         }
+        if let distance, moving > 0, let pace = paceFigure(meters: distance, seconds: moving, in: distanceSystem) {
+            figures.append(pace)
+        }
         if summary.load.confidence > 0 {
             figures.append(.init(kind: .load, label: "Load", value: loadText, isEstimated: isLoadEstimated))
         }
         if let average = summary.averageHeartRateBPM {
             figures.append(.init(kind: .averageHeartRate, label: "Avg Heart Rate", value: Self.bpmText(average)))
         }
-        if let distance, moving > 0, let pace = paceFigure(meters: distance, seconds: moving, in: distanceSystem) {
-            figures.append(pace)
+        if let maximum = activity.heartRate.map(\.bpm).max() {
+            figures.append(.init(kind: .maximumHeartRate, label: "Max Heart Rate", value: Self.bpmText(maximum)))
         }
         if let gain = activity.elevation?.gainMeters, gain >= 1 {
             figures.append(.init(kind: .climb, label: "Climb", value: Self.climbText(gain, in: distanceSystem)))
-        }
-        if let maximum = activity.heartRate.map(\.bpm).max() {
-            figures.append(.init(kind: .maximumHeartRate, label: "Max Heart Rate", value: Self.bpmText(maximum)))
         }
         if let cadence = activity.cadence?.mean, cadence > 0, let unit = cadenceUnit {
             figures.append(.init(kind: .cadence, label: "Avg Cadence", value: "\(Int(cadence.rounded())) \(unit)"))

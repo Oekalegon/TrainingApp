@@ -16,7 +16,7 @@ struct ActivityDetailFigureTests {
         ActivityDetailViewModel(activity: activity, athlete: athlete).figures(distanceSystem: system)
     }
 
-    @Test("a run leads with time, distance, load and average heart rate, then pace, climb, maximum and cadence")
+    @Test("a run groups time, distance and pace, then load and both heart rates, then climb and cadence")
     func runOrder() {
         let activity = Activity(
             source: .manual, sport: .running, start: start, duration: 600, distanceMeters: 2000,
@@ -28,7 +28,7 @@ struct ActivityDetailFigureTests {
         let result = figures(activity)
 
         #expect(result.map(\.kind) == [
-            .time, .distance, .load, .averageHeartRate, .pace, .climb, .maximumHeartRate, .cadence,
+            .time, .distance, .pace, .load, .averageHeartRate, .maximumHeartRate, .climb, .cadence,
         ])
         #expect(result.first { $0.kind == .time }?.value == "10:00")
         #expect(result.first { $0.kind == .distance }?.value == "2 km")
