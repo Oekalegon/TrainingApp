@@ -79,7 +79,7 @@ struct ActivityPaceCard: View {
         }
         .chartXScale(domain: 0...max(data.duration, 1))
         .chartYScale(domain: data.plottedPaceDomain(in: measure) ?? 0...1)
-        .chartXAxis(.hidden)
+        .chartXAxis { activityTimeAxis(duration: data.duration) }
         .chartYAxis(.hidden)
         .frame(height: 90)
         .accessibilityElement(children: .ignore)

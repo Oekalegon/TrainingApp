@@ -163,6 +163,13 @@ struct ActivityStepMarks: ChartContent {
                 .foregroundStyle(span.id == highlight ? Color.primary : Color.secondary.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: span.id == highlight ? 1.5 : 0.5))
         }
+        // Without bands nothing shows where the last step stopped: a line there, unless it is the highlighted one's
+        // (drawn below) or the activity's own end.
+        ForEach(showsBands ? [] : steps.filter { !$0.isOutsidePlan }.suffix(1).filter { $0.id != highlight }) { span in
+            RuleMark(x: .value("Step end", span.end))
+                .foregroundStyle(Color.secondary.opacity(0.5))
+                .lineStyle(StrokeStyle(lineWidth: 0.5))
+        }
         ForEach(steps.filter { $0.id == highlight }) { span in
             RuleMark(x: .value("Step end", span.end))
                 .foregroundStyle(Color.primary)

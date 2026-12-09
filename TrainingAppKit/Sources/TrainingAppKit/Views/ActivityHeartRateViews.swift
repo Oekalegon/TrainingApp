@@ -98,7 +98,7 @@ struct ActivityHeartRateCard: View {
         }
         .chartXScale(domain: 0...max(heartRate.duration, 1))
         .chartYScale(domain: heartRate.yDomain)
-        .chartXAxis(.hidden)
+        .chartXAxis { activityTimeAxis(duration: heartRate.duration) }
         .chartYAxis(.hidden)
         .frame(height: 90)
         .accessibilityElement(children: .ignore)
