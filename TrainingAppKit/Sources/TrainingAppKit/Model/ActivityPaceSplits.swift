@@ -29,7 +29,16 @@ extension ActivitySplit {
     /// - Returns: The splits in order; empty without enough distance for one. The last, shorter than a unit, is kept
     ///   when it is at least ``minimumPartialFraction`` of one.
     public static func make(speed: [SpeedSample], measure: ActivityPaceMeasure) -> [ActivitySplit] {
-        let track = ActivityDistanceTrack(speed: speed, start: speed.map(\.time).min() ?? Date())
+        make(track: ActivityDistanceTrack(speed: speed, start: speed.map(\.time).min() ?? Date()), measure: measure)
+    }
+
+    /// The splits of a distance track (see ``make(speed:measure:)``).
+    ///
+    /// - Parameters:
+    ///   - track: The distance over time, as the activity's view model already holds it.
+    ///   - measure: What a split covers, and how its figure is worked out.
+    /// - Returns: The splits in order; empty without enough distance for one.
+    static func make(track: ActivityDistanceTrack, measure: ActivityPaceMeasure) -> [ActivitySplit] {
         guard !track.isEmpty else { return [] }
         let meters = track.meters
         let seconds = track.movingSeconds

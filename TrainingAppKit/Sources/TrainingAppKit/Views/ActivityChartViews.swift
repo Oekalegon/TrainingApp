@@ -273,21 +273,24 @@ extension View {
 }
 
 extension View {
-    /// The row of round distances under a chart's time axis (IOS-124): a tick under the time labels at each distance,
-    /// with the distance to the right of it, like the times above. Drawn over the chart (the axis's own labels can't be
-    /// offset and aligned like this), at the moment each distance was reached. The axis leaves the room (see
-    /// `activityTimeAxis(duration:distance:system:)`).
-    func activityDistanceRow(
-        _ track: ActivityDistanceTrack, system: DistanceSystem = .deviceDefault
-    ) -> some View {
-        modifier(ActivityDistanceRow(track: track, system: system))
+    /// The row of round distances under a chart's time axis (IOS-124): a dim tick from the axis line down to the
+    /// distance's text, with the text to the right of it, like the times above. Drawn over the chart (the axis's own
+    /// labels can't be offset and aligned like this), at the moment each distance was reached. The axis leaves the room
+    /// (see `activityTimeAxis(duration:distance:system:)`).
+    ///
+    /// - Parameters:
+    ///   - ticks: The distances and when they were reached
+    ///     (``ActivityDetailViewModel/distanceTicks(in:)``, worked out once, not here).
+    ///   - system: The units to write them in.
+    func activityDistanceRow(_ ticks: [(elapsed: Double, meters: Double)], system: DistanceSystem = .deviceDefault) -> some View {
+        modifier(ActivityDistanceRow(ticks: ticks, system: system))
     }
 }
 
 /// ``View/activityDistanceRow(_:system:)``. A modifier of its own so the offsets follow the text size: the time labels
 /// above grow with it, and the row must stay under them.
 private struct ActivityDistanceRow: ViewModifier {
-    let track: ActivityDistanceTrack
+    let ticks: [(elapsed: Double, meters: Double)]
     let system: DistanceSystem
     /// How far under the axis line the row starts: past the ticks and the time labels.
     @ScaledMetric(relativeTo: .caption) private var rowOffset = 24.0
@@ -297,13 +300,11 @@ private struct ActivityDistanceRow: ViewModifier {
             GeometryReader { geometry in
                 if let frame = proxy.plotFrame {
                     let plot = geometry[frame]
-                    // The start (0) and then the round distances.
-                    let ticks = [(elapsed: 0.0, meters: 0.0)] + track.ticks(in: system)
                     ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
-                        // None where the text wouldn't fit before the chart's edge (a rough width: 7 pt a character).
                         let text = ActivityDistanceTrack.axisText(meters: tick.meters, in: system)
+                        // None where the text wouldn't fit before the chart's edge.
                         if let x = proxy.position(forX: tick.elapsed),
-                           plot.minX + x + 4 + CGFloat(text.count) * 7 <= geometry.size.width {
+                           plot.minX + x + 4 + Self.textWidth(text) <= geometry.size.width {
                             // GeometryReader puts its children at the top left, so offsets are from the chart's corner.
                             // From the axis line, through the time labels, down to the top of the distance text.
                             Rectangle().fill(Color.secondary.opacity(0.35))
@@ -319,5 +320,14 @@ private struct ActivityDistanceRow: ViewModifier {
                 }
             }
         }
+    }
+
+    /// The width `text` takes in the caption font at the current text size.
+    private static func textWidth(_ text: String) -> CGFloat {
+        #if canImport(UIKit)
+        (text as NSString).size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .caption1)]).width
+        #else
+        CGFloat(text.count) * 7
+        #endif
     }
 }

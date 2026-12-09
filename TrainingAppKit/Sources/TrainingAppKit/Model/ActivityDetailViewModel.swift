@@ -34,6 +34,8 @@ public struct ActivityDetailViewModel {
     public let chartData: ActivityChartData
     /// The distance over time, for the distances under the charts' time axis; empty without speed samples (IOS-124).
     let distanceTrack: ActivityDistanceTrack
+    /// Splits, histograms and distance ticks, worked out on first use and kept (see ``ActivityPaceCache``).
+    private let paceCache = ActivityPaceCache()
     /// The sheet's title: the linked plan's workout name, else the sport's name (MVP2-152); see
     /// ``MicroCycleViewModel/activityTitle(for:)``.
     public let title: String
@@ -96,4 +98,32 @@ public struct ActivityDetailViewModel {
             [activity], athlete: athlete, asOf: activity.start, statisticsCalculator: calculator)
     }
 
+}
+
+// MARK: - Pace and distance, worked out once (IOS-124)
+
+extension ActivityDetailViewModel {
+    /// The splits for `measure`, from the speed samples; worked out on the first call and kept, so a view can ask in
+    /// its body without integrating the samples again.
+    func paceSplits(measure: ActivityPaceMeasure) -> [ActivitySplit] {
+        paceCache.splits(for: measure) { ActivitySplit.make(track: distanceTrack, measure: measure) }
+    }
+
+    /// The pace histogram for `measure`; worked out on the first call and kept.
+    func paceHistogram(measure: ActivityPaceMeasure) -> ActivityPaceHistogram? {
+        paceCache.histogram(for: measure) { ActivityPaceHistogram.make(chartData: chartData, measure: measure) }
+    }
+
+    /// The distances the charts' time axis writes under its times: 0 at the start, then the round distances
+    /// (``ActivityDistanceTrack/ticks(in:maximumCount:)``); empty without speed samples. Kept after the first call.
+    func distanceTicks(in system: DistanceSystem) -> [(elapsed: Double, meters: Double)] {
+        paceCache.ticks(for: system) {
+            distanceTrack.isEmpty ? [] : [(elapsed: 0, meters: 0)] + distanceTrack.ticks(in: system)
+        }
+    }
+
+    /// What VoiceOver adds to a chart's value for the distance row: the activity's distance; empty without speed samples.
+    func spokenDistance(in system: DistanceSystem = .deviceDefault) -> String {
+        distanceTrack.isEmpty ? "" : ", \(ActivityDistanceTrack.axisText(meters: distanceTrack.totalMeters, in: system)) in total"
+    }
 }

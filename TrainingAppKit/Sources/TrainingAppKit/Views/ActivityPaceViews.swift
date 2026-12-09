@@ -49,27 +49,14 @@ struct ActivityPaceCard: View {
     var highlightedStepID: Int?
     var system: DistanceSystem = .deviceDefault
     var onSelect: () -> Void
-    /// The splits, worked out once; not shown on the card past ``maximumCardSplits`` (the detail screen has them all).
-    @State private var splits: [ActivitySplit]
 
     /// The most splits the card shows: a long activity's many bars would make the card taller than the screen.
     static let maximumCardSplits = 25
 
-    init(
-        viewModel: ActivityDetailViewModel, measure: ActivityPaceMeasure, averageText: String?,
-        highlightedStepID: Int? = nil, system: DistanceSystem = .deviceDefault, onSelect: @escaping () -> Void
-    ) {
-        self.viewModel = viewModel
-        self.measure = measure
-        self.averageText = averageText
-        self.highlightedStepID = highlightedStepID
-        self.system = system
-        self.onSelect = onSelect
-        _splits = State(initialValue: ActivitySplit.make(speed: viewModel.activity.speed, measure: measure))
-    }
-
     var body: some View {
-        Button(action: onSelect) {
+        // Worked out once by the view model, not on every render.
+        let splits = viewModel.paceSplits(measure: measure)
+        return Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
                 Label(measure.style == .pace ? "Pace" : "Speed", systemImage: "speedometer")
                     .font(.headline)
@@ -79,9 +66,14 @@ struct ActivityPaceCard: View {
                     if let fastest = measure.fastestSplit(in: splits) { figure("Fastest Split", measure.text(fastest.value)) }
                 }
                 chart
-                if !splits.isEmpty, splits.count <= Self.maximumCardSplits {
+                if !splits.isEmpty {
                     Text("Splits (\(measure.unitText))").font(.subheadline.weight(.semibold)).padding(.top, 6)
-                    ActivitySplitsChart(splits: splits, measure: measure, system: system)
+                    if splits.count <= Self.maximumCardSplits {
+                        ActivitySplitsChart(splits: splits, measure: measure, system: system)
+                    } else {
+                        Text("\(splits.count) splits: see them all on the next screen.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             .padding(.vertical, 4)
@@ -109,25 +101,12 @@ struct ActivityPaceCard: View {
         .chartYScale(domain: data.plottedPaceDomain(in: measure) ?? 0...1)
         .chartXAxis { activityTimeAxis(duration: data.duration, distance: viewModel.distanceTrack) }
         .activityTimeAxisLine()
-        .activityDistanceRow(viewModel.distanceTrack)
+        .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis(.hidden)
         .frame(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
-        .accessibilityValue(measure.spokenSummary(of: data, highlightedStepID: highlightedStepID))
-    }
-}
-
-/// What the detail screen shows besides the chart, worked out once when it opens.
-struct ActivityPaceContent {
-    let measure: ActivityPaceMeasure
-    let splits: [ActivitySplit]
-    let histogram: ActivityPaceHistogram?
-
-    init(viewModel: ActivityDetailViewModel, measure: ActivityPaceMeasure) {
-        self.measure = measure
-        splits = ActivitySplit.make(speed: viewModel.activity.speed, measure: measure)
-        histogram = ActivityPaceHistogram.make(chartData: viewModel.chartData, measure: measure)
+        .accessibilityValue(measure.spokenSummary(of: data, highlightedStepID: highlightedStepID) + viewModel.spokenDistance(in: system))
     }
 }
 
@@ -137,17 +116,18 @@ struct ActivityPaceDetailScreen: View {
     let viewModel: ActivityDetailViewModel
     let averageText: String?
     let system: DistanceSystem
-    @State private var content: ActivityPaceContent
+    private let measure: ActivityPaceMeasure
     @State private var selectedElapsed: Double?
 
     init(viewModel: ActivityDetailViewModel, measure: ActivityPaceMeasure, averageText: String?, system: DistanceSystem) {
         self.viewModel = viewModel
         self.averageText = averageText
         self.system = system
-        _content = State(initialValue: ActivityPaceContent(viewModel: viewModel, measure: measure))
+        self.measure = measure
     }
 
-    private var measure: ActivityPaceMeasure { content.measure }
+    /// The splits and the histogram, kept by the view model after the first time they are worked out.
+    private var splits: [ActivitySplit] { viewModel.paceSplits(measure: measure) }
     private var data: ActivityChartData { viewModel.chartData }
     private var selectedPoint: ActivityChartData.Point? {
         selectedElapsed.flatMap { data.nearestPacePoint(to: $0) }
@@ -164,10 +144,10 @@ struct ActivityPaceDetailScreen: View {
                 readout
                 largeChart
             }
-            if !content.splits.isEmpty {
+            if !splits.isEmpty {
                 splitsSection
             }
-            if let histogram = content.histogram {
+            if let histogram = viewModel.paceHistogram(measure: measure) {
                 Section("\(title) Histogram") {
                     histogramChart(histogram)
                         .listRowInsets(EdgeInsets())
@@ -205,7 +185,7 @@ struct ActivityPaceDetailScreen: View {
         }
     }
 
-    private var fastestSplit: ActivitySplit? { measure.fastestSplit(in: content.splits) }
+    private var fastestSplit: ActivitySplit? { measure.fastestSplit(in: splits) }
 
     private var largeChart: some View {
         Chart {
@@ -223,13 +203,13 @@ struct ActivityPaceDetailScreen: View {
         .chartYScale(domain: data.plottedPaceDomain(in: measure) ?? 0...1)
         .chartXAxis { activityTimeAxis(duration: data.duration, distance: viewModel.distanceTrack) }
         .activityTimeAxisLine()
-        .activityDistanceRow(viewModel.distanceTrack)
+        .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis { valueAxis(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
         .frame(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) over time")
-        .accessibilityValue(measure.spokenSummary(of: data))
+        .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))
     }
 
     /// An axis of the measure's figures, undoing the negation of a pace, at round values.
@@ -247,7 +227,7 @@ struct ActivityPaceDetailScreen: View {
 
     private var splitsSection: some View {
         Section {
-            ActivitySplitsChart(splits: content.splits, measure: measure, system: system)
+            ActivitySplitsChart(splits: splits, measure: measure, system: system)
         } header: {
             Text("Splits (\(measure.unitText))")
         } footer: {

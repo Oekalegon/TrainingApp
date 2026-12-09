@@ -25,7 +25,7 @@ struct ActivitySplitsChart: View {
             .annotation(position: .overlay, alignment: .leading, spacing: 0) {
                 // A short last split says how long it was, inside its bar.
                 if split.isPartial {
-                    Text(WorkoutBlockCard.distanceText(split.meters, in: system))
+                    Text(ActivityDistanceTrack.axisText(meters: split.meters, in: system))
                         .font(.caption.weight(.medium)).monospacedDigit()
                         .foregroundStyle(.white)
                         .padding(.leading, 8)
