@@ -57,8 +57,6 @@ struct ActivityPaceCard: View {
         let splits = viewModel.paceSplits(measure: measure)
         return Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                Label(measure.style == .pace ? "Pace" : "Speed", systemImage: "speedometer")
-                    .font(.headline)
                 HStack(alignment: .firstTextBaseline, spacing: 24) {
                     if let averageText { figure("Average", averageText) }
                     if let fastest = measure.fastestSplit(in: splits) { figure("Fastest Split", measure.text(fastest.value)) }

@@ -73,8 +73,6 @@ struct ActivityHeartRateCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Heart Rate", systemImage: "heart.fill")
-                    .font(.headline)
                 HStack(spacing: 24) {
                     figure("Average", heartRate.averageBPM)
                     figure("Maximum", heartRate.maximumBPM)

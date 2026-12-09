@@ -19,8 +19,6 @@ struct ActivityPlanCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Planned Workout", systemImage: "list.bullet.clipboard")
-                    .font(.headline)
                 Text(comparison.workoutName).font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
                 if !comparison.figures.isEmpty { figures }
                 if comparison.isScored { scores }
@@ -45,7 +43,7 @@ struct ActivityPlanCard: View {
                     Text(figure.label).font(.subheadline)
                     Text(figure.planned).monospacedDigit()
                     Text(figure.done).monospacedDigit().fontWeight(.semibold)
-                    VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(figure.difference)
                         Text(figure.relativeDifference).font(.caption)
                     }

@@ -184,6 +184,8 @@ struct ActivityDetailView: View {
                     if let planLinkContext = viewModel.planLinkContext {
                         planLinkRows(planLinkContext, showsLinkedTitle: false)
                     }
+                } header: {
+                    Text("Planned Workout")
                 }
             }
             // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
@@ -196,6 +198,8 @@ struct ActivityDetailView: View {
                     ) {
                         isShowingHeartRate = true
                     }
+                } header: {
+                    Text("Heart Rate")
                 }
             }
             if viewModel.chartData.hasPace, let measure = paceMeasure {
@@ -205,6 +209,8 @@ struct ActivityDetailView: View {
                     ) {
                         isShowingPace = true
                     }
+                } header: {
+                    Text(measure.style == .pace ? "Pace" : "Speed")
                 }
             }
 
