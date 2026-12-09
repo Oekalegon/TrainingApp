@@ -19,8 +19,8 @@ struct ActivityDetailView: View {
     let onDelete: () async -> Void
     /// Runs `MicroCycleViewModel.joinActivities(_:with:)` with the other piece of a
     /// ``OverlapRecommendation/join`` pair (MVP1-80). `async` for the same reason as
-    /// `onResolveOverlap`: the sheet closes only once the join has actually happened.
-    /// Returns whether the join happened; the sheet stays open (with a message) when it didn't.
+    /// `onResolveOverlap`: the screen closes only once the join has actually happened.
+    /// Returns whether the join happened; the screen stays open (with a message) when it didn't.
     let onJoin: (Activity) async -> Bool
     /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80); same
     /// success/stay-open contract as `onJoin`.
@@ -41,6 +41,8 @@ struct ActivityDetailView: View {
     /// The map of the route, made by `.task`; `nil` for a workout without a route (MVP4-109).
     @State private var routeMap: RouteMapViewModel?
     @State private var routeNameHeight = 41.0
+    /// The height of the bars over the route's map, which ``ActivityRouteBackdrop`` measures.
+    @State private var routeTop = 0.0
     @State private var isShowingRouteMap = false
     /// Whether `.task` has looked for a route: until then the title bar stays empty, so the name doesn't jump from it
     /// into the map.
@@ -81,7 +83,7 @@ struct ActivityDetailView: View {
     var body: some View {
         List {
             if let routeMap {
-                ActivityRouteHeader(name: viewModel.title, map: routeMap, nameHeight: $routeNameHeight) {
+                ActivityRouteHeader(name: viewModel.title, map: routeMap, top: routeTop, nameHeight: $routeNameHeight) {
                     isShowingRouteMap = true
                 }
             }
@@ -268,7 +270,7 @@ struct ActivityDetailView: View {
         // The planned step cards' spacer rows are one point high (``WorkoutStepListSpacerRow``).
         .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(isTitleInBar ? viewModel.title : "")
-        .modifier(ActivityRouteBackdrop(map: routeMap, nameHeight: routeNameHeight, isScrolledAway: $isHeaderScrolledAway))
+        .modifier(ActivityRouteBackdrop(map: routeMap, nameHeight: routeNameHeight, top: $routeTop, isScrolledAway: $isHeaderScrolledAway))
         .navigationDestination(isPresented: $isShowingRouteMap) {
             if let routeMap {
                 ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, supply: routeMap.supply)
@@ -306,8 +308,8 @@ struct ActivityDetailView: View {
     }
 
     /// The "Planned Workout" section (MVP2-42): which plan this activity completed, with the means to
-    /// confirm, change or undo that. Every action dismisses on success, since the sheet's view
-    /// model is a snapshot of the activity as it was when the sheet opened.
+    /// confirm, change or undo that. Every action dismisses on success, since the screen's view
+    /// model is a snapshot of the activity as it was when the screen opened.
     @ViewBuilder
     private func planLinkSection(_ context: PlanLinkContext) -> some View {
         Section {
@@ -437,7 +439,7 @@ struct ActivityDetailView: View {
 /// Split out from `ActivityDetailView.body` since a `switch` over all five recommendation types
 /// reads more clearly as its own small view than inline in that `List`.
 private struct OverlapSectionContent: View {
-    /// The activity whose own detail sheet this section is inside — as distinct from
+    /// The activity whose own detail screen this section is inside — as distinct from
     /// `context.otherActivity`, the other side of the pair.
     let thisActivity: Activity
     let context: OverlapContext

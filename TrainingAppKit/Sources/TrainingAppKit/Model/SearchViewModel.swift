@@ -8,7 +8,7 @@ import TrainingCore
 /// Plans (the active plan's, MVP5-125) and activities come from the stores, over all dates, read by ``reload()``:
 /// `TrainingModel` only holds the week view's loaded window. Activities are kept as light
 /// ``ActivityResult``s, read as `ActivityListItem`s so the samples are never built; ``activity(id:)`` fetches the full one when a result
-/// is opened, and the week view's model is loaded around a result's day before its detail sheet
+/// is opened, and the week view's model is loaded around a result's day before its detail screen
 /// opens (``prepareDetail``). Each result's searchable text (names, sport, dates) is written once at reload, so
 /// typing only compares strings. Templates come from ``library``.
 @Observable
@@ -80,13 +80,13 @@ public final class SearchViewModel {
     /// `true` while ``open(_:)`` or ``openActivity(id:)`` is getting a result ready, so another
     /// tap is ignored until it's done.
     public private(set) var isOpening = false
-    /// Loads the week view's model around a date before a detail sheet opens on it. Set by
-    /// `MicroCycleViewModel.searchViewModel(library:)` to `ensureLoaded(around:)`: the detail sheets read
+    /// Loads the week view's model around a date before a detail screen opens on it. Set by
+    /// `MicroCycleViewModel.searchViewModel(library:)` to `ensureLoaded(around:)`: the detail screens read
     /// `TrainingModel`, which otherwise only holds the week view's window, so an older plan or
     /// activity would open without its plan, workout, link or overlaps, and not follow an edit.
     @ObservationIgnored
     public var prepareDetail: (@MainActor (Date) async -> Void)?
-    /// Set when a detail sheet opened from the results changed something, so closing it reloads.
+    /// Set when a detail screen pushed from the results changed something, so coming back reloads.
     @ObservationIgnored private var hasChanges = false
     /// Counts ``reload()`` calls, so a reload that finishes after a later one started drops its
     /// older snapshot instead of overwriting the newer one.
@@ -195,7 +195,7 @@ public final class SearchViewModel {
         )
     }
 
-    /// Gets a planned-workout result ready for its detail sheet: loads the model around its day
+    /// Gets a planned-workout result ready for its detail screen: loads the model around its day
     /// (``prepareDetail``) and returns the plan to present; `nil` while another result is opening.
     public func open(_ result: PlanResult) async -> PlannedActivity? {
         guard !isOpening else { return nil }
@@ -205,7 +205,7 @@ public final class SearchViewModel {
         return result.plan
     }
 
-    /// Gets an activity result ready for its detail sheet: fetches the full activity, then loads
+    /// Gets an activity result ready for its detail screen: fetches the full activity, then loads
     /// the model around its day (``prepareDetail``). `nil` while another result is opening, or when
     /// the fetch fails (then ``activityError`` says why).
     public func openActivity(id: UUID) async -> Activity? {
@@ -217,14 +217,14 @@ public final class SearchViewModel {
         return activity
     }
 
-    /// Records that a detail sheet opened from the results saved, deleted, linked or joined
-    /// something, so ``reloadIfChanged()`` reloads when it closes.
+    /// Records that a detail screen pushed from the results saved, deleted, linked or joined
+    /// something, so ``reloadIfChanged()`` reloads on coming back.
     public func markChanged() {
         hasChanges = true
     }
 
-    /// Reloads after a detail sheet closes, only if it changed something (``markChanged()``):
-    /// a reload reads every plan and activity, so closing a sheet that only looked doesn't pay for one.
+    /// Reloads on coming back from a detail screen, only if it changed something (``markChanged()``):
+    /// a reload reads every plan and activity, so leaving a screen that only looked doesn't pay for one.
     public func reloadIfChanged() async {
         guard hasChanges else { return }
         hasChanges = false

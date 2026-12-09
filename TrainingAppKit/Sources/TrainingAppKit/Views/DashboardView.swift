@@ -58,7 +58,9 @@ struct DashboardView: View {
             // Pushed, not a sheet (IOS-117). Coming back reloads, so an edit or a delete shows.
             .navigationDestination(item: $selectedActivity) { ActivityDetailScreen(viewModel: viewModel, activity: $0) }
             .navigationDestination(item: $selectedPlan) { PlannedWorkoutDetailScreen(viewModel: viewModel.plannedWorkoutDetailViewModel(for: $0, asOf: today)) }
-            .onChange(of: selectedActivity == nil && selectedPlan == nil) { _, isBack in if isBack { refreshes += 1 } }
+            .onChange(of: selectedActivity == nil && selectedPlan == nil) { _, isBack in
+                if isBack { refreshes += 1 }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidImportWorkouts)) { _ in refreshes += 1 }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 today = .now

@@ -32,6 +32,8 @@ struct SearchView: View {
 
     @State private var selectedPlan: PlannedActivity?
     @State private var selectedActivity: Activity?
+    /// Whether the results were loaded since they appeared. The view is made anew each time the search field is used.
+    @State private var hasLoaded = false
 
     private static let measurementFormat = Measurement<UnitLength>.FormatStyle.measurement(width: .abbreviated)
 
@@ -137,7 +139,13 @@ struct SearchView: View {
                 }
             }
             // Each time the results appear (the search field is used), so plans and activities added since are found.
-            .task { await viewModel.reload() }
+            // Once only: coming back from a pushed result makes the list appear again, and a reload reads every plan
+            // and activity; a change made there reloads through `reloadIfChanged()` below.
+            .task {
+                guard !hasLoaded else { return }
+                hasLoaded = true
+                await viewModel.reload()
+            }
             // Pushed, as on the week view (IOS-117). Coming back after a change reloads, so an edited or
             // deleted plan or activity shows that way in the results afterwards.
             .navigationDestination(item: $selectedPlan) { plan in

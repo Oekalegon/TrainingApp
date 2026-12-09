@@ -188,7 +188,7 @@ One of: **Merge** / **Merge with fixes** (list them) / **Needs rework** (explain
   - Points are clipped to the domain.
   - Chart heights stay consistent across panel pages.
 - Reuse shared components (`PageDotsView`, card content builders) instead of new copies.
-- Sheet vs push: the activity detail is a sheet.
+- Sheet vs push: the activity and planned-workout details are pushed onto the tab's stack (IOS-117); sheets are for creating and editing.
 - Navigation titles use the native `navigationTitle`/`navigationSubtitle`.
 
 ### TrainingKit integration

@@ -369,7 +369,7 @@ public struct MicroCycleView: View {
             }
         }
         // Same reasoning as `.scrollDisabled` above, for taps: without this, a horizontal swipe that starts on a card
-        // still recognizes as a tap on release and opens its detail sheet in addition to paging.
+        // still recognizes as a tap on release and opens its detail screen in addition to paging.
         // `.allowsHitTesting(false)` doesn't help here -- the button's tap gesture already started tracking the touch
         // at touch-down, before `isDraggingHorizontally` flips, so blocking new hit-tests mid-drag doesn't cancel it.
         // `.disabled` does: SwiftUI re-checks `isEnabled` at the moment the tap actually fires (touch-up). The

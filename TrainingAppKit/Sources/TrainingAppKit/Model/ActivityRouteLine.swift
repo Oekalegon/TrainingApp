@@ -2,7 +2,7 @@ import Foundation
 import Tracks
 import TrainingCore
 
-/// The line the activity sheet draws on the map (MVP4-109): a recorded ``ActivityRoute`` as GeoMapKit's route.
+/// The line the activity screen draws on the map (MVP4-109): a recorded ``ActivityRoute`` as GeoMapKit's route.
 enum ActivityRouteLine {
     /// - Parameter recordings: The activity's route, or for a joined activity the routes of its parts in order. Each
     ///   is a stretch of its own, so no line is drawn across the break between two parts.

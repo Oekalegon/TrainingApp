@@ -8,7 +8,7 @@ import TrainingCore
 /// backed by the same live `overlapReviewItems`/`overlapWarningsByActivityID` set
 /// `DayActivitiesSection`'s per-card badge reads), so it simply disappears on its own once every
 /// overlap is resolved. Everything past "here's how many" (which pair, what to do about it) lives
-/// behind `onReview`, in the activity detail sheet.
+/// behind `onReview`, on the activity's detail screen.
 struct OverlapWarningBanner: View {
     let count: Int
     let onReview: () -> Void
@@ -38,7 +38,7 @@ struct OverlapWarningBanner: View {
 }
 
 /// The sheet `OverlapWarningBanner`'s tap opens (MVP1-63): every activity worth reviewing
-/// for an overlap issue, each row tappable to open that activity's own detail sheet — where
+/// for an overlap issue, each row tappable to push that activity's own detail screen — where
 /// `ActivityDetailView`'s "Overlap" section offers the actual resolution actions.
 struct OverlapReviewView: View {
     let items: [OverlapReviewItem]

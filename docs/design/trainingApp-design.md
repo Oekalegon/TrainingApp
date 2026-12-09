@@ -216,7 +216,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   defined by (what the steps don't set is forecast from the athlete's paces, see "Pace forecasts" and "Estimated
   values" below), and the expected Load (the plan's `expectedLoadOverride`, else the estimator's figure). The distance
   is left out when it can't be forecast (no zone settings recorded). Plans already matched to a completed activity get
-  no card at all (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the planned-workout detail sheet (below).
+  no card at all (`MicroCycleViewModel.pendingPlans(on:)`). Tapping it opens the planned-workout detail screen (below).
 - **Linked activity title** (MVP2-152). An activity matched to a plan is titled by the plan's workout name (e.g.
   "10 km Long Run"), from one function, `MicroCycleViewModel.activityTitle(for:)`, used by its card, its detail
   sheet, the overlap review and the join text; the sport's name is the title when it has no plan, the
@@ -262,7 +262,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   load, a duration or distance forecast from the athlete's paces, a load scored from perceived
   effort — `LoadMethod.durationRPE` — and a projected day's fitness figures). All are written alike:
   estimates carried a "~" until 2026-12-05, which the athlete didn't like. VoiceOver says "estimated"
-  before one, and the detail sheets caption them. Where a value can be estimated:
+  before one, and the detail screens caption them. Where a value can be estimated:
   - Planned card: the expected Load unless overridden; the duration when the workout has distance
     or open steps, the distance unless it's made solely of distance steps
     (`PlannedCardSummary.isLoadEstimated`/`isDurationEstimated`/`isDistanceEstimated`).
@@ -287,9 +287,9 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
     (`scoredLoad(for:)`, MVP2-128), keyed on its sport, start, duration, effort and heart-rate sample
     count and cleared when the athlete changes, so the card, the totals' estimate flag and the day's value share
     one statistics pass on the swipe path.
-  - Detail sheets: the planned-workout sheet takes its duration, distance and estimate flags from the same
+  - Detail screens: the planned-workout detail takes its duration, distance and estimate flags from the same
     `PlannedCardSummary` as the card (`PlannedWorkoutDetailViewModel.expected(from:)`), keeps its "Forecast" captions and adds "Estimate" under
-    an estimated load; the activity sheet explains a perceived-effort load in a footnote; the plan
+    an estimated load; the activity screen explains a perceived-effort load in a footnote; the plan
     editor's "Expected Load" is an estimate unless overridden, as is a forecast duration in a
     plan-link option.
   - Charts are left as they are: planned load bars are already muted and projected Form lines dashed.
@@ -300,7 +300,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   Watch sync sent (§3.5) shows a small Watch symbol at the trailing end of the figures' row. A plan whose workout can't go
   on the Watch shows a warning line under the duration and distance instead: an orange warning
   symbol and the reason in secondary text, e.g. "Apple Watch doesn't support this alert for
-  cycling." The detail sheet repeats the reason (§2.2, MVP2-122). Neither shows on a missed plan, or
+  cycling." The detail screen repeats the reason (§2.2, MVP2-122). Neither shows on a missed plan, or
   while the athlete has turned sending off (§2.3);
   VoiceOver reads them as "on Apple Watch" or "can't go on Apple Watch: …". Both come from the
   last sync, looked up per card (`MicroCycleViewModel.watchStatus(for:)`), so the cards redraw after
@@ -388,7 +388,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   `.join` from `TrainingModel.overlapAdvice`; when an activity is named by several pairs the
   highest-priority one wins — see `OverlapRecommendation.priority`) — `.possibleMultisport` (e.g. a triathlon's separately-logged
   legs) is deliberately not treated as a warning here, since it isn't a problem. Purely passive;
-  resolving it happens in the activity detail sheet (§2.2). The aggregate count across every
+  resolving it happens in the activity detail screen (§2.2). The aggregate count across every
   outstanding overlap lives on the More tab instead (§2.3), not here.
 - **New max heart rate prompt** (MVP2-56): after each import, and when the micro-cycle view loads,
   `MicroCycleViewModel.checkForMaxHeartRateSuggestion(asOf:)` looks for a workout that *held* a heart
@@ -429,7 +429,7 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
     it isn't asked about again and isn't offered as an ordinary raise either.
   - Skipped: activities already the source of the max or lactate threshold, and tests that can't
     be measured (no heart rate, effort not found, ...). Those raise no alert and aren't tried again
-    until an import changes the activities; the activity's detail sheet shows a "Field Test" section
+    until an import changes the activities; the activity's detail screen shows a "Field Test" section
     saying why and what to do next (MVP2-157: for example "Start the test from its scheduled
     workout on your Watch"). A result equal to the current value is still offered, as
     "Record N bpm", so an estimate's source becomes the measured one.
@@ -483,20 +483,22 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
 
 ### 2.2 Activity detail
 
-Presented as a sheet when an activity in the micro-cycle view is tapped (dismissed via the standard
-swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
+Pushed onto the tab's navigation stack when an activity is tapped on the micro-cycle view, the Dashboard, More's
+overlap review or the search results (`ActivityDetailScreen`; a sheet until IOS-117). The back button returns, and the
+tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
 
 - **Route** (MVP4-109, `ActivityRouteHeader`, `ActivityRouteBackdrop`): where a route is stored (not for indoor
-  workouts), the sheet starts with a map of it, the full width and up to the sheet's top edge. The activity's name is over
-  it, and a long gradient, starting almost invisibly well above the name, fades the map into the sheet's background, reaching on under the first
+  workouts), the screen starts with a map of it, the full width and up to the top of the display, under the status and
+  navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the
+  bars (IOS-117). The activity's name is over
+  it, and a long gradient, starting almost invisibly well above the name, fades the map into the screen's background, reaching on under the first
   sections: the list keeps 340 points for map and name, and the map behind it is 600 points high and scrolls with it. The
   route is fitted into the part above the name, so the view reaches further south than the route needs; it fills at most
   85% of that part and is shown no closer than zoom 16. The title bar is empty until the name has scrolled away; without
   a route it shows the name as before. A joined activity draws the routes of its parts, with no line across the break.
-  The map in the sheet doesn't pan, so that swipes still scroll and close the sheet; a tap pushes a full-screen map that
-  does (the sheet can't be swiped away there). Where there is no map for the route it says why (`RouteMapView`). The maps
-  and the route reader reach every activity sheet through the environment (`ActivityRouteSource`, set by `AppTabView`).
-  - **Map credit:** a small "© OpenStreetMap" link at the top right of the map, in the sheet and full screen, that fades
+  The map on the screen doesn't pan, so that swipes still scroll the screen; a tap pushes a full-screen map that does. Where there is no map for the route it says why (`RouteMapView`). The maps
+  and the route reader reach every activity screen through the environment (`ActivityRouteSource`, set by `AppTabView`).
+  - **Map credit:** a small "© OpenStreetMap" link at the top right of the map, on the screen and full screen, that fades
     out after eight seconds. The [OSM attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
     don't allow a credit only in settings, but allow one that leaves after five seconds if it stays findable: More ▸ Map Data
     (`MapDataView`) has the full credit and the link. The Map tab keeps the map's own corner credit.
@@ -508,9 +510,9 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
   be read off the curves. Tapping a recorded step's card highlights its span on both charts (a
   strong band between solid start and end lines, the other bands fading; tapping it again, or another
   card, changes or clears it), and tints the card (a step whose span was clipped off the time axis highlights nothing, and the others don't fade for it; VoiceOver hears "step 3 highlighted" in each chart's summary); the charts sit above the step cards, which is the
-  order of the sheet, so a long step list means scrolling back up to see the highlight. A card's id
+  order of the screen, so a long step list means scrolling back up to see the highlight. A card's id
   and its span's id are the same number, the step's position in the order performed
-  (`Activity.orderedSteps`). `ActivityChartData` builds them once when the sheet opens: heart rate is
+  (`Activity.orderedSteps`). `ActivityChartData` builds them once when the screen opens: heart rate is
   averaged into at most 400 points, speed is smoothed over about 35 seconds and turned into pace, a
   silence of 30 seconds (or five times the usual spacing, for a source that records less often) or a stop (under 0.5 m/s) leaves a gap instead of a line across it, and a lone reading between gaps is drawn as a dot, and the
   pace axis covers the middle 90% of the readings (a walk is drawn at the edge, not stretching the
@@ -537,7 +539,7 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
 - No cadence or elevation charts yet.
 - **Overlap section** (MVP1-63): shown when `MicroCycleViewModel.overlapContext(for:)` finds this
   activity part of a pair — unlike the day-list badge above, this includes `.possibleMultisport`
-  (informational only, no action), since the detail sheet is where all five
+  (informational only, no action), since the detail screen is where all five
   `OverlapRecommendation` cases are meant to surface distinctly (MVP1-29). `.duplicate` offers a
   single "Remove Duplicate" action (the pair's `remove` side is already decided);
   `.merge`/`.conflict` offer both "keep this, delete other" and "keep other, delete this", routed
@@ -549,15 +551,15 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
   restarted) offers "Join into One Activity", routed through `MicroCycleViewModel.joinActivities(_:with:)`
   → `TrainingModel.joinActivities`. No confirmation alert, unlike Delete: a join is reversible. The
   originals stay stored behind the joined activity, which the week view shows as one. A joined
-  activity's own detail sheet has a "Joined From" section listing its pieces with an "Unjoin
+  activity's own detail screen has a "Joined From" section listing its pieces with an "Unjoin
   Activities" button (`MicroCycleViewModel.unjoinActivity(_:)`). Both actions report success, and the
-  sheet only closes when they worked — a refused join (different sports, a piece already joined
+  screen only closes when they worked — a refused join (different sports, a piece already joined
   elsewhere) leaves it open with an inline message.
 - **Sport and venue** (MVP2-151): a "Sport" section with a sport picker and, for a sport with venue variants, a venue picker, for the athlete to correct a recording (a treadmill run the Watch saved as outdoors). `MicroCycleViewModel.setActivitySport(_:sport:venue:)` saves through `TrainingModel.setSport`, which marks the activity as edited so a re-import keeps the choice, and refreshes the week's caches and the pace history, which the sport and venue feed. The pickers show a choice at once and put it back if the save fails. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
 - **Planned workout link** (MVP2-42): a "Planned Workout" section, shown when the activity is linked
   to a plan or an unmatched plan exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked
   plan's steps follow in a "Planned Steps" section of step cards, the same as the planned-workout
-  sheet's (`PlanLinkContext.linkedPlanSteps`, MVP2-144). When the activity has the steps the Watch
+  screen's (`PlanLinkContext.linkedPlanSteps`, MVP2-144). When the activity has the steps the Watch
   recorded (`Activity.steps`, TrainingKit's `ActivityStepAligner` lays them over the plan's steps)
   the section is "Recorded Steps" instead (MVP2-146): each step card also shows what was done in
   it, as four figures under the plan: time, distance, average heart rate and average pace
@@ -575,12 +577,12 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
   says so and offers "Confirm Match" (a link to the same plan, which clears the flag). The other
   unmatched plans on that day appear as "Switch to …"/"Link to …", never plans on another day, which
   Core refuses anyway. Routed through `MicroCycleViewModel.linkActivity(_:toPlan:)`/`unlinkActivity(_:)`
-  → `TrainingModel.linkActivity`/`unlinkActivity`. Like join, each action closes the sheet on success
+  → `TrainingModel.linkActivity`/`unlinkActivity`. Like join, each action closes the screen on success
   and leaves it open with an inline message when refused. An unlink sticks: only newly imported
   activities are auto-matched.
 - **Field test** (MVP2-157): for a test activity whose result couldn't be measured, a "Field Test"
   section with the reason and what to do next (the prompt for measured results is in §2.1). It
-  comes from the sheet's snapshot, so it appears once the check has run; linking or unlinking a plan
+  comes from the screen's snapshot, so it appears once the check has run; linking or unlinking a plan
   runs the check again.
 - **Delete Activity** (MVP1-65): a centered red text button in its own section at the bottom of the
   list — matching a Settings-style "Delete Account" pattern, not a toolbar icon — independent of
@@ -592,8 +594,8 @@ swipe-down gesture). Shows, from the `Activity` and its computed `TrainingLoad`:
   Overlap section's resolution buttons use, so a deleted HealthKit-sourced activity is tombstoned
   (MVP1-64) and won't reappear on the next resync either way.
 
-Tapping a *planned* (not-yet-completed) activity (MVP2-38) opens a small read-only sheet
-(`PlannedWorkoutDetailSheet`): the workout's sport icon, name and date; an "Apple Watch" section
+Tapping a *planned* (not-yet-completed) activity (MVP2-38) pushes a small read-only screen
+(`PlannedWorkoutDetailScreen`, a sheet until IOS-117; deleting the plan returns to the list): the workout's sport icon, name and date; an "Apple Watch" section
 with the reason its workout can't go on the Watch, when the plan's card shows that warning
 (MVP2-122, `PlannedWorkoutDetailViewModel.watchIncompatibility`, from the same
 `MicroCycleViewModel.watchStatus(for:asOf:)` as the card, so the two always agree); its expected duration,
@@ -641,7 +643,7 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
   retry at the next refresh; a base estimator that does arrive (every completed plan was undone) is a
   real change and applies. `plannedLoadGeneration` moves only when the references changed;
   the daily-load split, the form card totals and the card caches are keyed on it.
-- The planned-workout sheets (create, edit) and the plan's detail sheet take the same estimator when
+- The planned-workout sheets (create, edit) and the plan's detail screen take the same estimator when
   they open. The Workout Library is created at launch, before any refinement exists, so it asks for the
   estimator each time it works out its entries (`WorkoutLibraryViewModel`'s `estimator` closure, which
   also reads `plannedLoadGeneration` so the tab redraws when a refinement lands), and the planner it
@@ -657,11 +659,11 @@ the app uses the same estimator everywhere it shows a planned load, so the surfa
   doesn't run on week navigation, which changes the loaded weeks but not the 180-day history. The
   card and totals caches are only invalidated when the history it read is actually different.
 - The planned card's duration and distance, a linked activity's planned line (from activities before that one
-  only), the detail sheet and the week's planned totals all pass that history to
+  only), the detail screen and the week's planned totals all pass that history to
   `StatisticsCalculator` (`projection(for:athlete:paceHistory:before:excluding:)`,
   `periodStatsSplit(…paceHistory:)`), so they agree. With no history the figures are the pace
   model's.
-- The detail sheet reads `TrainingModel.paceHistory` live, so a history that lands while it's open
+- The detail screen reads `TrainingModel.paceHistory` live, so a history that lands while it's open
   updates it. It marks forecast values "Forecast" and its footer says how many earlier workouts they
   came from.
 
@@ -691,10 +693,10 @@ The list itself (`MoreView`):
   `MicroCycleViewModel.overlapWarningCount` (`overlapReviewItems.count`, the same non-`.possibleMultisport`
   set §2.1's per-card badge and the summary below both derive from) is non-zero — always current,
   not a one-time post-import snapshot, so it updates the moment an overlap is resolved from the
-  activity detail sheet (§2.2) just as readily as after a fresh import. It stays on the list rather
+  activity detail screen (§2.2) just as readily as after a fresh import. It stays on the list rather
   than inside a group, so it's visible whenever the tab is. Tapping it opens the same review sheet
   (`OverlapReviewView`) §2.1 used to open from its old banner; tapping a row opens that activity's own
-  detail sheet (§2.2). The same live count is mirrored as a `.badge(_:)` on the More tab's own
+  detail screen (§2.2). The same live count is mirrored as a `.badge(_:)` on the More tab's own
   tab-bar icon (§2.0), so it's visible without switching tabs.
 - The rows, each pushing a screen: Training (**Plans**, **Workout Library**), General (**Personal Information**, **Heart Rate Zones**, **Pace Zones**, **Calendar**), Integrations (**Apple Health**, **Apple Watch** and **Mac** where available) and, in a section of their own, **Map Data** (the OpenStreetMap credit and licence, IOS-113, where a `MapLibrary` is given) and **Developer**. The icons are in the primary color.
 
@@ -748,7 +750,7 @@ The screens:
     (`lactateThresholdSourceDescription`: "Set by you", a field test or a lab test), zone method — plus a
     "Zones" table (MVP1-71, `AthleteViewModel.heartRateZoneRanges`) listing each named zone's own bpm
     range (`HeartRateZoneModel.zoneBPMRange(_:)`), each preceded by a dot in that zone's color
-    (`HeartRateZone.color`), as the activity detail sheet's zone list does (MVP1-70). The table is
+    (`HeartRateZone.color`), as the activity detail screen's zone list does (MVP1-70). The table is
     omitted when there are no settings on record yet, or when the current method can't resolve a zone
     (`.lactateThreshold` with no LTHR set).
 
@@ -893,7 +895,7 @@ browsing. MVP 5's plan builder will live in this tab too.
 - **Row**: the sport symbol, the template's name, its default title at the default values
   (MVP2-110, e.g. "40min Easy Run") and, once used, "Planned N times".
 - **Detail** (pushed): the parameters with their defaults and ranges, the steps at the default
-  values (the same step lines as the planned-workout detail sheet), the estimated load at the
+  values (the same step lines as the planned-workout detail screen), the estimated load at the
   default values, and "In Your Plan": how many plans use the template and
   the next one due that isn't done yet.
 - **Plan This Workout** opens the "Create Planned Workout" sheet (§2.1) with the template already
@@ -1009,7 +1011,7 @@ Results update as the athlete types, in three sections:
 - **Workout Templates**: name, default title or sport (`WorkoutLibraryViewModel.entries(matching:)`);
   a result pushes the library's template detail (§2.4).
 - **Planned Workouts**: the workout's name, sport or date; a result opens the planned-workout
-  detail sheet (§2.1). The subtitle says "Done" or "Missed", by the micro-cycle view's missed rule
+  detail screen (§2.1). The subtitle says "Done" or "Missed", by the micro-cycle view's missed rule
   (`MicroCycleViewModel.isMissed(_:asOf:calendar:)`), so a result and its card always agree.
 - **Activities**: sport, date, or the name of the planned workout they're linked to; a result
   opens the activity detail (§2.2).
@@ -1020,17 +1022,18 @@ dates match as written in the athlete's timezone and locale ("Saturday, Septembe
 shows a prompt; no match shows the standard "No Results" view.
 
 Plans and activities are read from the stores over all dates each time the search results appear, since
-`TrainingModel` only holds the micro-cycle view's window, and again when a detail sheet closes after it
-changed something (an edit, delete, link or join). Each result's searchable text, dates included,
+`TrainingModel` only holds the micro-cycle view's window, and again on coming back from a pushed detail screen
+that changed something (an edit, delete, link or join). Coming back from one that only looked doesn't reload: the
+results load once each time they appear, not each time the list shows again (IOS-117). Each result's searchable text, dates included,
 is written once at that reload, so typing only compares strings. A reload that finishes after a
 later one started is dropped, in this tab and the Workout Library alike. Activities are kept as light
 results without their samples; the full activity is fetched when one is opened. The fetch still
 decodes every activity with its samples on the way, until TrainingKit has a summary query
 (MVP2-129).
 
-The detail sheets read `TrainingModel`, so before one opens, `MicroCycleViewModel.ensureLoaded(around:)`
+The detail screens read `TrainingModel`, so before one opens, `MicroCycleViewModel.ensureLoaded(around:)`
 loads the weeks around the result's day together with the displayed ones. Without that, an older
-plan's sheet wouldn't follow an edit and an older activity's sheet would miss its plan link and
+plan's screen wouldn't follow an edit and an older activity's screen would miss its plan link and
 overlaps. A tap while another result is opening is ignored; an activity that can't be read shows
 an alert.
 
@@ -1194,7 +1197,7 @@ next run (TrainingKit keeps the completed workouts of every plan in that set, wh
   app's Workout settings, only those settings can turn it back on. Doing so hides the banner on its
   own, since the sync runs again when the app becomes active.
 - **When else it runs.** `MicroCycleViewModel` runs it again after the planned-workout sheet saves, the
-  detail sheet deletes, or a calendar import succeeds (`onPlansChanged`), and after anything that can
+  detail screen deletes, or a calendar import succeeds (`onPlansChanged`), and after anything that can
   link or unlink a plan (MVP2-116): a HealthKit import (pull-to-refresh, Connect Health, Force Full
   Resync), linking or unlinking by hand, deduplicating, and deleting, joining or unjoining an
   activity. A plan that becomes linked keeps its entry as done; one that becomes unlinked again in

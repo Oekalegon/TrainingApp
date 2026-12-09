@@ -911,7 +911,7 @@ public final class MicroCycleViewModel {
         return viewModel
     }
 
-    /// The view model for the detail sheet shown when `plan`'s card is tapped (MVP2-38).
+    /// The view model for the detail screen pushed when `plan`'s card is tapped (MVP2-38).
     ///
     /// - Parameters:
     ///   - plan: The plan whose card was tapped.
@@ -1008,7 +1008,7 @@ public final class MicroCycleViewModel {
         displayedLengthInDays = resolved.lengthInDays
     }
 
-    /// Loads the weeks around `date` into `model` as well as the displayed ones, so a detail sheet
+    /// Loads the weeks around `date` into `model` as well as the displayed ones, so a detail screen
     /// opened from the search results (MVP2-21) for a plan or activity outside the week view's window
     /// finds its plan, workout, link and overlaps in `model`, and follows an edit made in it.
     /// Loads the *union* with the current window, for the same reason as ``metrics(in:asOf:)``.

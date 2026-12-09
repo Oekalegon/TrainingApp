@@ -41,7 +41,7 @@ struct MoreView: View {
     let activityDetailViewModel: (Activity) -> ActivityDetailViewModel
     let onResolveOverlap: (UUID) async -> Void
     let onDeleteActivity: (Activity) async -> Void
-    /// Join actions for the detail sheet (MVP1-80) — see `ActivityDetailView`.
+    /// Join actions for the detail screen (MVP1-80) — see `ActivityDetailView`.
     let onJoinActivities: (Activity, Activity) async -> Bool
     let onUnjoinActivity: (Activity) async -> Bool
     let loadJoinedComponents: (Activity) async -> [Activity]

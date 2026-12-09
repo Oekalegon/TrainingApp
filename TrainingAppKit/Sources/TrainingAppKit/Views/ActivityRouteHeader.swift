@@ -9,34 +9,38 @@ extension EnvironmentValues {
     @Entry var activityRouteSource: ActivityRouteSource?
 }
 
-/// Where the parts of the activity sheet's map are, in points from the sheet's top (MVP4-109).
+/// Where the parts of the activity screen's map are, in points (MVP4-109). The map reaches up behind the status and
+/// navigation bars; the heights below are measured from the bars' lower edge, and `top` (the bars' height, which
+/// differs between a pushed screen and a sheet, IOS-117) is added to them.
 private enum ActivityRouteLayout {
-    /// The room the sheet's list keeps for the map and the name; the sections start below it.
-    static let headerHeight = 340.0
+    /// The room the list keeps for the map and the name below the bars; the sections start below it.
+    static let headerHeight = 286.0
     /// The map runs on below the header, under the first sections, so that it fades out slowly.
-    static let mapHeight = 600.0
+    static let mapHeight = 546.0
     /// How far above the name the fade starts. Its first part can hardly be seen.
     static let fadeLead = 130.0
-    /// Room for the sheet's grabber.
-    static let topInset = 24.0
+    /// The room between the bars and the route, and the map credit.
+    static let gap = 8.0
 }
 
-/// The first row of the activity sheet for a workout with a route (MVP4-109): the activity's name over the map that
-/// ``ActivityRouteBackdrop`` draws behind the list. A tap opens the map full screen. The map in the sheet is still,
-/// because a map that pans would take the swipes that scroll the sheet and close it.
+/// The first row of the activity screen for a workout with a route (MVP4-109): the activity's name over the map that
+/// ``ActivityRouteBackdrop`` draws behind the list. A tap opens the map full screen. The map on the screen is still,
+/// because a map that pans would take the swipes that scroll the screen.
 struct ActivityRouteHeader: View {
     let name: String
     let map: RouteMapViewModel
+    /// The height of the status and navigation bars over the map, from ``ActivityRouteBackdrop``.
+    let top: Double
     /// The name's height, which grows with the text size. The route stays above the fade.
     @Binding var nameHeight: Double
-    /// Opens the map full screen. The destination is the sheet's, outside its list: a list makes its rows only when
+    /// Opens the map full screen. The destination is the screen's, outside its list: a list makes its rows only when
     /// they are on screen, so a destination in one can be missed.
     let onShowMap: () -> Void
 
     var body: some View {
         Section {
             Color.clear
-                .frame(height: ActivityRouteLayout.headerHeight)
+                .frame(height: top + ActivityRouteLayout.headerHeight)
                 .overlay { mapAccess }
                 .overlay(alignment: .bottomLeading) {
                     Text(name)
@@ -46,12 +50,12 @@ struct ActivityRouteHeader: View {
                         .padding(.horizontal, 20)
                         .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { nameHeight = $0 }
                 }
-                // In from the corner, which the sheet rounds off.
+                // Below the bars, in line with the back button's edge.
                 .overlay(alignment: .topTrailing) {
                     if case .ready = map.state {
                         MapCredit()
-                            .padding(.top, 14)
-                            .padding(.trailing, 28)
+                            .padding(.top, top + ActivityRouteLayout.gap)
+                            .padding(.trailing, 20)
                     }
                 }
                 .listRowInsets(EdgeInsets())
@@ -83,15 +87,17 @@ struct ActivityRouteHeader: View {
     }
 }
 
-/// Draws the route's map behind the sheet's list, scrolling with it and fading into the sheet's background below the
-/// name. Without a map the list is left as it is.
+/// Draws the route's map behind the screen's list, from the top of the display, scrolling with the list and fading into
+/// the background below the name. Without a map the list is left as it is.
 struct ActivityRouteBackdrop: ViewModifier {
     let map: RouteMapViewModel?
     let nameHeight: Double
+    /// The height of the status and navigation bars over the map, measured here and read by ``ActivityRouteHeader``.
+    @Binding var top: Double
     /// Set when the name over the map has scrolled away.
     @Binding var isScrolledAway: Bool
     /// How far the list has scrolled, no further than the map reaches. Kept here, so that scrolling doesn't redraw
-    /// the sheet's content.
+    /// the screen's content.
     @State private var offset = 0.0
 
     /// The height from `lead` above the name to the bottom of the map.
@@ -114,30 +120,32 @@ struct ActivityRouteBackdrop: ViewModifier {
                         background.ignoresSafeArea()
                         picture(map)
                             // Pulled down past the top, the map stretches rather than leaving a gap.
-                            .scaleEffect(1 + max(-offset, 0) / ActivityRouteLayout.mapHeight, anchor: .top)
+                            .scaleEffect(1 + max(-offset, 0) / (top + ActivityRouteLayout.mapHeight), anchor: .top)
                             .offset(y: -max(offset, 0))
                     }
                 }
             }
             .contentMargins(.top, map == nil ? nil : 0, for: .scrollContent)
             .ignoresSafeArea(edges: map == nil ? [] : .top)
+            // Where the map reaches under the bars, this view's safe area at the top is the bars' height.
+            .onGeometryChange(for: Double.self, of: { Double($0.safeAreaInsets.top) }) { top = $0 }
             // The title bar's blur would lie over the map.
             .scrollEdgeEffectHidden(map != nil && !isScrolledAway, for: .top)
             .onScrollGeometryChange(for: Double.self) { [hasMap = map != nil] geometry in
-                !hasMap ? 0 : min(Double(geometry.contentOffset.y + geometry.contentInsets.top), ActivityRouteLayout.mapHeight)
+                !hasMap ? 0 : min(Double(geometry.contentOffset.y + geometry.contentInsets.top), (top + ActivityRouteLayout.mapHeight))
             } action: { _, new in
                 offset = new
-                isScrolledAway = new > ActivityRouteLayout.headerHeight - 100
+                isScrolledAway = new > top + ActivityRouteLayout.headerHeight - 100
             }
     }
 
     private func picture(_ map: RouteMapViewModel) -> some View {
         RouteMapView(
-            viewModel: map, topInset: ActivityRouteLayout.topInset,
+            viewModel: map, topInset: top + ActivityRouteLayout.gap,
             // Down to the name's line: the margin `RouteMapPlan.fill` leaves is the room between the route and the name.
             bottomInset: heightBelowName(plus: 0), showsCredit: false
         )
-        .frame(height: ActivityRouteLayout.mapHeight)
+        .frame(height: (top + ActivityRouteLayout.mapHeight))
         .overlay(alignment: .bottom) {
             LinearGradient(
                 stops: Self.fade.map { .init(color: background.opacity($0.opacity), location: $0.location) },
