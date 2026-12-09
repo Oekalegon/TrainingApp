@@ -133,4 +133,34 @@ struct ActivityPlanComparisonTests {
         let text = ActivityPlanComparison.percentText(0.944)
         #expect(text.hasPrefix("94") && text.hasSuffix("%") && !text.contains("."))
     }
+
+    @Test("a workout with an open step has no planned duration, only the steps")
+    func openStep() throws {
+        let open = StructuredWorkout(name: "Open", sport: .running, blocks: [
+            WorkoutBlock(steps: [WorkoutStep(kind: .warmup, goal: .open)]),
+            WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(300))])
+        ])
+        let result = try #require(comparison(steps: recorded([200, 500]), duration: 500, workout: open))
+        #expect(result.figures.isEmpty)
+        #expect(result.steps.count == 2)
+    }
+
+    @Test("the detail view model builds its comparison from the plan link, once")
+    func viewModelWiring() throws {
+        let activity = Activity(
+            source: .manual, sport: .running, start: base, duration: 1200,
+            heartRate: stride(from: 0.0, through: 1200, by: 5).map { HeartRateSample(time: at($0), bpm: 155) },
+            steps: recorded([300, 900, 1200]))
+        let linked = MicroCycleViewModel.linkedSteps(of: activity, workout: workout)
+        let link = PlanLinkContext(
+            linkedPlan: nil, linkedPlanSteps: linked.blocks, linkedPlanStepsAreRecorded: linked.areRecorded,
+            linkedPlanAfter: linked.after, isAmbiguous: false, candidates: [])
+        let viewModel = ActivityDetailViewModel(activity: activity, athlete: athlete, planLinkContext: link, planWorkout: workout)
+        let comparison = try #require(viewModel.planComparison)
+        #expect(comparison.workoutName == "Easy Run")
+        #expect(comparison.isScored)
+        #expect(viewModel.planComparison == comparison)
+        // Without a workout there is none.
+        #expect(ActivityDetailViewModel(activity: activity, athlete: athlete).planComparison == nil)
+    }
 }

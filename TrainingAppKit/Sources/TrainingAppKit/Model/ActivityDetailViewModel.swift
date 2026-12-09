@@ -53,9 +53,8 @@ public struct ActivityDetailViewModel {
     public let heartRate: ActivityHeartRate?
     /// This activity's heart-rate histogram over the same zones, for the heart rate detail screen (IOS-123).
     public let heartRateHistogram: HeartRateHistogram
-    /// The planned workout against what was done, for the planned workout card and its detail screen (IOS-126); `nil`
-    /// without a linked workout.
-    public let planComparison: ActivityPlanComparison?
+    private let athlete: AthleteProfile
+    private let planWorkout: StructuredWorkout?
 
     /// Creates a detail view model for `activity`.
     ///
@@ -99,12 +98,21 @@ public struct ActivityDetailViewModel {
             averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)
         self.heartRateHistogram = HeartRateHistogram.aggregating(
             [activity], athlete: athlete, asOf: activity.start, statisticsCalculator: calculator)
-        self.planComparison = ActivityPlanComparison.make(
-            activity: activity, workout: planWorkout, athlete: athlete,
-            blocks: planLinkContext?.linkedPlanSteps ?? [], areRecorded: planLinkContext?.linkedPlanStepsAreRecorded ?? false,
-            afterPlan: planLinkContext?.linkedPlanAfter)
+        self.athlete = athlete
+        self.planWorkout = planWorkout
     }
 
+    /// The planned workout against what was done, for the planned workout card and its detail screen (IOS-126); `nil`
+    /// without a linked workout. Scoring reads every sample, so it is worked out on first use and kept (see
+    /// ``ActivityPaceCache``), not each time the screen builds this view model.
+    public var planComparison: ActivityPlanComparison? {
+        paceCache.comparison {
+            ActivityPlanComparison.make(
+                activity: activity, workout: planWorkout, athlete: athlete,
+                blocks: planLinkContext?.linkedPlanSteps ?? [], areRecorded: planLinkContext?.linkedPlanStepsAreRecorded ?? false,
+                afterPlan: planLinkContext?.linkedPlanAfter)
+        }
+    }
 }
 
 // MARK: - Pace and distance, worked out once (IOS-124)

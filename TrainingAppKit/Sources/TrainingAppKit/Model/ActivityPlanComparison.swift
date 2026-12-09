@@ -95,8 +95,10 @@ public struct ActivityPlanComparison: Equatable {
         var figures: [Figure] = []
         let steps = workout.blocks.flatMap { block in Array(repeating: block.steps, count: max(block.repetitions, 1)).flatMap { $0 } }
         let isExact = steps.allSatisfy { if case .time = $0.goal { true } else { false } }
+        // An open step has no planned length, only the estimator's default: no duration rather than a made-up one.
+        let hasOpenStep = steps.contains { $0.goal == .open }
         let planned = WorkoutDurationEstimator().duration(for: workout, athlete: athlete)
-        if planned > 0 {
+        if planned > 0, !hasOpenStep {
             figures.append(Figure(
                 label: "Duration", planned: (isExact ? "" : "~") + WorkoutBlockCard.durationText(planned),
                 done: WorkoutBlockCard.durationText(activity.duration),

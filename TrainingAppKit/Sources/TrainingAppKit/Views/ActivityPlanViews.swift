@@ -98,11 +98,13 @@ struct ActivityPlanDetailScreen: View {
                     StepRowView(step: step, isHighlighted: step.recordedStepID != nil && step.recordedStepID == highlightedStepID)
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(step.recordedStepID) }
+                        .modifier(HighlightsStep(isEnabled: step.recordedStepID != nil))
                 }
                 if let after = comparison.afterPlan {
                     AfterPlanRowView(after: after, isHighlighted: after.recordedStepID == highlightedStepID)
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(after.recordedStepID) }
+                        .modifier(HighlightsStep(isEnabled: true))
                 }
             }
         }
@@ -126,8 +128,18 @@ struct ActivityPlanDetailScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The charts that stay in view above the steps.
+    /// Whether there is a chart to pin: heart rate, or pace for a sport that has one.
+    private var hasCharts: Bool {
+        viewModel.heartRate != nil || (viewModel.chartData.hasPace && measure != nil)
+    }
+
+    /// The charts that stay in view above the steps; nothing without a chart.
+    @ViewBuilder
     private var pinnedCharts: some View {
+        if hasCharts { chartStack }
+    }
+
+    private var chartStack: some View {
         VStack(spacing: 4) {
             if let heartRate = viewModel.heartRate {
                 Chart {
@@ -161,6 +173,21 @@ struct ActivityPlanDetailScreen: View {
         .padding(.horizontal)
         .padding(.vertical, 6)
         .background(.regularMaterial)
+    }
+}
+
+/// Makes a row that highlights its step in the charts a button for VoiceOver; a row with no recorded step is left as text.
+private struct HighlightsStep: ViewModifier {
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Highlights this step in the charts")
+        } else {
+            content
+        }
     }
 }
 
