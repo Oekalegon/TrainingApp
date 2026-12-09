@@ -291,8 +291,6 @@ private struct ActivityDistanceRow: ViewModifier {
     let system: DistanceSystem
     /// How far under the axis line the row starts: past the ticks and the time labels.
     @ScaledMetric(relativeTo: .caption) private var rowOffset = 24.0
-    /// The height of the row: that of the distance text.
-    @ScaledMetric(relativeTo: .caption) private var rowHeight = 18.0
 
     func body(content: Content) -> some View {
         content.chartOverlay { proxy in
@@ -303,9 +301,10 @@ private struct ActivityDistanceRow: ViewModifier {
                         // None where the text wouldn't fit before the chart's edge.
                         if let x = proxy.position(forX: tick.elapsed), x <= plot.width * 0.85 {
                             // GeometryReader puts its children at the top left, so offsets are from the chart's corner.
-                            Rectangle().fill(Color.secondary.opacity(0.8))
-                                .frame(width: 1, height: rowHeight)
-                                .offset(x: plot.minX + x, y: plot.maxY + rowOffset)
+                            // From the axis line, through the time labels, down to the top of the distance text.
+                            Rectangle().fill(Color.secondary.opacity(0.35))
+                                .frame(width: 1, height: rowOffset)
+                                .offset(x: plot.minX + x, y: plot.maxY)
                             Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
