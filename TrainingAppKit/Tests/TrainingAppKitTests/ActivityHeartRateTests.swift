@@ -49,6 +49,24 @@ struct ActivityHeartRateTests {
         #expect(heartRate.runs.count == 2)
     }
 
+    @Test("a reading alone between two pauses is a run of one point, not dropped")
+    func loneReading() throws {
+        // Readings every 10 s, then a pause, one reading alone, another pause, and more readings.
+        let samples = [0.0, 10, 20, 30, 400, 800, 810, 820].map { HeartRateSample(time: start.addingTimeInterval($0), bpm: 150) }
+        let lone = Activity(source: .manual, sport: .running, start: start, duration: 820, heartRate: samples)
+        let heartRate = try #require(make(lone, athlete: athlete))
+        #expect(heartRate.runs.map(\.points.count) == [4, 1, 3])
+        #expect(heartRate.runs.map(\.id) == [0, 1, 2])
+    }
+
+    @Test("a zone change right after a pause starts a run in the new zone")
+    func zoneChangeAfterPause() throws {
+        let heartRate = try #require(make(activity([100, 100, 100, 180, 180, 180], gapAfter: 2), athlete: athlete))
+        #expect(heartRate.runs.count == 2)
+        #expect(heartRate.runs[0].zone != heartRate.runs[1].zone)
+        #expect(heartRate.runs.allSatisfy { run in run.points.allSatisfy { $0.zone == run.zone } })
+    }
+
     @Test("the zones are those in effect when the activity started, not today's")
     func zonesAsOfStart() throws {
         let old = activity([150, 150, 150, 150])
@@ -88,6 +106,14 @@ struct ActivityHeartRateTests {
         #expect(viewModel.heartRate != nil)
         #expect(viewModel.heartRateHistogram.zoneBoundariesBPM?.count == 6)
         #expect(ActivityDetailViewModel(activity: Activity(source: .manual, sport: .running, start: start, duration: 60), athlete: athlete).heartRate == nil)
+    }
+
+    @Test("the axis range pads the readings to multiples of 10, and a flat recording is still 10 tall")
+    func yDomain() throws {
+        let varied = try #require(make(activity([112, 130, 171]), athlete: athlete))
+        #expect(varied.yDomain == 100...180)
+        let flat = try #require(make(activity([150, 150, 150]), athlete: athlete))
+        #expect(flat.yDomain == 140...160)
     }
 
     @Test("zone text")

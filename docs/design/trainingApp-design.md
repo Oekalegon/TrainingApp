@@ -508,8 +508,21 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   follows the sport picker at once (pace or speed, the cadence's unit). The values take the cards' colours (IOS-101): time yellow, distance, pace and speed blue,
   climb green, the load in the text colour after its bolt; heart rate red, as its chart draws it. An estimated load reads "estimated" to VoiceOver, and a footnote says where it came from,
   or that there is no load. Calories aren't stored, so they aren't shown. The sections below the grid (overlap, plan
-  link, field test, sport, charts, steps, time in zone, Delete) stay until IOS-119 to IOS-126 turn them into cards
-  and the ⋯ menu.
+  link, field test, sport, pace chart, steps, Delete) stay until IOS-119 to IOS-126 turn them into cards
+  and the ⋯ menu. The heart rate has its card (IOS-123, below).
+- **Heart rate card** (IOS-123, `ActivityHeartRateCard`, `ActivityHeartRate`): replaces the "Heart Rate Over Time" section.
+  The line over time is drawn in the colour of the zone each stretch is in, with the average and maximum (as the grid
+  shows them) above it. Under the line a gradient runs from the zone's colour to clear, and, when the Watch recorded steps,
+  a thin line marks where each began (no coloured bands or legend; the detail screen has the same lines). The card has no
+  disclosure chevron. The zones are the ones in
+  effect when the activity started (`AthleteProfile.heartRateZoneModel(asOf:)`), so an old activity keeps its colours
+  when the zones change; without zone settings the line is grey. The line is cut into runs of one zone that share the
+  reading at each change, and at a pause, so there is no gap in the colour and none drawn across a pause; a reading alone
+  between two pauses is a dot. Tapping the card pushes the **heart rate detail screen**
+  (`ActivityHeartRateDetailScreen`): the line large over a band for each zone; the heart-rate histogram
+  (`HeartRateHistogramChartView`, the same chart as the week's, for this activity); and "Time in Zone" with the 80/20
+  split (moved here from the main screen). Dragging along the line shows the bpm, zone and time at that moment and marks
+  the same bpm on the histogram: one shared moment for the screen's charts, which the card doesn't take part in.
 - **Route** (MVP4-109, IOS-118): where a route is stored (not for indoor
   workouts), the screen starts with a map of it, the full width and up to the top of the display, under the status and
   navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the
@@ -528,12 +541,11 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
     out after eight seconds. The [OSM attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
     don't allow a credit only in settings, but allow one that leaves after five seconds if it stays findable: More ▸ Map Data
     (`MapDataView`) has the full credit and the link. The Map tab keeps the map's own corner credit.
-- **Charts over time** (MVP2-146): a "Heart Rate Over Time" chart and, with speed, a "Pace Over Time"
-  chart (fastest at the top, in min/km or min/mi), against time since the start, one under the other
-  with their plots lined up. The steps the Watch recorded show as a coloured band each (yellow
-  warm-up, red work, green recovery, blue cool-down, a legend under the heart-rate chart; two greys
+- **Charts over time** (MVP2-146): a "Pace Over Time" chart with speed (fastest at the top, in min/km or min/mi), against time
+  since the start; the heart rate's chart is on its card (IOS-123). The steps the Watch recorded show as a coloured band each (yellow
+  warm-up, red work, green recovery, blue cool-down, a legend under the pace chart; two greys
   for steps whose role the plan can't give) with a thin line where each began, so the plan's steps can
-  be read off the curves. Tapping a recorded step's card highlights its span on both charts (a
+  be read off the curves (the heart rate chart has only the lines). Tapping a recorded step's card highlights its span on both charts (a
   strong band between solid start and end lines, the other bands fading; tapping it again, or another
   card, changes or clears it), and tints the card (a step whose span was clipped off the time axis highlights nothing, and the others don't fade for it; VoiceOver hears "step 3 highlighted" in each chart's summary); the charts sit above the step cards, which is the
   order of the screen, so a long step list means scrolling back up to see the highlight. A card's id
@@ -775,7 +787,7 @@ The screens:
     (`lactateThresholdSourceDescription`: "Set by you", a field test or a lab test), zone method — plus a
     "Zones" table (MVP1-71, `AthleteViewModel.heartRateZoneRanges`) listing each named zone's own bpm
     range (`HeartRateZoneModel.zoneBPMRange(_:)`), each preceded by a dot in that zone's color
-    (`HeartRateZone.color`), as the activity detail screen's zone list does (MVP1-70). The table is
+    (`HeartRateZone.color`), as the heart rate detail screen's zone list does (MVP1-70, IOS-123). The table is
     omitted when there are no settings on record yet, or when the current method can't resolve a zone
     (`.lactateThreshold` with no LTHR set).
 

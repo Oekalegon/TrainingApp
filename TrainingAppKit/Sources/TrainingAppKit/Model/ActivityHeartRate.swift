@@ -18,7 +18,8 @@ public struct ActivityHeartRate: Equatable, Sendable {
         public let zone: Int?
     }
 
-    /// An unbroken stretch of the line in one zone. A run is a series of its own in the chart, so each can have its
+    /// An unbroken stretch of the line in one zone. A reading alone between two pauses is a run of one point, which the
+    /// chart draws as a dot. A run is a series of its own in the chart, so each can have its
     /// colour; `id` numbers them from 0.
     public struct Run: Identifiable, Equatable, Sendable {
         public let id: Int
@@ -85,12 +86,19 @@ public struct ActivityHeartRate: Equatable, Sendable {
             currentSegment = reading.segment
         }
         closeRun()
-        // A lone reading with nothing before it in its run is not a line; the chart draws it as a dot elsewhere.
-        runs = runs.filter { $0.points.count > 1 }.enumerated().map { Run(id: $0.offset, zone: $0.element.zone, points: $0.element.points) }
-
         return ActivityHeartRate(
             points: points, runs: runs, averageBPM: averageBPM, maximumBPM: maximumBPM, duration: chartData.duration
         )
+    }
+
+    /// The range the heart rate axis covers: the readings' range padded by 5 bpm and rounded outwards to a multiple of
+    /// 10, so the gradient under the line has a baseline of its own. A flat recording still gets a range 10 bpm tall.
+    public var yDomain: ClosedRange<Double> {
+        let values = points.map(\.bpm)
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        let lower = ((low - 5) / 10).rounded(.down) * 10
+        let upper = max(((high + 5) / 10).rounded(.up) * 10, lower + 10)
+        return lower...upper
     }
 
     /// The reading closest in time to `elapsed`, for the readout under a drag; `nil` without readings.

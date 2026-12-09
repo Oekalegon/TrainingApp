@@ -133,6 +133,9 @@ func activityLonePoints(_ points: [ActivityChartData.Point], color: Color, negat
 struct ActivityStepMarks: ChartContent {
     let steps: [ActivityChartData.StepSpan]
     var highlightedID: Int? = nil
+    /// Whether each step gets a coloured band behind the line. `false` leaves only the line where each step starts
+    /// (the heart rate card, IOS-123), and a highlighted step's solid start and end lines.
+    var showsBands = true
 
     /// How opaque a step's band is: its usual tint, or with a step highlighted, strong for that step and
     /// faint for the rest.
@@ -150,7 +153,7 @@ struct ActivityStepMarks: ChartContent {
 
     var body: some ChartContent {
         let highlight = Self.effectiveHighlight(highlightedID, in: steps)
-        ForEach(steps) { span in
+        ForEach(showsBands ? steps : []) { span in
             RectangleMark(xStart: .value("Step start", span.start), xEnd: .value("Step end", span.end))
                 // The time after the plan is plain grey: it isn't a step, so it has no role colour.
                 .foregroundStyle((span.isOutsidePlan ? Color.gray : span.kind.chartColor(index: span.id)).opacity(Self.bandOpacity(of: span, highlightedID: highlight)))

@@ -49,6 +49,8 @@ struct ActivityDetailView: View {
     @State private var placeName: String?
     @Environment(\.activityPlaceNames) private var placeNames
     @State private var isShowingRouteMap = false
+    /// Whether the heart rate detail screen (IOS-123) is pushed.
+    @State private var isShowingHeartRate = false
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
     /// name doesn't jump from one header into the other.
     @State private var hasLookedForRoute = false
@@ -178,7 +180,11 @@ struct ActivityDetailView: View {
             // card's detail screen.
             if let heartRate = viewModel.heartRate {
                 Section {
-                    ActivityHeartRateCard(viewModel: viewModel, heartRate: heartRate, highlightedStepID: highlightedStepID)
+                    ActivityHeartRateCard(
+                        viewModel: viewModel, heartRate: heartRate, highlightedStepID: highlightedStepID
+                    ) {
+                        isShowingHeartRate = true
+                    }
                 }
             }
             if viewModel.chartData.hasPace {
@@ -186,6 +192,7 @@ struct ActivityDetailView: View {
                     ActivityPaceChart(
                         data: viewModel.chartData, distanceSystem: .deviceDefault, highlightedStepID: highlightedStepID
                     )
+                    ActivityStepLegend(steps: viewModel.chartData.steps)
                 } header: {
                     Text(DistanceSystem.deviceDefault == .metric ? "Pace Over Time (min/km)" : "Pace Over Time (min/mi)")
                 }
@@ -216,6 +223,9 @@ struct ActivityDetailView: View {
         .modifier(ActivityHeaderBackdrop(
             picture: headerPicture, nameHeight: headerNameHeight, top: $headerTop, isScrolledAway: $isHeaderScrolledAway
         ))
+        .navigationDestination(isPresented: $isShowingHeartRate) {
+            ActivityHeartRateDetailScreen(viewModel: viewModel)
+        }
         .navigationDestination(isPresented: $isShowingRouteMap) {
             if let routeMap {
                 ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, supply: routeMap.supply)

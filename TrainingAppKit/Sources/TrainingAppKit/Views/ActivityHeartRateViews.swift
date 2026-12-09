@@ -28,7 +28,26 @@ struct ActivityHeartRateLineMarks: ChartContent {
     var lineWidth: CGFloat = 1.5
 
     var body: some ChartContent {
+        // Under each run a gradient from its zone's colour to clear, down to the axis's lower end. Drawn first so the
+        // lines lie over it.
+        ForEach(heartRate.runs.filter { $0.points.count > 1 }) { run in
+            ForEach(Array(run.points.enumerated()), id: \.offset) { _, point in
+                AreaMark(
+                    x: .value("Time", point.elapsed), yStart: .value("Base", heartRate.yDomain.lowerBound),
+                    yEnd: .value("Heart rate", point.bpm), series: .value("Fill", run.id)
+                )
+                .foregroundStyle(LinearGradient(
+                    colors: [ActivityHeartRate.color(forZone: run.zone).opacity(0.45), ActivityHeartRate.color(forZone: run.zone).opacity(0)],
+                    startPoint: .top, endPoint: .bottom))
+            }
+        }
         ForEach(heartRate.runs) { run in
+            if run.points.count == 1, let point = run.points.first {
+                // A line needs two points: a reading alone between two pauses is a dot.
+                PointMark(x: .value("Time", point.elapsed), y: .value("Heart rate", point.bpm))
+                    .symbolSize(12)
+                    .foregroundStyle(ActivityHeartRate.color(forZone: run.zone))
+            }
             ForEach(Array(run.points.enumerated()), id: \.offset) { _, point in
                 LineMark(
                     x: .value("Time", point.elapsed), y: .value("Heart rate", point.bpm),
@@ -42,18 +61,19 @@ struct ActivityHeartRateLineMarks: ChartContent {
 }
 
 /// The heart rate card of the activity screen (IOS-123): the line over time in zone colours, with the average and
-/// maximum, and the step bands when the Watch recorded steps. Tapping it pushes ``ActivityHeartRateDetailScreen``. The
+/// maximum, and a line where each recorded step began. Tapping it pushes ``ActivityHeartRateDetailScreen`` (through `onSelect`). The
 /// card doesn't react to dragging (`docs/design/activity-sheet.md`, "Moving through the charts").
 struct ActivityHeartRateCard: View {
     let viewModel: ActivityDetailViewModel
     let heartRate: ActivityHeartRate
     /// The step to emphasise (MVP2-146); the others fade.
     var highlightedStepID: Int?
+    /// Called on a tap, to push ``ActivityHeartRateDetailScreen``. A button rather than a `NavigationLink`, which would
+    /// add a disclosure chevron to the row.
+    var onSelect: () -> Void
 
     var body: some View {
-        NavigationLink {
-            ActivityHeartRateDetailScreen(viewModel: viewModel)
-        } label: {
+        Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Heart Rate", systemImage: "heart.fill")
                     .font(.headline)
@@ -63,20 +83,21 @@ struct ActivityHeartRateCard: View {
                     figure("Maximum", heartRate.maximumBPM)
                 }
                 chart
-                ActivityStepLegend(steps: viewModel.chartData.steps)
             }
             .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityHint("Shows the heart rate in large, its histogram and time in zone")
     }
 
     private var chart: some View {
         Chart {
-            ActivityStepMarks(steps: viewModel.chartData.steps, highlightedID: highlightedStepID)
+            ActivityStepMarks(steps: viewModel.chartData.steps, highlightedID: highlightedStepID, showsBands: false)
             ActivityHeartRateLineMarks(heartRate: heartRate)
         }
         .chartXScale(domain: 0...max(heartRate.duration, 1))
-        .chartYScale(domain: .automatic(includesZero: false))
+        .chartYScale(domain: heartRate.yDomain)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .frame(height: 90)
@@ -174,6 +195,7 @@ struct ActivityHeartRateDetailScreen: View {
                     .foregroundStyle(zone.color.opacity(0.12))
                 }
             }
+            ActivityStepMarks(steps: viewModel.chartData.steps, showsBands: false)
             ActivityHeartRateLineMarks(heartRate: heartRate, lineWidth: 2)
             if let selectedPoint {
                 RuleMark(x: .value("Time", selectedPoint.elapsed))
@@ -184,7 +206,7 @@ struct ActivityHeartRateDetailScreen: View {
             }
         }
         .chartXScale(domain: 0...max(heartRate.duration, 1))
-        .chartYScale(domain: .automatic(includesZero: false))
+        .chartYScale(domain: heartRate.yDomain)
         .chartXAxis { activityTimeAxis(duration: heartRate.duration) }
         .chartYAxis { AxisMarks(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
