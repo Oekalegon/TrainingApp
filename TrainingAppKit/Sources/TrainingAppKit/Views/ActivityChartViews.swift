@@ -179,30 +179,18 @@ struct ActivityStepMarks: ChartContent {
 }
 
 /// The time axis both charts share: elapsed time since the start, as m:ss or h:mm:ss, at round values.
-@AxisContentBuilder
 func activityTimeAxis(
     duration: TimeInterval, distance: ActivityDistanceTrack? = nil, system: DistanceSystem = .deviceDefault
 ) -> some AxisContent {
     AxisMarks(values: ActivityChartData.niceTicks(in: 0...max(duration, 1), steps: ActivityChartData.timeTickSteps, maximumCount: 5)) { value in
         AxisGridLine()
-        AxisTick(stroke: StrokeStyle(lineWidth: 1))
+        AxisTick(length: 6, stroke: StrokeStyle(lineWidth: 1))
         AxisValueLabel {
             if let seconds = value.as(Double.self) {
-                Text(WorkoutBlockCard.durationText(seconds))
-            }
-        }
-    }
-    // Under the times, round distances (100 m, 400 m, 5 km...) at the moments they were reached: a row of their own,
-    // as the distance isn't a multiple of anything the time is (IOS-124).
-    let ticks = distance?.ticks(in: system) ?? []
-    AxisMarks(values: ticks.map(\.elapsed)) { value in
-        AxisValueLabel(verticalSpacing: 14) {
-            if let seconds = value.as(Double.self), let tick = ticks.first(where: { abs($0.elapsed - seconds) < 1e-6 }) {
-                // A tick of its own over the label: the axis's ticks belong to the times.
-                VStack(spacing: 2) {
-                    Rectangle().fill(Color.secondary).frame(width: 1, height: 6)
-                    Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(WorkoutBlockCard.durationText(seconds))
+                    // Room for the row of distances (`activityDistanceRow`), which is drawn over the chart.
+                    if distance?.isEmpty == false { Text(" ").hidden() }
                 }
             }
         }
@@ -279,6 +267,41 @@ extension View {
         chartPlotStyle { plot in
             plot.overlay(alignment: .bottom) {
                 Rectangle().fill(Color.secondary).frame(height: 1)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The row of round distances under a chart's time axis (IOS-124): a tick from the axis line down to each
+    /// distance, with the distance to the right of it, like the times above. Drawn over the chart (the axis's own
+    /// labels can't be offset and aligned like this), at the moment each distance was reached. The axis leaves the
+    /// room (see `activityTimeAxis(duration:distance:system:)`).
+    func activityDistanceRow(
+        _ track: ActivityDistanceTrack, system: DistanceSystem = .deviceDefault
+    ) -> some View {
+        chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let frame = proxy.plotFrame {
+                    let plot = geometry[frame]
+                    ForEach(Array(track.ticks(in: system).enumerated()), id: \.offset) { _, tick in
+                        if let x = proxy.position(forX: tick.elapsed) {
+                            // GeometryReader puts its children at the top left, so offsets are from the chart's corner.
+                            Rectangle().fill(Color.secondary)
+                                .frame(width: 1, height: 40)
+                                .offset(x: plot.minX + x, y: plot.maxY)
+                            // To the right of its tick like a time; to the left of it where there is no room for the
+                            // text before the chart's edge.
+                            let nearEnd = x > plot.width * 0.85
+                            Text(ActivityDistanceTrack.axisText(meters: tick.meters, in: system))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                                .frame(width: 0, alignment: nearEnd ? .trailing : .leading)
+                                .offset(x: plot.minX + x + (nearEnd ? -4 : 4), y: plot.maxY + 22)
+                        }
+                    }
+                }
             }
         }
     }
