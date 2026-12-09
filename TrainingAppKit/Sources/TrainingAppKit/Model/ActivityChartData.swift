@@ -106,7 +106,7 @@ public struct ActivityChartData: Equatable, Sendable {
     }
 
     /// Step sizes for a time axis, in seconds.
-    static let timeTickSteps: [Double] = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200]
+    static let timeTickSteps: [Double] = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 14400, 21600, 43200, 86400]
     /// Step sizes for a pace axis, in seconds per kilometer.
     static let paceTickSteps: [Double] = [10, 15, 30, 60, 120, 300]
 

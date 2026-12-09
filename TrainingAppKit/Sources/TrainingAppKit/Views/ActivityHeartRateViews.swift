@@ -99,6 +99,7 @@ struct ActivityHeartRateCard: View {
         .chartXScale(domain: 0...max(heartRate.duration, 1))
         .chartYScale(domain: heartRate.yDomain)
         .chartXAxis { activityTimeAxis(duration: heartRate.duration) }
+        .activityTimeAxisLine()
         .chartYAxis(.hidden)
         .frame(height: 90)
         .accessibilityElement(children: .ignore)
@@ -208,6 +209,7 @@ struct ActivityHeartRateDetailScreen: View {
         .chartXScale(domain: 0...max(heartRate.duration, 1))
         .chartYScale(domain: heartRate.yDomain)
         .chartXAxis { activityTimeAxis(duration: heartRate.duration) }
+        .activityTimeAxisLine()
         .chartYAxis { AxisMarks(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
         .frame(height: 240)

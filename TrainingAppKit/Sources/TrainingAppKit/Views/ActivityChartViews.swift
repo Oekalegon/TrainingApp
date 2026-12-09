@@ -181,8 +181,9 @@ struct ActivityStepMarks: ChartContent {
 /// The time axis both charts share: elapsed time since the start, as m:ss or h:mm:ss, at round values.
 @AxisContentBuilder
 func activityTimeAxis(duration: TimeInterval) -> some AxisContent {
-    AxisMarks(values: ActivityChartData.niceTicks(in: 0...max(duration, 1), steps: ActivityChartData.timeTickSteps)) { value in
+    AxisMarks(values: ActivityChartData.niceTicks(in: 0...max(duration, 1), steps: ActivityChartData.timeTickSteps, maximumCount: 5)) { value in
         AxisGridLine()
+        AxisTick(stroke: StrokeStyle(lineWidth: 1))
         AxisValueLabel {
             if let seconds = value.as(Double.self) {
                 Text(WorkoutBlockCard.durationText(seconds))
@@ -250,6 +251,18 @@ extension Optional where Wrapped == StepKind {
         case .recovery?: .green
         case .cooldown?: .blue
         case nil: index.isMultiple(of: 2) ? .gray : .secondary
+        }
+    }
+}
+
+extension View {
+    /// The line of the time axis along the foot of a chart's plot, which the ticks and labels hang from
+    /// (`activityTimeAxis(duration:)`).
+    func activityTimeAxisLine() -> some View {
+        chartPlotStyle { plot in
+            plot.overlay(alignment: .bottom) {
+                Rectangle().fill(Color.secondary).frame(height: 1)
+            }
         }
     }
 }
