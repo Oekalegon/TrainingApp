@@ -183,7 +183,7 @@ struct ActivityDetailView: View {
             if let comparison = viewModel.planComparison {
                 Section {
                     // One row, so no list separator or row margins come between the card and its table.
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Self.planCardSpacing) {
                         ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
                         // The planned steps against what was done, as the splits table is under its chart (IOS-141).
                         if let measure = paceMeasure, viewModel.chartData.hasPace {
@@ -223,6 +223,7 @@ struct ActivityDetailView: View {
                     ) {
                         isShowingPace = true
                     }
+                    .listRowInsets(.bottom, efforts.isEmpty ? nil : ActivityBarsTimeChart.rowInsetToTable)
                     // The best efforts continue the pace chart's card: no line between the two.
                     .listRowSeparator(efforts.isEmpty ? .automatic : .hidden, edges: .bottom)
                     if !efforts.isEmpty {
@@ -231,6 +232,7 @@ struct ActivityDetailView: View {
                             // the bars.
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .listRowSeparator(.hidden, edges: .top)
+                            .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
                     }
                 } header: {
                     detailTitle(measure.style == .pace ? "Pace" : "Speed")
@@ -385,6 +387,9 @@ struct ActivityDetailView: View {
     }
 
     private var currentSport: Sport { sport ?? viewModel.activity.sport }
+    /// Between the planned workout card, its step bars and their table.
+    private static let planCardSpacing: CGFloat = 8
+
     /// The steps as bars over time, above their table (IOS-141); nothing when none was recorded with a distance.
     @ViewBuilder
     private func stepBars(_ comparison: ActivityPlanComparison, measure: ActivityPaceMeasure) -> some View {
@@ -398,7 +403,8 @@ struct ActivityDetailView: View {
             })
             ActivityBarsTimeChart(
                 viewModel: viewModel, bars: bars, measure: measure, label: "Steps",
-                spokenValue: bars.map { "\(titles[$0.id] ?? ""): \(measure.text($0.value))" }.joined(separator: ", "))
+                spokenValue: bars.map { "\(titles[$0.id] ?? ""): \(measure.text($0.value))" }.joined(separator: ", "),
+                stackSpacing: Self.planCardSpacing)
         }
     }
 
