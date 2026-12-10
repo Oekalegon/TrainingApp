@@ -394,6 +394,32 @@ struct MicroCycleViewModelPlanLinkTests {
         #expect(detail.activity.notes == "Easy")
     }
 
+    @Test("tags are stored once the athlete changes them, and not by editing something else (IOS-120)")
+    func editTags() async throws {
+        let (viewModel, _, activity) = try await makeViewModel(planMinutes: [], activityMinutes: 30)
+
+        var edit = ActivityEdit(activity)
+        edit.notes = "Windy"
+        let noted = try #require(await viewModel.editActivity(activity, with: edit, asOf: day(2)))
+        #expect(noted.tags == nil)
+
+        edit = ActivityEdit(noted)
+        let hills = try #require(ActivityTag("Hills"))
+        edit.add(hills)
+        edit.toggle(.race)
+        let tagged = try #require(await viewModel.editActivity(noted, with: edit, asOf: day(2)))
+        #expect(tagged.tags == [.race, hills])
+        #expect(viewModel.activityDetailViewModel(for: activity).tags == [.race, hills])
+        #expect(await viewModel.ownActivityTags() == [hills])
+
+        // Removing every tag is a choice too, not a return to the plan's.
+        edit = ActivityEdit(tagged)
+        edit.toggle(.race)
+        edit.toggle(hills)
+        let cleared = try #require(await viewModel.editActivity(tagged, with: edit, asOf: day(2)))
+        #expect(cleared.tags == [])
+    }
+
     @Test("a planned card summary carries its workout's venue (MVP2-151)")
     func plannedSummaryVenue() async throws {
         let (viewModel, plans, _) = try await makeViewModel(planMinutes: [30], activityMinutes: 30)

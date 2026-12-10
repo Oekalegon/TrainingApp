@@ -115,7 +115,7 @@ extension MicroCycleViewModel {
     }
 
     /// Saves what the athlete entered on an activity's Edit screen (IOS-119): sport and venue (MVP2-151), title, how
-    /// hard it felt and notes. The choices survive a re-import. Refreshes the week's caches and the pace history,
+    /// hard it felt, notes and tags (IOS-120). The choices survive a re-import. Refreshes the week's caches and the pace history,
     /// which the sport, venue and effort feed.
     ///
     /// - Returns: The activity as saved, or `nil` if it couldn't be saved.
@@ -124,13 +124,22 @@ extension MicroCycleViewModel {
         do {
             saved = try await model.editActivity(
                 id: activity.id, sport: edit.sport, venue: edit.venue, title: edit.title,
-                perceivedExertion: edit.perceivedExertion, notes: edit.notes, asOf: today)
+                perceivedExertion: edit.perceivedExertion, notes: edit.notes, tags: edit.chosenTags, asOf: today)
         } catch {
             return nil
         }
         await refreshPeriodCachesIfNeeded(asOf: today, activitiesChanged: true)
         await refreshPaceHistoryIfNeeded(asOf: today, force: true)
         return saved
+    }
+
+    /// The athlete's own tags on any activity, in alphabetical order, for the Edit screen to offer (IOS-120).
+    /// Empty when the activities couldn't be read: a tag can still be typed.
+    public func ownActivityTags() async -> [ActivityTag] {
+        let everything = Date.distantPast...Date.distantFuture
+        let items = (try? await model.stores.activityStore.activityListItems(in: everything)) ?? []
+        return Set(items.flatMap { $0.tags ?? [] }.filter { !$0.isBuiltIn })
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private func planOption(_ plan: PlannedActivity) -> PlanLinkContext.PlanOption {

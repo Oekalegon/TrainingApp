@@ -59,6 +59,9 @@ public struct ActivityDetailViewModel {
     public let heartRateHistogram: HeartRateHistogram
     /// The same zones as the Watch's zone dial counts in them; `nil` when they can't be worked out.
     let zoneBands: ZoneBands?
+    /// The tags under the title (IOS-120): the athlete's choice, or else the linked plan's; see
+    /// `TrainingModel.tags(for:)`.
+    public let tags: [ActivityTag]
     private let athlete: AthleteProfile
     private let planWorkout: StructuredWorkout?
 
@@ -75,6 +78,7 @@ public struct ActivityDetailViewModel {
     ///   - defaultTitle: The title without the athlete's own name for it; the sport's name when `nil`.
     ///   - fieldTestFailureMessage: Why a field test's result couldn't be measured, if it couldn't.
     ///   - intensity: The activity's intensity, for the header's colour.
+    ///   - tags: The tags to show; the athlete's own choice when `nil`.
     ///   - calculator: Computes the summary; defaults to `StatisticsCalculator()`'s standard
     ///     calculators (the same ones `TrainingModel` uses for the fitness series), so the load
     ///     shown here always agrees with what fed the week view's chart.
@@ -88,6 +92,7 @@ public struct ActivityDetailViewModel {
         defaultTitle: String? = nil,
         fieldTestFailureMessage: String? = nil,
         intensity: IntensityAssessment? = nil,
+        tags: [ActivityTag]? = nil,
         calculator: StatisticsCalculator = StatisticsCalculator()
     ) {
         self.activity = activity
@@ -109,6 +114,7 @@ public struct ActivityDetailViewModel {
             [activity], athlete: athlete, asOf: activity.start, statisticsCalculator: calculator)
         self.zoneBands = athlete.heartRateZoneSettings(asOf: activity.start)
             .flatMap { ZoneBands(zones: WatchZones(settings: $0)) }
+        self.tags = tags ?? activity.tags ?? []
         self.athlete = athlete
         self.planWorkout = planWorkout
     }

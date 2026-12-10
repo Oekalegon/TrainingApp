@@ -56,7 +56,9 @@ public final class SearchViewModel {
         public let planName: String?
         /// The athlete's own name for it (IOS-119), which wins over ``planName``.
         public let title: String?
-        /// Title, sport, linked plan name and dates, written at reload for matching.
+        /// The tags it shows (IOS-120).
+        public let tags: [ActivityTag]
+        /// Title, sport, linked plan name, tags and dates, written at reload for matching.
         let searchFields: [String]
     }
 
@@ -74,6 +76,9 @@ public final class SearchViewModel {
     public private(set) var plans: [PlanResult] = []
     /// Every activity, as of the last ``reload()``, newest first.
     public private(set) var activities: [ActivityResult] = []
+    /// The tags on at least one activity, built-in ones first, then the athlete's own alphabetically (IOS-120), as
+    /// of the last ``reload()``.
+    public private(set) var availableTags: [ActivityTag] = []
     /// Set when ``reload()`` fails.
     public private(set) var loadError: String?
     /// Set when ``activity(id:)`` fails; the tab shows it as an alert and clears it with
@@ -136,14 +141,20 @@ public final class SearchViewModel {
                 .map { activity in
                     let plan = activity.linkedPlanID.flatMap { plansByID[$0] }
                     let planName = plan.flatMap { workoutsByID[$0.workoutID]?.name }
+                    let tags = model.tags(
+                        chosen: activity.tags, linkedPlanID: activity.linkedPlanID, plans: allPlans, workouts: workouts)
                     return ActivityResult(
                         id: activity.id, sport: activity.sport, start: activity.start,
                         duration: activity.duration, distanceMeters: activity.distanceMeters,
-                        planName: planName, title: activity.title,
-                        searchFields: [activity.title ?? "", activity.sport.displayName, planName ?? ""] + dateFields(activity.start)
+                        planName: planName, title: activity.title, tags: tags,
+                        searchFields: [activity.title ?? "", activity.sport.displayName, planName ?? ""] + tags.map(\.displayName)
+                            + dateFields(activity.start)
                     )
                 }
                 .sorted { $0.start > $1.start }
+            let used = Set(activities.flatMap(\.tags))
+            availableTags = ActivityTag.builtIn.filter(used.contains)
+                + used.filter { !$0.isBuiltIn }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             loadError = nil
         } catch {
             guard generation == reloadGeneration else { return }
@@ -176,7 +187,7 @@ public final class SearchViewModel {
     /// - A template matches on its name, default title or sport (see
     ///   ``WorkoutLibraryViewModel/entries(matching:asOf:)``).
     /// - A planned workout matches on its workout's name, its sport or its date.
-    /// - An activity matches on its sport, its date or the name of the planned workout it's
+    /// - An activity matches on its sport, its date, its tags or the name of the planned workout it's
     ///   linked to.
     ///
     /// Every typed word must match one of those, ignoring case and diacritics. A date matches as
@@ -186,9 +197,15 @@ public final class SearchViewModel {
     ///
     /// - Parameters:
     ///   - query: What the athlete typed.
+    ///   - tag: Only the activities with this tag (IOS-120), all of them for a blank query. Templates and planned
+    ///     workouts have no tags, so none are returned.
     ///   - today: Decides which plans count as upcoming in the template results.
-    public func results(for query: String, asOf today: Date = .now) -> Results {
+    public func results(for query: String, tag: ActivityTag? = nil, asOf today: Date = .now) -> Results {
         let search = SearchQuery(query)
+        if let tag {
+            let tagged = activities.filter { $0.tags.contains(tag) && (search.isEmpty || search.matches($0.searchFields)) }
+            return Results(templates: [], plans: [], activities: tagged)
+        }
         guard !search.isEmpty else { return Results(templates: [], plans: [], activities: []) }
         return Results(
             templates: library.entries(matching: query, asOf: today),

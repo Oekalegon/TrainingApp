@@ -16,14 +16,15 @@ struct ActivityIntervalsTable: View {
     }
 
     private var table: some View {
-        Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 6) {
+        Grid(alignment: .trailing, horizontalSpacing: 8, verticalSpacing: 6) {
             GridRow {
-                // The first column takes what the others leave, so the table is as wide as its row.
-                Text("Step").frame(maxWidth: .infinity, alignment: .leading).gridColumnAlignment(.leading)
-                Text("Goal")
-                Text("Time")
-                if let measure { Text(measure.style == .pace ? "Pace" : "Speed") }
-                Text("HR")
+                // No column asks for all the width: one that does squeezes the values into each other. The dividers make
+                // the table as wide as its row.
+                Text("Step").gridColumnAlignment(.leading)
+                Text("Goal").fixedSize()
+                Text("Time").fixedSize()
+                if let measure { Text(measure.style == .pace ? "Pace" : "Speed").fixedSize() }
+                Text("HR").fixedSize()
             }
             .font(.caption).foregroundStyle(.secondary)
             ForEach(steps) { step in
@@ -31,23 +32,26 @@ struct ActivityIntervalsTable: View {
                 Divider()
                 GridRow {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(step.title).lineLimit(1).minimumScaleFactor(0.8)
+                        // The values keep their size; the step's name is what gives way in a narrow row.
+                        Text(step.title).minimumScaleFactor(0.7)
                         if let repeatText = step.repeatText {
                             Text(repeatText).font(.caption2).foregroundStyle(.secondary)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     // A modifier on a GridRow reaches every cell, so the row is read once, from its first cell.
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(step.repeatText.map { "\(step.title), \($0)" } ?? step.title)
                     .accessibilityValue(Self.spokenText(of: step, measure: measure))
-                    Text(step.goal).foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(step.goal).fixedSize().foregroundStyle(.secondary).accessibilityHidden(true)
                     cells(of: step)
                 }
                 .font(.subheadline).monospacedDigit()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // One line each, shrinking where the row is narrow: with cells that could wrap, the card's row was measured
+        // taller than it was drawn, which left a blank space above the card (IOS-120).
+        .lineLimit(1)
     }
 
     /// The recorded cells, or "Skipped" across them, or a dash when nothing was recorded.
@@ -58,11 +62,12 @@ struct ActivityIntervalsTable: View {
             Text("Skipped").foregroundStyle(.orange).gridCellColumns(columns).gridCellAnchor(.center)
                 .accessibilityHidden(true)
         } else if let actual = step.actual {
-            Text(actual.duration).foregroundStyle(WorkoutColors.duration).accessibilityHidden(true)
+            Text(actual.duration).fixedSize().foregroundStyle(WorkoutColors.duration).accessibilityHidden(true)
             if measure != nil {
-                Text(actual.paceText(in: measure) ?? "–").foregroundStyle(Color.blue).accessibilityHidden(true)
+                Text(actual.paceText(in: measure) ?? "–").fixedSize().foregroundStyle(Color.blue).accessibilityHidden(true)
             }
-            Text(actual.averageHeartRate.map { "\($0) bpm" } ?? "–").foregroundStyle(Color.red).accessibilityHidden(true)
+            // Without the unit, which the header's "HR" stands for: with it the table is wider than a narrow row.
+            Text(actual.averageHeartRate.map { "\($0)" } ?? "–").fixedSize().foregroundStyle(Color.red).accessibilityHidden(true)
         } else {
             Text("–").gridCellColumns(columns).gridCellAnchor(.center).accessibilityHidden(true)
         }

@@ -34,6 +34,8 @@ struct SearchView: View {
     @State private var selectedActivity: Activity?
     /// Whether the results were loaded since they appeared. The view is made anew each time the search field is used.
     @State private var hasLoaded = false
+    /// The tag the activities are filtered on (IOS-120), or `nil` for no filter.
+    @State private var selectedTag: ActivityTag?
 
     private static let measurementFormat = Measurement<UnitLength>.FormatStyle.measurement(width: .abbreviated)
 
@@ -55,7 +57,10 @@ struct SearchView: View {
     }
 
     private var list: some View {
-        let results = viewModel.results(for: query)
+        // A tag that is gone from every activity filters on nothing any more.
+        let tags = isFilterable ? viewModel.availableTags : []
+        let tag = selectedTag.flatMap { tags.contains($0) ? $0 : nil }
+        let results = viewModel.results(for: query, tag: tag)
         return List {
                 if let loadError = viewModel.loadError {
                     Text(loadError)
@@ -128,7 +133,7 @@ struct SearchView: View {
                 }
             }
             .overlay {
-                if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                if tag == nil, query.trimmingCharacters(in: .whitespaces).isEmpty {
                     ContentUnavailableView(
                         "Search",
                         systemImage: "magnifyingglass",
@@ -137,6 +142,9 @@ struct SearchView: View {
                 } else if results.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !tags.isEmpty { tagFilter(tags, selected: tag) }
             }
             // Each time the results appear (the search field is used), so plans and activities added since are found.
             // Once only: coming back from a pushed result makes the list appear again, and a reload reads every plan
@@ -170,6 +178,29 @@ struct SearchView: View {
             } message: { message in
                 Text(message)
             }
+    }
+
+    /// Only over the Calendar tab: in the Workout Library the search is for templates.
+    private var isFilterable: Bool {
+        if case .standalone = presentation { true } else { false }
+    }
+
+    /// A row of the tags in use; tapping one lists the activities with it, tapping it again ends that.
+    private func tagFilter(_ tags: [ActivityTag], selected: ActivityTag?) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(tags, id: \.self) { tag in
+                    let isOn = tag == selected
+                    // Filled when on, as in the Edit screen, so it doesn't differ by colour alone.
+                    TagPill(title: tag.displayName, isOn: isOn) {
+                        selectedTag = isOn ? nil : tag
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .scrollIndicators(.hidden)
     }
 
     /// The plan detail's view model, as the week view builds it, also marking the results for a

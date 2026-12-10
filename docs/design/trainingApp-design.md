@@ -579,7 +579,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the
   bars (IOS-117). The activity's name is over
   it, and a long gradient, starting almost invisibly well above the name, fades the map into the screen's background, reaching on under the first
-  sections: the list keeps 340 points for map and name, and the map behind it is 600 points high. The map (or the sport's
+  sections. The room for the route above the name is fixed (180 points; 100 for the sport's picture), so a title over two or three lines, tags or the weather push the sections down instead of shrinking the room (IOS-120). The map (or the sport's
   picture) stays where it is while the list scrolls over it, blurring and darkening as it goes, until it is only the
   background once the header has scrolled away (IOS-118); pulled down past the top, it stretches. The
   route is fitted into the part above the name, so the view reaches further south than the route needs; it fills at most
@@ -637,7 +637,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   and shows the joined activity, with a card where the overlap card was (`ActivityJoinedCard`): the parts it was made
   from and "Undo" (`unjoinActivity(_:)`), which closes the screen (IOS-121). A refused join (different sports, a piece
   already joined elsewhere) shows a message.
-- **Edit** (IOS-119, MVP2-151): "Edit…" in the ⋯ menu opens a sheet with the title (the plan's or sport's name in the empty field), sport, venue, relative effort and notes. The venue is a row of on/off buttons (road, trail, track, treadmill; indoor for a sport without a treadmill), with a second row for a track (indoor, outdoor) or a trail (on-trail, off-trail); tapping the selected one unsets it. A plain "indoors" or "outdoors" from Health lights none and is kept unless another is picked. Relative effort is a slider of ten steps (Easy, Moderate, Max Effort), "Not Set" until touched; the details grid shows it as Easy (1–3), Moderate (4–6) or Hard (7–10) with the number. At the accessibility text sizes the buttons stand under each other. `MicroCycleViewModel.editActivity(_:with:)` saves through `TrainingModel.editActivity`, which a re-import keeps, and refreshes the week's caches and the pace history; the screen updates and the athlete's title is also what cards, the Mac calendar and search show. Notes have their own section under the details grid. A failed save keeps the sheet open with an alert. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
+- **Edit** (IOS-119, MVP2-151): "Edit…" in the ⋯ menu opens a sheet with the title (the plan's or sport's name in the empty field), sport, venue, tags, relative effort and notes. The tags (IOS-120) are a pill per built-in tag (Race, Long Run, Workout, Recovery) and per tag of the athlete's own, filled when on, with a field for a new one; they show as chips under the date. Until the athlete changes them an activity shows the tag of its linked planned workout: Workout, except Long Run, Race or Recovery for those. The venue is a row of on/off buttons (road, trail, track, treadmill; indoor for a sport without a treadmill), with a second row for a track (indoor, outdoor) or a trail (on-trail, off-trail); tapping the selected one unsets it. A plain "indoors" or "outdoors" from Health lights none and is kept unless another is picked. Relative effort is a slider of ten steps (Easy, Moderate, Max Effort), "Not Set" until touched; the details grid shows it as Easy (1–3), Moderate (4–6) or Hard (7–10) with the number. At the accessibility text sizes the buttons stand under each other. `MicroCycleViewModel.editActivity(_:with:)` saves through `TrainingModel.editActivity`, which a re-import keeps, and refreshes the week's caches and the pace history; the screen updates and the athlete's title is also what cards, the Mac calendar and search show. Notes have their own section under the details grid. A failed save keeps the sheet open with an alert. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
 - **Planned workout link** (MVP2-42): shown when the activity is linked to a plan or an unmatched plan
   exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). An activity without a plan gets a card in the
   planned workout's place when an unmatched plan of that day has its sport (`PlanLinkContext.suggestion`, IOS-121,
@@ -1106,6 +1106,10 @@ Results update as the athlete types, in three sections:
   (`MicroCycleViewModel.isMissed(_:asOf:calendar:)`), so a result and its card always agree.
 - **Activities**: sport, date, or the name of the planned workout they're linked to; a result
   opens the activity detail (§2.2).
+
+Above the results is a row of the tags in use (IOS-120): tapping one lists only the activities with it, with or
+without typed words; tapping it again ends that. The row is on the Calendar tab's search only. An activity also matches
+on its tags' names.
 
 Every typed word must match one of a result's fields, ignoring case and diacritics (`SearchQuery`);
 dates match as written in the athlete's timezone and locale ("Saturday, September 20, 2025",
