@@ -50,8 +50,6 @@ private struct BarMarks: ChartContent {
     let domain: ClosedRange<Double>
     /// Space between neighbouring bars, in seconds.
     let gap: Double
-    /// The opacity of the slowest bar; the fastest's is 1.
-    static let faintest = 0.2
     /// The least height of a bar, as a share of the chart's, so a stop still shows.
     static let least = 0.04
 
@@ -71,8 +69,8 @@ private struct BarMarks: ChartContent {
     }
 
     private func fill(strength: Double) -> LinearGradient {
-        let opacity = Self.faintest + (1 - Self.faintest) * strength
-        return LinearGradient(
-            colors: [Color.blue.opacity(opacity), Color.blue.opacity(0)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(
+            colors: [Color.blue.opacity(ActivityBar.opacity(strength: strength)), Color.blue.opacity(0)],
+            startPoint: .top, endPoint: .bottom)
     }
 }
