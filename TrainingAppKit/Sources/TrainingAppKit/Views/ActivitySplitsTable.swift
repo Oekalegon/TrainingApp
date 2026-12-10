@@ -24,8 +24,8 @@ struct ActivitySplitsTable: View {
                 GridRow {
                     Text(number(of: row.split)).foregroundStyle(.secondary)
                     Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
-                    Text(measure.figureText(row.split.value)).foregroundStyle(Color.blue)
-                    Text(row.averageBPM.map { "\($0)" } ?? "–")
+                    Text(measure.text(row.split.value)).foregroundStyle(Color.blue)
+                    Text(row.averageBPM.map { "\($0) bpm" } ?? "–").foregroundStyle(Color.red)
                 }
                 .font(.subheadline).monospacedDigit()
                 .accessibilityElement(children: .ignore)
