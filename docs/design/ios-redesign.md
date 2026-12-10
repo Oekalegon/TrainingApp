@@ -285,7 +285,7 @@ As built (IOS-111, `DashboardContent`, `DashboardRaceCardView`):
 As built (IOS-116, `BottomBannerInset`): the week screen's banner (connect Health, allow distance or routes, the Watch's permission,
 iCloud) also shows at the bottom of the Dashboard. It was on the week screen only, from before the Dashboard was the first tab, so the
 routes banner of MAC-108 went unseen. Both read `MicroCycleViewModel.bottomBanner`, so one answered or dismissed on either tab is gone
-from both. Without plans the week screen shows its empty state, with its own "Connect Health Data" button, instead of the Health banner; the Dashboard has no such state, so it shows the banner then too (`MicroCycleViewModel.bottomBanner(showsCalendar:)`). The Watch permission banner opens More ▸ Apple Watch ▸ Synchronisation from either.
+from both. Without plans the week screen shows its empty state, with its own "Connect Health Data" button, instead of the Health banner; the Dashboard has no such state, so it shows the banner then too (`MicroCycleViewModel.bottomBanner(showsCalendar:)`). The Watch permission banner opens More ▸ Apple Watch ▸ Synchronisation from either. The banner's text stops growing at `xxxLarge` (`PermissionBanner`): it sits over the screen and doesn't scroll, and at the accessibility sizes it covered nearly all of it.
 
 As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTotals: false)`):
 

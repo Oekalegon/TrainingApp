@@ -8,6 +8,9 @@ import SwiftUI
 /// from the background behind it. ``WatchPermissionBanner``, ``HealthConnectBanner``, ``HealthDistanceBanner``,
 /// ``HealthRouteBanner`` and ``ICloudUnavailableBanner`` are this with their own words. One shows at a time
 /// (``MicroCycleViewModel/bottomBanner(showsCalendar:)``), placed by `BottomBannerInset`.
+///
+/// Its text stops growing at `xxxLarge`: the banner sits over the screen's content and doesn't scroll, and at the
+/// accessibility sizes it would cover nearly all of it.
 struct PermissionBanner: View {
     let symbolName: String
     let title: String
@@ -60,5 +63,6 @@ struct PermissionBanner: View {
         .background(.yellow, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal)
         .padding(.bottom, 8)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }

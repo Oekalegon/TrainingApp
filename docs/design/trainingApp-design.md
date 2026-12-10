@@ -462,7 +462,8 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
 - **Banners** at the bottom of the micro-cycle view and the Dashboard (IOS-116, `BottomBannerInset`), all the same dismissible `PermissionBanner`, **one at a
   time** (`MicroCycleViewModel.bottomBanner`, MVP2-146): several can apply at once and stacked they would
   cover most of the calendar, so the most important shows (Health, then the Watch (MVP2-117), then
-  iCloud) and dismissing it brings up the next:
+  iCloud) and dismissing it brings up the next. A banner's text stops growing at `xxxLarge`, so it
+  doesn't cover the screen at the accessibility sizes:
   - **iCloud isn't available**: while the account is signed out or restricted (not for "unknown",
     so a failed check doesn't warn), once the introduction is done. Re-checked each time the app
     becomes active. Dismissing hides it until iCloud has worked again and fails once more.
