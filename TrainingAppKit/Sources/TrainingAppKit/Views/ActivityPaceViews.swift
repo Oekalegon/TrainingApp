@@ -47,6 +47,8 @@ struct ActivityPaceCard: View {
     /// The average pace or speed as the details grid writes it ("6:12 /km"); `nil` when the grid has none.
     let averageText: String?
     var system: DistanceSystem = .deviceDefault
+    /// The best effort to mark on the chart (IOS-140), if one is selected.
+    var highlight: ActivityBestEffortRow? = nil
     var onSelect: () -> Void
 
     var body: some View {
@@ -73,6 +75,14 @@ struct ActivityPaceCard: View {
     private var chart: some View {
         let data = viewModel.chartData
         return Chart {
+            if let highlight {
+                RectangleMark(
+                    xStart: .value("Start", highlight.span.lowerBound), xEnd: .value("End", highlight.span.upperBound)
+                )
+                .foregroundStyle(Color.blue.opacity(0.3))
+                RuleMark(x: .value("Start", highlight.span.lowerBound)).foregroundStyle(Color.blue)
+                RuleMark(x: .value("End", highlight.span.upperBound)).foregroundStyle(Color.blue)
+            }
             ActivityStepMarks(steps: data.steps, showsBands: false)
             ActivityPaceLineMarks(data: data, measure: measure)
         }
@@ -85,7 +95,9 @@ struct ActivityPaceCard: View {
         .frame(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
-        .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))
+        .accessibilityValue(
+            measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system)
+                + (highlight.map { ", best \($0.id.spokenTitle) highlighted, \($0.spanText.lowercased())" } ?? ""))
     }
 }
 

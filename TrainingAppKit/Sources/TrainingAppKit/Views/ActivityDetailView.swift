@@ -52,6 +52,8 @@ struct ActivityDetailView: View {
     /// Whether the heart rate detail screen (IOS-123) is pushed.
     @State private var isShowingHeartRate = false
     @State private var isShowingPace = false
+    /// The best effort marked on the pace chart (IOS-140).
+    @State private var highlightedEffort: BestEffortDistance?
     /// Whether the planned workout detail screen (IOS-126) is pushed.
     @State private var isShowingPlan = false
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
@@ -214,10 +216,15 @@ struct ActivityDetailView: View {
             }
             if viewModel.chartData.hasPace, let measure = paceMeasure {
                 Section {
+                    let efforts = bestEfforts(measure: measure)
                     ActivityPaceCard(
-                        viewModel: viewModel, measure: measure, averageText: paceAverageText
+                        viewModel: viewModel, measure: measure, averageText: paceAverageText,
+                        highlight: efforts.first { $0.id == highlightedEffort }
                     ) {
                         isShowingPace = true
+                    }
+                    if !efforts.isEmpty {
+                        ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
                     }
                 } header: {
                     detailTitle(measure.style == .pace ? "Pace" : "Speed")
@@ -391,6 +398,13 @@ struct ActivityDetailView: View {
 
     /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
+
+    /// The rows of the best efforts graph (IOS-140): only a run has best efforts, so none once the sport is changed.
+    private func bestEfforts(measure: ActivityPaceMeasure) -> [ActivityBestEffortRow] {
+        currentSport == .running
+            ? ActivityBestEffortRow.make(efforts: viewModel.activity.bestEfforts, measure: measure) : []
+    }
+
     /// The average pace or speed as the details grid writes it, so the card and the grid agree.
     private var paceAverageText: String? {
         viewModel.figures(sport: currentSport).first { $0.kind == .pace || $0.kind == .speed }?.value
