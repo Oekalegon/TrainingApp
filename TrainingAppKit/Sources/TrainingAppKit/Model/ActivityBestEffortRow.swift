@@ -29,14 +29,35 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
         }
     }
 
+    /// The share of the axis the slowest effort's bar covers.
+    static let shortestTail = 0.35
+    /// How much of the pace a faster effort gains on the slowest is added to its bar. Under 1, so a faster bar still starts
+    /// further right than a slower one.
+    static let tailGrowth = 0.3
+
     /// The pace axis the bars are drawn on, as plotted (``ActivityPaceMeasure/plotted(_:)``): it ends at the fastest
-    /// effort and does not start at zero, so the bars end clearly apart; the slowest still has at least a fifth of the
-    /// width. Efforts close together keep an axis of a tenth of the fastest figure, so a second doesn't look like much.
+    /// effort and does not start at zero, so the bars end clearly apart, with room left of the slowest for its bar.
+    /// Efforts close together keep an axis of a tenth of the fastest figure, so a second doesn't look like much.
     static func plottedDomain(of rows: [ActivityBestEffortRow], measure: ActivityPaceMeasure) -> ClosedRange<Double> {
         let plotted = rows.map { measure.plotted($0.value) }
         guard let slowest = plotted.min(), let fastest = plotted.max() else { return 0...1 }
-        let width = max((fastest - slowest) * 1.25, abs(fastest) * 0.1)
+        let width = max((fastest - slowest) / 0.6, abs(fastest) * 0.1)
         return (fastest - width)...fastest
+    }
+
+    /// Where each bar lies on ``plottedDomain(of:measure:)``: it ends at the effort's pace and fades in over a length that
+    /// is nearly the same for all, a little longer the faster, so every bar starts at its own place.
+    static func plottedSpans(
+        of rows: [ActivityBestEffortRow], measure: ActivityPaceMeasure
+    ) -> [BestEffortDistance: ClosedRange<Double>] {
+        let domain = plottedDomain(of: rows, measure: measure)
+        let width = domain.upperBound - domain.lowerBound
+        let slowest = rows.map { measure.plotted($0.value) }.min() ?? 0
+        return Dictionary(uniqueKeysWithValues: rows.map { row in
+            let end = measure.plotted(row.value)
+            let tail = width * shortestTail + (end - slowest) * tailGrowth
+            return (row.id, (end - tail)...end)
+        })
     }
 
     /// "From 12:34 to 16:39": where in the activity the effort was.

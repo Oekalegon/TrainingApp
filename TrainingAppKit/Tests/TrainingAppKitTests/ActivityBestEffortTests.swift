@@ -25,13 +25,20 @@ struct ActivityBestEffortTests {
         #expect(rows[1].seconds == 300)
     }
 
-    @Test("the axis ends at the fastest effort and leaves the slowest a fifth of the width")
-    func domain() throws {
+    @Test("each bar ends at its pace and starts at its own place, with a longer tail the faster")
+    func spans() throws {
         let rows = ActivityBestEffortRow.make(
-            efforts: [effort(.meters400, duration: 96), effort(.kilometer1, duration: 340)], measure: try measure())
+            efforts: [effort(.meters400, duration: 96), effort(.kilometer1, duration: 300), effort(.kilometers5, duration: 1700)],
+            measure: try measure())
         let domain = ActivityBestEffortRow.plottedDomain(of: rows, measure: try measure())
-        #expect(domain == -365 ... -240)
-        #expect(abs((-340 - domain.lowerBound) / (domain.upperBound - domain.lowerBound) - 0.2) < 1e-9)
+        let spans = ActivityBestEffortRow.plottedSpans(of: rows, measure: try measure())
+        let ordered = try [BestEffortDistance.kilometers5, .kilometer1, .meters400].map { try #require(spans[$0]) }
+        #expect(ordered.map(\.upperBound) == [-340, -300, -240])
+        #expect(domain.upperBound == -240)
+        #expect(ordered.allSatisfy { $0.lowerBound >= domain.lowerBound })
+        #expect(ordered[0].lowerBound < ordered[1].lowerBound && ordered[1].lowerBound < ordered[2].lowerBound)
+        let tails = ordered.map { $0.upperBound - $0.lowerBound }
+        #expect(tails[0] < tails[1] && tails[1] < tails[2])
     }
 
     @Test("efforts close together are not stretched apart")

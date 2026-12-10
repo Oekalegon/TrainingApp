@@ -3,24 +3,30 @@ import SwiftUI
 import TrainingCore
 
 /// The best efforts chart in the activity's Pace section (IOS-140): the standard distances the run holds down the side,
-/// each with its time and pace under it, in the colors of the splits table, and a horizontal bar on a shared pace axis,
-/// further to the right the faster, ending in an arrowhead and fading in from the left to the pace blue. Tapping a
-/// distance highlights where the effort was on the pace chart above (`highlighted`); tapping it again clears that.
+/// left of a y axis that isn't drawn, the time each effort took at the start of its row, and a horizontal bar on a shared
+/// pace axis that ends in an arrowhead at the effort's pace, followed by that pace. A bar fades in from the left, as
+/// strong a blue as under the pace line, from its own starting place (``ActivityBestEffortRow/plottedSpans(of:measure:)``).
+/// Tapping a distance highlights where the effort was on the pace chart above (`highlighted`); tapping it again clears that.
 struct ActivityBestEffortsView: View {
     let rows: [ActivityBestEffortRow]
     let measure: ActivityPaceMeasure
     @Binding var highlighted: BestEffortDistance?
 
-    @ScaledMetric(relativeTo: .subheadline) private var rowHeight = 38.0
-    @ScaledMetric(relativeTo: .subheadline) private var titleWidth = 112.0
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight = 30.0
+    /// The room the plot keeps before the bars, where their times start (a bar may run under its time), and after them for
+    /// the pace.
+    @ScaledMetric(relativeTo: .subheadline) private var startRoom = 24.0
+    @ScaledMetric(relativeTo: .subheadline) private var paceRoom = 40.0
+    /// The width the time is laid out in, enough for one with hours.
+    @ScaledMetric(relativeTo: .subheadline) private var timeWidth = 72.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Best Efforts").accessibilityAddTraits(.isHeader)
+                Text("Best Efforts (\(measure.unitText))").accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let selected = rows.first(where: { $0.id == highlighted }) {
-                    Text(selected.spanText).monospacedDigit().accessibilityHidden(true)
+                    Text(selected.spanText).monospacedDigit().lineLimit(1).accessibilityHidden(true)
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -36,23 +42,43 @@ struct ActivityBestEffortsView: View {
         let figures = measure.style == .pace ? (-domain.upperBound)...(-domain.lowerBound) : domain
         let ticks = ActivityChartData.niceTicks(in: figures, steps: measure.tickSteps, maximumCount: 4)
             .map { measure.plotted($0) }
+        let spans = ActivityBestEffortRow.plottedSpans(of: rows, measure: measure)
         let titles = rows.map(\.id.title)
         let byTitle = Dictionary(uniqueKeysWithValues: rows.map { ($0.id.title, $0) })
         return Chart(rows) { row in
+            // The time stands at the start of the plot, over the bar if it reaches there; the point it hangs on isn't drawn.
+            PointMark(x: .value("Start", domain.lowerBound), y: .value("Distance", row.id.title))
+                .opacity(0)
+                .annotation(position: .overlay, alignment: .center, spacing: 0) {
+                    Text(WorkoutBlockCard.durationText(row.seconds))
+                        .font(.subheadline).monospacedDigit().foregroundStyle(WorkoutColors.duration)
+                        .lineLimit(1)
+                        // From just right of the y axis: the point is `startRoom` into the plot.
+                        .frame(width: timeWidth, alignment: .leading)
+                        .offset(x: timeWidth / 2 - startRoom + 4)
+                }
             BarMark(
-                xStart: .value("Base", domain.lowerBound), xEnd: .value("Pace", measure.plotted(row.value)),
+                xStart: .value("Start", spans[row.id]?.lowerBound ?? domain.lowerBound),
+                xEnd: .value("Pace", measure.plotted(row.value)),
                 y: .value("Distance", row.id.title), height: .fixed(18)
             )
             .foregroundStyle(
-                LinearGradient(colors: [Color.blue.opacity(0), Color.blue], startPoint: .leading, endPoint: .trailing))
+                LinearGradient(
+                    colors: [Color.blue.opacity(0), Color.blue.opacity(ActivityPaceLineMarks.fillOpacity)],
+                    startPoint: .leading, endPoint: .trailing))
             .clipShape(ArrowBar())
             .opacity(highlighted == nil || highlighted == row.id ? 1 : 0.35)
+            .annotation(position: .trailing, alignment: .center, spacing: 4) {
+                Text(measure.figureText(row.value))
+                    .font(.subheadline).monospacedDigit().foregroundStyle(Color.blue)
+                    .fixedSize()
+            }
         }
-        .chartXScale(domain: domain)
+        .chartXScale(domain: domain, range: .plotDimension(startPadding: startRoom, endPadding: paceRoom))
         .chartYScale(domain: titles)
         .chartXAxis {
             AxisMarks(values: ticks) { value in
-                AxisGridLine()
+                // No gridlines: they would cross the paces written after the bars.
                 AxisTick()
                 AxisValueLabel {
                     if let plotted = value.as(Double.self) { Text(measure.figureText(measure.plotted(plotted))) }
@@ -62,19 +88,8 @@ struct ActivityBestEffortsView: View {
         .chartYAxis {
             AxisMarks(preset: .aligned, position: .leading, values: titles) { value in
                 AxisValueLabel(horizontalSpacing: 8) {
-                    if let title = value.as(String.self), let row = byTitle[title] {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(title).font(.subheadline).foregroundStyle(Color.primary)
-                            HStack(spacing: 6) {
-                                Text(WorkoutBlockCard.durationText(row.seconds)).foregroundStyle(WorkoutColors.duration)
-                                Text(measure.text(row.value)).foregroundStyle(Color.blue)
-                            }
-                            .font(.caption)
-                        }
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(width: titleWidth, alignment: .leading)
+                    if let title = value.as(String.self) {
+                        Text(title).font(.subheadline).foregroundStyle(Color.primary)
                     }
                 }
             }

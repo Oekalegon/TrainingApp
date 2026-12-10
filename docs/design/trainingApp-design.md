@@ -543,10 +543,12 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   segments come with WATCH-116. The fastest split is over whole units only.
 - **Best efforts** (IOS-140, `ActivityBestEffortsView`, `ActivityBestEffortRow`): in the Pace section under the chart, a
   bar chart with the standard distances the run holds down the side (400 m to marathon, `Activity.bestEfforts`; one
-  without an effort is left out), each with its time (duration yellow) and pace per kilometre or mile (pace blue) under
-  its name, and a horizontal bar on a shared pace axis, ending in an arrowhead and fading in from the left to the pace
-  blue. The axis ends at the fastest effort and doesn't start at zero (`plottedDomain`), so the bars end clearly apart.
-  Tapping a distance's row dims the others and marks the effort on the pace chart (a shaded stretch between two lines, from
+  without an effort is left out), left of a y axis that isn't drawn. A row is one line: the time the effort took (duration
+  yellow) at the start of the plot, then a horizontal bar that ends in an arrowhead at its pace on a shared axis (it ends
+  at the fastest effort and doesn't start at zero), with the pace after the arrow (the unit is in the header). The bar
+  fades in from the left up to the opacity under the pace line; the fade is nearly as long for every bar, a little longer
+  the faster, so each starts at its own place (`plottedSpans`). Tapping a distance's row dims the others and marks the
+  effort on the pace chart (a shaded stretch between two lines, from
   its start for its duration) and writes "From … to …" beside the header; tapping it again clears it. VoiceOver reads
   each distance as a button with its time, pace and place in the activity. Only for a run: the sport changed to another one
   hides the graph. Runs stored before best efforts get them from `TrainingModel.backfillBestEfforts()`, which the app

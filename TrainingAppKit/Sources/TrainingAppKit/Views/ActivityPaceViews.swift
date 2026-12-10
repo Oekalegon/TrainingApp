@@ -9,6 +9,9 @@ struct ActivityPaceLineMarks: ChartContent {
     let measure: ActivityPaceMeasure
     var lineWidth: CGFloat = 1.5
 
+    /// The strongest the blue under the line gets; the best efforts bars are filled no stronger (IOS-140).
+    static let fillOpacity = 0.4
+
     var body: some ChartContent {
         let base = data.plottedPaceDomain(in: measure)?.lowerBound ?? 0
         ForEach(Array(data.pace.enumerated()), id: \.offset) { _, point in
@@ -16,7 +19,7 @@ struct ActivityPaceLineMarks: ChartContent {
                 x: .value("Time", point.elapsed), yStart: .value("Base", base),
                 yEnd: .value("Pace", plotted(point)), series: .value("Fill", point.segment)
             )
-            .foregroundStyle(LinearGradient(colors: [Color.blue.opacity(0.4), Color.blue.opacity(0)], startPoint: .top, endPoint: .bottom))
+            .foregroundStyle(LinearGradient(colors: [Color.blue.opacity(Self.fillOpacity), Color.blue.opacity(0)], startPoint: .top, endPoint: .bottom))
         }
         ForEach(Array(data.pace.enumerated()), id: \.offset) { _, point in
             LineMark(x: .value("Time", point.elapsed), y: .value("Pace", plotted(point)), series: .value("Segment", point.segment))
