@@ -29,13 +29,13 @@ struct WorkoutStepActualFigures: View {
 
     private func figure(_ value: String, caption: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            Text(caption)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .lineLimit(1)
                 .fixedSize()
-            Text(caption)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
         }
     }
 }

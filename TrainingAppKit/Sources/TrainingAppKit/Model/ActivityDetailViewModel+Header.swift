@@ -49,4 +49,12 @@ extension ActivityDetailViewModel {
         }
         return maximum
     }
+
+    /// The weather figures under the date (IOS-137): only for an outdoor activity, following the sport and venue as the
+    /// athlete has set them, with a moon where it was dark at the start.
+    func weatherLine(sport: Sport, venue: Venue?, locale: Locale = .autoupdatingCurrent) -> ActivityWeatherLine? {
+        guard ActivityWeatherLine.isShown(sport: sport, venue: venue) else { return nil }
+        let isNight = Daylight.isNight(at: activity.start, bounds: activity.geographicBounds, timeZone: timeZone)
+        return ActivityWeatherLine(activity.weather, isNight: isNight, locale: locale)
+    }
 }

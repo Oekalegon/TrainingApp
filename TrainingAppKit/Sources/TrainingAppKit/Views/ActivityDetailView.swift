@@ -91,7 +91,7 @@ struct ActivityDetailView: View {
             if let headerPicture {
                 ActivityHeader(
                     name: viewModel.title, place: placeName, sport: viewModel.headerSport(currentSport, venue: currentVenue), sportTint: viewModel.intensity?.tint,
-                    date: viewModel.activity.start.formatted(dateFormat), picture: headerPicture, top: headerTop,
+                    date: viewModel.activity.start.formatted(dateFormat), weather: viewModel.weatherLine(sport: currentSport, venue: currentVenue), picture: headerPicture, top: headerTop,
                     nameHeight: $headerNameHeight
                 ) {
                     isShowingRouteMap = true

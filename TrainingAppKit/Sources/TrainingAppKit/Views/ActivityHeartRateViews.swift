@@ -164,8 +164,8 @@ struct ActivityHeartRateFigure: View {
 
     private func value(_ text: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(text).font(font.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(font.weight(.semibold)).monospacedDigit()
         }
         .lineLimit(1)
     }
@@ -212,11 +212,11 @@ struct ActivityHeartRateDetailScreen: View {
     /// What is under the finger, or the average and maximum when nothing is.
     @ViewBuilder
     private func readout(for point: ActivityHeartRate.Point?, heartRate: ActivityHeartRate) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        HStack(alignment: .lastTextBaseline, spacing: 16) {
             if let point {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(ActivityHeartRate.bpmText(point.bpm)).font(.title2.weight(.semibold)).monospacedDigit()
                     Text(ActivityHeartRate.zoneText(point.zone)).font(.caption).foregroundStyle(.secondary)
+                    Text(ActivityHeartRate.bpmText(point.bpm)).font(.title2.weight(.semibold)).monospacedDigit()
                 }
                 Spacer()
                 Text(Duration.seconds(point.elapsed).formatted(.time(pattern: .hourMinuteSecond)))

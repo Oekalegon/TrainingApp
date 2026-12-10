@@ -62,6 +62,8 @@ struct ActivityHeader: View {
     let sportTint: Color?
     /// The date, under the sport.
     let date: String
+    /// The weather, under the date; `nil` without one.
+    let weather: ActivityWeatherLine?
     let picture: ActivityHeaderPicture
     /// The height of the status and navigation bars over the picture, from ``ActivityHeaderBackdrop``.
     let top: Double
@@ -96,6 +98,10 @@ struct ActivityHeader: View {
                         Text(date)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                        if let weather {
+                            ActivityWeatherView(weather: weather)
+                                .padding(.top, 8)
+                        }
                     }
                     .allowsHitTesting(false)
                     .padding(.horizontal, 20)

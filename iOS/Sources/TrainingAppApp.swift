@@ -75,7 +75,7 @@ private struct LaunchingView: View {
                 let environment = try await TrainingAppEnvironment.shared()
                 onReady(environment)
                 // Runs stored before best efforts were worked out get them (IOS-140); it doesn't hold up the app.
-                environment.backfillBestEfforts()
+                environment.backfillStoredActivities()
             } catch {
                 failure = String(describing: error)
             }

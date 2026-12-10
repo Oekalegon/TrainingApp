@@ -498,6 +498,12 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   is the town at the route's start, found by Apple's reverse geocoder the first time the screen opens and kept in the
   app's caches (`ActivityPlaceNames`, set by `AppTabView`); a lookup that fails is tried again next time, and an
   activity without a route names no place.
+- **Figure labels** (2026-12-10): inside a card a figure's label is above its value, as in the details grid. The weather,
+  which is in the header and not in a card, has it below.
+- **Weather** (IOS-137, `ActivityWeatherLine`, `ActivityWeatherView`): two figures under the date in the header, the
+  temperature with the condition's symbol (a moon at night, `Daylight`) and the humidity with its own, the symbol on the value's line and the label under the value; a figure without a
+  value is left out, and an indoor activity shows none (without a venue, running, cycling, walking and hiking count as
+  outdoors). Workouts imported before it get theirs after launch (`backfillStoredActivities`, with the best efforts).
 - **Details grid** (IOS-118, `ActivityDetailsGrid`, `ActivityDetailViewModel.figures`): an "Activity Details" section
   with every figure as a label over a value, three to a row (two at accessibility text sizes), right under the header
   and the overlap section. What belongs together stands side by side: time (moving), distance and pace (per km or
@@ -560,7 +566,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   stored efforts yet (before the backfill reaches it, or just changed to running) the screen works them out itself
   (`ActivityDetailViewModel.bestEffortRows`). Runs stored before best efforts get them from
   `TrainingModel.backfillBestEfforts()`, which the app starts once the launch screen is gone
-  (`TrainingAppEnvironment.backfillBestEfforts()`, not on a background launch); a failure is only logged.
+  (`TrainingAppEnvironment.backfillStoredActivities()`, not on a background launch); a failure is only logged.
 - **Time axis** of the heart rate and pace charts (cards and detail screens): at most five round times, each with a tick under the axis line; and, where the activity has speed samples, a second row of round distances below the times (0, then 100 m, 200 m, 400 m, 800 m, 1 km, 2 km, 5 km, 10 km, 50 km...; at most five, 0.25/0.5/1/2/5 mi in miles), each with a dim tick from the axis line down to its text, at the moments they were reached (one whose text wouldn't fit before the chart's edge is left out) (`ActivityDistanceTrack`, the speed integrated over time, also what the splits are cut from). The pace card has no step legend.
 - **Large text** (IOS-143, `ActivityTextSize`, `ActivityChartHeight`, `ActivityTableSizing`): the charts' text stops growing
   at `xxxLarge`, and a chart grows from its normal height with that capped text, so the axis labels don't take the plot's

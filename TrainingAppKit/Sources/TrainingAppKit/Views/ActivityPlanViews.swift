@@ -75,8 +75,8 @@ struct ActivityPlanCard: View {
 
     private func figure(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
@@ -140,8 +140,8 @@ struct ActivityPlanDetailScreen: View {
 
     private func figure(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(text).font(.title2.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(.title2.weight(.semibold)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
