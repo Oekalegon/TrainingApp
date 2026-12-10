@@ -28,7 +28,7 @@ struct ActivityBarsTimeChart: View {
             .activityTimeAxisLine()
             .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
             .chartYAxis(.hidden)
-            .frame(height: 90)
+            .activityChartSizing(height: 90)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(spokenValue)

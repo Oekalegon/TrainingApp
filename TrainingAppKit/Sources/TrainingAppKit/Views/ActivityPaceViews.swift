@@ -92,7 +92,7 @@ struct ActivityPaceCard: View {
         .activityTimeAxisLine()
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis(.hidden)
-        .frame(height: 90)
+        .activityChartSizing(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
         .accessibilityValue(
@@ -116,7 +116,7 @@ struct ActivitySplitsCard: View {
         return Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
                 if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
-                    HStack(alignment: .firstTextBaseline, spacing: 24) {
+                    ActivityFigures {
                         figure("Fastest Split", measure.text(fastest.value))
                         figure("Slowest Split", measure.text(slowest.value))
                     }
@@ -204,9 +204,11 @@ struct ActivityPaceDetailScreen: View {
                 Text(Duration.seconds(selectedPoint.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
-                if let averageText { figure("Average", averageText) }
-                if let best = fastestSplit { figure("Fastest Split", measure.text(best.value)) }
-                Spacer()
+                ActivityFigures {
+                    if let averageText { figure("Average", averageText) }
+                    if let best = fastestSplit { figure("Fastest Split", measure.text(best.value)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .combine)
@@ -240,7 +242,7 @@ struct ActivityPaceDetailScreen: View {
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis { valueAxis(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
-        .frame(height: 240)
+        .activityChartSizing(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) over time")
         .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))

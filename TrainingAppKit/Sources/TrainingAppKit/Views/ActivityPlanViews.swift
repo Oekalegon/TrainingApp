@@ -32,6 +32,11 @@ struct ActivityPlanCard: View {
     }
 
     private var figures: some View {
+        // The font set here, under the capped size: the one the row hands down doesn't follow the cap.
+        ActivityTableSizing { figuresTable.font(.body) }
+    }
+
+    private var figuresTable: some View {
         Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 4) {
             GridRow {
                 Text("Planned").font(.caption).foregroundStyle(.secondary)
@@ -177,7 +182,7 @@ struct ActivityPlanDetailScreen: View {
                 .chartYScale(domain: viewModel.chartData.plottedPaceDomain(in: measure) ?? 0...1)
                 .chartXAxis { activityTimeAxis(duration: viewModel.chartData.duration) }
                 .chartYAxis(.hidden)
-                .frame(height: 80)
+                .activityChartSizing(height: 80)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
                 .accessibilityValue(measure.spokenSummary(of: viewModel.chartData, highlightedStepID: highlightedStepID))

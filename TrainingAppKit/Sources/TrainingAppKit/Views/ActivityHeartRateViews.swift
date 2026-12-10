@@ -73,7 +73,7 @@ struct ActivityHeartRateCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 24) {
+                ActivityFigures {
                     figure("Average", heartRate.averageBPM)
                     figure("Maximum", heartRate.maximumBPM)
                 }
@@ -97,7 +97,7 @@ struct ActivityHeartRateCard: View {
         .activityTimeAxisLine()
         .activityDistanceRow(viewModel.distanceTicks(in: .deviceDefault))
         .chartYAxis(.hidden)
-        .frame(height: 90)
+        .activityChartSizing(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Heart rate over time")
         .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData) + viewModel.spokenDistance())
@@ -166,15 +166,17 @@ struct ActivityHeartRateDetailScreen: View {
                 Text(Duration.seconds(point.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
-                ForEach([("Average", heartRate.averageBPM), ("Maximum", heartRate.maximumBPM)], id: \.0) { label, bpm in
-                    if let bpm {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(ActivityHeartRate.bpmText(bpm)).font(.title2.weight(.semibold)).monospacedDigit()
-                            Text(label).font(.caption).foregroundStyle(.secondary)
+                ActivityFigures {
+                    ForEach([("Average", heartRate.averageBPM), ("Maximum", heartRate.maximumBPM)], id: \.0) { label, bpm in
+                        if let bpm {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(ActivityHeartRate.bpmText(bpm)).font(.title2.weight(.semibold)).monospacedDigit()
+                                Text(label).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .combine)
@@ -209,7 +211,7 @@ struct ActivityHeartRateDetailScreen: View {
         .activityDistanceRow(viewModel.distanceTicks(in: .deviceDefault))
         .chartYAxis { AxisMarks(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
-        .frame(height: 240)
+        .activityChartSizing(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Heart rate over time")
         .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData) + viewModel.spokenDistance())
