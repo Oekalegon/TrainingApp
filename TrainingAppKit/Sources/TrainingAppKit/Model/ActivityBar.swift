@@ -12,6 +12,14 @@ struct ActivityBar: Identifiable, Equatable {
     /// How good ``value`` is between the slowest (0) and the fastest (1).
     let strength: Double
 
+    /// The slowest plotted value a bar is drawn and compared at, given the pace chart's range: half that range below it,
+    /// and never slower than a stop (under 0.5 m/s, which the pace line leaves out too). A step slower than this, a rest
+    /// stood still with the position drifting, would otherwise squeeze every other bar to the same height and blue.
+    static func slowestShown(_ pace: ClosedRange<Double>, measure: ActivityPaceMeasure) -> Double {
+        let stop = measure.plotted(measure.value(secondsPerKilometer: 2000))
+        return max(pace.lowerBound - (pace.upperBound - pace.lowerBound) / 2, stop)
+    }
+
     /// A bar per split the distance track reaches; the short last split isn't compared for the strength.
     static func make(splits rows: [ActivitySplitRow], measure: ActivityPaceMeasure) -> [ActivityBar] {
         let splits = rows.map(\.split)
@@ -28,8 +36,11 @@ struct ActivityBar: Identifiable, Equatable {
     /// - Parameters:
     ///   - steps: The planned steps, which name the recorded step each was done as.
     ///   - spans: Where on the time axis each recorded step lies.
+    ///   - slowestShown: The plotted value below which a step counts as a stop (``slowestShown(_:measure:)``): it keeps
+    ///     its bar, at the faintest, and is left out of the scale the others are compared on.
     static func make(
-        steps: [ActivityPlanComparison.StepRow], spans: [ActivityChartData.StepSpan], measure: ActivityPaceMeasure
+        steps: [ActivityPlanComparison.StepRow], spans: [ActivityChartData.StepSpan], measure: ActivityPaceMeasure,
+        slowestShown: Double = -.infinity
     ) -> [ActivityBar] {
         let found: [(id: Int, span: ClosedRange<Double>, value: Double)] = steps.compactMap { step in
             guard let secondsPerKilometer = step.actual?.secondsPerKilometer,
@@ -38,10 +49,12 @@ struct ActivityBar: Identifiable, Equatable {
             return (step.id, span.start...span.end, measure.value(secondsPerKilometer: secondsPerKilometer))
         }
         // Plotted values rise with speed whatever the measure.
-        let plotted = found.map { measure.plotted($0.value) }
-        guard let slowest = plotted.min(), let fastest = plotted.max() else { return [] }
+        let moving = found.map { measure.plotted($0.value) }.filter { $0 >= slowestShown }
+        let slowest = moving.min() ?? 0
+        let fastest = moving.max() ?? 0
         return found.map { bar in
-            let strength = fastest == slowest ? 1 : (measure.plotted(bar.value) - slowest) / (fastest - slowest)
+            let value = measure.plotted(bar.value)
+            let strength = value < slowestShown ? 0 : fastest == slowest ? 1 : (value - slowest) / (fastest - slowest)
             return ActivityBar(id: bar.id, span: bar.span, value: bar.value, strength: strength)
         }
     }

@@ -16,7 +16,10 @@ struct ActivityBarsTimeChart: View {
 
     var body: some View {
         let data = viewModel.chartData
-        let domain = Self.domain(data.plottedPaceDomain(in: measure) ?? 0...1, holding: bars.map { measure.plotted($0.value) })
+        let pace = data.plottedPaceDomain(in: measure) ?? 0...1
+        let domain = Self.domain(
+            pace, holding: bars.map { measure.plotted($0.value) },
+            slowestShown: ActivityBar.slowestShown(pace, measure: measure))
         let marks = BarMarks(bars: bars, measure: measure, domain: domain, gap: max(data.duration, 1) * 0.002)
         return Chart { marks }
             .chartXScale(domain: 0...max(data.duration, 1))
@@ -31,11 +34,11 @@ struct ActivityBarsTimeChart: View {
             .accessibilityValue(spokenValue)
     }
 
-    /// The pace chart's domain, lowered where a bar is slower than it reaches (a walked recovery), so every bar keeps some
-    /// height.
-    static func domain(_ pace: ClosedRange<Double>, holding values: [Double]) -> ClosedRange<Double> {
-        guard let slowest = values.min() else { return pace }
-        let floor = slowest - (pace.upperBound - pace.lowerBound) * 0.1
+    /// The pace chart's domain, so a bar is as high as its pace is on the line. Only where a bar is at or under the bottom
+    /// (a walked recovery) is it lowered to hold it, and never further than `slowestShown`.
+    static func domain(_ pace: ClosedRange<Double>, holding values: [Double], slowestShown: Double) -> ClosedRange<Double> {
+        guard let slowest = values.min(), slowest <= pace.lowerBound else { return pace }
+        let floor = max(slowest, slowestShown) - (pace.upperBound - pace.lowerBound) * 0.1
         return min(pace.lowerBound, floor)...pace.upperBound
     }
 }
@@ -49,13 +52,16 @@ private struct BarMarks: ChartContent {
     let gap: Double
     /// The opacity of the slowest bar; the fastest's is 1.
     static let faintest = 0.2
+    /// The least height of a bar, as a share of the chart's, so a stop still shows.
+    static let least = 0.04
 
     var body: some ChartContent {
         ForEach(bars) { bar in
             let from: Double = bar.span.lowerBound + gap
             let to: Double = max(bar.span.upperBound - gap, from)
             let base: Double = domain.lowerBound
-            let top: Double = min(max(measure.plotted(bar.value), domain.lowerBound), domain.upperBound)
+            let lowest: Double = base + (domain.upperBound - base) * Self.least
+            let top: Double = min(max(measure.plotted(bar.value), lowest), domain.upperBound)
             RectangleMark(
                 xStart: PlottableValue.value("Start", from), xEnd: PlottableValue.value("End", to),
                 yStart: PlottableValue.value("Base", base), yEnd: PlottableValue.value("Pace", top)

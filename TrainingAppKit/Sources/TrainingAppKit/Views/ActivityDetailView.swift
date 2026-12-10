@@ -372,19 +372,24 @@ struct ActivityDetailView: View {
     }
 
     private var currentSport: Sport { sport ?? viewModel.activity.sport }
-    /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     /// The steps as bars over time, above their table (IOS-141); nothing when none was recorded with a distance.
     @ViewBuilder
     private func stepBars(_ comparison: ActivityPlanComparison, measure: ActivityPaceMeasure) -> some View {
-        let bars = ActivityBar.make(steps: comparison.steps, spans: viewModel.chartData.steps, measure: measure)
+        let bars = ActivityBar.make(
+            steps: comparison.steps, spans: viewModel.chartData.steps, measure: measure,
+            slowestShown: viewModel.chartData.plottedPaceDomain(in: measure)
+                .map { ActivityBar.slowestShown($0, measure: measure) } ?? -.infinity)
         if !bars.isEmpty {
-            let titles = Dictionary(uniqueKeysWithValues: comparison.steps.map { ($0.id, $0.title) })
+            let titles = Dictionary(uniqueKeysWithValues: comparison.steps.map { step in
+                (step.id, step.repeatText.map { "\(step.title) \($0)" } ?? step.title)
+            })
             ActivityBarsTimeChart(
                 viewModel: viewModel, bars: bars, measure: measure, label: "Steps",
                 spokenValue: bars.map { "\(titles[$0.id] ?? ""): \(measure.text($0.value))" }.joined(separator: ", "))
         }
     }
 
+    /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
     /// The average pace or speed as the details grid writes it, so the card and the grid agree.
     private var paceAverageText: String? {

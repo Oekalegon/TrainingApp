@@ -170,8 +170,33 @@ struct ActivityPlanComparisonTests {
         #expect(bars.map(\.id) == [0, 1, 2])
         #expect(bars.map(\.span) == [0...300, 300...600, 600...900])
         #expect(bars.map(\.strength) == [0, 1, 0.5])
-        // A bar slower than the pace chart reaches still has some height.
-        #expect(ActivityBarsTimeChart.domain(-360 ... -300, holding: [-600]).lowerBound < -600)
+        // The pace chart's range is kept while every bar is inside it, and lowered for a slower one.
+        #expect(ActivityBarsTimeChart.domain(-360 ... -300, holding: [-359], slowestShown: -390) == -360 ... -300)
+        #expect(ActivityBarsTimeChart.domain(-360 ... -300, holding: [-380], slowestShown: -390) == -386 ... -300)
+
+        // A rest stood still neither stretches the range nor takes part in the blue's scale.
+        let floor = ActivityBar.slowestShown(-420 ... -240, measure: measure)
+        #expect(floor == -510)
+        let rested = ActivityBar.make(
+            steps: [step(0, secondsPerKilometer: 400), step(1, secondsPerKilometer: 250), step(2, secondsPerKilometer: 18_000)],
+            spans: spans, measure: measure, slowestShown: floor)
+        #expect(rested.map(\.strength) == [0, 1, 0])
+        #expect(ActivityBarsTimeChart.domain(-420 ... -240, holding: [-18_000], slowestShown: floor).lowerBound == -528)
+        // Never slower than a stop, however wide the pace chart's range.
+        #expect(ActivityBar.slowestShown(-1900 ... -240, measure: measure) == -2000)
+    }
+
+    @Test("a split bar spans its split, and a split the track does not reach has none")
+    func splitBars() throws {
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let rows = [
+            ActivitySplitRow(split: ActivitySplit(id: 1, meters: 1000, seconds: 360, value: 360, isPartial: false), span: 0...360, averageBPM: nil),
+            ActivitySplitRow(split: ActivitySplit(id: 2, meters: 1000, seconds: 300, value: 300, isPartial: false), span: 360...660, averageBPM: nil),
+            ActivitySplitRow(split: ActivitySplit(id: 3, meters: 200, seconds: 60, value: 300, isPartial: true), span: nil, averageBPM: nil)
+        ]
+        let bars = ActivityBar.make(splits: rows, measure: measure)
+        #expect(bars.map(\.span) == [0...360, 360...660])
+        #expect(bars.map(\.strength) == [0, 1])
     }
 
     @Test("without recorded steps the plan is shown alone, with no scores")

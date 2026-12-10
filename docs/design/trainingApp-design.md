@@ -638,7 +638,8 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   and leaves it open with an inline message when refused. An unlink sticks: only newly imported
   activities are auto-matched. Under the card on the
   activity screen are a bar per recorded step on the pace chart's time axis, drawn as the splits are (width the time taken,
-  height and strength of blue the pace or speed), and a table of the intervals (IOS-141): a row per planned step with its goal, then the time, pace or speed (as the
+  height and strength of blue the pace or speed; a step stood still keeps a small faint bar and is left out of the scale,
+  `ActivityBar.slowestShown`), and a table of the intervals (IOS-141): a row per planned step with its goal, then the time, pace or speed (as the
   sport has it; no column for a sport with neither) and average heart rate recorded for it. A skipped step says so, a step
   without a recording has a dash, and there is no total row, since the card has the totals.
 - **Field test** (MVP2-157): for a test activity whose result couldn't be measured, a "Field Test"
