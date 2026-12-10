@@ -1,8 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport and venue, how hard it felt and
-/// notes.
+/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport, venue, relative effort and notes.
 struct ActivityEditSheet: View {
     @State var edit: ActivityEdit
     /// What the activity is called without a name of its own, shown in the empty title field.
@@ -26,20 +25,14 @@ struct ActivityEditSheet: View {
                             Text(sport.displayName).tag(sport)
                         }
                     }
-                    if !Venue.choices(for: edit.sport).isEmpty {
-                        Picker("Venue", selection: $edit.venue) {
-                            Text("Not Set").tag(nil as Venue?)
-                            ForEach(venueOptions, id: \.self) { venue in
-                                Text(venue.displayName).tag(venue as Venue?)
-                            }
-                        }
+                }
+                if !VenueButton.row(for: edit.sport).isEmpty {
+                    Section("Venue") {
+                        venueButtons
                     }
-                    Picker("How Hard It Felt", selection: $edit.perceivedExertion) {
-                        Text("Not Set").tag(nil as Int?)
-                        ForEach(1...10, id: \.self) { effort in
-                            Text("\(effort)/10").tag(effort as Int?)
-                        }
-                    }
+                }
+                Section("Relative Effort") {
+                    RelativeEffortSlider(effort: $edit.perceivedExertion)
                 }
                 Section("Notes") {
                     TextField("Notes", text: $edit.notes, axis: .vertical)
@@ -80,11 +73,104 @@ struct ActivityEditSheet: View {
         Sport.selectable.contains(edit.sport) ? Sport.selectable : Sport.selectable + [edit.sport]
     }
 
-    /// The venues for the sport, plus the activity's own when it's not one of them, e.g. a plain "outdoors"
-    /// HealthKit recorded.
-    private var venueOptions: [Venue] {
-        let choices = Venue.choices(for: edit.sport)
-        guard let venue = edit.venue, !choices.contains(venue) else { return choices }
-        return [venue] + choices
+    /// The venue as on/off buttons: tapping the one that is on turns it off, leaving the venue unset.
+    private var venueButtons: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(VenueButton.row(for: edit.sport), id: \.self) { button in
+                    let isOn = button.isOn(for: edit.venue)
+                    ToggleButton(title: button.title, isOn: isOn) {
+                        edit.venue = isOn ? nil : button.venue
+                    }
+                }
+            }
+            if let button = VenueButton.row(for: edit.sport).first(where: { $0.isOn(for: edit.venue) }),
+               !button.variants(for: edit.sport).isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(button.variants(for: edit.sport), id: \.venue) { variant in
+                        ToggleButton(title: variant.title, isOn: edit.venue == variant.venue) {
+                            edit.venue = variant.venue
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// A button that shows whether it is on: filled when it is.
+private struct ToggleButton: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        if isOn {
+            button.buttonStyle(.borderedProminent).accessibilityAddTraits(.isSelected)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            Text(title)
+                // Small enough for the longest, "Treadmill", at the standard text size, so the four read alike.
+                .font(.footnote.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                // Takes back some of the button's own side padding, which would otherwise shrink "Treadmill".
+                .padding(.horizontal, -6)
+        }
+    }
+}
+
+/// The relative effort as a slider of ten steps, from Easy through Moderate to Max Effort. Not set until the slider is
+/// touched, and can be cleared again.
+private struct RelativeEffortSlider: View {
+    @Binding var effort: Int?
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(effort.map(RelativeEffort.text) ?? "Not Set")
+                    .foregroundStyle(effort == nil ? .secondary : .primary)
+                    .monospacedDigit()
+                Spacer()
+                if effort != nil {
+                    Button("Clear") { effort = nil }
+                        .buttonStyle(.borderless)
+                }
+            }
+            Slider(
+                value: Binding(
+                    get: { Double(effort ?? RelativeEffort.range.lowerBound) },
+                    set: { effort = Int($0.rounded()) }),
+                in: Double(RelativeEffort.range.lowerBound)...Double(RelativeEffort.range.upperBound), step: 1
+            ) {
+                Text("Relative Effort")
+            } onEditingChanged: { isEditing in
+                // A touch that doesn't move the thumb still chooses where it is.
+                if isEditing, effort == nil { effort = RelativeEffort.range.lowerBound }
+            }
+            .accessibilityValue(effort.map(RelativeEffort.text) ?? "Not Set")
+            // "Moderate" under the 5, four of the nine steps along.
+            ZStack {
+                Text("Easy").frame(maxWidth: .infinity, alignment: .leading)
+                GeometryReader { proxy in
+                    Text("Moderate")
+                        .fixedSize()
+                        .position(x: proxy.size.width * 4 / 9, y: proxy.size.height / 2)
+                }
+                Text("Max Effort").frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
+        .padding(.vertical, 4)
     }
 }

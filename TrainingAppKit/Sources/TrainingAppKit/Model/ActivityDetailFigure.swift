@@ -31,8 +31,8 @@ public struct ActivityDetailFigure: Identifiable, Equatable, Sendable {
 extension ActivityDetailViewModel {
     /// The figures of the details grid (IOS-118), what belongs together side by side (decided 2026-12-09): time,
     /// distance and pace (per 100 m swimming, per 500 m rowing) or speed for cycling; then load, average and maximum
-    /// heart rate; then climb, cadence, the elapsed time when the activity stood still for a while, and how hard it
-    /// felt. Load is near the top because it feeds the form graph. A figure without data is left out.
+    /// heart rate and the relative effort; then climb, cadence, and the elapsed time when the activity stood still for
+    /// a while. Load is near the top because it feeds the form graph. A figure without data is left out.
     ///
     /// - Parameters:
     ///   - sport: The sport the screen shows, which the athlete may have changed since it opened; the activity's own
@@ -62,6 +62,9 @@ extension ActivityDetailViewModel {
         if let maximum = sustainedMaximumHeartRate {
             figures.append(.init(kind: .maximumHeartRate, label: "Max Heart Rate", value: Self.bpmText(maximum)))
         }
+        if let effort = activity.perceivedExertion {
+            figures.append(.init(kind: .perceivedEffort, label: "Relative Effort", value: RelativeEffort.text(effort)))
+        }
         if let gain = activity.elevation?.gainMeters, gain >= 1 {
             figures.append(.init(kind: .climb, label: "Climb", value: Self.climbText(gain, in: distanceSystem)))
         }
@@ -71,9 +74,6 @@ extension ActivityDetailViewModel {
         // Only when it differs enough to say something: a pause, or a stop at a crossing or two.
         if activity.duration - moving >= 60 {
             figures.append(.init(kind: .elapsedTime, label: "Elapsed Time", value: Self.timeText(activity.duration)))
-        }
-        if let effort = activity.perceivedExertion {
-            figures.append(.init(kind: .perceivedEffort, label: "Felt", value: "\(effort)/10"))
         }
         return figures
     }

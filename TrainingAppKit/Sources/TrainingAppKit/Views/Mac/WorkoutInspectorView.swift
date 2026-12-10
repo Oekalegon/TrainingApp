@@ -169,7 +169,7 @@ struct WorkoutInspectorView: View {
         if activity.summary.load.confidence <= 0 {
             Text("Load could not be computed for this activity.").foregroundStyle(.secondary)
         } else if activity.isLoadFromPerceivedEffort {
-            Text("Load estimated from perceived effort rather than heart rate.")
+            Text("Load estimated from relative effort rather than heart rate.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

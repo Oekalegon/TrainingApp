@@ -112,8 +112,11 @@ the maps are, and a tap opens the full-screen map, which explains.
 - **Link to Planned Workout…** (or unlink).
 - **Delete**, which replaces the red button at the bottom.
 
-As built (IOS-119): Edit has the title (the plan's or sport's name shows in the empty field), sport, venue, how hard it
-felt (1–10) and notes; tags come with IOS-120. Saving keeps the screen open and updates it. The athlete's title is also
+As built (IOS-119): Edit has the title (the plan's or sport's name shows in the empty field), sport, venue, relative
+effort and notes; tags come with IOS-120. The venue is a row of on/off buttons (road, trail, track, treadmill), with a
+second row for a track (indoor, outdoor) or a trail (on-trail, off-trail). Relative effort is a slider of ten steps
+(Easy, Moderate, Max Effort); the details grid shows it after the maximum heart rate as Easy (1–3), Moderate (4–6) or
+Hard (7–10) with the number. Saving keeps the screen open and updates it. The athlete's title is also
 what lists and search show. Notes have their own section under the details grid. The planned workout section stays on an
 unlinked activity until the suggestion card (IOS-121) replaces it.
 

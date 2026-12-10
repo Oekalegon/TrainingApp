@@ -65,7 +65,7 @@ struct ActivityDetailFigureTests {
 
         #expect(result.map(\.kind) == [.time, .load, .perceivedEffort])
         #expect(result.first { $0.kind == .load }?.isEstimated == true)
-        #expect(result.first { $0.kind == .perceivedEffort }?.value == "6/10")
+        #expect(result.first { $0.kind == .perceivedEffort }?.value == "Moderate 6")
     }
 
     @Test("leaves out a load that couldn't be computed")
@@ -146,7 +146,7 @@ struct ActivityDetailFigureTests {
         let none = Activity(source: .manual, sport: .running, start: start, duration: 1800)
 
         #expect(ActivityDetailViewModel(activity: measured, athlete: athlete).loadFootnote == nil)
-        #expect(ActivityDetailViewModel(activity: felt, athlete: athlete).loadFootnote?.contains("perceived effort") == true)
+        #expect(ActivityDetailViewModel(activity: felt, athlete: athlete).loadFootnote?.contains("relative effort") == true)
         #expect(ActivityDetailViewModel(activity: none, athlete: athlete).loadFootnote?.contains("could not") == true)
     }
 }
