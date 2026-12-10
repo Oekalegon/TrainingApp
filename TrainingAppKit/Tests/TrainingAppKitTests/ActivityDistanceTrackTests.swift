@@ -138,6 +138,24 @@ struct ActivityDistanceTrackTests {
         #expect(speed.slowestSplit(in: rides)?.id == 1)
     }
 
+    @Test("a split's row has the mean heart rate of the readings taken while it was run")
+    func splitRowHeartRate() throws {
+        // 1 km at 4 m/s (250 s), then 1 km at 2 m/s (500 s); heart rate 140 in the first, 160 in the second.
+        let speeds = Array(repeating: 4.0, count: 51) + Array(repeating: 2.0, count: 100)
+        let model = viewModel(speeds: speeds)
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let start = model.activity.start
+        let readings = stride(from: 0.0, through: 740, by: 10).map {
+            HeartRateSample(time: start.addingTimeInterval($0), bpm: $0 < 250 ? 140 : 160)
+        }
+        let rows = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: model.distanceTrack, heartRate: readings, start: start)
+        #expect(rows.map(\.averageBPM) == [140, 160])
+        let none = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: model.distanceTrack, heartRate: [], start: start)
+        #expect(none.map(\.averageBPM) == [nil, nil])
+    }
+
     @Test("a split's strength runs from 1 for the fastest to 0 for the slowest, in between by its figure")
     func relativeStrength() throws {
         let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))

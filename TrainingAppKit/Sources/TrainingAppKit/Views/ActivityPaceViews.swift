@@ -109,6 +109,7 @@ struct ActivitySplitsCard: View {
                     }
                 }
                 ActivitySplitsTimeChart(viewModel: viewModel, splits: splits, measure: measure, system: system)
+                ActivitySplitsTable(rows: viewModel.splitRows(measure: measure), measure: measure, system: system)
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())

@@ -537,7 +537,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   time and distance axis (`ActivitySplitsTimeChart`, `ActivitySplitsCard`, IOS-138): a bar spans the time its split took, so a slow
   split is wide, and is as high as the split's pace is on the line above. Each bar's blue is as strong as its split is good between
   the slowest (a fifth of full strength) and the fastest (full) whole split (`ActivityPaceMeasure.relativeStrength`), and every bar
-  fades to nothing at the bottom. The fastest and the slowest whole split are written above the bars. And a a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
+  fades to nothing at the bottom. The fastest and the slowest whole split are written above the bars. Under the bars a table (`ActivitySplitsTable`) has a row per split, with a line between the rows: its number (the last, shorter split its distance), time in the duration's yellow, pace or speed in the pace blue and average heart rate (`ActivitySplitRow`: the mean of the readings taken while the split was run, "–" without any). And a a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
   over the middle 96% of the time. The splits are worked out from the speed samples (the distance integrated by the
   trapezoid rule, a gap longer than the chart's adding neither distance nor time); the Watch's own `HKWorkoutEvent`
   segments come with WATCH-116. The fastest split is over whole units only.

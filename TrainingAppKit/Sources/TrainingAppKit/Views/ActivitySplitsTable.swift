@@ -1,0 +1,56 @@
+import SwiftUI
+import TrainingCore
+
+/// The splits as a table under the splits chart (IOS-138): a row per kilometre or mile with its time, its pace or speed
+/// and its average heart rate, under a header row, with a line between the rows. The time is in the duration's color and the pace in the pace chart's blue,
+/// as in the activity's details; the last, shorter split says how far it went in place of its number.
+struct ActivitySplitsTable: View {
+    let rows: [ActivitySplitRow]
+    let measure: ActivityPaceMeasure
+    var system: DistanceSystem = .deviceDefault
+
+    var body: some View {
+        Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
+            GridRow {
+                Text(unitTitle).gridColumnAlignment(.leading)
+                Text("Time")
+                Text(measure.style == .pace ? "Pace" : "Speed")
+                Text("Heart Rate")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            ForEach(rows) { row in
+                // A line above every row, the first under the header; in a Grid a view that is no row spans the columns.
+                Divider()
+                GridRow {
+                    Text(number(of: row.split)).foregroundStyle(.secondary)
+                    Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
+                    Text(measure.figureText(row.split.value)).foregroundStyle(Color.blue)
+                    Text(row.averageBPM.map { "\($0)" } ?? "–")
+                }
+                .font(.subheadline).monospacedDigit()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(number(of: row.split))
+                .accessibilityValue(spoken(row))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What a row's first cell counts: "Km", "Mile", or "Split" where the unit is neither.
+    private var unitTitle: LocalizedStringKey {
+        switch measure.unitMeters {
+        case 1000: "Km"
+        case 1609.344: "Mile"
+        default: "Split"
+        }
+    }
+
+    private func number(of split: ActivitySplit) -> String {
+        split.isPartial ? ActivityDistanceTrack.axisText(meters: split.meters, in: system) : "\(split.id)"
+    }
+
+    private func spoken(_ row: ActivitySplitRow) -> String {
+        let heartRate = row.averageBPM.map { ", average heart rate \($0) beats per minute" } ?? ""
+        return "\(WorkoutBlockCard.durationText(row.split.seconds)), \(measure.text(row.split.value))" + heartRate
+    }
+}

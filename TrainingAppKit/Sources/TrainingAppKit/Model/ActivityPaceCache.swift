@@ -12,10 +12,16 @@ final class ActivityPaceCache: @unchecked Sendable {
     private var histogramsByMeasure: [String: ActivityPaceHistogram?] = [:]
     private var ticksBySystem: [String: [(elapsed: Double, meters: Double)]] = [:]
     private var planComparison: ActivityPlanComparison??
+    private var rowsByMeasure: [String: [ActivitySplitRow]] = [:]
 
     /// The splits kept for `measure`, or `make()`'s, kept.
     func splits(for measure: ActivityPaceMeasure, make: () -> [ActivitySplit]) -> [ActivitySplit] {
         cached(&splitsByMeasure, key: Self.key(measure), make: make)
+    }
+
+    /// The split table rows kept for `measure`, or `make()`'s, kept.
+    func rows(for measure: ActivityPaceMeasure, make: () -> [ActivitySplitRow]) -> [ActivitySplitRow] {
+        cached(&rowsByMeasure, key: Self.key(measure), make: make)
     }
 
     /// The histogram kept for `measure` (`nil` kept too), or `make()`'s, kept.
