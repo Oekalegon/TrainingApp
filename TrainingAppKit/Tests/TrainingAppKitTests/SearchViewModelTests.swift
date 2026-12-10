@@ -29,6 +29,33 @@ struct SearchViewModelTests {
         return SearchViewModel(model: model, library: library)
     }
 
+    @Test("activities show their plan's tag or their own, and are found and filtered by it (IOS-120)")
+    func tags() async throws {
+        let (store, model) = await makeModel()
+        let long = StructuredWorkout(name: "Sunday", sport: .running, blocks: [], sessionType: .long)
+        try await store.upsert([long])
+        let plan = PlannedActivity(workoutID: long.id, date: day(1))
+        try await store.upsert([plan])
+        let hills = try #require(ActivityTag("Hills"))
+        let linked = Activity(source: .manual, sport: .running, start: day(1), duration: 2400, linkedPlanID: plan.id)
+        let tagged = Activity(source: .manual, sport: .running, start: day(2), duration: 1800, tags: [hills])
+        let removed = Activity(
+            source: .manual, sport: .running, start: day(3), duration: 1800, linkedPlanID: plan.id, tags: [])
+        try await store.upsert([linked, tagged, removed])
+        let viewModel = makeViewModel(model: model)
+        await viewModel.reload()
+
+        #expect(viewModel.availableTags == [.longRun, hills])
+        #expect(viewModel.results(for: "long run", asOf: day(0)).activities.map(\.id) == [linked.id])
+        #expect(viewModel.results(for: "hills", asOf: day(0)).activities.map(\.id) == [tagged.id])
+
+        // A tag filters the activities, with or without words, and leaves plans and templates out.
+        let filtered = viewModel.results(for: "", tag: hills, asOf: day(0))
+        #expect(filtered.activities.map(\.id) == [tagged.id])
+        #expect(filtered.plans.isEmpty && filtered.templates.isEmpty)
+        #expect(viewModel.results(for: "sunday", tag: hills, asOf: day(0)).isEmpty)
+    }
+
     @Test("a blank query finds nothing")
     func blankQueryIsEmpty() async throws {
         let (store, model) = await makeModel()

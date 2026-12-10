@@ -34,7 +34,8 @@ struct ActivityDetailScreen: View {
             loadComponents: { await viewModel.joinedComponents(of: shown) },
             onLinkPlan: { changed(await viewModel.linkActivity(shown, toPlan: $0)) },
             onUnlinkPlan: { changed(await viewModel.unlinkActivity(shown)) },
-            onEdit: { edit in changed(await viewModel.editActivity(shown, with: edit) != nil) }
+            onEdit: { edit in changed(await viewModel.editActivity(shown, with: edit) != nil) },
+            loadOwnTags: { await viewModel.ownActivityTags() }
         )
         // A new activity loads its own route, place and parts.
         .id(shown.id)

@@ -1,16 +1,20 @@
 import SwiftUI
 import TrainingCore
 
-/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport, venue, relative effort and notes.
+/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport, venue, tags, relative effort and notes.
 struct ActivityEditSheet: View {
     @State var edit: ActivityEdit
     /// What the activity is called without a name of its own, shown in the empty title field.
     let defaultTitle: String
+    /// Loads the athlete's own tags, to offer next to the built-in ones (IOS-120).
+    let loadOwnTags: () async -> [ActivityTag]
     /// Saves the edit; `false` keeps the sheet open with a message.
     let onSave: (ActivityEdit) async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var isSaving = false
     @State private var isShowingSaveError = false
+    @State private var ownTags: [ActivityTag] = []
+    @State private var newTag = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -32,6 +36,19 @@ struct ActivityEditSheet: View {
                         venueButtons
                     }
                 }
+                Section("Tags") {
+                    TagFlowLayout(spacing: 8) {
+                        ForEach(offeredTags, id: \.self) { tag in
+                            TagPill(title: tag.displayName, isOn: edit.tags.contains(tag)) {
+                                edit.toggle(tag)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    TextField("New Tag", text: $newTag)
+                        .accessibilityLabel("New tag")
+                        .onSubmit(addNewTag)
+                }
                 Section("Relative Effort") {
                     RelativeEffortSlider(effort: $edit.perceivedExertion)
                 }
@@ -51,6 +68,8 @@ struct ActivityEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") {
+                        // A tag typed and not confirmed with Return is meant too.
+                        addNewTag()
                         isSaving = true
                         Task {
                             if await onSave(edit) {
@@ -64,12 +83,28 @@ struct ActivityEditSheet: View {
                     .disabled(isSaving)
                 }
             }
+            .task { ownTags = await loadOwnTags() }
             // A swipe can't close the sheet while the save runs, whose failure it has to report.
             .interactiveDismissDisabled(isSaving)
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
             }
         }
+    }
+
+    /// The built-in tags, then the athlete's own: those on other activities and those just added here.
+    private var offeredTags: [ActivityTag] {
+        ActivityTag.normalized(ActivityTag.builtIn + ownTags + edit.tags)
+    }
+
+    private func addNewTag() {
+        guard let tag = ActivityTag(newTag) else { return }
+        // Spelled as it is already, when it differs only in case.
+        let spelled = offeredTags.first { $0 == tag } ?? tag
+        edit.add(spelled)
+        // Kept in the list when it is turned off again before saving.
+        if !spelled.isBuiltIn, !ownTags.contains(spelled) { ownTags.append(spelled) }
+        newTag = ""
     }
 
     /// The selectable sports, plus the activity's own when it's another (e.g. imported from Health).
@@ -132,6 +167,30 @@ private struct ToggleButton: View {
                 // Takes back some of the button's own side padding, which would otherwise shrink "Treadmill".
                 .padding(.horizontal, -6)
         }
+    }
+}
+
+/// A tag as a pill, filled when it is on (IOS-120).
+private struct TagPill: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        if isOn {
+            button.buttonStyle(.borderedProminent).accessibilityAddTraits(.isSelected)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+        }
+        .buttonBorderShape(.capsule)
     }
 }
 

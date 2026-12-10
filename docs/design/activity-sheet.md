@@ -122,7 +122,7 @@ the maps are, and a tap opens the full-screen map, which explains.
 - **Delete**, which replaces the red button at the bottom.
 
 As built (IOS-119): Edit has the title (the plan's or sport's name shows in the empty field), sport, venue, relative
-effort and notes; tags come with IOS-120. The venue is a row of on/off buttons (road, trail, track, treadmill), with a
+effort and notes, and since IOS-120 the tags. The venue is a row of on/off buttons (road, trail, track, treadmill), with a
 second row for a track (indoor, outdoor) or a trail (on-trail, off-trail). Relative effort is a slider of ten steps
 (Easy, Moderate, Max Effort); the details grid shows it after the maximum heart rate as Easy (1–3), Moderate (4–6) or
 Hard (7–10) with the number. Saving keeps the screen open and updates it. The athlete's title is also
@@ -134,8 +134,15 @@ or nothing there.
 - A few built-in tags (race, long run, workout, recovery) and tags of the athlete's own.
 - Shown as chips under the title; activity lists can be filtered on them, and "other times you did this template"
   (IOS-134) can use them.
-- A linked planned workout sets the matching built-in tag, and a Strava activity's workout type is imported as a tag. The
-  athlete can change or remove either.
+- A linked planned workout sets a tag by itself: Workout, except that a long run gets Long Run (and a race Race, a
+  recovery Recovery). The athlete can change or remove it.
+
+As built (IOS-120): the athlete's choice is stored on the activity (`Activity.tags` in TrainingKit). While they haven't
+chosen, the activity shows the tag of its linked planned workout (long run, race and recovery from the session type,
+Workout for every other), so linking and unlinking need no writes; an empty choice means they removed them
+all. Edit has a Tags section with a pill per built-in and own tag, filled when on, and a field for a new one. The chips are under
+the date. Search (Calendar tab) has a row of the tags in use to filter activities on, and typing a tag's name finds
+them too. A race entered as a race, with no linked planned workout, sets no tag.
 
 ### Overlap and the plan link
 
@@ -223,7 +230,7 @@ Project 1, with the data stored today:
 | IOS-117 | App | The activity and planned-workout details pushed instead of sheets, on black; cards stay dark grey |
 | IOS-118 | App | The new activity screen: pushed (IOS-117), the map header of MVP4-109 or a sport header, title, details grid by sport |
 | IOS-119 | TrainingKit, App | The ⋯ menu and Edit screen: sport, title, how hard it felt, notes (new field); Delete moves here |
-| IOS-120 | TrainingKit, App | Tags: built-in and own, set from the plan and Strava, chips under the title, filtering in activity lists |
+| IOS-120 | TrainingKit, App | Tags: built-in and own, set from the planned workout, chips under the title, filtering in activity lists |
 | IOS-121 | App | Overlap as a banner; linking in the ⋯ menu; a card suggesting a matching planned workout |
 | IOS-122 | TrainingKit | Heart-rate zones as they were on a date |
 | IOS-123 | App | Heart rate card and detail screen |

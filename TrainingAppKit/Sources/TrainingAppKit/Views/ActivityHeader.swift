@@ -62,6 +62,8 @@ struct ActivityHeader: View {
     let sportTint: Color?
     /// The date, under the sport.
     let date: String
+    /// The tags, as chips under the date (IOS-120).
+    let tags: [ActivityTag]
     /// The weather, under the date; `nil` without one.
     let weather: ActivityWeatherLine?
     let picture: ActivityHeaderPicture
@@ -98,6 +100,22 @@ struct ActivityHeader: View {
                         Text(date)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                        if !tags.isEmpty {
+                            TagFlowLayout {
+                                ForEach(tags, id: \.self) { tag in
+                                    Text(tag.displayName)
+                                        .font(.footnote.weight(.semibold))
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(.regularMaterial, in: Capsule())
+                                }
+                            }
+                            .padding(.top, 6)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Tags")
+                            .accessibilityValue(tags.map(\.displayName).formatted(.list(type: .and)))
+                        }
                         if let weather {
                             ActivityWeatherView(weather: weather)
                                 .padding(.top, 8)

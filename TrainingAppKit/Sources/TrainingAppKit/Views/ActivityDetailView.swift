@@ -40,6 +40,8 @@ struct ActivityDetailView: View {
     /// Runs `MicroCycleViewModel.editActivity(_:with:)` (IOS-119); returns whether it was saved. The screen's parent
     /// gives it the changed view model.
     let onEdit: (ActivityEdit) async -> Bool
+    /// Loads the athlete's own tags for the Edit screen (IOS-120).
+    var loadOwnTags: () async -> [ActivityTag] = { [] }
     @Environment(\.dismiss) private var dismiss
     /// The pieces this activity was joined from, loaded once by `.task`; empty for an ordinary one.
     @State private var components: [Activity] = []
@@ -88,7 +90,7 @@ struct ActivityDetailView: View {
             if let headerPicture {
                 ActivityHeader(
                     name: viewModel.title, place: placeName, sport: viewModel.headerSport(currentSport, venue: currentVenue), sportTint: viewModel.intensity?.tint,
-                    date: viewModel.activity.start.formatted(dateFormat), weather: viewModel.weatherLine(sport: currentSport, venue: currentVenue), picture: headerPicture, top: headerTop,
+                    date: viewModel.activity.start.formatted(dateFormat), tags: viewModel.tags, weather: viewModel.weatherLine(sport: currentSport, venue: currentVenue), picture: headerPicture, top: headerTop,
                     nameHeight: $headerNameHeight
                 ) {
                     isShowingRouteMap = true
@@ -273,7 +275,9 @@ struct ActivityDetailView: View {
             ToolbarItem(placement: .primaryAction) { moreMenu }
         }
         .sheet(isPresented: $isEditing) {
-            ActivityEditSheet(edit: ActivityEdit(viewModel.activity), defaultTitle: viewModel.defaultTitle, onSave: onEdit)
+            ActivityEditSheet(
+                edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
+                loadOwnTags: loadOwnTags, onSave: onEdit)
         }
         .navigationTitle(isTitleInBar ? viewModel.title : "")
         .modifier(ActivityHeaderBackdrop(
