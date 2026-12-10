@@ -5,19 +5,29 @@ import TrainingCore
 /// difference, and how well each step was followed (``PlanAdherence``, IOS-125).
 ///
 /// Made once by ``ActivityDetailViewModel`` for an activity linked to a planned workout. The step rows come from the
-/// step cards the plan link builds (``PlanLinkContext/linkedPlanSteps``), so the card and the old step list say a step
+/// step cards the plan link builds (``PlanLinkContext/linkedPlanSteps``), so the card and the plan's own step list say a step
 /// the same way.
 public struct ActivityPlanComparison: Equatable {
     /// One line of the card: a figure planned, done and the difference.
     public struct Figure: Equatable, Identifiable {
+        /// What the figure measures.
+        public enum Kind: Equatable { case duration, distance }
+        /// What the figure measures, which the card colors it by.
+        public let kind: Kind
         /// "Duration" or "Distance".
         public let label: String
-        /// What the workout planned, e.g. "45:00", or "~45:00" when it is forecast from the athlete's paces.
+        /// What the workout planned, e.g. "45:00".
         public let planned: String
+        /// Whether ``planned`` is forecast from the athlete's paces rather than fixed by the steps; the card writes it in a
+        /// quieter color.
+        public let isPlannedEstimated: Bool
         /// What the activity did, e.g. "46:12".
         public let done: String
         /// Done minus planned with its sign, e.g. "+1:12" or "−0.4 km"; the zero difference is "0".
         public let difference: String
+        /// The difference as a share of what was planned, with its sign, e.g. "+6 %" or "−3 %"; "0 %" when it rounds to
+        /// nothing.
+        public let relativeDifference: String
         public var id: String { label }
     }
 
@@ -94,28 +104,54 @@ public struct ActivityPlanComparison: Equatable {
     ) -> [Figure] {
         var figures: [Figure] = []
         let steps = workout.blocks.flatMap { block in Array(repeating: block.steps, count: max(block.repetitions, 1)).flatMap { $0 } }
-        let isExact = steps.allSatisfy { if case .time = $0.goal { true } else { false } }
-        // An open step has no planned length, only the estimator's default: no duration rather than a made-up one.
-        let hasOpenStep = steps.contains { $0.goal == .open }
+        // An open step has no planned length, only the estimator's default: no figure rather than a made-up one.
+        guard !steps.isEmpty, !steps.contains(where: { $0.goal == .open }) else { return figures }
+        let projection = StatisticsCalculator().projection(for: workout, athlete: athlete)
+
+        let isExactDuration = steps.allSatisfy { if case .time = $0.goal { true } else { false } }
         let planned = WorkoutDurationEstimator().duration(for: workout, athlete: athlete)
-        if planned > 0, !hasOpenStep {
-            figures.append(Figure(
-                label: "Duration", planned: (isExact ? "" : "~") + WorkoutBlockCard.durationText(planned),
-                done: WorkoutBlockCard.durationText(activity.duration),
-                difference: signed(activity.duration - planned) { WorkoutBlockCard.durationText(abs($0)) }
-            ))
+        if planned > 0 {
+            figures.append(figure(
+                kind: .duration, label: "Duration", planned: planned, done: activity.duration, isEstimated: !isExactDuration
+            ) { WorkoutBlockCard.durationText(abs($0)) } text: { WorkoutBlockCard.durationText($0) })
         }
-        // A distance only when every step is a distance step: otherwise it would be a guess.
+
+        // Exact when every step is a distance step; otherwise forecast from the athlete's paces, and left out when
+        // there is nothing to forecast from (no heart rate zone settings).
         let goals = steps.compactMap { step -> Double? in if case .distance(let meters) = step.goal { meters } else { nil } }
-        if !steps.isEmpty, goals.count == steps.count, let done = activity.distanceMeters {
-            let total = goals.reduce(0, +)
-            figures.append(Figure(
-                label: "Distance", planned: WorkoutBlockCard.actualDistanceText(total, in: system),
-                done: WorkoutBlockCard.actualDistanceText(done, in: system),
-                difference: signed(done - total) { WorkoutBlockCard.actualDistanceText(abs($0), in: system) }
-            ))
+        let isExactDistance = goals.count == steps.count
+        let plannedDistance = isExactDistance ? goals.reduce(0, +) : projection.distanceMeters
+        if let plannedDistance, plannedDistance > 0, let done = activity.distanceMeters {
+            figures.append(figure(
+                kind: .distance, label: "Distance", planned: plannedDistance, done: done, isEstimated: !isExactDistance
+            ) { WorkoutBlockCard.actualDistanceText(abs($0), in: system) } text: {
+                WorkoutBlockCard.actualDistanceText($0, in: system)
+            })
         }
         return figures
+    }
+
+    /// A figure's planned and done values with the difference and its share of the plan.
+    ///
+    /// - Parameters:
+    ///   - isEstimated: Whether `planned` is a forecast, which the figure records.
+    ///   - magnitude: Writes an unsigned difference.
+    ///   - text: Writes a value.
+    private static func figure(
+        kind: Figure.Kind, label: String, planned: Double, done: Double, isEstimated: Bool,
+        magnitude: (Double) -> String, text: (Double) -> String
+    ) -> Figure {
+        Figure(
+            kind: kind, label: label, planned: text(planned), isPlannedEstimated: isEstimated, done: text(done),
+            difference: signed(done - planned, text: magnitude), relativeDifference: relative(done - planned, of: planned)
+        )
+    }
+
+    /// "+6 %" or "−3 %" from the difference and the plan it is a share of; "0 %" when it rounds to nothing.
+    static func relative(_ difference: Double, of planned: Double) -> String {
+        let percent = (difference / planned * 100).rounded()
+        guard percent != 0 else { return "0 %" }
+        return (percent > 0 ? "+" : "−") + "\(Int(abs(percent))) %"
     }
 
     /// "+1:12" or "−0:30" from the difference; "0" when it rounds to nothing.

@@ -49,31 +49,11 @@ struct ActivityPaceCard: View {
     var system: DistanceSystem = .deviceDefault
     var onSelect: () -> Void
 
-    /// The most splits the card shows: a long activity's many bars would make the card taller than the screen.
-    static let maximumCardSplits = 25
-
     var body: some View {
-        // Worked out once by the view model, not on every render.
-        let splits = viewModel.paceSplits(measure: measure)
-        return Button(action: onSelect) {
+        Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                Label(measure.style == .pace ? "Pace" : "Speed", systemImage: "speedometer")
-                    .font(.headline)
-                    .foregroundStyle(.blue)
-                HStack(alignment: .firstTextBaseline, spacing: 24) {
-                    if let averageText { figure("Average", averageText) }
-                    if let fastest = measure.fastestSplit(in: splits) { figure("Fastest Split", measure.text(fastest.value)) }
-                }
+                if let averageText { figure("Average", averageText) }
                 chart
-                if !splits.isEmpty {
-                    Text("Splits (\(measure.unitText))").font(.subheadline.weight(.semibold)).padding(.top, 6)
-                    if splits.count <= Self.maximumCardSplits {
-                        ActivitySplitsChart(splits: splits, measure: measure, system: system)
-                    } else {
-                        Text("\(splits.count) splits: see them all on the next screen.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -106,6 +86,45 @@ struct ActivityPaceCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
         .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))
+    }
+}
+
+/// The splits card of the activity screen (IOS-138), a section of its own under the pace card: the fastest and the
+/// slowest whole split above the splits as bars on the pace chart's axis. Tapping it pushes ``ActivityPaceDetailScreen``
+/// (through `onSelect`), where the splits are listed.
+struct ActivitySplitsCard: View {
+    let viewModel: ActivityDetailViewModel
+    let measure: ActivityPaceMeasure
+    var system: DistanceSystem = .deviceDefault
+    var onSelect: () -> Void
+
+    var body: some View {
+        let rows = viewModel.splitRows(measure: measure)
+        let splits = rows.map(\.split)
+        return Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 10) {
+                if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
+                    HStack(alignment: .firstTextBaseline, spacing: 24) {
+                        figure("Fastest Split", measure.text(fastest.value))
+                        figure("Slowest Split", measure.text(slowest.value))
+                    }
+                }
+                ActivitySplitsTimeChart(viewModel: viewModel, rows: rows, measure: measure, system: system)
+                ActivitySplitsTable(rows: rows, measure: measure, system: system)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
+    }
+
+    private func figure(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

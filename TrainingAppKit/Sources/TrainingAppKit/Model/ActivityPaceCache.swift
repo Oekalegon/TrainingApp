@@ -5,17 +5,24 @@ import TrainingCore
 /// comparison (IOS-126).
 ///
 /// The view model is a struct, so the results live in this reference: copies of the view model share them. It is used
-/// from the main actor (the views' bodies); the lock only keeps a stray background read honest.
+/// from the main actor (the views' bodies); the lock only keeps a stray background read honest. The lock is not
+/// reentrant, so a `make` closure must not ask this cache for anything.
 final class ActivityPaceCache: @unchecked Sendable {
     private let lock = NSLock()
     private var splitsByMeasure: [String: [ActivitySplit]] = [:]
     private var histogramsByMeasure: [String: ActivityPaceHistogram?] = [:]
     private var ticksBySystem: [String: [(elapsed: Double, meters: Double)]] = [:]
     private var planComparison: ActivityPlanComparison??
+    private var rowsByMeasure: [String: [ActivitySplitRow]] = [:]
 
     /// The splits kept for `measure`, or `make()`'s, kept.
     func splits(for measure: ActivityPaceMeasure, make: () -> [ActivitySplit]) -> [ActivitySplit] {
         cached(&splitsByMeasure, key: Self.key(measure), make: make)
+    }
+
+    /// The split table rows kept for `measure`, or `make()`'s, kept.
+    func rows(for measure: ActivityPaceMeasure, make: () -> [ActivitySplitRow]) -> [ActivitySplitRow] {
+        cached(&rowsByMeasure, key: Self.key(measure), make: make)
     }
 
     /// The histogram kept for `measure` (`nil` kept too), or `make()`'s, kept.

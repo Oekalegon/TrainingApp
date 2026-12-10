@@ -132,6 +132,79 @@ struct ActivityDistanceTrackTests {
             ActivitySplit(id: 2, meters: 1000, seconds: 100, value: 36, isPartial: false),
         ]
         #expect(speed.fastestSplit(in: rides)?.id == 2)
+        // The slowest is the opposite end, and also skips the short last split.
+        #expect(measure.slowestSplit(in: splits)?.id == 1)
+        #expect(measure.slowestSplit(in: []) == nil)
+        #expect(speed.slowestSplit(in: rides)?.id == 1)
+    }
+
+    @Test("the view model's split rows come back, and are kept, rather than waiting on the cache's own lock")
+    func splitRowsDoNotDeadlock() throws {
+        let model = viewModel(speeds: Array(repeating: 4, count: 161))
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        #expect(model.splitRows(measure: measure).count == 4)
+        #expect(model.splitRows(measure: measure) == model.splitRows(measure: measure))
+    }
+
+    @Test("a split's row has the mean heart rate of the readings taken while it was run")
+    func splitRowHeartRate() throws {
+        // 1 km at 4 m/s (250 s), then 1 km at 2 m/s (500 s); heart rate 140 in the first, 160 in the second.
+        let speeds = Array(repeating: 4.0, count: 51) + Array(repeating: 2.0, count: 100)
+        let model = viewModel(speeds: speeds)
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let start = model.activity.start
+        let readings = stride(from: 0.0, through: 740, by: 10).map {
+            HeartRateSample(time: start.addingTimeInterval($0), bpm: $0 < 250 ? 140 : 160)
+        }
+        let rows = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: model.distanceTrack, heartRate: readings, start: start)
+        #expect(rows.map(\.averageBPM) == [140, 160])
+        let none = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: model.distanceTrack, heartRate: [], start: start)
+        #expect(none.map(\.averageBPM) == [nil, nil])
+    }
+
+    @Test("a split's strength runs from 1 for the fastest to 0 for the slowest, in between by its figure")
+    func relativeStrength() throws {
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let splits = [
+            ActivitySplit(id: 1, meters: 1000, seconds: 300, value: 300, isPartial: false),
+            ActivitySplit(id: 2, meters: 1000, seconds: 330, value: 330, isPartial: false),
+            ActivitySplit(id: 3, meters: 1000, seconds: 360, value: 360, isPartial: false),
+            ActivitySplit(id: 4, meters: 200, seconds: 40, value: 200, isPartial: true),
+        ]
+        #expect(measure.relativeStrength(of: 300, in: splits) == 1)
+        #expect(measure.relativeStrength(of: 360, in: splits) == 0)
+        #expect(measure.relativeStrength(of: 330, in: splits) == 0.5)
+        // A short last split faster than the best is held to 1; all the same, or none, is 1.
+        #expect(measure.relativeStrength(of: 200, in: splits) == 1)
+        #expect(measure.relativeStrength(of: 300, in: [splits[0]]) == 1)
+        #expect(measure.relativeStrength(of: 300, in: []) == 1)
+        let speed = try #require(ActivityPaceMeasure(sport: .cycling, system: .metric))
+        let rides = [
+            ActivitySplit(id: 1, meters: 1000, seconds: 120, value: 30, isPartial: false),
+            ActivitySplit(id: 2, meters: 1000, seconds: 100, value: 36, isPartial: false),
+        ]
+        #expect(speed.relativeStrength(of: 33, in: rides) == 0.5)
+    }
+
+    @Test("a split's bar spans the time it took, so a slow split is wider, and the bars follow one another")
+    func splitBars() throws {
+        // 4 m/s for 250 s (1 km), then 2 m/s for 500 s (1 km).
+        let speeds = Array(repeating: 4.0, count: 51) + Array(repeating: 2.0, count: 100)
+        let model = viewModel(speeds: speeds)
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let rows = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: model.distanceTrack, heartRate: [], start: model.activity.start)
+        let spans = try rows.map { try #require($0.span) }
+        #expect(spans.count == 2)
+        #expect(spans[0].lowerBound == 0)
+        #expect(spans[0].upperBound == spans[1].lowerBound)
+        #expect(spans[1].upperBound - spans[1].lowerBound > spans[0].upperBound - spans[0].lowerBound)
+        let none = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: ActivityDistanceTrack(speed: [], start: Date()),
+            heartRate: [], start: model.activity.start)
+        #expect(none.allSatisfy { $0.span == nil })
     }
 
     @Test("the spoken distance is the total, or nothing without speed")

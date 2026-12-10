@@ -124,6 +124,17 @@ extension ActivityDetailViewModel {
         paceCache.splits(for: measure) { ActivitySplit.make(track: distanceTrack, measure: measure) }
     }
 
+    /// The splits for `measure` with their average heart rate, for the splits table; worked out on the first call and kept.
+    func splitRows(measure: ActivityPaceMeasure) -> [ActivitySplitRow] {
+        // The splits first, outside the cache's lock: the cache's lock is not reentrant, so asking it for the splits from
+        // inside the rows' closure would wait for itself.
+        let splits = paceSplits(measure: measure)
+        return paceCache.rows(for: measure) {
+            ActivitySplitRow.make(
+                splits: splits, track: distanceTrack, heartRate: activity.heartRate, start: activity.start)
+        }
+    }
+
     /// The pace histogram for `measure`; worked out on the first call and kept.
     func paceHistogram(measure: ActivityPaceMeasure) -> ActivityPaceHistogram? {
         paceCache.histogram(for: measure) { ActivityPaceHistogram.make(chartData: chartData, measure: measure) }

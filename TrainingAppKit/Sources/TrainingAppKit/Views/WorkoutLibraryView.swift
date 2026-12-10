@@ -8,7 +8,7 @@ import TrainingCore
 /// (MVP2-140) for a template of the athlete's own. MVP5's plan builder lives in Plans, next to it in More.
 ///
 /// Has a search field again (IOS-114, MVP2-21): while it is in use, the results (``SearchView``) take the place of the list
-/// on this same screen, rather than lying over it as on the Week tab, where they would hide the field of a screen pushed
+/// on this same screen, rather than lying over it as on the Calendar tab, where they would hide the field of a screen pushed
 /// onto More's stack and nest a second stack in it.
 struct WorkoutLibraryView: View {
     let viewModel: WorkoutLibraryViewModel

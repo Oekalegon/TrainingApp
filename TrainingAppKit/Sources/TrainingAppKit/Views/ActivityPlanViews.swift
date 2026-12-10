@@ -19,10 +19,7 @@ struct ActivityPlanCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Planned Workout", systemImage: "list.bullet.clipboard")
-                    .font(.headline)
-                    .foregroundStyle(.green)
-                Text(comparison.workoutName).font(.subheadline).foregroundStyle(.secondary)
+                Text(comparison.workoutName).font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
                 if !comparison.figures.isEmpty { figures }
                 if comparison.isScored { scores }
             }
@@ -36,23 +33,31 @@ struct ActivityPlanCard: View {
     private var figures: some View {
         Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 4) {
             GridRow {
-                Text("").gridCellUnsizedAxes(.horizontal)
                 Text("Planned").font(.caption).foregroundStyle(.secondary)
                 Text("Done").font(.caption).foregroundStyle(.secondary)
                 Text("Difference").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(comparison.figures) { figure in
                 GridRow {
-                    Text(figure.label).font(.subheadline)
                     Text(figure.planned).monospacedDigit()
-                    Text(figure.done).monospacedDigit().fontWeight(.semibold)
-                    Text(figure.difference).monospacedDigit().foregroundStyle(.secondary)
+                        .foregroundStyle(figure.isPlannedEstimated ? AnyShapeStyle(.secondary) : AnyShapeStyle(color(of: figure)))
+                    Text(figure.done).monospacedDigit().fontWeight(.semibold).foregroundStyle(color(of: figure))
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(figure.difference)
+                        Text(figure.relativeDifference).font(.caption)
+                    }
+                    .monospacedDigit().foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(figure.label)
-                .accessibilityValue("Planned \(figure.planned), done \(figure.done), difference \(figure.difference)")
+                .accessibilityValue("Planned \(EstimateMarker.spoken(figure.planned, isEstimated: figure.isPlannedEstimated)), done \(figure.done), difference \(figure.difference), \(figure.relativeDifference) of the plan")
             }
         }
+    }
+
+    /// The color the activity's details give the figure: duration and distance each have their own.
+    private func color(of figure: ActivityPlanComparison.Figure) -> Color {
+        figure.kind == .duration ? WorkoutColors.duration : WorkoutColors.distance
     }
 
     private var scores: some View {
@@ -78,6 +83,8 @@ struct ActivityPlanDetailScreen: View {
     let comparison: ActivityPlanComparison
     /// How the pace chart measures the sport, or `nil` for a sport without a pace.
     let measure: ActivityPaceMeasure?
+    /// Unlinks the activity from the plan; `nil` when it is not linked to one.
+    var onUnlink: (() -> Void)? = nil
     @State private var highlightedStepID: Int?
 
     var body: some View {
@@ -105,6 +112,11 @@ struct ActivityPlanDetailScreen: View {
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(after.recordedStepID) }
                         .modifier(HighlightsStep(isEnabled: true))
+                }
+            }
+            if let onUnlink {
+                Section {
+                    Button("Unlink from Planned Workout", role: .destructive, action: onUnlink)
                 }
             }
         }

@@ -83,8 +83,8 @@ iOS target's Info.plist (`project.yml`), not per view. The Mac follows the syste
 
 ### 2.0 Top-level navigation
 
-`AppTabView` is the app's root: a bottom tab bar with four tabs, "Dashboard" (IOS-109, the tab the app opens on: the next workout, the current plan and the form card, the latest activities and the first race, IOS-110, IOS-111), "Week" (§2.1), "Map" and "More" (§2.3, IOS-112), which
-holds Plans (MVP5-125), the Workout Library (§2.4, MVP2-21) and what the Athlete tab was (settings, integrations). A search field sits on the Week tab (§2.5). All are built from the same
+`AppTabView` is the app's root: a bottom tab bar with four tabs, "Dashboard" (IOS-109, the tab the app opens on: the next workout, the current plan and the form card, the latest activities and the first race, IOS-110, IOS-111), "Calendar" (§2.1; a plan with 10-day micro-cycles is not weeks), "Map" and "More" (§2.3, IOS-112), which
+holds Plans (MVP5-125), the Workout Library (§2.4, MVP2-21) and what the Athlete tab was (settings, integrations). A search field sits on the Calendar tab (§2.5). All are built from the same
 `MicroCycleViewModel` instance (`MoreView` reads it via `MicroCycleViewModel.athleteViewModel`, the Library
 and the search results via `MicroCycleViewModel.workoutLibraryViewModel()` and `searchViewModel(library:)`),
 owned by `AppTabView` and constructed once for the app's lifetime, as are the Library and search
@@ -533,8 +533,11 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   card pushes the **pace detail screen** (`ActivityPaceDetailScreen`): the line large (dragging shows the pace and time
   at that moment and marks the pace on the histogram); the **splits**, a horizontal bar chart with a bar per kilometre or mile (per unit of the
   sport's pace; `ActivitySplitsChart`), longer for a faster split, the number before the bar and the pace after it, the
-  last, shorter one with its distance inside its bar (kept from a tenth of a unit); the card shows the same chart under
-  its line for up to 25 splits; and a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
+  last, shorter one with its distance inside its bar (kept from a tenth of a unit). The activity screen shows the splits as vertical bars in a "Splits" section of their own under the pace card, on the same
+  time and distance axis (`ActivitySplitsTimeChart`, `ActivitySplitsCard`, IOS-138): a bar spans the time its split took, so a slow
+  split is wide, and is as high as the split's pace is on the line above. Each bar's blue is as strong as its split is good between
+  the slowest (a fifth of full strength) and the fastest (full) whole split (`ActivityPaceMeasure.relativeStrength`), and every bar
+  fades to nothing at the bottom. The fastest and the slowest whole split are written above the bars. Under the bars a table (`ActivitySplitsTable`) has a row per split, with a line between the rows: its number (the last, shorter split its distance), time in the duration's yellow, pace or speed in the pace blue and average heart rate (`ActivitySplitRow`: the mean of the readings taken while the split was run, "–" without any). And a a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
   over the middle 96% of the time. The splits are worked out from the speed samples (the distance integrated by the
   trapezoid rule, a gap longer than the chart's adding neither distance nor time); the Watch's own `HKWorkoutEvent`
   segments come with WATCH-116. The fastest split is over whole units only.
@@ -608,10 +611,14 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   screen only closes when they worked — a refused join (different sports, a piece already joined
   elsewhere) leaves it open with an inline message.
 - **Sport and venue** (MVP2-151): a "Sport" section with a sport picker and, for a sport with venue variants, a venue picker, for the athlete to correct a recording (a treadmill run the Watch saved as outdoors). `MicroCycleViewModel.setActivitySport(_:sport:venue:)` saves through `TrainingModel.setSport`, which marks the activity as edited so a re-import keeps the choice, and refreshes the week's caches and the pace history, which the sport and venue feed. The pickers show a choice at once and put it back if the save fails. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
-- **Planned workout link** (MVP2-42): a "Planned Workout" section, shown when the activity is linked
-  to a plan or an unmatched plan exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked
-  plan shows as the planned workout card (IOS-126, `ActivityPlanComparison`): the plan's duration (and distance, when every step has a
-  distance) planned against done with the signed difference, then how much was completed and how much of the judged time was on
+- **Planned workout link** (MVP2-42): shown when the activity is linked to a plan or an unmatched plan
+  exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked plan shows as the planned workout card (IOS-126,
+  `ActivityPlanComparison`), with the rows that confirm or switch the plan under it (the unlink button is on the detail screen); there is no separate "Planned
+  Workout" section (IOS-138). Without a card (an unlinked activity, or a plan whose workout is gone) those rows, unlink included, are a "Planned
+  Workout" section of their own. The card shows the plan's duration and distance planned against done, with the signed
+  difference and its share of the plan ("+6 %"). A figure the steps do not fix is forecast from the athlete's paces (TrainingKit's
+  `StatisticsCalculator.projection`) and written in a quieter color; a workout with an open step has neither figure, and the distance
+  needs a recorded distance. Then how much was completed and how much of the judged time was on
   target (TrainingKit's `PlanAdherenceCalculator`, IOS-125). The card pushes a detail screen with the heart rate and pace charts
   pinned at the top and one row per planned step under them (`PlanLinkContext.linkedPlanSteps`, MVP2-144): the step's role, goal and
   target, what the Watch recorded for it (time, distance, average heart rate and pace, `WorkoutStepActual`, MVP2-146) and its completed
@@ -752,7 +759,7 @@ The list itself (`MoreView`):
 
 The screens:
 
-- **The Map tab** (MVP4-101, `MapTabView`; the third tab, between Week and More, only where a `MapLibrary` is given): all the athlete's maps shown as one (MVP4-104: there is no map to choose; GeoMapKit's `MapLibrary.openAll()` and `CombinedSource`) with the world overview wherever none was downloaded, across the whole screen, under the status bar and the tab bar (`ignoresSafeArea`; the tab bar floats over it). The athlete's position is a blue dot with a white ring, a pulsing halo and a circle for how far off the position can be (`UserLocationDotView`, a view over the map placed with the map's own viewport, as the kit's overlays are part of a cached image); `LocationModel` follows the position while the tab is shown and the app is active, and asks for "when in use" the first time the tab opens. The map opens at the position, or at all the maps while it isn't known; the first position found moves the map to it, once (a neighbourhood where a map covers it, else zoom 6). A map added later appears without moving the view. The glass button at the top right centres on the position (filled while it is followed, crossed out and an alert with the way to Settings when location is off). Without a map the tab shows the world overview alone (MVP4-103) with the same button; only if the overview can't be read does it say "No Map", and that maps come from the Mac. A map that can't be opened is left out, and Maps on This Phone says why.
+- **The Map tab** (MVP4-101, `MapTabView`; the third tab, between Calendar and More, only where a `MapLibrary` is given): all the athlete's maps shown as one (MVP4-104: there is no map to choose; GeoMapKit's `MapLibrary.openAll()` and `CombinedSource`) with the world overview wherever none was downloaded, across the whole screen, under the status bar and the tab bar (`ignoresSafeArea`; the tab bar floats over it). The athlete's position is a blue dot with a white ring, a pulsing halo and a circle for how far off the position can be (`UserLocationDotView`, a view over the map placed with the map's own viewport, as the kit's overlays are part of a cached image); `LocationModel` follows the position while the tab is shown and the app is active, and asks for "when in use" the first time the tab opens. The map opens at the position, or at all the maps while it isn't known; the first position found moves the map to it, once (a neighbourhood where a map covers it, else zoom 6). A map added later appears without moving the view. The glass button at the top right centres on the position (filled while it is followed, crossed out and an alert with the way to Settings when location is off). Without a map the tab shows the world overview alone (MVP4-103) with the same button; only if the overview can't be read does it say "No Map", and that maps come from the Mac. A map that can't be opened is left out, and Maps on This Phone says why.
 - **Where maps come from** (MVP4-105, MVP4-106): the Mac app builds map blocks for the places the athlete trains, and the iPhone
   fetches them over the direct link (`MacMapBlocks`; the map "From Your Mac" in the library, up to 200 MB unasked each time the app
   is opened, above that an alert asks). The phone neither adds maps (IOS-113) nor builds them. It did from MVP4-102 (a framed area, the current position or a route, built from Geofabrik region files on the phone),
@@ -1053,7 +1060,7 @@ Not yet: reordering blocks, other target kinds, and the rest of the roadmap's 14
 
 ### 2.5 Search (MVP2-21)
 
-There is no search tab. `AppTabView` attaches a `.searchable` field to the Week tab (not to More, which has nothing to search from, MVP2-150; the Workout Library has its own, IOS-114: there the results replace the list instead of lying over it); pulling down on either reveals it. While it is in use
+There is no search tab. `AppTabView` attaches a `.searchable` field to the Calendar tab (not to More, which has nothing to search from, MVP2-150; the Workout Library has its own, IOS-114: there the results replace the list instead of lying over it); pulling down on either reveals it. While it is in use
 (`isSearching`) `SearchView`, driven by `SearchViewModel`, is laid over the tab, so all entry points show
 the same results (MVP2-21, MVP2-145); cancelling the search returns to the tab as it was.
 Results update as the athlete types, in three sections:
