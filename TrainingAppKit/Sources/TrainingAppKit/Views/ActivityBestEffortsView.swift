@@ -13,6 +13,10 @@ struct ActivityBestEffortsView: View {
     @Binding var highlighted: BestEffortDistance?
 
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight = 30.0
+    /// The widths of the distance names: most are short, the marathons' need more.
+    @ScaledMetric(relativeTo: .subheadline) private var shortTitleWidth = 46.0
+    @ScaledMetric(relativeTo: .subheadline) private var marathonTitleWidth = 70.0
+    @ScaledMetric(relativeTo: .subheadline) private var halfMarathonTitleWidth = 108.0
     /// The room the plot keeps before the bars, where their times start (a bar may run under its time), and after them for
     /// the pace.
     @ScaledMetric(relativeTo: .subheadline) private var startRoom = 24.0
@@ -37,6 +41,12 @@ struct ActivityBestEffortsView: View {
         .padding(.vertical, 4)
     }
 
+    /// Wide enough for the longest distance name shown.
+    private var titleWidth: Double {
+        if rows.contains(where: { $0.id == .halfMarathon }) { return halfMarathonTitleWidth }
+        return rows.contains { $0.id == .marathon } ? marathonTitleWidth : shortTitleWidth
+    }
+
     private var chart: some View {
         let domain = ActivityBestEffortRow.plottedDomain(of: rows, measure: measure)
         let figures = measure.style == .pace ? (-domain.upperBound)...(-domain.lowerBound) : domain
@@ -45,17 +55,30 @@ struct ActivityBestEffortsView: View {
         let spans = ActivityBestEffortRow.plottedSpans(of: rows, measure: measure)
         let titles = rows.map(\.id.title)
         let byTitle = Dictionary(uniqueKeysWithValues: rows.map { ($0.id.title, $0) })
+        // The distance and the time are one view, so they share a line with each other and the bar. (Labels of the y axis
+        // were drawn half a row above their bars on a phone.)
+        let labelGap = 12.0
+        let labelWidth = titleWidth + labelGap + timeWidth
+        let barsStart = titleWidth + startRoom
         return Chart(rows) { row in
-            // The time stands at the start of the plot, over the bar if it reaches there; the point it hangs on isn't drawn.
+            // The time stands before the bars, over its bar if that reaches there; the point they hang on isn't drawn.
             PointMark(x: .value("Start", domain.lowerBound), y: .value("Distance", row.id.title))
                 .opacity(0)
                 .annotation(position: .overlay, alignment: .center, spacing: 0) {
-                    Text(WorkoutBlockCard.durationText(row.seconds))
-                        .font(.subheadline).monospacedDigit().foregroundStyle(WorkoutColors.duration)
-                        .lineLimit(1)
-                        // From just right of the y axis: the point is `startRoom` into the plot.
-                        .frame(width: timeWidth, alignment: .leading)
-                        .offset(x: timeWidth / 2 - startRoom + 4)
+                    HStack(spacing: labelGap) {
+                        Text(row.id.title)
+                            .foregroundStyle(Color.primary)
+                            .frame(width: titleWidth, alignment: .trailing)
+                        Text(WorkoutBlockCard.durationText(row.seconds))
+                            .foregroundStyle(WorkoutColors.duration)
+                            .frame(width: timeWidth, alignment: .leading)
+                    }
+                    .font(.subheadline).monospacedDigit()
+                    .lineLimit(1)
+                    // Its own size: the mark it hangs on has none to offer.
+                    .fixedSize()
+                    // From the chart's leading edge: the point is `barsStart` into the plot.
+                    .offset(x: labelWidth / 2 - barsStart)
                 }
             BarMark(
                 xStart: .value("Start", spans[row.id]?.lowerBound ?? domain.lowerBound),
@@ -74,7 +97,7 @@ struct ActivityBestEffortsView: View {
                     .fixedSize()
             }
         }
-        .chartXScale(domain: domain, range: .plotDimension(startPadding: startRoom, endPadding: paceRoom))
+        .chartXScale(domain: domain, range: .plotDimension(startPadding: barsStart, endPadding: paceRoom))
         .chartYScale(domain: titles)
         .chartXAxis {
             AxisMarks(values: ticks) { value in
@@ -85,15 +108,7 @@ struct ActivityBestEffortsView: View {
                 }
             }
         }
-        .chartYAxis {
-            AxisMarks(preset: .aligned, position: .leading, values: titles) { value in
-                AxisValueLabel(horizontalSpacing: 8) {
-                    if let title = value.as(String.self) {
-                        Text(title).font(.subheadline).foregroundStyle(Color.primary)
-                    }
-                }
-            }
-        }
+        .chartYAxis(.hidden)
         // The whole row is the target, labels included.
         .chartOverlay { proxy in
             GeometryReader { geometry in

@@ -223,8 +223,11 @@ struct ActivityDetailView: View {
                     ) {
                         isShowingPace = true
                     }
+                    // The best efforts continue the pace chart's card: no line between the two.
+                    .listRowSeparator(efforts.isEmpty ? .automatic : .hidden, edges: .bottom)
                     if !efforts.isEmpty {
                         ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
+                            .listRowSeparator(.hidden, edges: .top)
                     }
                 } header: {
                     detailTitle(measure.style == .pace ? "Pace" : "Speed")
