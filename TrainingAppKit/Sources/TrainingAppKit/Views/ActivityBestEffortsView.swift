@@ -14,12 +14,12 @@ struct ActivityBestEffortsView: View {
 
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight = 30.0
     /// The widths of the distance names: most are short, the marathons' need more.
-    @ScaledMetric(relativeTo: .subheadline) private var shortTitleWidth = 46.0
+    @ScaledMetric(relativeTo: .subheadline) private var shortTitleWidth = 50.0
     @ScaledMetric(relativeTo: .subheadline) private var marathonTitleWidth = 70.0
     @ScaledMetric(relativeTo: .subheadline) private var halfMarathonTitleWidth = 108.0
     /// The room the plot keeps before the bars, where their times start (a bar may run under its time), and after them for
     /// the pace.
-    @ScaledMetric(relativeTo: .subheadline) private var startRoom = 24.0
+    @ScaledMetric(relativeTo: .subheadline) private var startRoom = 20.0
     @ScaledMetric(relativeTo: .subheadline) private var paceRoom = 40.0
     /// The width the time is laid out in, enough for one with hours.
     @ScaledMetric(relativeTo: .subheadline) private var timeWidth = 72.0
@@ -27,7 +27,10 @@ struct ActivityBestEffortsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Best Efforts (\(measure.unitText))").accessibilityAddTraits(.isHeader)
+                Text("Best Efforts (\(measure.unitText))")
+                    // Without the unit, which VoiceOver would read as "slash": each bar says its own.
+                    .accessibilityLabel("Best Efforts")
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let selected = rows.first(where: { $0.id == highlighted }) {
                     Text(selected.spanText).monospacedDigit().lineLimit(1).accessibilityHidden(true)
@@ -49,9 +52,7 @@ struct ActivityBestEffortsView: View {
 
     private var chart: some View {
         let domain = ActivityBestEffortRow.plottedDomain(of: rows, measure: measure)
-        let figures = measure.style == .pace ? (-domain.upperBound)...(-domain.lowerBound) : domain
-        let ticks = ActivityChartData.niceTicks(in: figures, steps: measure.tickSteps, maximumCount: 4)
-            .map { measure.plotted($0) }
+        let ticks = ActivityBestEffortRow.plottedTicks(in: domain, measure: measure)
         let spans = ActivityBestEffortRow.plottedSpans(of: rows, measure: measure)
         let titles = rows.map(\.id.title)
         let byTitle = Dictionary(uniqueKeysWithValues: rows.map { ($0.id.title, $0) })
@@ -75,6 +76,8 @@ struct ActivityBestEffortsView: View {
                     }
                     .font(.subheadline).monospacedDigit()
                     .lineLimit(1)
+                    // The text grows a bit faster than the widths do.
+                    .minimumScaleFactor(0.8)
                     // Its own size: the mark it hangs on has none to offer.
                     .fixedSize()
                     // From the chart's leading edge: the point is `barsStart` into the plot.

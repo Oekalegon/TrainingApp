@@ -1,8 +1,8 @@
 import Foundation
 import TrainingCore
 
-/// What ``ActivityDetailViewModel`` works out on first use and keeps: from the speed samples (IOS-124) and the plan
-/// comparison (IOS-126).
+/// What ``ActivityDetailViewModel`` works out on first use and keeps: from the speed samples (IOS-124, IOS-140) and the
+/// plan comparison (IOS-126).
 ///
 /// The view model is a struct, so the results live in this reference: copies of the view model share them. It is used
 /// from the main actor (the views' bodies); the lock only keeps a stray background read honest. The lock is not
@@ -13,6 +13,7 @@ final class ActivityPaceCache: @unchecked Sendable {
     private var histogramsByMeasure: [String: ActivityPaceHistogram?] = [:]
     private var ticksBySystem: [String: [(elapsed: Double, meters: Double)]] = [:]
     private var planComparison: ActivityPlanComparison??
+    private var runningEfforts: [BestEffort]?
     private var rowsByMeasure: [String: [ActivitySplitRow]] = [:]
 
     /// The splits kept for `measure`, or `make()`'s, kept.
@@ -42,6 +43,16 @@ final class ActivityPaceCache: @unchecked Sendable {
         if let kept = planComparison { return kept }
         let value = make()
         planComparison = .some(value)
+        return value
+    }
+
+    /// The best efforts kept for an activity that had none stored, or `make()`'s, kept.
+    func bestEfforts(make: () -> [BestEffort]) -> [BestEffort] {
+        lock.lock()
+        defer { lock.unlock() }
+        if let kept = runningEfforts { return kept }
+        let value = make()
+        runningEfforts = value
         return value
     }
 

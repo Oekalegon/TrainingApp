@@ -543,17 +543,19 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   segments come with WATCH-116. The fastest split is over whole units only.
 - **Best efforts** (IOS-140, `ActivityBestEffortsView`, `ActivityBestEffortRow`): in the Pace section under the chart, a
   bar chart with the standard distances the run holds down the side (400 m to marathon, `Activity.bestEfforts`; one
-  without an effort is left out), left of a y axis that isn't drawn. A row is one line: the time the effort took (duration
-  yellow) at the start of the plot, then a horizontal bar that ends in an arrowhead at its pace on a shared axis (it ends
-  at the fastest effort and doesn't start at zero), with the pace after the arrow (the unit is in the header). The bar
-  fades in from the left, the blue brighter the faster, graded like the splits bars (`ActivityBar.opacity`); the fade is nearly as long for every bar, a little longer
-  the faster, so each starts at its own place (`plottedSpans`). Tapping a distance's row dims the others and marks the
-  effort on the pace chart (a shaded stretch between two lines, from
-  its start for its duration) and writes "From … to …" beside the header; tapping it again clears it. VoiceOver reads
-  each distance as a button with its time, pace and place in the activity. Only for a run: the sport changed to another one
-  hides the graph. Runs stored before best efforts get them from `TrainingModel.backfillBestEfforts()`, which the app
-  starts once the launch screen is gone (`TrainingAppEnvironment.backfillBestEfforts()`, not on a background launch);
-  a failure is only logged.
+  without an effort is left out), with no y axis drawn and no divider under the pace chart. A row is one line: the
+  distance, the time the effort took (duration yellow), a horizontal bar that ends in an arrowhead at its pace on a
+  shared axis (it ends at the fastest effort and doesn't start at zero), and the pace after the arrow (the unit is in the
+  header). A bar may run under its time. It fades in from the left, the blue brighter the faster, graded like the splits
+  bars (`ActivityBar.opacity`); the fade is nearly as long for every bar, a little longer the faster, so each starts at
+  its own place (`plottedSpans`). The text stops growing at `xxxLarge`, so the bars keep their room. Tapping a
+  distance's row dims the others, marks the effort on the pace chart (a shaded stretch between two lines) and writes
+  "From … to …" beside the header; tapping it again clears it. VoiceOver reads each distance as a button with its time,
+  pace and place in the activity. Only for a run: the sport changed to another one hides the graph. Where a run has no
+  stored efforts yet (before the backfill reaches it, or just changed to running) the screen works them out itself
+  (`ActivityDetailViewModel.bestEffortRows`). Runs stored before best efforts get them from
+  `TrainingModel.backfillBestEfforts()`, which the app starts once the launch screen is gone
+  (`TrainingAppEnvironment.backfillBestEfforts()`, not on a background launch); a failure is only logged.
 - **Time axis** of the heart rate and pace charts (cards and detail screens): at most five round times, each with a tick under the axis line; and, where the activity has speed samples, a second row of round distances below the times (0, then 100 m, 200 m, 400 m, 800 m, 1 km, 2 km, 5 km, 10 km, 50 km...; at most five, 0.25/0.5/1/2/5 mi in miles), each with a dim tick from the axis line down to its text, at the moments they were reached (one whose text wouldn't fit before the chart's edge is left out) (`ActivityDistanceTrack`, the speed integrated over time, also what the splits are cut from). The pace card has no step legend.
 - **Route** (MVP4-109, IOS-118): where a route is stored (not for indoor
   workouts), the screen starts with a map of it, the full width and up to the top of the display, under the status and

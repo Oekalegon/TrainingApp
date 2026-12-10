@@ -173,6 +173,9 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         catchUpRoutes()
     }
 
+    /// The launch's backfill, kept so it is only started once.
+    private var bestEffortsBackfill: Task<Void, Never>?
+
     /// Works out the best efforts of runs stored before IOS-139, in the background and once per launch. Call it after
     /// the app has opened, not on a background launch: imports wait behind it. A failure is only logged.
     public func backfillBestEfforts() {
@@ -181,8 +184,6 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
             await BestEffortsBackfill.run { try await model.backfillBestEfforts() }
         }
     }
-
-    private var bestEffortsBackfill: Task<Void, Never>?
 
     /// See ``ActivityRefreshing/resyncActivities(asOf:)``.
     public func resyncActivities(asOf today: Date) async throws {

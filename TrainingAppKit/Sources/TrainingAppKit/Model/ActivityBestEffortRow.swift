@@ -13,12 +13,21 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
     /// How good ``value`` is between the slowest (0) and the fastest (1) of the efforts, for the bar's brightness.
     let strength: Double
 
-    /// A row per effort of a distance this version knows, shortest first; empty when the efforts are not worked out
-    /// (`nil`) or there are none.
-    static func make(efforts: [BestEffort]?, measure: ActivityPaceMeasure) -> [ActivityBestEffortRow] {
+    /// A row per effort of a distance this version knows, shortest first and one per distance; empty when the efforts
+    /// are not worked out (`nil`) or there are none.
+    ///
+    /// - Parameters:
+    ///   - efforts: The activity's best efforts.
+    ///   - measure: The pace or speed to write them in.
+    ///   - end: Where the pace chart's time axis ends; no stretch is marked past it.
+    static func make(
+        efforts: [BestEffort]?, measure: ActivityPaceMeasure, end: Double = .infinity
+    ) -> [ActivityBestEffortRow] {
+        var seen: Set<BestEffortDistance> = []
         let found: [(distance: BestEffortDistance, effort: BestEffort, value: Double)] = (efforts ?? []).compactMap { effort in
             guard let distance = effort.distance,
-                  let value = measure.value(meters: effort.distanceMeters, seconds: effort.duration)
+                  let value = measure.value(meters: effort.distanceMeters, seconds: effort.duration),
+                  seen.insert(distance).inserted
             else { return nil }
             return (distance, effort, value)
         }
@@ -27,11 +36,11 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
         let slowest = plotted.min() ?? 0
         let fastest = plotted.max() ?? 0
         return found.sorted { $0.distance.meters < $1.distance.meters }.map { row in
-            let start = max(row.effort.startOffset, 0)
+            // A run a little short of the distance has its time scaled up, so the stretch can reach past the end.
+            let from = min(max(row.effort.startOffset, 0), end)
+            let to = min(max(row.effort.startOffset, 0) + row.effort.duration, end)
             return ActivityBestEffortRow(
-                id: row.distance, span: start...(start + row.effort.duration), seconds: row.effort.duration,
-
-                value: row.value,
+                id: row.distance, span: from...to, seconds: row.effort.duration, value: row.value,
                 strength: fastest == slowest ? 1 : (measure.plotted(row.value) - slowest) / (fastest - slowest))
         }
     }
@@ -50,6 +59,14 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
         guard let slowest = plotted.min(), let fastest = plotted.max() else { return 0...1 }
         let width = max((fastest - slowest) / 0.6, abs(fastest) * 0.1)
         return (fastest - width)...fastest
+    }
+
+    /// The round paces (or speeds) the axis writes within `domain`, as plotted.
+    static func plottedTicks(in domain: ClosedRange<Double>, measure: ActivityPaceMeasure) -> [Double] {
+        // A pace is negated on the axis, so its figures run the other way.
+        let figures = measure.style == .pace ? (-domain.upperBound)...(-domain.lowerBound) : domain
+        return ActivityChartData.niceTicks(in: figures, steps: measure.tickSteps, maximumCount: 4)
+            .map { measure.plotted($0) }
     }
 
     /// Where each bar lies on ``plottedDomain(of:measure:)``: it ends at the effort's pace and fades in over a length that

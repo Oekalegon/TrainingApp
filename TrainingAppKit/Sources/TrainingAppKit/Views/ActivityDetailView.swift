@@ -216,7 +216,7 @@ struct ActivityDetailView: View {
             }
             if viewModel.chartData.hasPace, let measure = paceMeasure {
                 Section {
-                    let efforts = bestEfforts(measure: measure)
+                    let efforts = viewModel.bestEffortRows(sport: currentSport, measure: measure)
                     ActivityPaceCard(
                         viewModel: viewModel, measure: measure, averageText: paceAverageText,
                         highlight: efforts.first { $0.id == highlightedEffort }
@@ -227,6 +227,9 @@ struct ActivityDetailView: View {
                     .listRowSeparator(efforts.isEmpty ? .automatic : .hidden, edges: .bottom)
                     if !efforts.isEmpty {
                         ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
+                            // Each row is one line of distance, time, bar and pace: at larger sizes no room is left for
+                            // the bars.
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .listRowSeparator(.hidden, edges: .top)
                     }
                 } header: {
@@ -401,12 +404,6 @@ struct ActivityDetailView: View {
 
     /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
-
-    /// The rows of the best efforts graph (IOS-140): only a run has best efforts, so none once the sport is changed.
-    private func bestEfforts(measure: ActivityPaceMeasure) -> [ActivityBestEffortRow] {
-        currentSport == .running
-            ? ActivityBestEffortRow.make(efforts: viewModel.activity.bestEfforts, measure: measure) : []
-    }
 
     /// The average pace or speed as the details grid writes it, so the card and the grid agree.
     private var paceAverageText: String? {

@@ -37,6 +37,36 @@ struct ActivityBestEffortTests {
         #expect(alone.map(\.strength) == [1])
     }
 
+    @Test("a distance listed twice gets one row, and no stretch reaches past the time axis")
+    func duplicatesAndEnd() throws {
+        let rows = ActivityBestEffortRow.make(
+            efforts: [effort(.kilometer1, start: -2, duration: 300), effort(.kilometer1, start: 10, duration: 320)],
+            measure: try measure(), end: 290)
+        #expect(rows.count == 1)
+        #expect(rows[0].span == 0...290)
+        #expect(rows[0].seconds == 300)
+    }
+
+    @Test("the axis writes round paces, as plotted")
+    func ticks() throws {
+        #expect(ActivityBestEffortRow.plottedTicks(in: -365 ... -240, measure: try measure()) == [-240, -300, -360])
+    }
+
+    @Test("a run without stored efforts has them worked out on the screen, and only as a run")
+    func workedOutWhenMissing() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let activity = Activity(
+            source: .manual, sport: .walking, start: start, duration: 600, distanceMeters: 2000,
+            speed: stride(from: 0.0, through: 600, by: 5).map {
+                SpeedSample(time: start.addingTimeInterval($0), metersPerSecond: 10.0 / 3)
+            })
+        let viewModel = ActivityDetailViewModel(activity: activity, athlete: AthleteProfile.fixture(timeZoneIdentifier: "UTC"))
+        let rows = viewModel.bestEffortRows(sport: .running, measure: try measure())
+        #expect(rows.map(\.id) == [.meters400, .meters800, .kilometer1, .mile1])
+        #expect(rows[2].seconds.rounded() == 300)
+        #expect(viewModel.bestEffortRows(sport: .walking, measure: try measure()).isEmpty)
+    }
+
     @Test("each bar ends at its pace and starts at its own place, with a longer tail the faster")
     func spans() throws {
         let rows = ActivityBestEffortRow.make(
