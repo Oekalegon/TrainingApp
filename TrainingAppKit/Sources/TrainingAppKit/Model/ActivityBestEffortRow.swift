@@ -10,6 +10,8 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
     let seconds: Double
     /// Its pace or speed, as ``ActivityPaceMeasure`` writes it.
     let value: Double
+    /// How good ``value`` is between the slowest (0) and the fastest (1) of the efforts, for the bar's brightness.
+    let strength: Double
 
     /// A row per effort of a distance this version knows, shortest first; empty when the efforts are not worked out
     /// (`nil`) or there are none.
@@ -20,12 +22,17 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
             else { return nil }
             return (distance, effort, value)
         }
+        // Plotted values rise with speed whatever the measure.
+        let plotted = found.map { measure.plotted($0.value) }
+        let slowest = plotted.min() ?? 0
+        let fastest = plotted.max() ?? 0
         return found.sorted { $0.distance.meters < $1.distance.meters }.map { row in
             let start = max(row.effort.startOffset, 0)
             return ActivityBestEffortRow(
                 id: row.distance, span: start...(start + row.effort.duration), seconds: row.effort.duration,
 
-                value: row.value)
+                value: row.value,
+                strength: fastest == slowest ? 1 : (measure.plotted(row.value) - slowest) / (fastest - slowest))
         }
     }
 

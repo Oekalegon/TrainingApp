@@ -12,6 +12,15 @@ struct ActivityBar: Identifiable, Equatable {
     /// How good ``value`` is between the slowest (0) and the fastest (1).
     let strength: Double
 
+    /// The opacity of the slowest bar; the fastest's is 1.
+    static let faintest = 0.2
+
+    /// How strong the blue of a bar of ``strength`` is, from ``faintest`` to 1: the faster, the brighter. The splits, the
+    /// plan's steps and the best efforts (IOS-140) are graded alike.
+    static func opacity(strength: Double) -> Double {
+        faintest + (1 - faintest) * strength
+    }
+
     /// The slowest plotted value a bar is drawn and compared at, given the pace chart's range: half that range below it,
     /// and never slower than a stop (under 0.5 m/s, which the pace line leaves out too). A step slower than this, a rest
     /// stood still with the position drifting, would otherwise squeeze every other bar to the same height and blue.

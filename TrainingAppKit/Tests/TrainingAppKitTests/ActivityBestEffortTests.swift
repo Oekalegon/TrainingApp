@@ -25,6 +25,18 @@ struct ActivityBestEffortTests {
         #expect(rows[1].seconds == 300)
     }
 
+    @Test("the fastest effort is the brightest, graded like the splits")
+    func brightness() throws {
+        let rows = ActivityBestEffortRow.make(
+            efforts: [effort(.meters400, duration: 96), effort(.kilometer1, duration: 300), effort(.kilometers5, duration: 1700)],
+            measure: try measure())
+        #expect(rows.map { ActivityBar.opacity(strength: $0.strength) }.first == 1)
+        #expect(rows.map(\.strength) == [1, 0.4, 0])
+        #expect(ActivityBar.opacity(strength: 0) == ActivityBar.faintest)
+        let alone = ActivityBestEffortRow.make(efforts: [effort(.kilometer1, duration: 300)], measure: try measure())
+        #expect(alone.map(\.strength) == [1])
+    }
+
     @Test("each bar ends at its pace and starts at its own place, with a longer tail the faster")
     func spans() throws {
         let rows = ActivityBestEffortRow.make(

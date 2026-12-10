@@ -546,7 +546,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   without an effort is left out), left of a y axis that isn't drawn. A row is one line: the time the effort took (duration
   yellow) at the start of the plot, then a horizontal bar that ends in an arrowhead at its pace on a shared axis (it ends
   at the fastest effort and doesn't start at zero), with the pace after the arrow (the unit is in the header). The bar
-  fades in from the left up to the opacity under the pace line; the fade is nearly as long for every bar, a little longer
+  fades in from the left, the blue brighter the faster, graded like the splits bars (`ActivityBar.opacity`); the fade is nearly as long for every bar, a little longer
   the faster, so each starts at its own place (`plottedSpans`). Tapping a distance's row dims the others and marks the
   effort on the pace chart (a shaded stretch between two lines, from
   its start for its duration) and writes "From … to …" beside the header; tapping it again clears it. VoiceOver reads

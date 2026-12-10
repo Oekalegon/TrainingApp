@@ -4,8 +4,8 @@ import TrainingCore
 
 /// The best efforts chart in the activity's Pace section (IOS-140): the standard distances the run holds down the side,
 /// left of a y axis that isn't drawn, the time each effort took at the start of its row, and a horizontal bar on a shared
-/// pace axis that ends in an arrowhead at the effort's pace, followed by that pace. A bar fades in from the left, as
-/// strong a blue as under the pace line, from its own starting place (``ActivityBestEffortRow/plottedSpans(of:measure:)``).
+/// pace axis that ends in an arrowhead at the effort's pace, followed by that pace. A bar fades in from the left, brighter
+/// the faster like the splits, from its own starting place (``ActivityBestEffortRow/plottedSpans(of:measure:)``).
 /// Tapping a distance highlights where the effort was on the pace chart above (`highlighted`); tapping it again clears that.
 struct ActivityBestEffortsView: View {
     let rows: [ActivityBestEffortRow]
@@ -64,7 +64,7 @@ struct ActivityBestEffortsView: View {
             )
             .foregroundStyle(
                 LinearGradient(
-                    colors: [Color.blue.opacity(0), Color.blue.opacity(ActivityPaceLineMarks.fillOpacity)],
+                    colors: [Color.blue.opacity(0), Color.blue.opacity(ActivityBar.opacity(strength: row.strength))],
                     startPoint: .leading, endPoint: .trailing))
             .clipShape(ArrowBar())
             .opacity(highlighted == nil || highlighted == row.id ? 1 : 0.35)
