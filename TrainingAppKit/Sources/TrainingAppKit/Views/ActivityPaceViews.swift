@@ -192,9 +192,11 @@ struct ActivityPaceDetailScreen: View {
                 Text(Duration.seconds(selectedPoint.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
-                if let averageText { figure("Average", averageText) }
-                if let best = fastestSplit { figure("Fastest Split", measure.text(best.value)) }
-                Spacer()
+                ActivityFigures {
+                    if let averageText { figure("Average", averageText) }
+                    if let best = fastestSplit { figure("Fastest Split", measure.text(best.value)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .combine)

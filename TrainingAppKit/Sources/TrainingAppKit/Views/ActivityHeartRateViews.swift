@@ -166,15 +166,17 @@ struct ActivityHeartRateDetailScreen: View {
                 Text(Duration.seconds(point.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
-                ForEach([("Average", heartRate.averageBPM), ("Maximum", heartRate.maximumBPM)], id: \.0) { label, bpm in
-                    if let bpm {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(ActivityHeartRate.bpmText(bpm)).font(.title2.weight(.semibold)).monospacedDigit()
-                            Text(label).font(.caption).foregroundStyle(.secondary)
+                ActivityFigures {
+                    ForEach([("Average", heartRate.averageBPM), ("Maximum", heartRate.maximumBPM)], id: \.0) { label, bpm in
+                        if let bpm {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(ActivityHeartRate.bpmText(bpm)).font(.title2.weight(.semibold)).monospacedDigit()
+                                Text(label).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .combine)
