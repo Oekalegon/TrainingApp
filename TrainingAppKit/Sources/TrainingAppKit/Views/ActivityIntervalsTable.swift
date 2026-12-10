@@ -14,7 +14,8 @@ struct ActivityIntervalsTable: View {
     var body: some View {
         Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
-                Text("Step").gridColumnAlignment(.leading)
+                // The first column takes what the others leave, so the table is as wide as its row.
+                Text("Step").frame(maxWidth: .infinity, alignment: .leading).gridColumnAlignment(.leading)
                 Text("Goal")
                 Text("Time")
                 if let measure { Text(measure.style == .pace ? "Pace" : "Speed") }
@@ -31,8 +32,7 @@ struct ActivityIntervalsTable: View {
                             Text(repeatText).font(.caption2).foregroundStyle(.secondary)
                         }
                     }
-                    .gridColumnAlignment(.leading)
-                    .layoutPriority(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     // A modifier on a GridRow reaches every cell, so the row is read once, from its first cell.
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(step.repeatText.map { "\(step.title), \($0)" } ?? step.title)

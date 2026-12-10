@@ -151,6 +151,54 @@ struct ActivityPlanComparisonTests {
         #expect(ActivityIntervalsTable.spokenText(of: unscored.steps[0], measure: nil).hasSuffix("not recorded"))
     }
 
+    @Test("a step bar spans its recorded step, strongest for the fastest; a skipped step has none")
+    func stepBars() throws {
+        func step(_ id: Int, secondsPerKilometer: Double?) -> ActivityPlanComparison.StepRow {
+            ActivityPlanComparison.StepRow(
+                id: id, title: "Work", goal: "5:00", target: nil, targetSymbol: nil, repeatText: nil,
+                actual: secondsPerKilometer.map {
+                    WorkoutStepActual(duration: "5:00", distance: nil, averageHeartRate: nil, averagePace: nil,
+                                      wasGoalMet: nil, secondsPerKilometer: $0)
+                },
+                isSkipped: secondsPerKilometer == nil, recordedStepID: secondsPerKilometer == nil ? nil : id,
+                completed: nil, onTarget: nil)
+        }
+        let spans = (0..<3).map { ActivityChartData.StepSpan(id: $0, kind: nil, start: Double($0) * 300, end: Double($0 + 1) * 300) }
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let steps = [step(0, secondsPerKilometer: 400), step(1, secondsPerKilometer: 300), step(2, secondsPerKilometer: 350), step(3, secondsPerKilometer: nil)]
+        let bars = ActivityBar.make(steps: steps, spans: spans, measure: measure)
+        #expect(bars.map(\.id) == [0, 1, 2])
+        #expect(bars.map(\.span) == [0...300, 300...600, 600...900])
+        #expect(bars.map(\.strength) == [0, 1, 0.5])
+        // The pace chart's range is kept while every bar is inside it, and lowered for a slower one.
+        #expect(ActivityBarsTimeChart.domain(-360 ... -300, holding: [-359], slowestShown: -390) == -360 ... -300)
+        #expect(ActivityBarsTimeChart.domain(-360 ... -300, holding: [-380], slowestShown: -390) == -386 ... -300)
+
+        // A rest stood still neither stretches the range nor takes part in the blue's scale.
+        let floor = ActivityBar.slowestShown(-420 ... -240, measure: measure)
+        #expect(floor == -510)
+        let rested = ActivityBar.make(
+            steps: [step(0, secondsPerKilometer: 400), step(1, secondsPerKilometer: 250), step(2, secondsPerKilometer: 18_000)],
+            spans: spans, measure: measure, slowestShown: floor)
+        #expect(rested.map(\.strength) == [0, 1, 0])
+        #expect(ActivityBarsTimeChart.domain(-420 ... -240, holding: [-18_000], slowestShown: floor).lowerBound == -528)
+        // Never slower than a stop, however wide the pace chart's range.
+        #expect(ActivityBar.slowestShown(-1900 ... -240, measure: measure) == -2000)
+    }
+
+    @Test("a split bar spans its split, and a split the track does not reach has none")
+    func splitBars() throws {
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let rows = [
+            ActivitySplitRow(split: ActivitySplit(id: 1, meters: 1000, seconds: 360, value: 360, isPartial: false), span: 0...360, averageBPM: nil),
+            ActivitySplitRow(split: ActivitySplit(id: 2, meters: 1000, seconds: 300, value: 300, isPartial: false), span: 360...660, averageBPM: nil),
+            ActivitySplitRow(split: ActivitySplit(id: 3, meters: 200, seconds: 60, value: 300, isPartial: true), span: nil, averageBPM: nil)
+        ]
+        let bars = ActivityBar.make(splits: rows, measure: measure)
+        #expect(bars.map(\.span) == [0...360, 360...660])
+        #expect(bars.map(\.strength) == [0, 1])
+    }
+
     @Test("without recorded steps the plan is shown alone, with no scores")
     func unscored() throws {
         let result = try #require(comparison(steps: [], duration: 1200))

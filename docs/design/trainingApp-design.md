@@ -534,7 +534,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   at that moment and marks the pace on the histogram); the **splits**, a horizontal bar chart with a bar per kilometre or mile (per unit of the
   sport's pace; `ActivitySplitsChart`), longer for a faster split, the number before the bar and the pace after it, the
   last, shorter one with its distance inside its bar (kept from a tenth of a unit). The activity screen shows the splits as vertical bars in a "Splits" section of their own under the pace card, on the same
-  time and distance axis (`ActivitySplitsTimeChart`, `ActivitySplitsCard`, IOS-138): a bar spans the time its split took, so a slow
+  time and distance axis (`ActivityBarsTimeChart`, `ActivitySplitsCard`, IOS-138): a bar spans the time its split took, so a slow
   split is wide, and is as high as the split's pace is on the line above. Each bar's blue is as strong as its split is good between
   the slowest (a fifth of full strength) and the fastest (full) whole split (`ActivityPaceMeasure.relativeStrength`), and every bar
   fades to nothing at the bottom. The fastest and the slowest whole split are written above the bars. Under the bars a table (`ActivitySplitsTable`) has a row per split, with a line between the rows: its number (the last, shorter split its distance), time in the duration's yellow, pace or speed in the pace blue and average heart rate (`ActivitySplitRow`: the mean of the readings taken while the split was run, "–" without any). And a a continuous **histogram** of minutes at each pace (bins of 10 s, 5 s swimming, 1 km/h cycling) without zones,
@@ -637,7 +637,9 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   → `TrainingModel.linkActivity`/`unlinkActivity`. Like join, each action closes the screen on success
   and leaves it open with an inline message when refused. An unlink sticks: only newly imported
   activities are auto-matched. Under the card on the
-  activity screen is a table of the intervals (IOS-141): a row per planned step with its goal, then the time, pace or speed (as the
+  activity screen are a bar per recorded step on the pace chart's time axis, drawn as the splits are (width the time taken,
+  height and strength of blue the pace or speed; a step stood still keeps a small faint bar and is left out of the scale,
+  `ActivityBar.slowestShown`), and a table of the intervals (IOS-141): a row per planned step with its goal, then the time, pace or speed (as the
   sport has it; no column for a sport with neither) and average heart rate recorded for it. A skipped step says so, a step
   without a recording has a dash, and there is no total row, since the card has the totals.
 - **Field test** (MVP2-157): for a test activity whose result couldn't be measured, a "Field Test"
