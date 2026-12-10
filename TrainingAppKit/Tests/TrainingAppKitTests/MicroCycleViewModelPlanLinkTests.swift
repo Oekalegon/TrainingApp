@@ -66,6 +66,36 @@ struct MicroCycleViewModelPlanLinkTests {
         #expect(context.suggestion?.id == plans[1].id)
     }
 
+    @Test("the suggestion goes by distance too, and a plan without a goal to compare comes last (IOS-121)")
+    func suggestionByDistance() async throws {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store
+        )
+        let model = TrainingModel(stores: stores, athlete: AthleteProfile.fixture(timeZoneIdentifier: "UTC"))
+        var plans: [PlannedActivity] = []
+        for (index, goal) in [StepGoal.open, .distance(15_000), .distance(5_000)].enumerated() {
+            let w = StructuredWorkout(
+                name: "Run \(index)", sport: .running,
+                blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: goal)])]
+            )
+            try await model.add(w, asOf: day(2))
+            let plan = PlannedActivity(workoutID: w.id, date: day(2))
+            try await model.add(plan, asOf: day(2))
+            plans.append(plan)
+        }
+        try await model.load(in: day(0)...day(6), asOf: day(2))
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(2))
+        let run = Activity(source: .healthKit(UUID()), sport: .running, start: day(2), duration: 1_800, distanceMeters: 5_200)
+
+        #expect(viewModel.planLinkContext(for: run)?.suggestion?.id == plans[2].id)
+
+        try await model.deletePlan(id: plans[1].id, asOf: day(2))
+        try await model.deletePlan(id: plans[2].id, asOf: day(2))
+        #expect(viewModel.planLinkContext(for: run)?.suggestion?.id == plans[0].id)
+    }
+
     @Test("no plan is suggested for an activity of another sport (IOS-121)")
     func noSuggestionForAnotherSport() async throws {
         let (viewModel, _, activity) = try await makeViewModel(planMinutes: [30], activityMinutes: 30)

@@ -2,13 +2,14 @@ import SwiftUI
 import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
-/// header without a route; the name with the sport, place and date; the details grid; then the sections still to be
-/// turned into cards (overlap, plan link). Edit, the plan link and Delete are in the ⋯ menu (IOS-119).
+/// header without a route; the name with the sport, place and date; the overlap card or the joined card (IOS-121);
+/// the details grid; then the planned workout, heart rate and pace cards. Edit, the plan link and Delete are in the ⋯
+/// menu (IOS-119).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
-    /// `MicroCycleView` supplies this. `async` so the caller can await it before dismissing: whichever
-    /// side of `viewModel.overlapContext` the athlete picks to delete, the sheet should only close
+    /// ``ActivityDetailScreen`` supplies this. `async` so it can be awaited before dismissing: whichever
+    /// side of `viewModel.overlapContext` the athlete picks to delete, the screen should only close
     /// once the delete has actually happened, not the instant the button is tapped.
     let onResolveOverlap: (UUID) async -> Void
     /// Runs `MicroCycleViewModel.deleteActivity(_:asOf:)` (MVP1-65) — the ⋯ menu's "Delete
@@ -19,12 +20,11 @@ struct ActivityDetailView: View {
     /// `viewModel.overlapContext` flags an issue.
     let onDelete: () async -> Void
     /// Runs `MicroCycleViewModel.joinActivities(_:with:)` with the other piece of a
-    /// ``OverlapRecommendation/join`` pair (MVP1-80). `async` for the same reason as
-    /// `onResolveOverlap`: the screen closes only once the join has actually happened.
-    /// Returns whether the join happened; the screen stays open (with a message) when it didn't.
+    /// ``OverlapRecommendation/join`` pair (MVP1-80). The screen stays and shows the joined activity (IOS-121).
+    /// Returns whether the join happened; a message is shown when it didn't.
     let onJoin: (Activity) async -> Bool
-    /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80); same
-    /// success/stay-open contract as `onJoin`.
+    /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80). The screen closes when it
+    /// returns `true`, and otherwise stays open with a message.
     let onUnjoin: () async -> Bool
     /// Runs `MicroCycleViewModel.dismissOverlap(_:with:)` (IOS-121); `false` when it couldn't be stored.
     let onDismissOverlap: (Activity) async -> Bool
@@ -32,7 +32,8 @@ struct ActivityDetailView: View {
     /// joined card (MVP1-80).
     let loadComponents: () async -> [Activity]
     /// Runs `MicroCycleViewModel.linkActivity(_:toPlan:)` for the given plan id (MVP2-42) — also used to
-    /// confirm the current match. Same success/stay-open contract as `onJoin`.
+    /// confirm the current match. Returns whether it was done; a message is shown when it wasn't. From the suggestion
+    /// card the screen stays, from the ⋯ menu and the plan rows it closes.
     let onLinkPlan: (UUID) async -> Bool
     /// Runs `MicroCycleViewModel.unlinkActivity(_:)` (MVP2-42); same contract.
     let onUnlinkPlan: () async -> Bool
@@ -65,10 +66,10 @@ struct ActivityDetailView: View {
     /// Whether the name over the header has scrolled away, so the title bar takes it over.
     @State private var isHeaderScrolledAway = false
     @Environment(\.activityRouteSource) private var routeSource
-    /// Set when a join/unjoin was refused, so the sheet stays open and says so rather than
-    /// closing as if it had worked.
-    @State private var joinFailureMessage: String?
-    /// Set when a link/unlink was refused, for the same reason as `joinFailureMessage`.
+    /// Set when a join, an undo or a dismissed warning failed, so the screen says so rather than looking as if it
+    /// had worked.
+    @State private var overlapFailureMessage: String?
+    /// Set when a link/unlink was refused, for the same reason as `overlapFailureMessage`.
     @State private var planLinkFailureMessage: String?
     /// Whether the Edit screen (IOS-119) is up.
     @State private var isEditing = false
@@ -107,19 +108,19 @@ struct ActivityDetailView: View {
                             }
                         },
                         onJoin: {
-                            joinFailureMessage = nil
+                            overlapFailureMessage = nil
                             Task {
                                 // The screen stays, now showing the joined activity with its Undo (IOS-121).
                                 if !(await onJoin(overlapContext.otherActivity)) {
-                                    joinFailureMessage = "These activities couldn't be joined."
+                                    overlapFailureMessage = "These activities couldn't be joined."
                                 }
                             }
                         },
                         onDismiss: {
-                            joinFailureMessage = nil
+                            overlapFailureMessage = nil
                             Task {
                                 if !(await onDismissOverlap(overlapContext.otherActivity)) {
-                                    joinFailureMessage = "The warning couldn't be dismissed."
+                                    overlapFailureMessage = "The warning couldn't be dismissed."
                                 }
                             }
                         }
@@ -131,20 +132,25 @@ struct ActivityDetailView: View {
             if !components.isEmpty {
                 Section {
                     ActivityJoinedCard(components: components, timeZone: viewModel.timeZone) {
-                        joinFailureMessage = nil
+                        overlapFailureMessage = nil
                         Task {
                             if await onUnjoin() {
                                 dismiss()
                             } else {
-                                joinFailureMessage = "This activity couldn't be unjoined."
+                                overlapFailureMessage = "This activity couldn't be unjoined."
                             }
                         }
                     }
                 }
             }
 
-            if let joinFailureMessage {
-                Text(joinFailureMessage).foregroundStyle(.red)
+            if let overlapFailureMessage {
+                Text(overlapFailureMessage).foregroundStyle(.red)
+            }
+
+            // A link from the ⋯ menu can fail where no suggestion card or plan rows are there to say so.
+            if let planLinkFailureMessage, !showsPlanLinkFailureBelow {
+                Text(planLinkFailureMessage).foregroundStyle(.red)
             }
 
             ActivityDetailsGrid(figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote)
@@ -327,6 +333,12 @@ struct ActivityDetailView: View {
         }
     }
 
+    /// Whether a section further down shows `planLinkFailureMessage`: the suggestion card, or a linked plan's rows.
+    private var showsPlanLinkFailureBelow: Bool {
+        viewModel.planComparison != nil || viewModel.planLinkContext?.linkedPlan != nil
+            || viewModel.planLinkContext?.suggestion != nil
+    }
+
     private var isTitleInBar: Bool {
         hasLookedForRoute && isHeaderScrolledAway
     }
@@ -348,8 +360,7 @@ struct ActivityDetailView: View {
     }
 
     /// The "Planned Workout" section (MVP2-42) for a linked activity without a planned workout card: which plan this
-    /// activity completed, with the means to confirm, change or undo that. Every action dismisses on success, since
-    /// the screen's view model is a snapshot of the activity as it was when the screen opened.
+    /// activity completed, with the means to confirm, change or undo that. Every action closes the screen on success.
     @ViewBuilder
     private func planLinkSection(_ context: PlanLinkContext) -> some View {
         Section {

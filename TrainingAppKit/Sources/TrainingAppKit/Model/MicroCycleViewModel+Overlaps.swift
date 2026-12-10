@@ -91,9 +91,8 @@ extension MicroCycleViewModel {
     /// (``OverlapRecommendation/join``, MVP1-80) — into a single activity. The originals stay
     /// stored and are only hidden behind the joined activity, so this is undone by
     /// ``unjoinActivity(_:asOf:)``. Failures fail silently, like every other store-mutating action
-    /// here, but unlike those it reports whether the join happened, so the detail sheet only closes
-    /// on success rather than looking as if a refused join (pieces of different sports, or one
-    /// already joined elsewhere) had worked.
+    /// here, but unlike those it returns the joined activity, so the activity screen can show it, and
+    /// say so when a join was refused (pieces of different sports, or one already joined elsewhere).
     ///
     /// Then requests a Watch sync (MVP2-116), since the change can link or unlink a plan.
     ///

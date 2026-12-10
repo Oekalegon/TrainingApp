@@ -7,6 +7,7 @@ actor FailingActivityStore: ActivityStore {
     private let base: InMemoryStore
     private var failsRangeReads = false
     private var failsIDReads = false
+    private var failsDismissals = false
 
     struct ReadFailure: Error {}
 
@@ -22,6 +23,17 @@ actor FailingActivityStore: ActivityStore {
     /// Makes ``activity(id:)`` and ``activities(ids:)`` throw (or stop throwing).
     func setFailsIDReads(_ fails: Bool) {
         failsIDReads = fails
+    }
+
+    /// Makes ``dismissOverlap(_:)`` throw (or stop throwing).
+    func setFailsDismissals(_ fails: Bool) {
+        failsDismissals = fails
+    }
+
+    func dismissedOverlaps() async throws -> Set<DismissedOverlap> { try await base.dismissedOverlaps() }
+    func dismissOverlap(_ overlap: DismissedOverlap) async throws {
+        if failsDismissals { throw ReadFailure() }
+        try await base.dismissOverlap(overlap)
     }
 
     func activities(in range: ClosedRange<Date>) async throws -> [Activity] {

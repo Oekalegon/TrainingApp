@@ -103,6 +103,28 @@ struct MicroCycleViewModelJoinTests {
         #expect(viewModel.overlapWarningCount == 0)
     }
 
+    @Test("a dismissal that can't be stored is reported, and the warning stays (IOS-121)")
+    func dismissFails() async throws {
+        let (a, b) = splitRun()
+        let store = InMemoryStore()
+        let failing = FailingActivityStore(base: store)
+        await failing.setFailsDismissals(true)
+        try await store.upsert([a, b])
+        let model = TrainingModel(
+            stores: StoreSet(
+                activityStore: failing, planStore: store, workoutStore: store,
+                cycleStore: store, raceStore: store, athleteStore: store
+            ),
+            athlete: AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+        )
+        try await model.load(in: day(0)...day(6), asOf: day(2))
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
+
+        #expect(!(await viewModel.dismissOverlap(a, with: b)))
+
+        #expect(viewModel.overlapWarningCount == 2)
+    }
+
     @Test("joinActivities returns the joined activity, which the screen goes on to show (IOS-121)")
     func joinReturnsTheJoined() async throws {
         let (a, b) = splitRun()
