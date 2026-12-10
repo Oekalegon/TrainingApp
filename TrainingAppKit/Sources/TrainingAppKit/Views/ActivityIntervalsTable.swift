@@ -1,0 +1,76 @@
+import SwiftUI
+import TrainingCore
+
+/// The planned steps as a table under the activity screen's planned workout card (IOS-141), in the manner of ``ActivitySplitsTable``: a
+/// row per step, repetitions expanded, with what the step asked for and the time, pace and average heart rate it got, under a
+/// header row with a line between the rows. Time, pace and heart rate wear the colors the activity's details give them; what
+/// was planned is secondary. The fourth column is a pace or a speed as the sport has it, and is left out for a sport with
+/// neither.
+struct ActivityIntervalsTable: View {
+    let steps: [ActivityPlanComparison.StepRow]
+    /// How the sport's pace or speed is written, or `nil` for a sport without one.
+    let measure: ActivityPaceMeasure?
+
+    var body: some View {
+        Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 6) {
+            GridRow {
+                Text("Step").gridColumnAlignment(.leading)
+                Text("Goal")
+                Text("Time")
+                if let measure { Text(measure.style == .pace ? "Pace" : "Speed") }
+                Text("HR")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            ForEach(steps) { step in
+                // A line above every row, the first under the header; in a Grid a view that is no row spans the columns.
+                Divider()
+                GridRow {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(step.title).lineLimit(1).minimumScaleFactor(0.8)
+                        if let repeatText = step.repeatText {
+                            Text(repeatText).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .gridColumnAlignment(.leading)
+                    .layoutPriority(1)
+                    // A modifier on a GridRow reaches every cell, so the row is read once, from its first cell.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(step.repeatText.map { "\(step.title), \($0)" } ?? step.title)
+                    .accessibilityValue(Self.spokenText(of: step, measure: measure))
+                    Text(step.goal).foregroundStyle(.secondary).accessibilityHidden(true)
+                    cells(of: step)
+                }
+                .font(.subheadline).monospacedDigit()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The recorded cells, or "Skipped" across them, or a dash when nothing was recorded.
+    @ViewBuilder
+    private func cells(of step: ActivityPlanComparison.StepRow) -> some View {
+        let columns = measure == nil ? 2 : 3
+        if step.isSkipped {
+            Text("Skipped").foregroundStyle(.orange).gridCellColumns(columns).gridCellAnchor(.center)
+                .accessibilityHidden(true)
+        } else if let actual = step.actual {
+            Text(actual.duration).foregroundStyle(WorkoutColors.duration).accessibilityHidden(true)
+            if measure != nil {
+                Text(actual.paceText(in: measure) ?? "–").foregroundStyle(Color.blue).accessibilityHidden(true)
+            }
+            Text(actual.averageHeartRate.map { "\($0) bpm" } ?? "–").foregroundStyle(Color.red).accessibilityHidden(true)
+        } else {
+            Text("–").gridCellColumns(columns).gridCellAnchor(.center).accessibilityHidden(true)
+        }
+    }
+
+    /// What VoiceOver reads for a row: the goal, then what was done, or that the step was skipped or not recorded.
+    static func spokenText(of step: ActivityPlanComparison.StepRow, measure: ActivityPaceMeasure?) -> String {
+        let goal = "Goal \(step.goal)"
+        if step.isSkipped { return "\(goal), skipped" }
+        guard let actual = step.actual else { return "\(goal), not recorded" }
+        let heartRate = actual.averageHeartRate.map { ", average heart rate \($0) beats per minute" } ?? ""
+        let pace = actual.paceText(in: measure).map { ", \(measure?.style == .speed ? "speed" : "pace") \($0)" } ?? ""
+        return "\(goal), time \(actual.duration)\(pace)\(heartRate)"
+    }
+}

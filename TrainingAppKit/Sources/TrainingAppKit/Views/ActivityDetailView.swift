@@ -181,6 +181,10 @@ struct ActivityDetailView: View {
             if let comparison = viewModel.planComparison {
                 Section {
                     ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
+                    // The planned steps against what was done, under the card as the splits table is under its chart (IOS-141).
+                    if !comparison.steps.isEmpty {
+                        ActivityIntervalsTable(steps: comparison.steps, measure: paceMeasure)
+                    }
                     if let planLinkContext = viewModel.planLinkContext {
                         planLinkRows(planLinkContext, isUnderCard: true)
                     }

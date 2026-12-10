@@ -77,7 +77,7 @@ struct ActivityPlanCard: View {
 }
 
 /// The planned workout detail screen (IOS-126): the heart rate and pace charts stay at the top while one row per step
-/// scrolls under them; tapping a row highlights that step's span in the charts and fades the rest.
+/// scrolls under them; tapping a step row highlights that step's span in the charts and fades the rest.
 struct ActivityPlanDetailScreen: View {
     let viewModel: ActivityDetailViewModel
     let comparison: ActivityPlanComparison
@@ -102,13 +102,13 @@ struct ActivityPlanDetailScreen: View {
             }
             Section("Steps") {
                 ForEach(comparison.steps) { step in
-                    StepRowView(step: step, isHighlighted: step.recordedStepID != nil && step.recordedStepID == highlightedStepID)
+                    StepRowView(step: step, measure: measure, isHighlighted: step.recordedStepID != nil && step.recordedStepID == highlightedStepID)
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(step.recordedStepID) }
                         .modifier(HighlightsStep(isEnabled: step.recordedStepID != nil))
                 }
                 if let after = comparison.afterPlan {
-                    AfterPlanRowView(after: after, isHighlighted: after.recordedStepID == highlightedStepID)
+                    AfterPlanRowView(after: after, measure: measure, isHighlighted: after.recordedStepID == highlightedStepID)
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(after.recordedStepID) }
                         .modifier(HighlightsStep(isEnabled: true))
@@ -206,6 +206,7 @@ private struct HighlightsStep: ViewModifier {
 /// A planned step with what was done in it and how well it was followed.
 private struct StepRowView: View {
     let step: ActivityPlanComparison.StepRow
+    let measure: ActivityPaceMeasure?
     let isHighlighted: Bool
 
     var body: some View {
@@ -224,7 +225,7 @@ private struct StepRowView: View {
             if step.isSkipped {
                 Text("Skipped").font(.subheadline).foregroundStyle(.orange)
             } else if let actual = step.actual {
-                Text(Self.doneText(actual)).font(.subheadline).monospacedDigit()
+                Text(Self.doneText(actual, measure: measure)).font(.subheadline).monospacedDigit()
             }
             if step.completed != nil || step.onTarget != nil {
                 HStack(spacing: 16) {
@@ -245,8 +246,8 @@ private struct StepRowView: View {
     }
 
     /// "7:52 · 802 m · 152 bpm · 6:32 /km".
-    static func doneText(_ actual: WorkoutStepActual) -> String {
-        [actual.duration, actual.distance, actual.averageHeartRate.map { "\($0) bpm" }, actual.averagePace]
+    static func doneText(_ actual: WorkoutStepActual, measure: ActivityPaceMeasure?) -> String {
+        [actual.duration, actual.distance, actual.averageHeartRate.map { "\($0) bpm" }, actual.paceText(in: measure)]
             .compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -254,6 +255,7 @@ private struct StepRowView: View {
 /// The stretch after the plan: shown with the steps, not scored.
 private struct AfterPlanRowView: View {
     let after: WorkoutAfterPlanCard
+    let measure: ActivityPaceMeasure?
     let isHighlighted: Bool
 
     var body: some View {
@@ -263,7 +265,7 @@ private struct AfterPlanRowView: View {
                 Spacer()
                 Text("not scored").font(.caption).foregroundStyle(.secondary)
             }
-            Text(StepRowView.doneText(after.actual)).font(.subheadline).monospacedDigit()
+            Text(StepRowView.doneText(after.actual, measure: measure)).font(.subheadline).monospacedDigit()
         }
         .padding(.vertical, 2)
         .listRowBackground(isHighlighted ? Color.accentColor.opacity(0.18) : nil)
