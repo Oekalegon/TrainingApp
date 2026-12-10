@@ -1,0 +1,187 @@
+import SwiftUI
+import TrainingCore
+
+/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport, venue, relative effort and notes.
+struct ActivityEditSheet: View {
+    @State var edit: ActivityEdit
+    /// What the activity is called without a name of its own, shown in the empty title field.
+    let defaultTitle: String
+    /// Saves the edit; `false` keeps the sheet open with a message.
+    let onSave: (ActivityEdit) async -> Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var isSaving = false
+    @State private var isShowingSaveError = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Title") {
+                    TextField(defaultTitle, text: $edit.title)
+                        .accessibilityLabel("Title")
+                }
+                Section {
+                    Picker("Sport", selection: Binding(get: { edit.sport }, set: { edit.select($0) })) {
+                        ForEach(sportOptions, id: \.self) { sport in
+                            Text(sport.displayName).tag(sport)
+                        }
+                    }
+                }
+                if !VenueButton.row(for: edit.sport).isEmpty {
+                    Section("Venue") {
+                        venueButtons
+                    }
+                }
+                Section("Relative Effort") {
+                    RelativeEffortSlider(effort: $edit.perceivedExertion)
+                }
+                Section("Notes") {
+                    TextField("Notes", text: $edit.notes, axis: .vertical)
+                        .lineLimit(4...)
+                }
+            }
+            .navigationTitle("Edit Activity")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                        .disabled(isSaving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", systemImage: "checkmark") {
+                        isSaving = true
+                        Task {
+                            if await onSave(edit) {
+                                dismiss()
+                            } else {
+                                isSaving = false
+                                isShowingSaveError = true
+                            }
+                        }
+                    }
+                    .disabled(isSaving)
+                }
+            }
+            // A swipe can't close the sheet while the save runs, whose failure it has to report.
+            .interactiveDismissDisabled(isSaving)
+            .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
+                Button("OK", role: .cancel) {}
+            }
+        }
+    }
+
+    /// The selectable sports, plus the activity's own when it's another (e.g. imported from Health).
+    private var sportOptions: [Sport] {
+        Sport.selectable.contains(edit.sport) ? Sport.selectable : Sport.selectable + [edit.sport]
+    }
+
+    /// The venue as on/off buttons: tapping the one that is on turns it off, leaving the venue unset.
+    private var venueButtons: some View {
+        // One under the other at the accessibility text sizes, where four don't fit side by side.
+        let row = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(spacing: 8) {
+            row {
+                ForEach(VenueButton.row(for: edit.sport), id: \.self) { button in
+                    let isOn = button.isOn(for: edit.venue)
+                    ToggleButton(title: button.title, isOn: isOn) {
+                        edit.venue = isOn ? nil : button.venue
+                    }
+                }
+            }
+            if let button = VenueButton.row(for: edit.sport).first(where: { $0.isOn(for: edit.venue) }),
+               !button.variants(for: edit.sport).isEmpty {
+                row {
+                    ForEach(button.variants(for: edit.sport), id: \.venue) { variant in
+                        ToggleButton(title: variant.title, isOn: edit.venue == variant.venue) {
+                            edit.venue = variant.venue
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// A button that shows whether it is on: filled when it is.
+private struct ToggleButton: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        if isOn {
+            button.buttonStyle(.borderedProminent).accessibilityAddTraits(.isSelected)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            Text(title)
+                // Small enough for the longest, "Treadmill", at the standard text size, so the four read alike.
+                .font(.footnote.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                // Takes back some of the button's own side padding, which would otherwise shrink "Treadmill".
+                .padding(.horizontal, -6)
+        }
+    }
+}
+
+/// The relative effort as a slider of ten steps, from Easy through Moderate to Max Effort. Not set until the slider is
+/// touched, and can be cleared again.
+private struct RelativeEffortSlider: View {
+    @Binding var effort: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(effort.map(RelativeEffort.text) ?? "Not Set")
+                    .foregroundStyle(effort == nil ? .secondary : .primary)
+                    .monospacedDigit()
+                Spacer()
+                if effort != nil {
+                    Button("Clear") { effort = nil }
+                        .buttonStyle(.borderless)
+                }
+            }
+            Slider(
+                value: Binding(
+                    get: { Double(effort ?? RelativeEffort.range.lowerBound) },
+                    set: { effort = Int($0.rounded()) }),
+                in: Double(RelativeEffort.range.lowerBound)...Double(RelativeEffort.range.upperBound), step: 1
+            ) {
+                Text("Relative Effort")
+            } onEditingChanged: { isEditing in
+                // A touch that doesn't move the thumb still chooses where it is.
+                if isEditing, effort == nil { effort = RelativeEffort.range.lowerBound }
+            }
+            .accessibilityValue(effort.map(RelativeEffort.text) ?? "Not Set")
+            // "Moderate" under the 5, four of the nine steps along.
+            ZStack {
+                Text("Easy").frame(maxWidth: .infinity, alignment: .leading)
+                // Left out at the accessibility text sizes, where it would run into the other two.
+                if !dynamicTypeSize.isAccessibilitySize {
+                    GeometryReader { proxy in
+                        Text("Moderate")
+                            .fixedSize()
+                            .position(x: proxy.size.width * 4 / 9, y: proxy.size.height / 2)
+                    }
+                }
+                Text("Max Effort").frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
+        .padding(.vertical, 4)
+    }
+}

@@ -94,21 +94,23 @@ extension MicroCycleViewModel {
         return true
     }
 
-    /// Sets `activity`'s sport and venue (MVP2-151), e.g. when the Watch recorded a treadmill run as
-    /// outdoors. The choice survives a re-import. Refreshes the week's caches and the pace history,
-    /// which the sport and venue feed.
+    /// Saves what the athlete entered on an activity's Edit screen (IOS-119): sport and venue (MVP2-151), title, how
+    /// hard it felt and notes. The choices survive a re-import. Refreshes the week's caches and the pace history,
+    /// which the sport, venue and effort feed.
     ///
-    /// - Returns: `true` if the change was saved.
-    @discardableResult
-    public func setActivitySport(_ activity: Activity, sport: Sport, venue: Venue?, asOf today: Date = .now) async -> Bool {
+    /// - Returns: The activity as saved, or `nil` if it couldn't be saved.
+    public func editActivity(_ activity: Activity, with edit: ActivityEdit, asOf today: Date = .now) async -> Activity? {
+        let saved: Activity?
         do {
-            try await model.setSport(sport, venue: venue, forActivityID: activity.id, asOf: today)
+            saved = try await model.editActivity(
+                id: activity.id, sport: edit.sport, venue: edit.venue, title: edit.title,
+                perceivedExertion: edit.perceivedExertion, notes: edit.notes, asOf: today)
         } catch {
-            return false
+            return nil
         }
         await refreshPeriodCachesIfNeeded(asOf: today, activitiesChanged: true)
         await refreshPaceHistoryIfNeeded(asOf: today, force: true)
-        return true
+        return saved
     }
 
     private func planOption(_ plan: PlannedActivity) -> PlanLinkContext.PlanOption {

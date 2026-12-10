@@ -685,6 +685,14 @@ struct MonthCalendarViewModelTests {
         #expect(!entry.isMovable)
     }
 
+    @Test("The athlete's own name for a workout wins over its plan's (IOS-119)")
+    func ownTitle() async throws {
+        let activity = Activity(source: .manual, sport: .running, start: day(-1), duration: 1800, title: "Club night")
+        let (_, viewModel) = try await makeViewModel(plans: [plan(-1, completedBy: activity.id)], activities: [activity])
+
+        #expect(entries(viewModel).first?.title == "Club night")
+    }
+
     @Test("A week with a plan not yet uploaded is incomplete, and counts it in neither total")
     func totals() async throws {
         // Monday was done and not uploaded, today and Wednesday are planned; the Saturday before is missed.

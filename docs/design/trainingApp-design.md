@@ -636,7 +636,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   Activities" button (`MicroCycleViewModel.unjoinActivity(_:)`). Both actions report success, and the
   screen only closes when they worked — a refused join (different sports, a piece already joined
   elsewhere) leaves it open with an inline message.
-- **Sport and venue** (MVP2-151): a "Sport" section with a sport picker and, for a sport with venue variants, a venue picker, for the athlete to correct a recording (a treadmill run the Watch saved as outdoors). `MicroCycleViewModel.setActivitySport(_:sport:venue:)` saves through `TrainingModel.setSport`, which marks the activity as edited so a re-import keeps the choice, and refreshes the week's caches and the pace history, which the sport and venue feed. The pickers show a choice at once and put it back if the save fails. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
+- **Edit** (IOS-119, MVP2-151): "Edit…" in the ⋯ menu opens a sheet with the title (the plan's or sport's name in the empty field), sport, venue, relative effort and notes. The venue is a row of on/off buttons (road, trail, track, treadmill; indoor for a sport without a treadmill), with a second row for a track (indoor, outdoor) or a trail (on-trail, off-trail); tapping the selected one unsets it. A plain "indoors" or "outdoors" from Health lights none and is kept unless another is picked. Relative effort is a slider of ten steps (Easy, Moderate, Max Effort), "Not Set" until touched; the details grid shows it as Easy (1–3), Moderate (4–6) or Hard (7–10) with the number. At the accessibility text sizes the buttons stand under each other. `MicroCycleViewModel.editActivity(_:with:)` saves through `TrainingModel.editActivity`, which a re-import keeps, and refreshes the week's caches and the pace history; the screen updates and the athlete's title is also what cards, the Mac calendar and search show. Notes have their own section under the details grid. A failed save keeps the sheet open with an alert. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
 - **Planned workout link** (MVP2-42): shown when the activity is linked to a plan or an unmatched plan
   exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked plan shows as the planned workout card (IOS-126,
   `ActivityPlanComparison`), with the rows that confirm or switch the plan under it (the unlink button is on the detail screen); there is no separate "Planned
@@ -672,8 +672,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   section with the reason and what to do next (the prompt for measured results is in §2.1). It
   comes from the screen's snapshot, so it appears once the check has run; linking or unlinking a plan
   runs the check again.
-- **Delete Activity** (MVP1-65): a centered red text button in its own section at the bottom of the
-  list — matching a Settings-style "Delete Account" pattern, not a toolbar icon — independent of
+- **Delete Activity** (MVP1-65, IOS-119): in the ⋯ menu, with "Link to Planned Workout" (or switch and unlink), independent of
   the Overlap section above
   (always available, not just when `overlapAdvice` flags something) — e.g. a bad HealthKit import
   the athlete just wants gone. Gated behind a confirmation alert ("Delete Activity? This can't be

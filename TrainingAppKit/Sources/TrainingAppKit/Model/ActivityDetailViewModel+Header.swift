@@ -17,7 +17,7 @@ extension ActivityDetailViewModel {
     /// measured from heart rate.
     var loadFootnote: String? {
         if summary.load.confidence <= 0 { return "Load could not be computed for this activity." }
-        if isLoadFromPerceivedEffort { return "Load estimated from perceived effort rather than heart rate." }
+        if isLoadFromPerceivedEffort { return "Load estimated from relative effort rather than heart rate." }
         if isLoadEstimated { return "Load is an estimate." }
         return nil
     }

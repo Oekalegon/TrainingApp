@@ -40,6 +40,9 @@ public struct ActivityDetailViewModel {
     /// The sheet's title: the linked plan's workout name, else the sport's name (MVP2-152); see
     /// ``MicroCycleViewModel/activityTitle(for:)``.
     public let title: String
+    /// What the activity is called without a name of its own, as the Edit screen's empty title field shows it
+    /// (IOS-119); see ``MicroCycleViewModel/defaultActivityTitle(for:)``.
+    public let defaultTitle: String
     /// Why this test activity's result couldn't be measured, with what to do about it, or `nil` when
     /// it isn't a test or was measured (MVP2-157). See ``MicroCycleViewModel/checkForFieldTestResult()``.
     public let fieldTestFailureMessage: String?
@@ -69,6 +72,7 @@ public struct ActivityDetailViewModel {
     ///   - planWorkout: The workout of the plan this activity completed, to say what each recorded
     ///     step was on the charts (MVP2-146).
     ///   - title: The sheet's title; the sport's name when `nil`.
+    ///   - defaultTitle: The title without the athlete's own name for it; the sport's name when `nil`.
     ///   - fieldTestFailureMessage: Why a field test's result couldn't be measured, if it couldn't.
     ///   - intensity: The activity's intensity, for the header's colour.
     ///   - calculator: Computes the summary; defaults to `StatisticsCalculator()`'s standard
@@ -81,6 +85,7 @@ public struct ActivityDetailViewModel {
         planLinkContext: PlanLinkContext? = nil,
         planWorkout: StructuredWorkout? = nil,
         title: String? = nil,
+        defaultTitle: String? = nil,
         fieldTestFailureMessage: String? = nil,
         intensity: IntensityAssessment? = nil,
         calculator: StatisticsCalculator = StatisticsCalculator()
@@ -91,6 +96,7 @@ public struct ActivityDetailViewModel {
         self.overlapContext = overlapContext
         self.planLinkContext = planLinkContext
         self.title = title ?? activity.sport.displayName
+        self.defaultTitle = defaultTitle ?? activity.sport.displayName
         self.fieldTestFailureMessage = fieldTestFailureMessage
         self.intensity = intensity
         self.sustainedMaximumHeartRate = Self.sustainedMaximum(of: activity.heartRate)

@@ -309,16 +309,33 @@ struct MicroCycleViewModelPlanLinkTests {
         #expect(viewModel.linkedPlanExpectation(for: unlinked) == nil)
     }
 
-    @Test("setActivitySport changes the activity's sport and venue and keeps them (MVP2-151)")
-    func setActivitySport() async throws {
+    @Test("editActivity saves sport, venue, title, effort and notes (MVP2-151, IOS-119)")
+    func editActivity() async throws {
         let (viewModel, _, activity) = try await makeViewModel(planMinutes: [], activityMinutes: 30)
 
-        #expect(await viewModel.setActivitySport(activity, sport: .running, venue: .indoor(.treadmill), asOf: day(2)))
+        var edit = ActivityEdit(activity)
+        edit.venue = .indoor(.treadmill)
+        #expect(await viewModel.editActivity(activity, with: edit, asOf: day(2)) != nil)
 
         let changed = try #require(viewModel.activities(on: day(2)).first)
         #expect(changed.venue == .indoor(.treadmill))
         #expect(changed.isSportEdited)
         #expect(viewModel.activityCardContent(for: changed).title == "Running")
+
+        edit.title = "Recovery jog"
+        edit.perceivedExertion = 3
+        edit.notes = "Easy"
+        let saved = try #require(await viewModel.editActivity(activity, with: edit, asOf: day(2)))
+        #expect(saved.notes == "Easy")
+        #expect(saved.perceivedExertion == 3)
+        #expect(viewModel.activityCardContent(for: saved).title == "Recovery jog")
+        #expect(viewModel.defaultActivityTitle(for: saved) == "Running")
+
+        // A screen still holding the activity as it opened shows the saved one.
+        let detail = viewModel.activityDetailViewModel(for: activity)
+        #expect(detail.title == "Recovery jog")
+        #expect(detail.defaultTitle == "Running")
+        #expect(detail.activity.notes == "Easy")
     }
 
     @Test("a planned card summary carries its workout's venue (MVP2-151)")
