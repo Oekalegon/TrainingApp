@@ -542,6 +542,12 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   trapezoid rule, a gap longer than the chart's adding neither distance nor time); the Watch's own `HKWorkoutEvent`
   segments come with WATCH-116. The fastest split is over whole units only.
 - **Time axis** of the heart rate and pace charts (cards and detail screens): at most five round times, each with a tick under the axis line; and, where the activity has speed samples, a second row of round distances below the times (0, then 100 m, 200 m, 400 m, 800 m, 1 km, 2 km, 5 km, 10 km, 50 km...; at most five, 0.25/0.5/1/2/5 mi in miles), each with a dim tick from the axis line down to its text, at the moments they were reached (one whose text wouldn't fit before the chart's edge is left out) (`ActivityDistanceTrack`, the speed integrated over time, also what the splits are cut from). The pace card has no step legend.
+- **Large text** (IOS-143, `ActivityTextSize`, `ActivityChartHeight`, `ActivityTableSizing`): the charts' text stops growing
+  at `xxxLarge`, and a chart grows from its normal height with that capped text, so the axis labels don't take the plot's
+  room. A distance label under the axis that would run into the one before it is left out. The splits table, the step
+  table and the planned workout card's figures take the largest size up to `xxxLarge` at which their columns fit the
+  width (down to the default size). The fastest and slowest split, and the average and maximum heart rate, stack where
+  they don't fit side by side. The rest of the screen follows the athlete's size.
 - **Route** (MVP4-109, IOS-118): where a route is stored (not for indoor
   workouts), the screen starts with a map of it, the full width and up to the top of the display, under the status and
   navigation bars; the heights below are counted from the bars' lower edge, and the route and the credit stay below the

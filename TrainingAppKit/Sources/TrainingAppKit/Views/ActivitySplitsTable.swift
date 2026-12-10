@@ -10,6 +10,10 @@ struct ActivitySplitsTable: View {
     var system: DistanceSystem = .deviceDefault
 
     var body: some View {
+        ActivityTableSizing { table }
+    }
+
+    private var table: some View {
         Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
             GridRow {
                 Text(unitTitle).gridColumnAlignment(.leading)

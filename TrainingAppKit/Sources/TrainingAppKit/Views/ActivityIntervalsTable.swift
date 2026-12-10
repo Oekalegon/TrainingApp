@@ -12,6 +12,10 @@ struct ActivityIntervalsTable: View {
     let measure: ActivityPaceMeasure?
 
     var body: some View {
+        ActivityTableSizing { table }
+    }
+
+    private var table: some View {
         Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
                 // The first column takes what the others leave, so the table is as wide as its row.

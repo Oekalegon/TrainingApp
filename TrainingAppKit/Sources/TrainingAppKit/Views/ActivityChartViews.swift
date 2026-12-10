@@ -294,17 +294,21 @@ private struct ActivityDistanceRow: ViewModifier {
     let system: DistanceSystem
     /// How far under the axis line the row starts: past the ticks and the time labels.
     @ScaledMetric(relativeTo: .caption) private var rowOffset = 24.0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         content.chartOverlay { proxy in
             GeometryReader { geometry in
                 if let frame = proxy.plotFrame {
                     let plot = geometry[frame]
-                    ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
-                        let text = ActivityDistanceTrack.axisText(meters: tick.meters, in: system)
-                        // None where the text wouldn't fit before the chart's edge.
-                        if let x = proxy.position(forX: tick.elapsed),
-                           plot.minX + x + 4 + Self.textWidth(text) <= geometry.size.width {
+                    let texts = ticks.map { ActivityDistanceTrack.axisText(meters: $0.meters, in: system) }
+                    let positions = ticks.map { proxy.position(forX: $0.elapsed) }
+                    // None where the text would run into the one before it or past the chart's edge.
+                    let fits = ActivityTextSize.fittingLabels(
+                        starts: positions.map { $0.map { plot.minX + $0 + 4 } ?? .infinity },
+                        widths: texts.map { textWidth($0) }, limit: geometry.size.width)
+                    ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
+                        if fits[index], let x = positions[index] {
                             // GeometryReader puts its children at the top left, so offsets are from the chart's corner.
                             // From the axis line, through the time labels, down to the top of the distance text.
                             Rectangle().fill(Color.secondary.opacity(0.35))
@@ -323,11 +327,14 @@ private struct ActivityDistanceRow: ViewModifier {
     }
 
     /// The width `text` takes in the caption font at the current text size.
-    private static func textWidth(_ text: String) -> CGFloat {
+    private func textWidth(_ text: String) -> CGFloat {
         #if canImport(UIKit)
-        (text as NSString).size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .caption1)]).width
+        // At the size the row is drawn at, which may be capped below the system's.
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let font = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        return (text as NSString).size(withAttributes: [.font: font]).width
         #else
-        CGFloat(text.count) * 7
+        return CGFloat(text.count) * 7
         #endif
     }
 }

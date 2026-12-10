@@ -82,7 +82,7 @@ struct ActivityPaceCard: View {
         .activityTimeAxisLine()
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis(.hidden)
-        .frame(height: 90)
+        .activityChartSizing(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(measure.style == .pace ? "Pace" : "Speed") over time")
         .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))
@@ -104,7 +104,7 @@ struct ActivitySplitsCard: View {
         return Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
                 if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
-                    HStack(alignment: .firstTextBaseline, spacing: 24) {
+                    ActivityFigures {
                         figure("Fastest Split", measure.text(fastest.value))
                         figure("Slowest Split", measure.text(slowest.value))
                     }
@@ -228,7 +228,7 @@ struct ActivityPaceDetailScreen: View {
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis { valueAxis(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
-        .frame(height: 240)
+        .activityChartSizing(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) over time")
         .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))
