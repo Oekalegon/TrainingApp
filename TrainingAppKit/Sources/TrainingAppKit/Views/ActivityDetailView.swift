@@ -52,6 +52,8 @@ struct ActivityDetailView: View {
     /// Whether the heart rate detail screen (IOS-123) is pushed.
     @State private var isShowingHeartRate = false
     @State private var isShowingPace = false
+    /// The best effort marked on the pace chart (IOS-140).
+    @State private var highlightedEffort: BestEffortDistance?
     /// Whether the planned workout detail screen (IOS-126) is pushed.
     @State private var isShowingPlan = false
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
@@ -214,10 +216,21 @@ struct ActivityDetailView: View {
             }
             if viewModel.chartData.hasPace, let measure = paceMeasure {
                 Section {
+                    let efforts = viewModel.bestEffortRows(sport: currentSport, measure: measure)
                     ActivityPaceCard(
-                        viewModel: viewModel, measure: measure, averageText: paceAverageText
+                        viewModel: viewModel, measure: measure, averageText: paceAverageText,
+                        highlight: efforts.first { $0.id == highlightedEffort }
                     ) {
                         isShowingPace = true
+                    }
+                    // The best efforts continue the pace chart's card: no line between the two.
+                    .listRowSeparator(efforts.isEmpty ? .automatic : .hidden, edges: .bottom)
+                    if !efforts.isEmpty {
+                        ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
+                            // Each row is one line of distance, time, bar and pace: at larger sizes no room is left for
+                            // the bars.
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .listRowSeparator(.hidden, edges: .top)
                     }
                 } header: {
                     detailTitle(measure.style == .pace ? "Pace" : "Speed")
@@ -391,6 +404,7 @@ struct ActivityDetailView: View {
 
     /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
+
     /// The average pace or speed as the details grid writes it, so the card and the grid agree.
     private var paceAverageText: String? {
         viewModel.figures(sport: currentSport).first { $0.kind == .pace || $0.kind == .speed }?.value

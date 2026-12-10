@@ -135,6 +135,19 @@ extension ActivityDetailViewModel {
         }
     }
 
+    /// The rows of the best efforts graph (IOS-140) with `sport` shown: only a run has best efforts. They are the stored
+    /// ones; where none are stored (an older run before the backfill reached it, or the sport just changed to running)
+    /// they are worked out here as the store would, and kept.
+    func bestEffortRows(sport: Sport, measure: ActivityPaceMeasure) -> [ActivityBestEffortRow] {
+        guard sport == .running else { return [] }
+        let efforts = activity.bestEfforts ?? paceCache.bestEfforts {
+            var run = activity
+            run.sport = .running
+            return BestEffortCalculator().bestEfforts(of: run)
+        }
+        return ActivityBestEffortRow.make(efforts: efforts, measure: measure, end: chartData.duration)
+    }
+
     /// The pace histogram for `measure`; worked out on the first call and kept.
     func paceHistogram(measure: ActivityPaceMeasure) -> ActivityPaceHistogram? {
         paceCache.histogram(for: measure) { ActivityPaceHistogram.make(chartData: chartData, measure: measure) }
