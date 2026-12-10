@@ -180,10 +180,13 @@ struct ActivityDetailView: View {
             // The planned workout card (IOS-126); the steps are on its detail screen.
             if let comparison = viewModel.planComparison {
                 Section {
-                    ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
-                    // The planned steps against what was done, under the card as the splits table is under its chart (IOS-141).
-                    if !comparison.steps.isEmpty {
-                        ActivityIntervalsTable(steps: comparison.steps, measure: paceMeasure)
+                    // One row, so no list separator or row margins come between the card and its table.
+                    VStack(alignment: .leading, spacing: 8) {
+                        ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
+                        // The planned steps against what was done, as the splits table is under its chart (IOS-141).
+                        if !comparison.steps.isEmpty {
+                            ActivityIntervalsTable(steps: comparison.steps, measure: paceMeasure)
+                        }
                     }
                     if let planLinkContext = viewModel.planLinkContext {
                         planLinkRows(planLinkContext, isUnderCard: true)
