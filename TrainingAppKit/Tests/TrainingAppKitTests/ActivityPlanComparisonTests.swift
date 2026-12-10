@@ -151,6 +151,29 @@ struct ActivityPlanComparisonTests {
         #expect(ActivityIntervalsTable.spokenText(of: unscored.steps[0], measure: nil).hasSuffix("not recorded"))
     }
 
+    @Test("a step bar spans its recorded step, strongest for the fastest; a skipped step has none")
+    func stepBars() throws {
+        func step(_ id: Int, secondsPerKilometer: Double?) -> ActivityPlanComparison.StepRow {
+            ActivityPlanComparison.StepRow(
+                id: id, title: "Work", goal: "5:00", target: nil, targetSymbol: nil, repeatText: nil,
+                actual: secondsPerKilometer.map {
+                    WorkoutStepActual(duration: "5:00", distance: nil, averageHeartRate: nil, averagePace: nil,
+                                      wasGoalMet: nil, secondsPerKilometer: $0)
+                },
+                isSkipped: secondsPerKilometer == nil, recordedStepID: secondsPerKilometer == nil ? nil : id,
+                completed: nil, onTarget: nil)
+        }
+        let spans = (0..<3).map { ActivityChartData.StepSpan(id: $0, kind: nil, start: Double($0) * 300, end: Double($0 + 1) * 300) }
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        let steps = [step(0, secondsPerKilometer: 400), step(1, secondsPerKilometer: 300), step(2, secondsPerKilometer: 350), step(3, secondsPerKilometer: nil)]
+        let bars = ActivityBar.make(steps: steps, spans: spans, measure: measure)
+        #expect(bars.map(\.id) == [0, 1, 2])
+        #expect(bars.map(\.span) == [0...300, 300...600, 600...900])
+        #expect(bars.map(\.strength) == [0, 1, 0.5])
+        // A bar slower than the pace chart reaches still has some height.
+        #expect(ActivityBarsTimeChart.domain(-360 ... -300, holding: [-600]).lowerBound < -600)
+    }
+
     @Test("without recorded steps the plan is shown alone, with no scores")
     func unscored() throws {
         let result = try #require(comparison(steps: [], duration: 1200))

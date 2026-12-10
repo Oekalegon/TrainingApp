@@ -109,7 +109,11 @@ struct ActivitySplitsCard: View {
                         figure("Slowest Split", measure.text(slowest.value))
                     }
                 }
-                ActivitySplitsTimeChart(viewModel: viewModel, rows: rows, measure: measure, system: system)
+                ActivityBarsTimeChart(
+                    viewModel: viewModel, bars: ActivityBar.make(splits: rows, measure: measure), measure: measure,
+                    label: "Splits",
+                    spokenValue: rows.map { "\($0.id): \(measure.text($0.split.value))" }.joined(separator: ", "),
+                    system: system)
                 ActivitySplitsTable(rows: rows, measure: measure, system: system)
             }
             .padding(.vertical, 4)
