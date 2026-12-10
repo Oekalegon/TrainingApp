@@ -117,7 +117,7 @@ struct SearchView: View {
                             } label: {
                                 ResultRow(
                                     symbolName: result.sport.symbolName,
-                                    title: result.planName ?? result.sport.displayName,
+                                    title: result.title ?? result.planName ?? result.sport.displayName,
                                     subtitle: activitySubtitle(result)
                                 )
                             }
@@ -184,10 +184,10 @@ struct SearchView: View {
                         if unlinked { viewModel.markChanged() }
                         return unlinked
                     },
-                    onSetSport: {
-                        let changed = await microCycleViewModel.setActivitySport(activity, sport: $0, venue: $1)
-                        if changed { viewModel.markChanged() }
-                        return changed
+                    onEdit: { edit in
+                        guard let saved = await microCycleViewModel.editActivity(activity, with: edit) else { return nil }
+                        viewModel.markChanged()
+                        return microCycleViewModel.activityDetailViewModel(for: saved)
                     }
                 )
             }

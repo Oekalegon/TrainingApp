@@ -54,7 +54,9 @@ public final class SearchViewModel {
         public let distanceMeters: Double?
         /// The name of the planned workout it's linked to, if any — the row's title when set.
         public let planName: String?
-        /// Sport, linked plan name and dates, written at reload for matching.
+        /// The athlete's own name for it (IOS-119), which wins over ``planName``.
+        public let title: String?
+        /// Title, sport, linked plan name and dates, written at reload for matching.
         let searchFields: [String]
     }
 
@@ -137,8 +139,8 @@ public final class SearchViewModel {
                     return ActivityResult(
                         id: activity.id, sport: activity.sport, start: activity.start,
                         duration: activity.duration, distanceMeters: activity.distanceMeters,
-                        planName: planName,
-                        searchFields: [activity.sport.displayName, planName ?? ""] + dateFields(activity.start)
+                        planName: planName, title: activity.title,
+                        searchFields: [activity.title ?? "", activity.sport.displayName, planName ?? ""] + dateFields(activity.start)
                     )
                 }
                 .sorted { $0.start > $1.start }

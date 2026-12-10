@@ -17,7 +17,9 @@ struct ActivityDetailScreen: View {
             loadComponents: { await viewModel.joinedComponents(of: activity) },
             onLinkPlan: { await viewModel.linkActivity(activity, toPlan: $0) },
             onUnlinkPlan: { await viewModel.unlinkActivity(activity) },
-            onSetSport: { await viewModel.setActivitySport(activity, sport: $0, venue: $1) }
+            onEdit: { edit in
+                await viewModel.editActivity(activity, with: edit).map { viewModel.activityDetailViewModel(for: $0) }
+            }
         )
     }
 }

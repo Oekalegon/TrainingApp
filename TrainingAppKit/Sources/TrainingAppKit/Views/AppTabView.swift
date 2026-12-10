@@ -160,7 +160,9 @@ public struct AppTabView: View {
                     loadJoinedComponents: { await viewModel.joinedComponents(of: $0) },
                     onLinkPlan: { await viewModel.linkActivity($0, toPlan: $1) },
                     onUnlinkPlan: { await viewModel.unlinkActivity($0) },
-                    onSetActivitySport: { await viewModel.setActivitySport($0, sport: $1, venue: $2) },
+                    onEditActivity: { activity, edit in
+                        await viewModel.editActivity(activity, with: edit).map { viewModel.activityDetailViewModel(for: $0) }
+                    },
                     watchSync: watchSync,
                     watchCues: watchCues,
                     watchScreens: watchScreens,

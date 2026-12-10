@@ -66,6 +66,13 @@ extension MicroCycleViewModel {
     /// no plan, one whose workout is gone, or a workout with an empty name. The card, the detail
     /// sheet, the overlap review and the join text all take it from here so they can't disagree.
     public func activityTitle(for activity: Activity) -> String {
+        // The athlete's own name for it wins (IOS-119).
+        if let title = activity.title { return title }
+        return defaultActivityTitle(for: activity)
+    }
+
+    /// What an activity is called when the athlete gave it no name: its plan's workout, else its sport.
+    public func defaultActivityTitle(for activity: Activity) -> String {
         if let planID = activity.linkedPlanID,
            let plan = model.plans.first(where: { $0.id == planID }),
            let name = workout(for: plan)?.name, !name.isEmpty {

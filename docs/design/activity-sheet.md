@@ -112,6 +112,11 @@ the maps are, and a tap opens the full-screen map, which explains.
 - **Link to Planned Workout…** (or unlink).
 - **Delete**, which replaces the red button at the bottom.
 
+As built (IOS-119): Edit has the title (the plan's or sport's name shows in the empty field), sport, venue, how hard it
+felt (1–10) and notes; tags come with IOS-120. Saving keeps the screen open and updates it. The athlete's title is also
+what lists and search show. Notes have their own section under the details grid. The planned workout section stays on an
+unlinked activity until the suggestion card (IOS-121) replaces it.
+
 ### Tags
 
 - A few built-in tags (race, long run, workout, recovery) and tags of the athlete's own.

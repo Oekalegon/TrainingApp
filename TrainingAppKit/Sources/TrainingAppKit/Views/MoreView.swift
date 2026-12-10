@@ -47,7 +47,7 @@ struct MoreView: View {
     let loadJoinedComponents: (Activity) async -> [Activity]
     let onLinkPlan: (Activity, UUID) async -> Bool
     let onUnlinkPlan: (Activity) async -> Bool
-    let onSetActivitySport: (Activity, Sport, Venue?) async -> Bool
+    let onEditActivity: (Activity, ActivityEdit) async -> ActivityDetailViewModel?
     /// Backs the Apple Watch screens (MVP2-117); `nil` where WorkoutKit isn't available, which hides
     /// the Apple Watch row.
     let watchSync: WatchScheduleSync?
@@ -137,7 +137,7 @@ struct MoreView: View {
                     loadComponents: { await loadJoinedComponents(activity) },
                     onLinkPlan: { await onLinkPlan(activity, $0) },
                     onUnlinkPlan: { await onUnlinkPlan(activity) },
-                    onSetSport: { await onSetActivitySport(activity, $0, $1) }
+                    onEdit: { await onEditActivity(activity, $0) }
                 )
             }
             // Pushes `pendingOverlapActivity`'s detail only once this sheet has actually

@@ -3,16 +3,20 @@ import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
 /// header without a route; the name with the sport, place and date; the details grid; then the sections still to be
-/// turned into cards (overlap, plan link, sport, Delete).
+/// turned into cards (overlap, plan link). Edit, the plan link and Delete are in the ⋯ menu (IOS-119).
 struct ActivityDetailView: View {
-    let viewModel: ActivityDetailViewModel
+    /// The activity as it was when the screen opened; read ``viewModel``, which follows an edit.
+    private let openedViewModel: ActivityDetailViewModel
+    /// The activity as saved on the Edit screen (IOS-119); `nil` until then.
+    @State private var editedViewModel: ActivityDetailViewModel?
+    private var viewModel: ActivityDetailViewModel { editedViewModel ?? openedViewModel }
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
     /// `MicroCycleView` supplies this. `async` so the caller can await it before dismissing: whichever
     /// side of `viewModel.overlapContext` the athlete picks to delete, the sheet should only close
     /// once the delete has actually happened, not the instant the button is tapped.
     let onResolveOverlap: (UUID) async -> Void
-    /// Runs `MicroCycleViewModel.deleteActivity(_:asOf:)` (MVP1-65) — the bottom-of-list "Delete
-    /// Activity" button's action, gated behind `isShowingDeleteConfirmation`'s alert. `async` for
+    /// Runs `MicroCycleViewModel.deleteActivity(_:asOf:)` (MVP1-65) — the ⋯ menu's "Delete
+    /// Activity" action, gated behind `isShowingDeleteConfirmation`'s alert. `async` for
     /// the same reason as `onResolveOverlap`: the caller awaits it before dismissing, rather than
     /// firing a detached `Task` and dismissing immediately regardless of whether the delete has
     /// actually run yet. Independent of `onResolveOverlap`: always available, not just when
@@ -34,8 +38,9 @@ struct ActivityDetailView: View {
     let onLinkPlan: (UUID) async -> Bool
     /// Runs `MicroCycleViewModel.unlinkActivity(_:)` (MVP2-42); same contract.
     let onUnlinkPlan: () async -> Bool
-    /// Runs `MicroCycleViewModel.setActivitySport(_:sport:venue:)` (MVP2-151); returns whether it was saved.
-    let onSetSport: (Sport, Venue?) async -> Bool
+    /// Runs `MicroCycleViewModel.editActivity(_:with:)` (IOS-119) and gives the screen's new view model, or `nil` if the
+    /// change couldn't be saved.
+    let onEdit: (ActivityEdit) async -> ActivityDetailViewModel?
     @Environment(\.dismiss) private var dismiss
     /// The pieces this activity was joined from, loaded once by `.task`; empty for an ordinary one.
     @State private var components: [Activity] = []
@@ -67,16 +72,33 @@ struct ActivityDetailView: View {
     @State private var joinFailureMessage: String?
     /// Set when a link/unlink was refused, for the same reason as `joinFailureMessage`.
     @State private var planLinkFailureMessage: String?
-    /// The sport and venue the pickers show, seeded from the activity and kept after a save, since
-    /// the view model doesn't change under the sheet.
-    @State private var sport: Sport?
-    @State private var venue: Venue?
-    @State private var sportFailureMessage: String?
-    /// Counts the changes made, so a save that finishes after a newer choice doesn't undo it.
-    @State private var sportChangeCount = 0
+    /// Whether the Edit screen (IOS-119) is up.
+    @State private var isEditing = false
     /// Whether the "Delete Activity?" confirmation alert (MVP1-65) is presented — a destructive,
-    /// irreversible-from-the-UI action, so it's never triggered directly from the bottom button.
+    /// irreversible-from-the-UI action, so it's never triggered directly from the menu.
     @State private var isShowingDeleteConfirmation = false
+
+    init(
+        viewModel: ActivityDetailViewModel,
+        onResolveOverlap: @escaping (UUID) async -> Void,
+        onDelete: @escaping () async -> Void,
+        onJoin: @escaping (Activity) async -> Bool,
+        onUnjoin: @escaping () async -> Bool,
+        loadComponents: @escaping () async -> [Activity],
+        onLinkPlan: @escaping (UUID) async -> Bool,
+        onUnlinkPlan: @escaping () async -> Bool,
+        onEdit: @escaping (ActivityEdit) async -> ActivityDetailViewModel?
+    ) {
+        self.openedViewModel = viewModel
+        self.onResolveOverlap = onResolveOverlap
+        self.onDelete = onDelete
+        self.onJoin = onJoin
+        self.onUnjoin = onUnjoin
+        self.loadComponents = loadComponents
+        self.onLinkPlan = onLinkPlan
+        self.onUnlinkPlan = onUnlinkPlan
+        self.onEdit = onEdit
+    }
 
     private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
         var format = Date.FormatStyle.dateTime.hour().minute()
@@ -130,8 +152,13 @@ struct ActivityDetailView: View {
                 }
             }
 
-            // The sport as the pickers show it, so the grid follows a change at once (pace or speed, the cadence's unit).
             ActivityDetailsGrid(figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote)
+
+            if let notes = viewModel.activity.notes {
+                Section("Notes") {
+                    Text(notes)
+                }
+            }
 
             if !components.isEmpty {
                 Section {
@@ -176,8 +203,6 @@ struct ActivityDetailView: View {
                     Text("Field Test")
                 }
             }
-
-            sportSection
 
             // The planned workout card (IOS-126); the steps are on its detail screen.
             if let comparison = viewModel.planComparison {
@@ -247,15 +272,17 @@ struct ActivityDetailView: View {
                     }
                 }
             }
-
-            // A centered red text button in its own section, not a toolbar icon (MVP1-65) --
-            // matches the "Delete Account"-style destructive action at the bottom of a Settings
-            // list, rather than a trash icon sitting next to everyday navigation controls.
-            Section {
-                Button("Delete Activity", role: .destructive) {
-                    isShowingDeleteConfirmation = true
-                }
-                .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { moreMenu }
+        }
+        .sheet(isPresented: $isEditing) {
+            ActivityEditSheet(
+                edit: ActivityEdit(viewModel.activity), defaultTitle: defaultTitle
+            ) { edit in
+                guard let saved = await onEdit(edit) else { return false }
+                editedViewModel = saved
+                return true
             }
         }
         .navigationTitle(isTitleInBar ? viewModel.title : "")
@@ -302,7 +329,7 @@ struct ActivityDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         // Irreversible from the UI (MVP1-65) -- always confirmed, never triggered directly from
-        // the bottom button.
+        // the menu.
         .alert("Delete Activity?", isPresented: $isShowingDeleteConfirmation) {
             Button("Delete", role: .destructive) {
                 Task {
@@ -385,7 +412,43 @@ struct ActivityDetailView: View {
         }
     }
 
-    private var currentSport: Sport { sport ?? viewModel.activity.sport }
+    private var currentSport: Sport { viewModel.activity.sport }
+    private var currentVenue: Venue? { viewModel.activity.venue }
+    /// The Edit screen's placeholder: what the activity is called without a name of its own.
+    private var defaultTitle: String {
+        viewModel.activity.title == nil
+            ? viewModel.title
+            : viewModel.planLinkContext?.linkedPlan?.title ?? currentSport.displayName
+    }
+
+    /// The ⋯ menu (IOS-119): Edit, the plan link and Delete.
+    private var moreMenu: some View {
+        Menu("More", systemImage: "ellipsis") {
+            Button("Edit…", systemImage: "pencil") { isEditing = true }
+            if let context = viewModel.planLinkContext {
+                if !context.candidates.isEmpty {
+                    Menu(
+                        context.linkedPlan == nil ? "Link to Planned Workout" : "Switch Planned Workout",
+                        systemImage: "link"
+                    ) {
+                        ForEach(context.candidates) { option in
+                            Button(option.title) { changePlanLink { await onLinkPlan(option.id) } }
+                        }
+                    }
+                }
+                if context.linkedPlan != nil {
+                    Button("Unlink from Planned Workout", systemImage: "minus.circle") {
+                        changePlanLink { await onUnlinkPlan() }
+                    }
+                }
+            }
+            Divider()
+            Button("Delete Activity", systemImage: "trash", role: .destructive) {
+                isShowingDeleteConfirmation = true
+            }
+        }
+    }
+
     /// Between the planned workout card, its step bars and their table.
     private static let planCardSpacing: CGFloat = 8
 
@@ -413,66 +476,6 @@ struct ActivityDetailView: View {
     /// The average pace or speed as the details grid writes it, so the card and the grid agree.
     private var paceAverageText: String? {
         viewModel.figures(sport: currentSport).first { $0.kind == .pace || $0.kind == .speed }?.value
-    }
-    private var currentVenue: Venue? { sport == nil ? viewModel.activity.venue : venue }
-
-    /// The sport and venue the athlete can correct (MVP2-151), e.g. a treadmill run the Watch
-    /// recorded as outdoors. A linked activity starts with its plan's (TrainingKit).
-    private var sportSection: some View {
-        Section {
-            Picker("Sport", selection: Binding(get: { currentSport }, set: { setSport($0, venue: currentVenue) })) {
-                ForEach(sportOptions, id: \.self) { sport in
-                    Text(sport.displayName).tag(sport)
-                }
-            }
-            if !Venue.choices(for: currentSport).isEmpty {
-                Picker("Venue", selection: Binding(get: { currentVenue }, set: { setSport(currentSport, venue: $0) })) {
-                    Text("Not Set").tag(nil as Venue?)
-                    ForEach(venueOptions, id: \.self) { venue in
-                        Text(venue.displayName).tag(venue as Venue?)
-                    }
-                }
-            }
-            if let sportFailureMessage {
-                Text(sportFailureMessage).foregroundStyle(.red)
-            }
-        } header: {
-            Text("Sport")
-        }
-    }
-
-    /// The selectable sports, plus the activity's own when it's another (e.g. imported from Health).
-    private var sportOptions: [Sport] {
-        Sport.selectable.contains(currentSport) ? Sport.selectable : Sport.selectable + [currentSport]
-    }
-
-    /// The venues for the sport, plus the activity's own when it's not one of them, e.g. a plain
-    /// "outdoors" HealthKit recorded.
-    private var venueOptions: [Venue] {
-        let choices = Venue.choices(for: currentSport)
-        guard let venue = currentVenue, !choices.contains(venue) else { return choices }
-        return [venue] + choices
-    }
-
-    private func setSport(_ newSport: Sport, venue newVenue: Venue?) {
-        // A venue the new sport doesn't have is dropped, but the activity's own is kept while its sport
-        // is unchanged (e.g. a plain "outdoors" from Health).
-        let keepsOwnVenue = newSport == currentSport && newVenue == currentVenue
-        let allowed = newVenue.flatMap { keepsOwnVenue || Venue.choices(for: newSport).contains($0) ? $0 : nil }
-        sportFailureMessage = nil
-        // Shown at once, so the pickers don't sit on the old value until the save is done (and the
-        // list under them reflows); put back if the save fails.
-        let previous = (sport, venue)
-        sport = newSport
-        venue = allowed
-        sportChangeCount += 1
-        let change = sportChangeCount
-        Task {
-            if await !onSetSport(newSport, allowed), change == sportChangeCount {
-                (sport, venue) = previous
-                sportFailureMessage = "The sport couldn't be changed."
-            }
-        }
     }
 
     private func changePlanLink(_ action: @escaping () async -> Bool) {
