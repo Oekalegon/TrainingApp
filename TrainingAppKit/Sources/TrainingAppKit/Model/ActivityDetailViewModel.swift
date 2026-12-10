@@ -126,9 +126,12 @@ extension ActivityDetailViewModel {
 
     /// The splits for `measure` with their average heart rate, for the splits table; worked out on the first call and kept.
     func splitRows(measure: ActivityPaceMeasure) -> [ActivitySplitRow] {
-        paceCache.rows(for: measure) {
+        // The splits first, outside the cache's lock: the cache's lock is not reentrant, so asking it for the splits from
+        // inside the rows' closure would wait for itself.
+        let splits = paceSplits(measure: measure)
+        return paceCache.rows(for: measure) {
             ActivitySplitRow.make(
-                splits: paceSplits(measure: measure), track: distanceTrack, heartRate: activity.heartRate, start: activity.start)
+                splits: splits, track: distanceTrack, heartRate: activity.heartRate, start: activity.start)
         }
     }
 

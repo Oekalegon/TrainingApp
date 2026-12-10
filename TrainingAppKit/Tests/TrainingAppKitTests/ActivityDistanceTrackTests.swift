@@ -138,6 +138,14 @@ struct ActivityDistanceTrackTests {
         #expect(speed.slowestSplit(in: rides)?.id == 1)
     }
 
+    @Test("the view model's split rows come back, and are kept, rather than waiting on the cache's own lock")
+    func splitRowsDoNotDeadlock() throws {
+        let model = viewModel(speeds: Array(repeating: 4, count: 161))
+        let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
+        #expect(model.splitRows(measure: measure).count == 4)
+        #expect(model.splitRows(measure: measure) == model.splitRows(measure: measure))
+    }
+
     @Test("a split's row has the mean heart rate of the readings taken while it was run")
     func splitRowHeartRate() throws {
         // 1 km at 4 m/s (250 s), then 1 km at 2 m/s (500 s); heart rate 140 in the first, 160 in the second.
