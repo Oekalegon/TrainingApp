@@ -271,7 +271,7 @@ Design and decisions (agreed 2026-12-09): `docs/design/activity-sheet.md`. Repla
 - [ ] **IOS-145** (TrainingKit, App) Shoes (asked for 2026-12-10): the athlete creates their shoes and sets which pair a workout was done in. Each kind of workout (by venue: road, track, trail, treadmill or indoor, possibly more) has a default pair, assigned automatically to a new activity as it comes in, and changeable on the activity. The distance run in each pair is kept: the sum of the distances of its activities
 - [ ] **IOS-146** (App) When a new activity is found, the edit sheet pops up for it, titled as new (asked for 2026-12-10), so the athlete can set the title, change sport and venue, set the relative effort, shoes (IOS-145) and tags (IOS-120), and add notes
 - [ ] **IOS-147** (TrainingKit, App) The calendar export carries the athlete's own title and notes of an activity (IOS-119); it writes the planned workout's name only
-- [ ] **IOS-148** (App) A session type in the workout template editor (easy, long run, interval, …), so a workout made from scratch can be a long run; without one its activity is tagged Workout (IOS-120)
+- [ ] **IOS-148** (TrainingKit, App) Tags on workout templates (asked for 2026-12-11): pills in the template editor; activities done from the template get them, so a long run made from scratch can be tagged Long Run (IOS-120). **In review**: TrainingKit#173, to merge first, then the app PR. The tags only label activities; a session type in the editor, which planning reads to space a long run, is still open
 
 ## FIT: Garmin/COROS import
 

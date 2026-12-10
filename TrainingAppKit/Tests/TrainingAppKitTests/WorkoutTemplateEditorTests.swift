@@ -229,6 +229,22 @@ struct WorkoutTemplateEditorTests {
         #expect(editor.saveError == nil)
     }
 
+    @Test("a tag given to a template is saved, offered again and refreshes the search results (IOS-148)")
+    func templateTags() async throws {
+        let (_, model) = await makeModel()
+        let editor = WorkoutTemplateEditorViewModel(model: model)
+        editor.draft.name = "Sunday"
+        editor.draft.blocks = WorkoutTemplateDraft.blank().blocks
+        editor.draft.toggle(try #require(ActivityTag("Trail")))
+        let search = SearchViewModel(model: model, library: WorkoutLibraryViewModel(model: model))
+        #expect(search.templateTags.isEmpty)
+
+        #expect(await editor.save())
+
+        #expect(await editor.ownTags().map(\.name) == ["Trail"])
+        #expect(search.templateTags.count == 1)
+    }
+
     @Test("a store without a template store reports the failure")
     func saveFailure() async {
         let store = InMemoryStore()

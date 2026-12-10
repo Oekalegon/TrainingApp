@@ -137,6 +137,9 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
     /// The watch screen set to run the template's workouts with (WATCH-133). The template editor doesn't offer it
     /// (the screen set editor does, WATCH-134); it is kept so editing a template doesn't unlink it, and a copy of a template keeps it too.
     public var watchScreenSetID: String?
+    /// The tags activities done from the template get (IOS-148), or `nil` while the athlete hasn't chosen: then
+    /// ``sessionType`` decides.
+    public var tags: [ActivityTag]?
     /// The template's parameters.
     public var parameters: [Parameter]
     /// The template's blocks.
@@ -147,8 +150,9 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
         id: UUID = UUID(), name: String = "", titleName: String? = nil, titleNameAppliesTo: String? = nil,
         sport: Sport = .running, venue: Venue? = nil, purpose: WorkoutPurpose = .general,
         sessionType: SessionType? = nil, recoveryDays: RecoveryDays? = nil, watchScreenSetID: String? = nil,
-        parameters: [Parameter] = [], blocks: [Block] = []
+        parameters: [Parameter] = [], blocks: [Block] = [], tags: [ActivityTag]? = nil
     ) {
+        self.tags = tags
         self.titleNameAppliesTo = titleNameAppliesTo
         self.id = id
         self.name = name
@@ -315,7 +319,7 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
             titleNameAppliesTo: duplicating ? "\(template.name) Copy" : nil,
             sport: template.sport, venue: template.venue, purpose: template.purpose,
             sessionType: template.sessionType, recoveryDays: template.recoveryDays,
-            watchScreenSetID: template.watchScreenSetID, parameters: parameters, blocks: blocks
+            watchScreenSetID: template.watchScreenSetID, parameters: parameters, blocks: blocks, tags: template.tags
         )
     }
 
@@ -464,8 +468,20 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
         return WorkoutTemplate(
             id: id, name: trimmedName, titleName: keepsTitleName ? titleName : nil,
             sport: sport, venue: venue, parameters: templateParameters, blocks: templateBlocks,
-            purpose: purpose, sessionType: sessionType, recoveryDays: recoveryDays, watchScreenSetID: watchScreenSetID
+            purpose: purpose, sessionType: sessionType, recoveryDays: recoveryDays, watchScreenSetID: watchScreenSetID,
+            tags: tags
         )
+    }
+
+    /// The tags that are on: the athlete's choice, or else the one the session type gives.
+    public var shownTags: [ActivityTag] { tags ?? [ActivityTag(sessionType: sessionType)] }
+
+    /// Turns `tag` on, or off when it is on. Back at what the session type gives, the choice is dropped, so a
+    /// template toggled and toggled back is the same template as before (a calendar import compares them).
+    public mutating func toggle(_ tag: ActivityTag) {
+        let shown = shownTags
+        let chosen = ActivityTag.normalized(shown.contains(tag) ? shown.filter { $0 != tag } : shown + [tag])
+        tags = chosen == [ActivityTag(sessionType: sessionType)] ? nil : chosen
     }
 }
 

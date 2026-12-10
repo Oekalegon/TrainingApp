@@ -32,6 +32,11 @@ public final class WorkoutTemplateEditorViewModel: Identifiable {
     @ObservationIgnored
     public var onSaved: (@MainActor () -> Void)?
 
+    /// The tags the editor offers beside the built-in ones (IOS-148).
+    public func ownTags() async -> [ActivityTag] {
+        await model.ownTags()
+    }
+
     /// Creates an editor view model.
     ///
     /// - Parameters:

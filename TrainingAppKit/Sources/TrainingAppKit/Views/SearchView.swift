@@ -154,6 +154,8 @@ struct SearchView: View {
                 hasLoaded = true
                 await viewModel.reload()
             }
+            // A template pushed from the results can have its tags edited, which activities show.
+            .onChange(of: viewModel.templateTags) { Task { await viewModel.reload() } }
             // Pushed, as on the week view (IOS-117). Coming back after a change reloads, so an edited or
             // deleted plan or activity shows that way in the results afterwards.
             .navigationDestination(item: $selectedPlan) { plan in
