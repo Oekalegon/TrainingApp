@@ -33,7 +33,7 @@ struct ActivitySplitsTable: View {
                     Group {
                         Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
                         Text(measure.text(row.split.value)).foregroundStyle(Color.blue)
-                        Text(row.averageBPM.map { "\($0) bpm" } ?? "–").foregroundStyle(Color.red)
+                        Text(row.averageBPM.map { "\($0)" } ?? "–").foregroundStyle(Color.red)
                     }
                     .accessibilityHidden(true)
                 }
