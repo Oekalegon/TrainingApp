@@ -32,7 +32,8 @@ public struct StepHeartRateTarget: Sendable, Hashable {
     /// - Parameters:
     ///   - step: The step being run.
     ///   - bands: The athlete's zone bands, or `nil` when no zones have arrived.
-    public init?(step: WorkoutStep, bands: ZoneBands?) {
+    ///   - locale: Decides the decimal separator of the zones in ``label``.
+    public init?(step: WorkoutStep, bands: ZoneBands?, locale: Locale = .current) {
         guard let target = WatchWorkoutSummary.heartRateTarget(of: step) else { return nil }
         switch target {
         case .heartRateZone(let zone):
@@ -44,7 +45,7 @@ public struct StepHeartRateTarget: Sendable, Hashable {
             let zone = positions.lowerBound.rounded(.down)
             let whole = positions.lowerBound == zone && positions.upperBound == zone + 1
             self.init(
-                label: whole ? "Z\(Int(zone))" : String(format: "Z%.1f-%.1f", positions.lowerBound, positions.upperBound),
+                label: whole ? "Z\(Int(zone))" : "Z\(ZoneNumber.text(positions.lowerBound, locale: locale))-\(ZoneNumber.text(positions.upperBound, locale: locale))",
                 bpm: min(low, high)...max(low, high),
                 zone: min(max(Int(zone), 1), 5))
         case .heartRateRange(let low, let high):

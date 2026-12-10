@@ -333,7 +333,7 @@ public struct RunScreenPage: View {
             HStack(alignment: .lastTextBaseline, spacing: RunMetricStyle.unitSpacing) {
                 // In the small caption size, so the whole word fits beside the zone on a narrow screen.
                 Text("ZONE").font(RunMetricStyle.captionFont).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-                value(position.map(ZoneDialText.positionValue) ?? "--", shrinks: false).foregroundStyle(color)
+                value(position.map { ZoneDialText.positionValue($0) } ?? "--", shrinks: false).foregroundStyle(color)
                     .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
             }
         }

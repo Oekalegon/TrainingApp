@@ -23,7 +23,7 @@ struct StepHeartRateTargetTests {
     func zoneRange() throws {
         let zone4 = try #require(bands.range(of: 4))
         let zone5 = try #require(bands.range(of: 5))
-        let half = try #require(StepHeartRateTarget(step: step(.heartRateZoneRange(4.0...4.5)), bands: bands))
+        let half = try #require(StepHeartRateTarget(step: step(.heartRateZoneRange(4.0...4.5)), bands: bands, locale: Locale(identifier: "en_US")))
         #expect(half.label == "Z4.0-4.5")
         #expect(half.bpm.lowerBound == zone4.lowerBound)
         #expect(abs(half.bpm.upperBound - (zone4.lowerBound + (zone4.upperBound - zone4.lowerBound) / 2)) < 0.001)
