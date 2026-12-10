@@ -194,7 +194,7 @@ fit `List`'s row insets/separators), top to bottom:
 
 **The time-in-zone screen** (`HeartRateZoneDetailView`, MVP1-60) is of one period: "80% Percentile Heart Rate" and that
 value (Seiler's 80/20 polarized-training threshold, computed only from in-zone time) over the heart-rate histogram,
-binned every 5 bpm and plotted as one smoothed line over muted zone-1-through-5 bands with a light-gray marker at the
+binned every 5 bpm and plotted as one smoothed line, with a gradient under it in the zone colours (IOS-144), over muted zone-1-through-5 bands with a light-gray marker at the
 80th percentile (`HeartRateHistogramChartView`, built on demand from the period's raw samples by
 `MicroCycleViewModel.heartRateHistogram(for:)`; zone boundaries as of the period's last day, MVP1-78). A second page of
 the chart card has a bar per zone with its share of the in-zone time (`HeartRateZoneBarChartView`), from each
@@ -513,16 +513,20 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   and the ⋯ menu. The heart rate and the pace have their cards (IOS-123, IOS-124, below).
 - **Heart rate card** (IOS-123, `ActivityHeartRateCard`, `ActivityHeartRate`): replaces the "Heart Rate Over Time" section.
   The line over time is drawn in the colour of the zone each stretch is in, with the average and maximum (as the grid
-  shows them) above it. Under the line a gradient runs from the zone's colour to clear, and, when the Watch recorded steps,
+  shows them) above it, each with its zone beside it as a figure of its own (IOS-144). Under the line a gradient runs from the zone's colour to clear, and, when the Watch recorded steps,
   a thin line marks where each began (no coloured bands or legend; the detail screen has the same lines). The card has no
-  disclosure chevron. The zones are the ones in
+  disclosure chevron. Below the chart (IOS-144): the 80th percentile with its zone, of the time in zones 1–5 only; the
+  heart-rate histogram; and a table (`ActivityZonesTable`) of the time in each zone, below zone 1 first when there is
+  time there, with its range, time and share of all the time. The range is left out where it doesn't fit. A zone figure
+  has one decimal, how far through the zone, cut off and at most 5.9, "<1" below zone 1, counted and written as the
+  Watch's zone dial does. The zones are the ones in
   effect when the activity started (`AthleteProfile.heartRateZoneModel(asOf:)`), so an old activity keeps its colours
   when the zones change; without zone settings the line is grey. The line is cut into runs of one zone that share the
   reading at each change, and at a pause, so there is no gap in the colour and none drawn across a pause; a reading alone
   between two pauses is a dot. Tapping the card pushes the **heart rate detail screen**
   (`ActivityHeartRateDetailScreen`): the line large over a band for each zone; the heart-rate histogram
   (`HeartRateHistogramChartView`, the same chart as the week's, for this activity); and "Time in Zone" with the 80/20
-  split (moved here from the main screen). Dragging along the line shows the bpm, zone and time at that moment and marks
+  split (moved here from the main screen), with the same rows as the card's table, as the Mac's inspector has. Dragging along the line shows the bpm, zone and time at that moment and marks
   the same bpm on the histogram: one shared moment for the screen's charts, which the card doesn't take part in.
 - **Pace card** (IOS-124, `ActivityPaceCard`, `ActivityPaceMeasure`): replaces the "Pace Over Time" section, built like the
   heart rate card: the sport's average (as the grid writes it) and the fastest split over a blue line with a gradient to clear and a thin line

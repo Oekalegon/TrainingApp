@@ -55,7 +55,7 @@ struct ActivityZonesTable: View {
     private func spoken(_ row: ActivityZoneRow) -> String {
         let range = row.bpmRange.map {
             let upper = Int($0.upperBound.rounded())
-            return row.zone == nil
+            return row.isOpenBelow
                 ? "under \(upper) beats per minute, "
                 : "\(Int($0.lowerBound.rounded())) to \(upper) beats per minute, "
         } ?? ""

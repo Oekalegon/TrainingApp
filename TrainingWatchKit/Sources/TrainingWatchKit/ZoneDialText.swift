@@ -17,7 +17,7 @@ public enum ZoneDialText {
     /// - Parameter position: ``ZoneBands/position(forHeartRate:)``.
     public static func positionValue(_ position: Double, locale: Locale = .current) -> String {
         guard position >= 1 else { return "<1" }
-        return ZoneNumber.text(min((position * 10).rounded(.down) / 10, 5.9), locale: locale)
+        return ZoneNumber.text(min((position * 10 + 1e-6).rounded(.down) / 10, 5.9), locale: locale)
     }
 
     /// A step as one line for the card, such as "WORK 1:30 in Zone 2": the kind, the goal and the

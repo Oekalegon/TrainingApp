@@ -112,7 +112,8 @@ struct ActivityHeartRateCard: View {
         figure("Maximum", heartRate.maximumBPM)
     }
 
-    /// Left out without any time in the zones, where the histogram would have nothing to draw.
+    /// Left out without any time in the zones, where the histogram would have nothing to draw. The 80th percentile is
+    /// of the time in zones 1...5 only, while the table's shares count the time below zone 1 too.
     @ViewBuilder
     private var histogram: some View {
         if let percentile = viewModel.heartRateHistogram.percentileBPM(0.8) {
@@ -124,6 +125,7 @@ struct ActivityHeartRateCard: View {
             .dynamicTypeSize(...ActivityTextSize.largest)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Heart rate histogram")
+            .accessibilityValue("80th percentile \(ActivityHeartRate.bpmText(percentile))")
         }
     }
 
@@ -148,7 +150,16 @@ struct ActivityHeartRateFigure: View {
             value(ActivityHeartRate.bpmText(bpm), label)
             if let zone { value(zone, "Zone") }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(spoken)
+    }
+
+    /// "144 bpm, zone 2.6", or "144 bpm, below zone 1".
+    private var spoken: String {
+        let heartRate = ActivityHeartRate.bpmText(bpm)
+        guard let zone else { return heartRate }
+        return heartRate + (zone == "<1" ? ", below zone 1" : ", zone \(zone)")
     }
 
     private func value(_ text: String, _ label: String) -> some View {
@@ -262,16 +273,17 @@ struct ActivityHeartRateDetailScreen: View {
         .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData) + viewModel.spokenDistance())
     }
 
-    /// Every zone 1...5, not just the ones the activity reached (MVP1-70), with the 80/20 split under them.
+    /// Every zone 1...5, not just the ones the activity reached (MVP1-70), and the time below zone 1 as the card lists
+    /// it, with the 80/20 split under them.
     private var timeInZoneSection: some View {
         Section {
-            ForEach(HeartRateZone.allCases, id: \.self) { zone in
+            ForEach(viewModel.heartRateZoneRows) { row in
                 LabeledContent {
-                    Text(viewModel.zoneText(zone: zone.rawValue))
+                    Text(viewModel.zoneText(zone: row.id))
                 } label: {
                     HStack(spacing: 8) {
-                        Circle().fill(zone.color).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text("Zone \(zone.rawValue)")
+                        Circle().fill(row.zone?.color ?? .gray).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(row.title)
                     }
                 }
             }

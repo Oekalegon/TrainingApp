@@ -1,5 +1,6 @@
 import Foundation
 import TrainingCore
+import TrainingWatchKit
 
 /// Drives the activity detail screen (design doc §2.2): a completed activity's stats, computed
 /// once via `StatisticsCalculator` rather than re-derived by hand — sport, distance, duration,
@@ -53,6 +54,8 @@ public struct ActivityDetailViewModel {
     public let heartRate: ActivityHeartRate?
     /// This activity's heart-rate histogram over the same zones, for the heart rate detail screen (IOS-123).
     public let heartRateHistogram: HeartRateHistogram
+    /// The same zones as the Watch's zone dial counts in them; `nil` when they can't be worked out.
+    let zoneBands: ZoneBands?
     private let athlete: AthleteProfile
     private let planWorkout: StructuredWorkout?
 
@@ -98,6 +101,8 @@ public struct ActivityDetailViewModel {
             averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)
         self.heartRateHistogram = HeartRateHistogram.aggregating(
             [activity], athlete: athlete, asOf: activity.start, statisticsCalculator: calculator)
+        self.zoneBands = athlete.heartRateZoneSettings(asOf: activity.start)
+            .flatMap { ZoneBands(zones: WatchZones(settings: $0)) }
         self.athlete = athlete
         self.planWorkout = planWorkout
     }

@@ -183,6 +183,9 @@ struct CueRoutingTests {
         let interval = planned(WorkoutStep(kind: .work, goal: .time(240), target: .heartRateZone(4)), repetition: 3, of: 6)
         #expect(StepAnnouncement.text(for: interval, locale: metric) == "Interval 3 of 6, 4 minutes, zone 4")
         #expect(StepAnnouncement.text(for: interval, locale: metric, ahead: true) == "Next: work for 4 minutes, zone 4")
+        // The spoken zones keep the point whatever the locale: the voice is English.
+        let range = planned(WorkoutStep(kind: .work, goal: .time(240), target: .heartRateZoneRange(3.0...3.5)))
+        #expect(StepAnnouncement.text(for: range, locale: Locale(identifier: "nl_NL")).hasSuffix("zone 3 to 3.5"))
         #expect(StepAnnouncement.text(
             for: planned(WorkoutStep(kind: .work, goal: .distance(800))), locale: metric, ahead: true)
             == "Next: work for 800 metres")

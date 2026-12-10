@@ -6,7 +6,7 @@ import TrainingCore
 /// histogram follow-up) — a heart-rate histogram of the displayed week's activities, binned
 /// every 5 bpm, plotted over muted background bands for each heart-rate zone (same visual
 /// language as the Form chart's TSB zones) with a single smoothed line tracing the time
-/// spent at each bpm, and a light-gray rule (labeled with an "80" pill) at the 80th percentile
+/// spent at each bpm, a gradient under the line from each zone's colour to clear, and a light-gray rule (labeled with an "80" pill) at the 80th percentile
 /// (Seiler's 80/20 polarized-training threshold).
 ///
 /// Deliberately scoped to just the displayed week, not the 3-week window of
@@ -155,7 +155,9 @@ struct HeartRateHistogramChartView: View {
     }
 
     private var chart: some View {
-        Chart {
+        // Once per draw: the line and each colour of the fill under it read the same points.
+        let points = densifiedMinutesByBPM
+        return Chart {
             ForEach(zoneBands, id: \.label) { band in
                 RectangleMark(
                     xStart: .value("Lower", band.lowerBound),
@@ -166,7 +168,7 @@ struct HeartRateHistogramChartView: View {
             // Under the line a gradient from the zone's colour to clear, over the bands. Each is the whole curve cut to
             // its zone, so the colours change at the zone's boundary and not at the nearest bin.
             ForEach(fillSpans) { span in
-                ForEach(densifiedMinutesByBPM, id: \.bpm) { point in
+                ForEach(points, id: \.bpm) { point in
                     AreaMark(
                         x: .value("BPM", Double(point.bpm)), yStart: .value("Base", 0.0),
                         yEnd: .value("Minutes", point.minutes), series: .value("Fill", span.id)
@@ -191,7 +193,7 @@ struct HeartRateHistogramChartView: View {
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
-            ForEach(densifiedMinutesByBPM, id: \.bpm) { point in
+            ForEach(points, id: \.bpm) { point in
                 LineMark(x: .value("BPM", Double(point.bpm)), y: .value("Minutes", point.minutes))
                     .foregroundStyle(Color.primary)
                     .lineStyle(StrokeStyle(lineWidth: lineWidth))

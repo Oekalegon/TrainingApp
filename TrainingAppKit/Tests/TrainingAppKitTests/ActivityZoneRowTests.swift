@@ -57,6 +57,33 @@ struct ActivityZoneRowTests {
         #expect(viewModel.zoneValueText(bpm: second.lowerBound, locale: Locale(identifier: "nl_NL")) == "2,0")
     }
 
+    @Test("without zone settings there are no rows and no zone figure")
+    func noZones() {
+        let activity = Activity(
+            source: .manual, sport: .running, start: start, duration: 30,
+            heartRate: [0.0, 10, 20].map { HeartRateSample(time: start.addingTimeInterval($0), bpm: 150) })
+        let viewModel = ActivityDetailViewModel(activity: activity, athlete: AthleteProfile.fixture())
+        #expect(viewModel.heartRateZoneRows.isEmpty)
+        #expect(viewModel.zoneValueText(bpm: 150) == nil)
+    }
+
+    @Test("a lactate threshold zone 1 starts at 0, and its range is written as everything under its top")
+    func lactateThreshold() throws {
+        var athlete = AthleteProfile.fixture(restingHeartRateBPM: 50, maxHeartRateBPM: 190)
+        athlete.heartRateZoneHistory = [HeartRateZoneSettings(
+            effectiveDate: .distantPast, restingHeartRateBPM: 50, maxHeartRateBPM: 190,
+            lactateThresholdHeartRateBPM: 170, zoneMethod: .lactateThreshold)]
+        let activity = Activity(
+            source: .manual, sport: .running, start: start, duration: 30,
+            heartRate: [0.0, 10, 20].map { HeartRateSample(time: start.addingTimeInterval($0), bpm: 130) })
+        let rows = ActivityDetailViewModel(activity: activity, athlete: athlete).heartRateZoneRows
+        #expect(rows.count == 5)
+        let first = try #require(rows.first)
+        // 85% of the threshold.
+        #expect(abs(try #require(first.bpmRange).upperBound - 144.5) < 0.001)
+        #expect(first.isOpenBelow && first.rangeText.hasPrefix("< 14"))
+    }
+
     @Test("no rows without heart rate")
     func noHeartRate() {
         #expect(viewModel([]).heartRateZoneRows.isEmpty)
