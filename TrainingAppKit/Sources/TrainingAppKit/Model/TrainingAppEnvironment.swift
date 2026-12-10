@@ -174,14 +174,17 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     }
 
     /// The launch's backfill, kept so it is only started once.
-    private var bestEffortsBackfill: Task<Void, Never>?
+    private var activityBackfill: Task<Void, Never>?
 
-    /// Works out the best efforts of runs stored before IOS-139, in the background and once per launch. Call it after
+    /// Works out the best efforts of runs stored before IOS-139 and reads the weather of workouts imported before
+    /// IOS-137, in the background and once per launch. Call it after
     /// the app has opened, not on a background launch: imports wait behind it. A failure is only logged.
-    public func backfillBestEfforts() {
-        guard bestEffortsBackfill == nil else { return }
-        bestEffortsBackfill = Task { [model] in
+    public func backfillStoredActivities() {
+        guard activityBackfill == nil else { return }
+        activityBackfill = Task { [model, healthStore] in
             await BestEffortsBackfill.run { try await model.backfillBestEfforts() }
+            let reader = HealthKitWeatherReader(healthStore: healthStore)
+            await WeatherBackfill.run { try await model.backfillWeather(using: reader) }
         }
     }
 

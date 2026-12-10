@@ -1,7 +1,7 @@
 # The activity sheet redesign (IOS-117 to IOS-137)
 
-**Status:** direction, scope and tickets agreed 2026-12-09. Built: IOS-117 (pushed screens), IOS-118 (the top, title
-and details grid), IOS-123 (the heart rate card and its detail screen) and IOS-124 (the pace card and its detail screen). This replaces MVP4-100 (a full activity
+**Status:** direction, scope and tickets agreed 2026-12-09. Built: IOS-117 to IOS-119, IOS-122 to IOS-126 and IOS-137
+(the weather line). This replaces MVP4-100 (a full activity
 sheet designed as one piece); what it asked for is taken up below. The map at the top is already built (MVP4-109).
 
 It started from a handwritten sketch that compares the activity screens of Strava, Apple Fitness and this app, and draws a
@@ -84,10 +84,19 @@ the maps are, and a tap opens the full-screen map, which explains.
 
 ### The weather line
 
-- One line under the title (decided 2026-12-09, from the sketch): the condition's icon, temperature and humidity.
+- Under the title (decided 2026-12-09, from the sketch): the condition's icon with the temperature, and the humidity.
 - HealthKit puts the weather in a workout's metadata (`HKMetadataKeyWeatherTemperature`, `…Humidity`, `…Condition`);
   nothing imports it today (IOS-137). Wind isn't among them: it is shown only if a source for it is found.
 - Left out when there is no weather, as for most indoor workouts.
+- Only for outdoor activities (decided 2026-12-10): not for an indoor venue; without a venue, running, cycling, walking
+  and hiking count as outdoors and the rest, such as strength training, as indoors.
+- As built (IOS-137), as two figures side by side under the date, over the header's picture, each with its symbol on the
+  value's line and a small label under the value: the temperature in the phone's unit ("Weather") and the humidity
+  ("Humidity", a blue symbol). The weather symbol is a sun, moon, cloud, rain and so on in its own colours, from the
+  recorded condition and whether it was dark at the start (the sun's height where the route is; 19:00 to 7:00 without
+  one). Without a recorded condition it is a sun or a moon: nothing says whether it was cloudy.
+  TrainingKit keeps the weather on `Activity.weather` and reads it after launch for workouts imported before. Wind isn't
+  shown.
 
 ### The details grid
 

@@ -66,8 +66,8 @@ struct ActivityPaceCard: View {
 
     private func figure(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
@@ -139,8 +139,8 @@ struct ActivitySplitsCard: View {
 
     private func figure(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
@@ -199,9 +199,10 @@ struct ActivityPaceDetailScreen: View {
 
     /// What is under the finger, or the average and the fastest split when nothing is.
     private var readout: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        HStack(alignment: .lastTextBaseline, spacing: 16) {
             if let selectedPoint, let selectedValue {
-                Text(measure.text(selectedValue)).font(.title2.weight(.semibold)).monospacedDigit()
+                // With a label, as the figures it replaces, so the chart under it doesn't move.
+                figure(measure.style == .pace ? "Pace" : "Speed", measure.text(selectedValue))
                 Spacer()
                 Text(Duration.seconds(selectedPoint.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
@@ -218,8 +219,8 @@ struct ActivityPaceDetailScreen: View {
 
     private func figure(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(text).font(.title2.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(.title2.weight(.semibold)).monospacedDigit()
         }
     }
 
