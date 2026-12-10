@@ -8,16 +8,16 @@ public enum ZoneDialText {
     /// never shows a zone before the heart rate has reached it, and "Z <1" below zone 1.
     ///
     /// - Parameter position: ``ZoneBands/position(forHeartRate:)``.
-    public static func positionText(_ position: Double) -> String {
-        "Z " + positionValue(position)
+    public static func positionText(_ position: Double, locale: Locale = .current) -> String {
+        "Z " + positionValue(position, locale: locale)
     }
 
     /// Just the value of ``positionText(_:)``, "2.3" or "<1", for a screen that sets the "Z" apart.
     ///
     /// - Parameter position: ``ZoneBands/position(forHeartRate:)``.
-    public static func positionValue(_ position: Double) -> String {
+    public static func positionValue(_ position: Double, locale: Locale = .current) -> String {
         guard position >= 1 else { return "<1" }
-        return String(format: "%.1f", min((position * 10).rounded(.down) / 10, 5.9))
+        return ZoneNumber.text(min((position * 10 + 1e-6).rounded(.down) / 10, 5.9), locale: locale)
     }
 
     /// A step as one line for the card, such as "WORK 1:30 in Zone 2": the kind, the goal and the
@@ -33,7 +33,7 @@ public enum ZoneDialText {
         case .distance, .open: goal = WatchWorkoutSummary.goalText(step.goal, locale: locale)
         }
         var line = "\(kindText(step.kind)) \(goal)"
-        if let target = heartRateTargetText(step) { line += " \(target)" }
+        if let target = heartRateTargetText(step, locale: locale) { line += " \(target)" }
         return line
     }
 
@@ -84,14 +84,14 @@ public enum ZoneDialText {
     }
 
     /// "in Zone 2", "in Zone 4.0-4.5" or "at 150-160 bpm"; `nil` without a heart-rate target.
-    private static func heartRateTargetText(_ step: WorkoutStep) -> String? {
+    private static func heartRateTargetText(_ step: WorkoutStep, locale: Locale) -> String? {
         switch WatchWorkoutSummary.heartRateTarget(of: step) {
         case .heartRateZone(let zone):
             return "in Zone \(zone)"
         case .heartRateZoneRange(let positions):
             let zone = positions.lowerBound.rounded(.down)
             if positions.lowerBound == zone, positions.upperBound == zone + 1 { return "in Zone \(Int(zone))" }
-            return String(format: "in Zone %.1f-%.1f", positions.lowerBound, positions.upperBound)
+            return "in Zone \(ZoneNumber.text(positions.lowerBound, locale: locale))-\(ZoneNumber.text(positions.upperBound, locale: locale))"
         case .heartRateRange(let low, let high):
             return "at \(Int(low.rounded()))-\(Int(high.rounded())) bpm"
         default:

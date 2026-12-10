@@ -36,7 +36,7 @@ public enum WatchWorkoutSummary {
     ///   - step: The step.
     ///   - locale: Decides whether distances are in kilometres or miles.
     public static func stepText(_ step: WorkoutStep, locale: Locale = .current) -> String {
-        [kindText(step.kind), goalText(step.goal, locale: locale), targetText(of: step)]
+        [kindText(step.kind), goalText(step.goal, locale: locale), targetText(of: step, locale: locale)]
             .compactMap { $0 }
             .joined(separator: " ")
     }
@@ -83,7 +83,7 @@ public enum WatchWorkoutSummary {
         return text
     }
 
-    private static func targetText(of step: WorkoutStep) -> String? {
+    private static func targetText(of step: WorkoutStep, locale: Locale) -> String? {
         if let target = heartRateTarget(of: step) {
             switch target {
             case .heartRateZone(let zone):
@@ -92,7 +92,7 @@ public enum WatchWorkoutSummary {
                 // A whole zone, such as 3.0 to 4.0, reads as "Z3".
                 let zone = positions.lowerBound.rounded(.down)
                 if positions.lowerBound == zone, positions.upperBound == zone + 1 { return "Z\(Int(zone))" }
-                return String(format: "Z%.1f-%.1f", positions.lowerBound, positions.upperBound)
+                return "Z\(ZoneNumber.text(positions.lowerBound, locale: locale))-\(ZoneNumber.text(positions.upperBound, locale: locale))"
             case .heartRateRange(let low, let high):
                 return "\(Int(low.rounded()))-\(Int(high.rounded())) bpm"
             default:

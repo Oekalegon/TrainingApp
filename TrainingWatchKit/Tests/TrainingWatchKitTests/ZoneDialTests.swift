@@ -139,12 +139,23 @@ struct ZoneDialTests {
 
     @Test("the position text rounds down and never shows zone 6")
     func positionText() {
-        #expect(ZoneDialText.positionText(2.3) == "Z 2.3")
-        #expect(ZoneDialText.positionText(2.99) == "Z 2.9")
-        #expect(ZoneDialText.positionText(0.4) == "Z <1")
-        #expect(ZoneDialText.positionText(6) == "Z 5.9")
-        #expect(ZoneDialText.positionValue(2.3) == "2.3")
-        #expect(ZoneDialText.positionValue(0.4) == "<1")
+        let point = Locale(identifier: "en_US")
+        #expect(ZoneDialText.positionText(2.3, locale: point) == "Z 2.3")
+        #expect(ZoneDialText.positionText(2.99, locale: point) == "Z 2.9")
+        #expect(ZoneDialText.positionText(0.4, locale: point) == "Z <1")
+        #expect(ZoneDialText.positionText(6, locale: point) == "Z 5.9")
+        #expect(ZoneDialText.positionValue(2.3, locale: point) == "2.3")
+        #expect(ZoneDialText.positionValue(0.4, locale: point) == "<1")
+    }
+
+    @Test("zones are written with the locale's decimal separator")
+    func decimalSeparator() {
+        let comma = Locale(identifier: "nl_NL")
+        #expect(ZoneDialText.positionText(2.3, locale: comma) == "Z 2,3")
+        #expect(ZoneDialText.positionValue(5.0, locale: comma) == "5,0")
+        let step = WorkoutStep(kind: .work, goal: .time(90), target: .heartRateZoneRange(3.0...3.4))
+        #expect(ZoneDialText.stepLine(step, locale: comma) == "WORK 1:30 in Zone 3,0-3,4")
+        #expect(WatchWorkoutSummary.stepText(step, locale: comma).hasSuffix("Z3,0-3,4"))
     }
 
     @Test("the total time always has the hours")
@@ -168,7 +179,7 @@ struct ZoneDialTests {
     func lines() {
         let work = WorkoutStep(kind: .work, goal: .time(90), target: .heartRateZone(2))
         let recover = WorkoutStep(kind: .recovery, goal: .time(240), target: .heartRateZone(1))
-        let locale = Locale(identifier: "en_NL")
+        let locale = Locale(identifier: "en_US_u_ms_metric")
         #expect(ZoneDialText.stepLine(work, locale: locale) == "WORK 1:30 in Zone 2")
         #expect(ZoneDialText.stepLine(recover, locale: locale) == "RECOVER 4:00 in Zone 1")
         let km = WorkoutStep(kind: .cooldown, goal: .distance(1000), target: .heartRateZoneRange(1.0...1.5))

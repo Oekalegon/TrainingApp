@@ -138,7 +138,9 @@ cards on the main sheet don't take part, and screens don't share a moment.
 - **Zones:** the ones that applied on the activity's date, not today's, so an old activity keeps its colors when the zones
   change. This needs a history of the zones, or of the heart-rate values they come from (IOS-122).
 - **Colors:** the zone colors already used by the intensity profile and the workout cards (IOS-101, IOS-106).
-- **The card:** heart rate over time, colored by zone, with average and maximum.
+- **The card:** heart rate over time, colored by zone, with average and maximum. Under it the histogram with the
+  80th percentile above it, and a table of zones 1–5 (and below zone 1, when there is time there) with each zone's range, time and share (added 2026-12-10). The range is left out where it doesn't fit. Average, maximum
+  and 80th percentile each have their zone beside them as a figure of its own, with one decimal ("2.6": how far through zone 2).
 - **The detail screen:** the same chart large; the continuous histogram (`HeartRateHistogramChartView`, a line, not bars);
   and time in each zone.
 

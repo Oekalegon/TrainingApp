@@ -61,7 +61,8 @@ struct ActivityHeartRateLineMarks: ChartContent {
 }
 
 /// The heart rate card of the activity screen (IOS-123): the line over time in zone colours, with the average and
-/// maximum, and a line where each recorded step began. Tapping it pushes ``ActivityHeartRateDetailScreen`` (through `onSelect`). The
+/// maximum, and a line where each recorded step began. Under it the heart-rate histogram with the 80th percentile above
+/// it, and the time in each zone as a table. Tapping it pushes ``ActivityHeartRateDetailScreen`` (through `onSelect`). The
 /// card doesn't react to dragging (`docs/design/activity-sheet.md`, "Moving through the charts").
 struct ActivityHeartRateCard: View {
     let viewModel: ActivityDetailViewModel
@@ -73,11 +74,13 @@ struct ActivityHeartRateCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                ActivityFigures {
-                    figure("Average", heartRate.averageBPM)
-                    figure("Maximum", heartRate.maximumBPM)
-                }
+                ActivityFigures { figures }
                 chart
+                histogram
+                let zoneRows = viewModel.heartRateZoneRows
+                if !zoneRows.isEmpty {
+                    ActivityZonesTable(rows: zoneRows)
+                }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -104,14 +107,67 @@ struct ActivityHeartRateCard: View {
     }
 
     @ViewBuilder
+    private var figures: some View {
+        figure("Average", heartRate.averageBPM)
+        figure("Maximum", heartRate.maximumBPM)
+    }
+
+    /// Left out without any time in the zones, where the histogram would have nothing to draw. The 80th percentile is
+    /// of the time in zones 1...5 only, while the table's shares count the time below zone 1 too.
+    @ViewBuilder
+    private var histogram: some View {
+        if let percentile = viewModel.heartRateHistogram.percentileBPM(0.8) {
+            ActivityFigures { figure("80th Percentile", percentile) }
+                .padding(.top, 6)
+            HeartRateHistogramChartView(
+                histogram: viewModel.heartRateHistogram, showsCaption: false, horizontalPadding: 0, height: 130
+            )
+            .dynamicTypeSize(...ActivityTextSize.largest)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Heart rate histogram")
+            .accessibilityValue("80th percentile \(ActivityHeartRate.bpmText(percentile))")
+        }
+    }
+
+    @ViewBuilder
     private func figure(_ label: String, _ bpm: Double?) -> some View {
         if let bpm {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(ActivityHeartRate.bpmText(bpm)).font(.title3.weight(.semibold)).monospacedDigit()
-                Text(label).font(.caption).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
+            ActivityHeartRateFigure(label: label, bpm: bpm, zone: viewModel.zoneValueText(bpm: bpm), font: .title3)
         }
+    }
+}
+
+/// A heart rate and, as a figure of its own beside it, the zone it falls in.
+struct ActivityHeartRateFigure: View {
+    let label: String
+    let bpm: Double
+    /// "2.6" or "<1"; `nil` without zones, which leaves the zone out.
+    let zone: String?
+    let font: Font
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            value(ActivityHeartRate.bpmText(bpm), label)
+            if let zone { value(zone, "Zone") }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(spoken)
+    }
+
+    /// "144 bpm, zone 2.6", or "144 bpm, below zone 1".
+    private var spoken: String {
+        let heartRate = ActivityHeartRate.bpmText(bpm)
+        guard let zone else { return heartRate }
+        return heartRate + (zone == "<1" ? ", below zone 1" : ", zone \(zone)")
+    }
+
+    private func value(_ text: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(text).font(font.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
     }
 }
 
@@ -137,7 +193,7 @@ struct ActivityHeartRateDetailScreen: View {
                 }
                 Section("Heart Rate Histogram") {
                     HeartRateHistogramChartView(
-                        histogram: viewModel.heartRateHistogram, showsCaption: false, markerBPM: selectedPoint?.bpm
+                        histogram: viewModel.heartRateHistogram, showsCaption: false, markerBPM: selectedPoint?.bpm, lineWidth: 2
                     )
                     .listRowInsets(EdgeInsets())
                     .padding(.vertical, 8)
@@ -166,20 +222,20 @@ struct ActivityHeartRateDetailScreen: View {
                 Text(Duration.seconds(point.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
-                ActivityFigures {
-                    ForEach([("Average", heartRate.averageBPM), ("Maximum", heartRate.maximumBPM)], id: \.0) { label, bpm in
-                        if let bpm {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(ActivityHeartRate.bpmText(bpm)).font(.title2.weight(.semibold)).monospacedDigit()
-                                Text(label).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                ActivityFigures { averageAndMaximum(heartRate) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func averageAndMaximum(_ heartRate: ActivityHeartRate) -> some View {
+        ForEach([("Average", heartRate.averageBPM), ("Maximum", heartRate.maximumBPM)], id: \.0) { label, bpm in
+            if let bpm {
+                ActivityHeartRateFigure(label: label, bpm: bpm, zone: viewModel.zoneValueText(bpm: bpm), font: .title2)
+            }
+        }
     }
 
     private func largeChart(_ heartRate: ActivityHeartRate) -> some View {
@@ -217,16 +273,17 @@ struct ActivityHeartRateDetailScreen: View {
         .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData) + viewModel.spokenDistance())
     }
 
-    /// Every zone 1...5, not just the ones the activity reached (MVP1-70), with the 80/20 split under them.
+    /// Every zone 1...5, not just the ones the activity reached (MVP1-70), and the time below zone 1 as the card lists
+    /// it, with the 80/20 split under them.
     private var timeInZoneSection: some View {
         Section {
-            ForEach(HeartRateZone.allCases, id: \.self) { zone in
+            ForEach(viewModel.heartRateZoneRows) { row in
                 LabeledContent {
-                    Text(viewModel.zoneText(zone: zone.rawValue))
+                    Text(viewModel.zoneText(zone: row.id))
                 } label: {
                     HStack(spacing: 8) {
-                        Circle().fill(zone.color).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text("Zone \(zone.rawValue)")
+                        Circle().fill(row.zone?.color ?? .gray).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(row.title)
                     }
                 }
             }

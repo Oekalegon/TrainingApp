@@ -201,8 +201,7 @@ struct ActivityDetailView: View {
                 }
             }
             // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
-            // the planned workout card: a tap on a step of its detail screen highlights its span here. Time in zone is
-            // on the heart rate card's detail screen.
+            // the planned workout card: a tap on a step of its detail screen highlights its span here.
             if let heartRate = viewModel.heartRate {
                 Section {
                     ActivityHeartRateCard(

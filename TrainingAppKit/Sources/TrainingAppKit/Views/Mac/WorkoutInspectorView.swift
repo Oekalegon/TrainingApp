@@ -189,13 +189,13 @@ struct WorkoutInspectorView: View {
         if activity.summary.timeInZone.total > 0 {
             section("Time in Zone") {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-                    ForEach(HeartRateZone.allCases, id: \.self) { zone in
+                    ForEach(activity.heartRateZoneRows) { row in
                         GridRow {
                             HStack(spacing: 6) {
-                                Circle().fill(zone.color).frame(width: 8, height: 8).accessibilityHidden(true)
-                                Text("Zone \(zone.rawValue)")
+                                Circle().fill(row.zone?.color ?? .gray).frame(width: 8, height: 8).accessibilityHidden(true)
+                                Text(row.title)
                             }
-                            Text(activity.zoneText(zone: zone.rawValue))
+                            Text(activity.zoneText(zone: row.id))
                         }
                     }
                 }

@@ -6,7 +6,7 @@ import TrainingCore
 /// histogram follow-up) — a heart-rate histogram of the displayed week's activities, binned
 /// every 5 bpm, plotted over muted background bands for each heart-rate zone (same visual
 /// language as the Form chart's TSB zones) with a single smoothed line tracing the time
-/// spent at each bpm, and a light-gray rule (labeled with an "80" pill) at the 80th percentile
+/// spent at each bpm, a gradient under the line from each zone's colour to clear, and a light-gray rule (labeled with an "80" pill) at the 80th percentile
 /// (Seiler's 80/20 polarized-training threshold).
 ///
 /// Deliberately scoped to just the displayed week, not the 3-week window of
@@ -33,9 +33,14 @@ struct HeartRateHistogramChartView: View {
     /// A heart rate to mark with a dashed line, for the moment a drag on another chart of the same screen is at
     /// (IOS-123); `nil` draws none.
     var markerBPM: Double?
+    /// The padding beside the chart; `nil` for the system's.
+    var horizontalPadding: CGFloat?
+    var height: CGFloat = 172
+    /// The histogram's line: as wide as the lines of the heart rate and pace charts beside it, 1.5 on a card and 2 on
+    /// a detail screen.
+    var lineWidth: CGFloat = 1.5
 
-    private static let smoothedLineWidth: CGFloat = 3
-    /// Thinner than `smoothedLineWidth` and drawn before it in `chart` (so it sits behind), per
+    /// Thinner than `lineWidth` and drawn before it in `chart` (so it sits behind), per
     /// the 80/20 polarized-training threshold's supporting role — it marks a reference point on
     /// the histogram, not a second series competing with it.
     private static let percentileLineWidth: CGFloat = 1
@@ -79,6 +84,25 @@ struct HeartRateHistogramChartView: View {
                 label: zone.shortLabel
             )
         }
+    }
+
+    /// A stretch of the bpm axis with one colour under the line.
+    private struct FillSpan: Identifiable {
+        var id: Double { lowerBound }
+        let lowerBound: Double
+        let upperBound: Double
+        let color: Color
+    }
+
+    /// The zones' stretches of ``domain``, and grey under zone 1 and over zone 5; all grey without zones.
+    private var fillSpans: [FillSpan] {
+        let bands = zoneBands
+        guard let first = bands.first, let last = bands.last else {
+            return [FillSpan(lowerBound: domain.lowerBound, upperBound: domain.upperBound, color: .gray)]
+        }
+        return [FillSpan(lowerBound: domain.lowerBound, upperBound: first.lowerBound, color: .gray)]
+            + bands.map { FillSpan(lowerBound: $0.lowerBound, upperBound: $0.upperBound, color: $0.color) }
+            + [FillSpan(lowerBound: last.upperBound, upperBound: domain.upperBound, color: .gray)]
     }
 
     /// `histogram` densified across ``domain`` — see `HeartRateHistogram.densifiedMinutes(domain:)`
@@ -125,19 +149,37 @@ struct HeartRateHistogramChartView: View {
                     )
                 }
             }
-            .frame(height: 172)
-            .padding(.horizontal)
+            .frame(height: height)
+            .padding(.horizontal, horizontalPadding)
         }
     }
 
     private var chart: some View {
-        Chart {
+        // Once per draw: the line and each colour of the fill under it read the same points.
+        let points = densifiedMinutesByBPM
+        return Chart {
             ForEach(zoneBands, id: \.label) { band in
                 RectangleMark(
                     xStart: .value("Lower", band.lowerBound),
                     xEnd: .value("Upper", band.upperBound)
                 )
                 .foregroundStyle(band.color.opacity(0.12))
+            }
+            // Under the line a gradient from the zone's colour to clear, over the bands. Each is the whole curve cut to
+            // its zone, so the colours change at the zone's boundary and not at the nearest bin.
+            ForEach(fillSpans) { span in
+                ForEach(points, id: \.bpm) { point in
+                    AreaMark(
+                        x: .value("BPM", Double(point.bpm)), yStart: .value("Base", 0.0),
+                        yEnd: .value("Minutes", point.minutes), series: .value("Fill", span.id)
+                    )
+                    .foregroundStyle(LinearGradient(
+                        colors: [span.color.opacity(0.6), span.color.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.monotone)
+                }
+                .mask {
+                    RectangleMark(xStart: .value("Lower", span.lowerBound), xEnd: .value("Upper", span.upperBound))
+                }
             }
             // Drawn before the histogram line itself (so it renders behind it, per SwiftUI Charts'
             // declaration-order stacking) and thinner — a supporting reference, not a second series.
@@ -151,10 +193,10 @@ struct HeartRateHistogramChartView: View {
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
-            ForEach(densifiedMinutesByBPM, id: \.bpm) { point in
+            ForEach(points, id: \.bpm) { point in
                 LineMark(x: .value("BPM", Double(point.bpm)), y: .value("Minutes", point.minutes))
                     .foregroundStyle(Color.primary)
-                    .lineStyle(StrokeStyle(lineWidth: Self.smoothedLineWidth))
+                    .lineStyle(StrokeStyle(lineWidth: lineWidth))
                     // `.monotone`, not `.catmullRom`: at the zero-filled/real-data boundary (a
                     // sharp jump from 0 to the first real bin's minutes), catmullRom's tangent at
                     // the zero point ahead of that jump is pulled toward the nonzero point after
