@@ -191,16 +191,10 @@ struct SearchView: View {
             HStack(spacing: 8) {
                 ForEach(tags, id: \.self) { tag in
                     let isOn = tag == selected
-                    Button {
+                    // Filled when on, as in the Edit screen, so it doesn't differ by colour alone.
+                    TagPill(title: tag.displayName, isOn: isOn) {
                         selectedTag = isOn ? nil : tag
-                    } label: {
-                        Text(tag.displayName)
-                            .font(.subheadline.weight(.semibold))
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(isOn ? .accentColor : .secondary)
-                    .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
             .padding(.horizontal)

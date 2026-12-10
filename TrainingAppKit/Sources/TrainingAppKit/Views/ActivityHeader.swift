@@ -29,17 +29,27 @@ enum ActivityHeaderPicture {
 /// the status and navigation bars; the heights below are measured from the bars' lower edge, and `top` (the bars'
 /// height) is added to them.
 private struct ActivityHeaderLayout {
+    /// The room for the route or the sport's symbol above the name. It stays the same however much stands under the
+    /// name's top: a long title, tags or the weather push the sections down instead (IOS-120).
+    let pictureRoom: Double
     /// The room the list keeps for the picture and the name below the bars; the sections start below it.
     let headerHeight: Double
     /// The picture runs on below the header, under the first sections, so that it fades out slowly.
     let pictureHeight: Double
 
     /// A sport's header is shorter than a map: it has nothing to look at.
-    init(_ picture: ActivityHeaderPicture) {
-        switch picture {
-        case .route: (headerHeight, pictureHeight) = (286, 546)
-        case .sport: (headerHeight, pictureHeight) = (190, 400)
+    ///
+    /// - Parameters:
+    ///   - picture: What the header shows.
+    ///   - nameHeight: The height of the name and the lines with it.
+    init(_ picture: ActivityHeaderPicture, nameHeight: Double) {
+        let (room, overhang): (Double, Double) = switch picture {
+        case .route: (180, 260)
+        case .sport: (100, 210)
         }
+        pictureRoom = room
+        headerHeight = room + nameHeight
+        pictureHeight = headerHeight + overhang
     }
 
     /// How far above the name the fade starts. Its first part can hardly be seen.
@@ -78,14 +88,18 @@ struct ActivityHeader: View {
     var body: some View {
         Section {
             Color.clear
-                .frame(height: top + ActivityHeaderLayout(picture).headerHeight)
+                .frame(height: top + ActivityHeaderLayout(picture, nameHeight: nameHeight).headerHeight)
                 .overlay { mapAccess }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
                         if let place {
-                            Label(place, systemImage: "location.north.circle")
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
+                            // Not a `Label`: in a list row it keeps the list's wide column for the icon.
+                            HStack(spacing: 4) {
+                                Image(systemName: "location.north.circle").accessibilityHidden(true)
+                                Text(place)
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
                         }
                         Text(name)
                             .font(.largeTitle.bold())
@@ -123,6 +137,8 @@ struct ActivityHeader: View {
                     }
                     .allowsHitTesting(false)
                     .padding(.horizontal, 20)
+                    // At its own height, so that the row follows it rather than squeezing it.
+                    .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { nameHeight = $0 }
                 }
                 // Below the bars, in line with the back button's edge.
@@ -182,7 +198,7 @@ struct ActivityHeaderBackdrop: ViewModifier {
 
     /// The height from `lead` above the name to the bottom of the picture.
     private func heightBelowName(_ layout: ActivityHeaderLayout, plus lead: Double) -> Double {
-        layout.pictureHeight - layout.headerHeight + nameHeight + lead
+        layout.pictureHeight - layout.pictureRoom + lead
     }
 
     /// How blurred the picture is once the header has scrolled away, in points.
@@ -203,7 +219,7 @@ struct ActivityHeaderBackdrop: ViewModifier {
     ]
 
     func body(content: Content) -> some View {
-        let layout = picture.map(ActivityHeaderLayout.init)
+        let layout = picture.map { ActivityHeaderLayout($0, nameHeight: nameHeight) }
         let reach = top + (layout?.pictureHeight ?? 0)
         content
             .scrollContentBackground(picture == nil ? .automatic : .hidden)
@@ -257,7 +273,7 @@ struct ActivityHeaderBackdrop: ViewModifier {
                         .font(.system(size: 64, weight: .semibold))
                         .foregroundStyle((tint ?? Color.gray).opacity(0.9))
                         // In the middle between the bars and the name.
-                        .frame(height: max(layout.headerHeight - nameHeight, 0))
+                        .frame(height: layout.pictureRoom)
                         .padding(.top, top)
                 }
             }

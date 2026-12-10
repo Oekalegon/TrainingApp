@@ -76,6 +76,9 @@ public final class SearchViewModel {
     public private(set) var plans: [PlanResult] = []
     /// Every activity, as of the last ``reload()``, newest first.
     public private(set) var activities: [ActivityResult] = []
+    /// The tags on at least one activity, built-in ones first, then the athlete's own alphabetically (IOS-120), as
+    /// of the last ``reload()``.
+    public private(set) var availableTags: [ActivityTag] = []
     /// Set when ``reload()`` fails.
     public private(set) var loadError: String?
     /// Set when ``activity(id:)`` fails; the tab shows it as an alert and clears it with
@@ -149,6 +152,9 @@ public final class SearchViewModel {
                     )
                 }
                 .sorted { $0.start > $1.start }
+            let used = Set(activities.flatMap(\.tags))
+            availableTags = ActivityTag.builtIn.filter(used.contains)
+                + used.filter { !$0.isBuiltIn }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             loadError = nil
         } catch {
             guard generation == reloadGeneration else { return }
@@ -175,13 +181,6 @@ public final class SearchViewModel {
 
     /// The athlete's timezone — results' dates are matched and shown in it.
     public var timeZone: TimeZone { model.athlete.timeZone }
-
-    /// The tags on at least one activity, built-in ones first, then the athlete's own alphabetically (IOS-120).
-    public var availableTags: [ActivityTag] {
-        let all = Set(activities.flatMap(\.tags))
-        return ActivityTag.builtIn.filter(all.contains)
-            + all.filter { !$0.isBuiltIn }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
 
     /// Everything matching `query`; empty for a blank query.
     ///
