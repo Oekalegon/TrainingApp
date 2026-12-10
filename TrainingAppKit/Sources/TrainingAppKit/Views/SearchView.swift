@@ -2,7 +2,7 @@ import SwiftUI
 import TrainingCore
 
 /// The search results (MVP2-21, design doc §2.5): instant results across workout templates, planned
-/// workouts and activities as the athlete types in the search field. `AppTabView` attaches the field to the Week tab
+/// workouts and activities as the athlete types in the search field. `AppTabView` attaches the field to the Calendar tab
 /// and lays this view over it while it is in use (MVP2-145); the Workout Library has a field of its own, where this view
 /// replaces the list (IOS-114, ``Presentation/embedded(onSelectTemplate:)``). A template pushes its library detail; a
 /// planned workout and an activity push their detail, as on the week view, once
@@ -21,7 +21,7 @@ struct SearchView: View {
     /// embeds the results without also saying how a template is opened.
     enum Presentation {
         /// Over a tab, in a navigation stack of their own with a title and a destination for a template's detail (the
-        /// Week tab's, MVP2-145).
+        /// Calendar tab's, MVP2-145).
         case standalone
         /// In the screen of a navigation stack that exists (the Workout Library's, IOS-114): no stack, title or destination
         /// of their own. A template row calls `onSelectTemplate` with the template's id and the screen pushes the detail

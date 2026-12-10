@@ -3,8 +3,8 @@ import TrainingCore
 import MapLibrary
 
 /// The app's top-level screen (design doc §2.0): a bottom tab bar switching between the Dashboard (IOS-109), the
-/// micro-cycle view ("Week"), the maps ("Map") and "More" (IOS-112), which holds the training plans (MVP5-125), the
-/// Workout Library (MVP2-21) and the athlete's settings — plus a search field on the Week tab (the Workout Library has its own) that searches workout
+/// micro-cycle view ("Calendar"), the maps ("Map") and "More" (IOS-112), which holds the training plans (MVP5-125), the
+/// Workout Library (MVP2-21) and the athlete's settings — plus a search field on the Calendar tab (the Workout Library has its own) that searches workout
 /// templates, planned workouts and activities as the athlete types.
 ///
 /// Owns the single `MicroCycleViewModel` for the app's lifetime so the tabs share it: `MicroCycleView` reads
@@ -124,7 +124,7 @@ public struct AppTabView: View {
                 DashboardView(viewModel: viewModel, onShowWatchSettings: showWatchSettings)
             }
 
-            Tab("Week", systemImage: "calendar", value: AppTab.week) {
+            Tab("Calendar", systemImage: "calendar", value: AppTab.week) {
                 MicroCycleView(viewModel: viewModel, onShowWatchSettings: showWatchSettings)
                 .searchResults(searchResultsView, text: $searchText)
             }
@@ -243,7 +243,7 @@ public struct AppTabView: View {
 /// Gives a tab the search field and lays the search results over it while the field is in use
 /// (MVP2-145, MVP2-150).
 ///
-/// Applied to the Week tab, not to the tab view, so the other tabs have no field. The overlay goes before `.searchable` because `isSearching` is only set
+/// Applied to the Calendar tab, not to the tab view, so the other tabs have no field. The overlay goes before `.searchable` because `isSearching` is only set
 /// inside the view `.searchable` is attached to.
 struct SearchableTab: ViewModifier {
     let results: SearchView

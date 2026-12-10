@@ -99,7 +99,8 @@ struct ActivitySplitsCard: View {
     var onSelect: () -> Void
 
     var body: some View {
-        let splits = viewModel.paceSplits(measure: measure)
+        let rows = viewModel.splitRows(measure: measure)
+        let splits = rows.map(\.split)
         return Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
                 if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
@@ -108,8 +109,8 @@ struct ActivitySplitsCard: View {
                         figure("Slowest Split", measure.text(slowest.value))
                     }
                 }
-                ActivitySplitsTimeChart(viewModel: viewModel, splits: splits, measure: measure, system: system)
-                ActivitySplitsTable(rows: viewModel.splitRows(measure: measure), measure: measure, system: system)
+                ActivitySplitsTimeChart(viewModel: viewModel, rows: rows, measure: measure, system: system)
+                ActivitySplitsTable(rows: rows, measure: measure, system: system)
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())

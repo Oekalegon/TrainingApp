@@ -194,13 +194,17 @@ struct ActivityDistanceTrackTests {
         let speeds = Array(repeating: 4.0, count: 51) + Array(repeating: 2.0, count: 100)
         let model = viewModel(speeds: speeds)
         let measure = try #require(ActivityPaceMeasure(sport: .running, system: .metric))
-        let splits = model.paceSplits(measure: measure)
-        let bars = ActivitySplitsTimeChart.bars(of: splits, on: model.distanceTrack)
-        #expect(bars.count == splits.count)
-        #expect(bars[0].start == 0)
-        #expect(bars[0].end == bars[1].start)
-        #expect(bars[1].end - bars[1].start > bars[0].end - bars[0].start)
-        #expect(ActivitySplitsTimeChart.bars(of: splits, on: ActivityDistanceTrack(speed: [], start: Date())).isEmpty)
+        let rows = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: model.distanceTrack, heartRate: [], start: model.activity.start)
+        let spans = try rows.map { try #require($0.span) }
+        #expect(spans.count == 2)
+        #expect(spans[0].lowerBound == 0)
+        #expect(spans[0].upperBound == spans[1].lowerBound)
+        #expect(spans[1].upperBound - spans[1].lowerBound > spans[0].upperBound - spans[0].lowerBound)
+        let none = ActivitySplitRow.make(
+            splits: model.paceSplits(measure: measure), track: ActivityDistanceTrack(speed: [], start: Date()),
+            heartRate: [], start: model.activity.start)
+        #expect(none.allSatisfy { $0.span == nil })
     }
 
     @Test("the spoken distance is the total, or nothing without speed")

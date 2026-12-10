@@ -57,7 +57,7 @@ struct ActivityPlanCard: View {
 
     /// The color the activity's details give the figure: duration and distance each have their own.
     private func color(of figure: ActivityPlanComparison.Figure) -> Color {
-        figure.label == "Duration" ? WorkoutColors.duration : WorkoutColors.distance
+        figure.kind == .duration ? WorkoutColors.duration : WorkoutColors.distance
     }
 
     private var scores: some View {

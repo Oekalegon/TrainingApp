@@ -5,11 +5,15 @@ import TrainingCore
 /// difference, and how well each step was followed (``PlanAdherence``, IOS-125).
 ///
 /// Made once by ``ActivityDetailViewModel`` for an activity linked to a planned workout. The step rows come from the
-/// step cards the plan link builds (``PlanLinkContext/linkedPlanSteps``), so the card and the old step list say a step
+/// step cards the plan link builds (``PlanLinkContext/linkedPlanSteps``), so the card and the plan's own step list say a step
 /// the same way.
 public struct ActivityPlanComparison: Equatable {
     /// One line of the card: a figure planned, done and the difference.
     public struct Figure: Equatable, Identifiable {
+        /// What the figure measures.
+        public enum Kind: Equatable { case duration, distance }
+        /// What the figure measures, which the card colors it by.
+        public let kind: Kind
         /// "Duration" or "Distance".
         public let label: String
         /// What the workout planned, e.g. "45:00".
@@ -108,7 +112,7 @@ public struct ActivityPlanComparison: Equatable {
         let planned = WorkoutDurationEstimator().duration(for: workout, athlete: athlete)
         if planned > 0 {
             figures.append(figure(
-                label: "Duration", planned: planned, done: activity.duration, isEstimated: !isExactDuration
+                kind: .duration, label: "Duration", planned: planned, done: activity.duration, isEstimated: !isExactDuration
             ) { WorkoutBlockCard.durationText(abs($0)) } text: { WorkoutBlockCard.durationText($0) })
         }
 
@@ -119,7 +123,7 @@ public struct ActivityPlanComparison: Equatable {
         let plannedDistance = isExactDistance ? goals.reduce(0, +) : projection.distanceMeters
         if let plannedDistance, plannedDistance > 0, let done = activity.distanceMeters {
             figures.append(figure(
-                label: "Distance", planned: plannedDistance, done: done, isEstimated: !isExactDistance
+                kind: .distance, label: "Distance", planned: plannedDistance, done: done, isEstimated: !isExactDistance
             ) { WorkoutBlockCard.actualDistanceText(abs($0), in: system) } text: {
                 WorkoutBlockCard.actualDistanceText($0, in: system)
             })
@@ -134,11 +138,11 @@ public struct ActivityPlanComparison: Equatable {
     ///   - magnitude: Writes an unsigned difference.
     ///   - text: Writes a value.
     private static func figure(
-        label: String, planned: Double, done: Double, isEstimated: Bool,
+        kind: Figure.Kind, label: String, planned: Double, done: Double, isEstimated: Bool,
         magnitude: (Double) -> String, text: (Double) -> String
     ) -> Figure {
         Figure(
-            label: label, planned: text(planned), isPlannedEstimated: isEstimated, done: text(done),
+            kind: kind, label: label, planned: text(planned), isPlannedEstimated: isEstimated, done: text(done),
             difference: signed(done - planned, text: magnitude), relativeDifference: relative(done - planned, of: planned)
         )
     }
