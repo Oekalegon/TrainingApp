@@ -13,6 +13,14 @@ struct ActivityBarsTimeChart: View {
     let label: LocalizedStringKey
     let spokenValue: String
     var system: DistanceSystem = .deviceDefault
+    /// The spacing of the stack the chart and its table are in, which makes up part of the gap between them.
+    let stackSpacing: CGFloat
+
+    /// From a chart down to what is listed under it, the same in the splits, planned workout and pace cards.
+    static let gapToTable: CGFloat = 24
+    /// The pace card's chart and best efforts are list rows of their own, each padded by 4 points: what each row's inset
+    /// adds on its side to make up ``gapToTable``.
+    static let rowInsetToTable = (gapToTable - 8) / 2
 
     var body: some View {
         let data = viewModel.chartData
@@ -32,6 +40,7 @@ struct ActivityBarsTimeChart: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(spokenValue)
+            .padding(.bottom, Self.gapToTable - stackSpacing)
     }
 
     /// The pace chart's domain, so a bar is as high as its pace is on the line. Only where a bar is at or under the bottom

@@ -110,11 +110,13 @@ struct ActivitySplitsCard: View {
     var system: DistanceSystem = .deviceDefault
     var onSelect: () -> Void
 
+    private static let spacing: CGFloat = 10
+
     var body: some View {
         let rows = viewModel.splitRows(measure: measure)
         let splits = rows.map(\.split)
         return Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Self.spacing) {
                 if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
                     ActivityFigures {
                         figure("Fastest Split", measure.text(fastest.value))
@@ -125,7 +127,7 @@ struct ActivitySplitsCard: View {
                     viewModel: viewModel, bars: ActivityBar.make(splits: rows, measure: measure), measure: measure,
                     label: "Splits",
                     spokenValue: rows.map { "\($0.id): \(measure.text($0.split.value))" }.joined(separator: ", "),
-                    system: system)
+                    system: system, stackSpacing: Self.spacing)
                 ActivitySplitsTable(rows: rows, measure: measure, system: system)
             }
             .padding(.vertical, 4)
