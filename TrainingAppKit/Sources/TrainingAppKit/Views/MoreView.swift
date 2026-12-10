@@ -47,7 +47,7 @@ struct MoreView: View {
     let loadJoinedComponents: (Activity) async -> [Activity]
     let onLinkPlan: (Activity, UUID) async -> Bool
     let onUnlinkPlan: (Activity) async -> Bool
-    let onEditActivity: (Activity, ActivityEdit) async -> ActivityDetailViewModel?
+    let onEditActivity: (Activity, ActivityEdit) async -> Bool
     /// Backs the Apple Watch screens (MVP2-117); `nil` where WorkoutKit isn't available, which hides
     /// the Apple Watch row.
     let watchSync: WatchScheduleSync?
@@ -128,17 +128,19 @@ struct MoreView: View {
             }
             // Pushed, as on the week view (IOS-117).
             .navigationDestination(item: $selectedActivity) { activity in
-                ActivityDetailView(
-                    viewModel: activityDetailViewModel(activity),
-                    onResolveOverlap: { id in await onResolveOverlap(id) },
-                    onDelete: { await onDeleteActivity(activity) },
-                    onJoin: { other in await onJoinActivities(activity, other) },
-                    onUnjoin: { await onUnjoinActivity(activity) },
-                    loadComponents: { await loadJoinedComponents(activity) },
-                    onLinkPlan: { await onLinkPlan(activity, $0) },
-                    onUnlinkPlan: { await onUnlinkPlan(activity) },
-                    onEdit: { await onEditActivity(activity, $0) }
-                )
+                ObservedContent {
+                    ActivityDetailView(
+                        viewModel: activityDetailViewModel(activity),
+                        onResolveOverlap: { id in await onResolveOverlap(id) },
+                        onDelete: { await onDeleteActivity(activity) },
+                        onJoin: { other in await onJoinActivities(activity, other) },
+                        onUnjoin: { await onUnjoinActivity(activity) },
+                        loadComponents: { await loadJoinedComponents(activity) },
+                        onLinkPlan: { await onLinkPlan(activity, $0) },
+                        onUnlinkPlan: { await onUnlinkPlan(activity) },
+                        onEdit: { await onEditActivity(activity, $0) }
+                    )
+                }
             }
             // Pushes `pendingOverlapActivity`'s detail only once this sheet has actually
             // finished dismissing — see that property's own doc comment for why this two-step

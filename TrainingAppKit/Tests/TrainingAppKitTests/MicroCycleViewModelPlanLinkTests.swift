@@ -330,6 +330,12 @@ struct MicroCycleViewModelPlanLinkTests {
         #expect(saved.perceivedExertion == 3)
         #expect(viewModel.activityCardContent(for: saved).title == "Recovery jog")
         #expect(viewModel.defaultActivityTitle(for: saved) == "Running")
+
+        // A screen still holding the activity as it opened shows the saved one.
+        let detail = viewModel.activityDetailViewModel(for: activity)
+        #expect(detail.title == "Recovery jog")
+        #expect(detail.defaultTitle == "Running")
+        #expect(detail.activity.notes == "Easy")
     }
 
     @Test("a planned card summary carries its workout's venue (MVP2-151)")

@@ -11,6 +11,7 @@ struct ActivityEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isSaving = false
     @State private var isShowingSaveError = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         NavigationStack {
@@ -46,6 +47,7 @@ struct ActivityEditSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
+                        .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") {
@@ -62,6 +64,8 @@ struct ActivityEditSheet: View {
                     .disabled(isSaving)
                 }
             }
+            // A swipe can't close the sheet while the save runs, whose failure it has to report.
+            .interactiveDismissDisabled(isSaving)
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
             }
@@ -75,8 +79,11 @@ struct ActivityEditSheet: View {
 
     /// The venue as on/off buttons: tapping the one that is on turns it off, leaving the venue unset.
     private var venueButtons: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
+        // One under the other at the accessibility text sizes, where four don't fit side by side.
+        let row = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(spacing: 8) {
+            row {
                 ForEach(VenueButton.row(for: edit.sport), id: \.self) { button in
                     let isOn = button.isOn(for: edit.venue)
                     ToggleButton(title: button.title, isOn: isOn) {
@@ -86,7 +93,7 @@ struct ActivityEditSheet: View {
             }
             if let button = VenueButton.row(for: edit.sport).first(where: { $0.isOn(for: edit.venue) }),
                !button.variants(for: edit.sport).isEmpty {
-                HStack(spacing: 8) {
+                row {
                     ForEach(button.variants(for: edit.sport), id: \.venue) { variant in
                         ToggleButton(title: variant.title, isOn: edit.venue == variant.venue) {
                             edit.venue = variant.venue
@@ -132,6 +139,7 @@ private struct ToggleButton: View {
 /// touched, and can be cleared again.
 private struct RelativeEffortSlider: View {
     @Binding var effort: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 6) {
@@ -160,10 +168,13 @@ private struct RelativeEffortSlider: View {
             // "Moderate" under the 5, four of the nine steps along.
             ZStack {
                 Text("Easy").frame(maxWidth: .infinity, alignment: .leading)
-                GeometryReader { proxy in
-                    Text("Moderate")
-                        .fixedSize()
-                        .position(x: proxy.size.width * 4 / 9, y: proxy.size.height / 2)
+                // Left out at the accessibility text sizes, where it would run into the other two.
+                if !dynamicTypeSize.isAccessibilitySize {
+                    GeometryReader { proxy in
+                        Text("Moderate")
+                            .fixedSize()
+                            .position(x: proxy.size.width * 4 / 9, y: proxy.size.height / 2)
+                    }
                 }
                 Text("Max Effort").frame(maxWidth: .infinity, alignment: .trailing)
             }

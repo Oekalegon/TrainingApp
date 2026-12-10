@@ -5,11 +5,7 @@ import TrainingCore
 /// header without a route; the name with the sport, place and date; the details grid; then the sections still to be
 /// turned into cards (overlap, plan link). Edit, the plan link and Delete are in the ⋯ menu (IOS-119).
 struct ActivityDetailView: View {
-    /// The activity as it was when the screen opened; read ``viewModel``, which follows an edit.
-    private let openedViewModel: ActivityDetailViewModel
-    /// The activity as saved on the Edit screen (IOS-119); `nil` until then.
-    @State private var editedViewModel: ActivityDetailViewModel?
-    private var viewModel: ActivityDetailViewModel { editedViewModel ?? openedViewModel }
+    let viewModel: ActivityDetailViewModel
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
     /// `MicroCycleView` supplies this. `async` so the caller can await it before dismissing: whichever
     /// side of `viewModel.overlapContext` the athlete picks to delete, the sheet should only close
@@ -38,9 +34,9 @@ struct ActivityDetailView: View {
     let onLinkPlan: (UUID) async -> Bool
     /// Runs `MicroCycleViewModel.unlinkActivity(_:)` (MVP2-42); same contract.
     let onUnlinkPlan: () async -> Bool
-    /// Runs `MicroCycleViewModel.editActivity(_:with:)` (IOS-119) and gives the screen's new view model, or `nil` if the
-    /// change couldn't be saved.
-    let onEdit: (ActivityEdit) async -> ActivityDetailViewModel?
+    /// Runs `MicroCycleViewModel.editActivity(_:with:)` (IOS-119); returns whether it was saved. The screen's parent
+    /// gives it the changed view model.
+    let onEdit: (ActivityEdit) async -> Bool
     @Environment(\.dismiss) private var dismiss
     /// The pieces this activity was joined from, loaded once by `.task`; empty for an ordinary one.
     @State private var components: [Activity] = []
@@ -77,28 +73,6 @@ struct ActivityDetailView: View {
     /// Whether the "Delete Activity?" confirmation alert (MVP1-65) is presented — a destructive,
     /// irreversible-from-the-UI action, so it's never triggered directly from the menu.
     @State private var isShowingDeleteConfirmation = false
-
-    init(
-        viewModel: ActivityDetailViewModel,
-        onResolveOverlap: @escaping (UUID) async -> Void,
-        onDelete: @escaping () async -> Void,
-        onJoin: @escaping (Activity) async -> Bool,
-        onUnjoin: @escaping () async -> Bool,
-        loadComponents: @escaping () async -> [Activity],
-        onLinkPlan: @escaping (UUID) async -> Bool,
-        onUnlinkPlan: @escaping () async -> Bool,
-        onEdit: @escaping (ActivityEdit) async -> ActivityDetailViewModel?
-    ) {
-        self.openedViewModel = viewModel
-        self.onResolveOverlap = onResolveOverlap
-        self.onDelete = onDelete
-        self.onJoin = onJoin
-        self.onUnjoin = onUnjoin
-        self.loadComponents = loadComponents
-        self.onLinkPlan = onLinkPlan
-        self.onUnlinkPlan = onUnlinkPlan
-        self.onEdit = onEdit
-    }
 
     private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
         var format = Date.FormatStyle.dateTime.hour().minute()
@@ -277,13 +251,7 @@ struct ActivityDetailView: View {
             ToolbarItem(placement: .primaryAction) { moreMenu }
         }
         .sheet(isPresented: $isEditing) {
-            ActivityEditSheet(
-                edit: ActivityEdit(viewModel.activity), defaultTitle: defaultTitle
-            ) { edit in
-                guard let saved = await onEdit(edit) else { return false }
-                editedViewModel = saved
-                return true
-            }
+            ActivityEditSheet(edit: ActivityEdit(viewModel.activity), defaultTitle: viewModel.defaultTitle, onSave: onEdit)
         }
         .navigationTitle(isTitleInBar ? viewModel.title : "")
         .modifier(ActivityHeaderBackdrop(
@@ -414,13 +382,6 @@ struct ActivityDetailView: View {
 
     private var currentSport: Sport { viewModel.activity.sport }
     private var currentVenue: Venue? { viewModel.activity.venue }
-    /// The Edit screen's placeholder: what the activity is called without a name of its own.
-    private var defaultTitle: String {
-        viewModel.activity.title == nil
-            ? viewModel.title
-            : viewModel.planLinkContext?.linkedPlan?.title ?? currentSport.displayName
-    }
-
     /// The ⋯ menu (IOS-119): Edit, the plan link and Delete.
     private var moreMenu: some View {
         Menu("More", systemImage: "ellipsis") {

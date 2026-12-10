@@ -161,7 +161,7 @@ public struct AppTabView: View {
                     onLinkPlan: { await viewModel.linkActivity($0, toPlan: $1) },
                     onUnlinkPlan: { await viewModel.unlinkActivity($0) },
                     onEditActivity: { activity, edit in
-                        await viewModel.editActivity(activity, with: edit).map { viewModel.activityDetailViewModel(for: $0) }
+                        await viewModel.editActivity(activity, with: edit) != nil
                     },
                     watchSync: watchSync,
                     watchCues: watchCues,

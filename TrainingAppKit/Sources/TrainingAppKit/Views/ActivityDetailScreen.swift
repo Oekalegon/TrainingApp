@@ -18,7 +18,7 @@ struct ActivityDetailScreen: View {
             onLinkPlan: { await viewModel.linkActivity(activity, toPlan: $0) },
             onUnlinkPlan: { await viewModel.unlinkActivity(activity) },
             onEdit: { edit in
-                await viewModel.editActivity(activity, with: edit).map { viewModel.activityDetailViewModel(for: $0) }
+                await viewModel.editActivity(activity, with: edit) != nil
             }
         )
     }

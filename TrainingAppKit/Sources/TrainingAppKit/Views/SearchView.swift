@@ -153,43 +153,45 @@ struct SearchView: View {
             }
             .navigationDestination(item: $selectedActivity) { activity in
                 // Every action that can change the results marks them for a reload.
-                ActivityDetailView(
-                    viewModel: microCycleViewModel.activityDetailViewModel(for: activity),
-                    onResolveOverlap: { id in
-                        await microCycleViewModel.resolveOverlap(deleting: id)
-                        viewModel.markChanged()
-                    },
-                    onDelete: {
-                        await microCycleViewModel.deleteActivity(activity)
-                        viewModel.markChanged()
-                    },
-                    onJoin: { other in
-                        let joined = await microCycleViewModel.joinActivities(activity, with: other)
-                        if joined { viewModel.markChanged() }
-                        return joined
-                    },
-                    onUnjoin: {
-                        let unjoined = await microCycleViewModel.unjoinActivity(activity)
-                        if unjoined { viewModel.markChanged() }
-                        return unjoined
-                    },
-                    loadComponents: { await microCycleViewModel.joinedComponents(of: activity) },
-                    onLinkPlan: {
-                        let linked = await microCycleViewModel.linkActivity(activity, toPlan: $0)
-                        if linked { viewModel.markChanged() }
-                        return linked
-                    },
-                    onUnlinkPlan: {
-                        let unlinked = await microCycleViewModel.unlinkActivity(activity)
-                        if unlinked { viewModel.markChanged() }
-                        return unlinked
-                    },
-                    onEdit: { edit in
-                        guard let saved = await microCycleViewModel.editActivity(activity, with: edit) else { return nil }
-                        viewModel.markChanged()
-                        return microCycleViewModel.activityDetailViewModel(for: saved)
-                    }
-                )
+                ObservedContent {
+                    ActivityDetailView(
+                        viewModel: microCycleViewModel.activityDetailViewModel(for: activity),
+                        onResolveOverlap: { id in
+                            await microCycleViewModel.resolveOverlap(deleting: id)
+                            viewModel.markChanged()
+                        },
+                        onDelete: {
+                            await microCycleViewModel.deleteActivity(activity)
+                            viewModel.markChanged()
+                        },
+                        onJoin: { other in
+                            let joined = await microCycleViewModel.joinActivities(activity, with: other)
+                            if joined { viewModel.markChanged() }
+                            return joined
+                        },
+                        onUnjoin: {
+                            let unjoined = await microCycleViewModel.unjoinActivity(activity)
+                            if unjoined { viewModel.markChanged() }
+                            return unjoined
+                        },
+                        loadComponents: { await microCycleViewModel.joinedComponents(of: activity) },
+                        onLinkPlan: {
+                            let linked = await microCycleViewModel.linkActivity(activity, toPlan: $0)
+                            if linked { viewModel.markChanged() }
+                            return linked
+                        },
+                        onUnlinkPlan: {
+                            let unlinked = await microCycleViewModel.unlinkActivity(activity)
+                            if unlinked { viewModel.markChanged() }
+                            return unlinked
+                        },
+                        onEdit: { edit in
+                            guard await microCycleViewModel.editActivity(activity, with: edit) != nil else { return false }
+                            viewModel.markChanged()
+                            return true
+                        }
+                    )
+                }
             }
             .onChange(of: selectedPlan == nil && selectedActivity == nil) { _, isBack in
                 if isBack { Task { await viewModel.reloadIfChanged() } }

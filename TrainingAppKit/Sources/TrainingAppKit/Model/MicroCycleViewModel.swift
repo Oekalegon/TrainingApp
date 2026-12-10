@@ -847,11 +847,15 @@ public final class MicroCycleViewModel {
     }
 
     /// The detail view model for `activity`, pushed when its card is tapped.
+    ///
+    /// Built from the loaded activity with the same id, if there is one: a pushed screen holds the activity as it was
+    /// when it opened, which an edit or a plan link has since changed (IOS-119).
     public func activityDetailViewModel(for activity: Activity) -> ActivityDetailViewModel {
-        ActivityDetailViewModel(
+        let activity = model.activities.first { $0.id == activity.id } ?? activity
+        return ActivityDetailViewModel(
             activity: activity, athlete: model.athlete, overlapContext: overlapContext(for: activity),
             planLinkContext: planLinkContext(for: activity), planWorkout: linkedWorkout(for: activity),
-            title: activityTitle(for: activity),
+            title: activityTitle(for: activity), defaultTitle: defaultActivityTitle(for: activity),
             fieldTestFailureMessage: fieldTestFailures[activity.id]?.explanation,
             intensity: intensity(for: activity)
         )
