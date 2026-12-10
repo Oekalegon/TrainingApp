@@ -126,8 +126,8 @@ effort and notes; tags come with IOS-120. The venue is a row of on/off buttons (
 second row for a track (indoor, outdoor) or a trail (on-trail, off-trail). Relative effort is a slider of ten steps
 (Easy, Moderate, Max Effort); the details grid shows it after the maximum heart rate as Easy (1–3), Moderate (4–6) or
 Hard (7–10) with the number. Saving keeps the screen open and updates it. The athlete's title is also
-what lists and search show. Notes have their own section under the details grid. The planned workout section stays on an
-unlinked activity until the suggestion card (IOS-121) replaces it.
+what lists and search show. Notes have their own section under the details grid. An unlinked activity shows the suggestion card (IOS-121)
+or nothing there.
 
 ### Tags
 
@@ -139,10 +139,14 @@ unlinked activity until the suggestion card (IOS-121) replaces it.
 
 ### Overlap and the plan link
 
-- Overlap (duplicate, merge, conflict, join, possible multisport) needs the athlete's action, so it is a banner under the
-  title, not a menu item. It disappears once resolved.
-- Linking to a planned workout is in the ⋯ menu. If a planned workout on the same day looks like a match, a small card in
-  the planned workout's place suggests linking it.
+- Overlap (duplicate, merge, conflict, join, possible multisport) needs the athlete's action, so it is a yellow card
+  under the title, "Overlap" in a larger font, not a menu item. It disappears once resolved, or when its Dismiss button dismisses
+  it for good: card badges, the More count and the review list leave it out too. Dismissals are stored with the
+  activities, on the device. Other pairs of the same activity still show.
+- After a join the screen stays and shows the joined activity, with a card where the overlap card was: its parts and Undo.
+- Linking to a planned workout is in the ⋯ menu. An activity without a plan gets a card in the planned workout's place
+  when an unmatched plan of that day has its sport: the one whose duration and distance are closest, with a button that
+  links it.
 
 ## Moving through the charts
 

@@ -21,8 +21,28 @@ extension MicroCycleViewModel {
             linkedPlanStepsAreRecorded: steps.areRecorded,
             linkedPlanAfter: steps.after,
             isAmbiguous: model.planMatchAmbiguities.contains { $0.activityID == activity.id },
-            candidates: candidates
+            candidates: candidates,
+            suggestion: linked == nil ? suggestedPlan(for: activity).map(planOption) : nil
         )
+    }
+
+    /// The unmatched plan of `activity`'s day and sport family whose duration and distance are closest to what was
+    /// done, judged as `PlanReconciler` does on what the plan sets; a plan that sets neither comes after one that does.
+    private func suggestedPlan(for activity: Activity) -> PlannedActivity? {
+        let reconciler = PlanReconciler()
+        let scored: [(plan: PlannedActivity, score: Double)] = plans(on: activity.start).compactMap { plan in
+            guard plan.completedActivityID == nil,
+                  let workout = model.workouts.first(where: { $0.id == plan.workoutID }),
+                  workout.sport.isSameFamily(as: activity.sport, venue: workout.venue, otherVenue: activity.venue)
+            else { return nil }
+            var errors: [Double] = []
+            if let seconds = reconciler.plannedDuration(of: workout) { errors.append(abs(activity.duration - seconds) / seconds) }
+            if let meters = reconciler.plannedDistance(of: workout), let done = activity.distanceMeters {
+                errors.append(abs(done - meters) / meters)
+            }
+            return (plan, errors.isEmpty ? .infinity : errors.reduce(0, +) / Double(errors.count))
+        }
+        return scored.min { $0.score < $1.score }?.plan
     }
 
     /// The steps of the `workout` that `activity` completed, with the recorded steps laid over them

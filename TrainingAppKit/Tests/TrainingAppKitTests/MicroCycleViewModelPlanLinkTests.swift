@@ -53,6 +53,32 @@ struct MicroCycleViewModelPlanLinkTests {
         return (viewModel, plans, model.activities[0])
     }
 
+    @Test("an unlinked activity is offered the day's plan closest to what was done (IOS-121)")
+    func suggestion() async throws {
+        let (viewModel, plans, activity) = try await makeViewModel(planMinutes: [90, 30], activityMinutes: 32)
+        #expect(viewModel.planLinkContext(for: activity)?.suggestion == nil)
+
+        await viewModel.unlinkActivity(activity, asOf: day(2))
+
+        let unlinked = try #require(viewModel.activities(on: day(2)).first)
+        let context = try #require(viewModel.planLinkContext(for: unlinked))
+        #expect(context.linkedPlan == nil)
+        #expect(context.suggestion?.id == plans[1].id)
+    }
+
+    @Test("no plan is suggested for an activity of another sport (IOS-121)")
+    func noSuggestionForAnotherSport() async throws {
+        let (viewModel, _, activity) = try await makeViewModel(planMinutes: [30], activityMinutes: 30)
+        await viewModel.unlinkActivity(activity, asOf: day(2))
+        var ride = activity
+        ride.linkedPlanID = nil
+        ride.sport = .cycling
+
+        let context = try #require(viewModel.planLinkContext(for: ride))
+        #expect(context.suggestion == nil)
+        #expect(!context.candidates.isEmpty)
+    }
+
     @Test("a clearly matched activity shows its plan, with no ambiguity and no alternatives")
     func linkedContext() async throws {
         let (viewModel, plans, activity) = try await makeViewModel(planMinutes: [30], activityMinutes: 30)

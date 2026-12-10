@@ -38,16 +38,6 @@ struct MoreView: View {
     /// the avatar) and the review sheet it opens.
     let overlapReviewItems: [OverlapReviewItem]
     let athleteTimeZone: TimeZone
-    let activityDetailViewModel: (Activity) -> ActivityDetailViewModel
-    let onResolveOverlap: (UUID) async -> Void
-    let onDeleteActivity: (Activity) async -> Void
-    /// Join actions for the detail screen (MVP1-80) — see `ActivityDetailView`.
-    let onJoinActivities: (Activity, Activity) async -> Bool
-    let onUnjoinActivity: (Activity) async -> Bool
-    let loadJoinedComponents: (Activity) async -> [Activity]
-    let onLinkPlan: (Activity, UUID) async -> Bool
-    let onUnlinkPlan: (Activity) async -> Bool
-    let onEditActivity: (Activity, ActivityEdit) async -> Bool
     /// Backs the Apple Watch screens (MVP2-117); `nil` where WorkoutKit isn't available, which hides
     /// the Apple Watch row.
     let watchSync: WatchScheduleSync?
@@ -128,19 +118,7 @@ struct MoreView: View {
             }
             // Pushed, as on the week view (IOS-117).
             .navigationDestination(item: $selectedActivity) { activity in
-                ObservedContent {
-                    ActivityDetailView(
-                        viewModel: activityDetailViewModel(activity),
-                        onResolveOverlap: { id in await onResolveOverlap(id) },
-                        onDelete: { await onDeleteActivity(activity) },
-                        onJoin: { other in await onJoinActivities(activity, other) },
-                        onUnjoin: { await onUnjoinActivity(activity) },
-                        loadComponents: { await loadJoinedComponents(activity) },
-                        onLinkPlan: { await onLinkPlan(activity, $0) },
-                        onUnlinkPlan: { await onUnlinkPlan(activity) },
-                        onEdit: { await onEditActivity(activity, $0) }
-                    )
-                }
+                ActivityDetailScreen(viewModel: microCycleViewModel, activity: activity)
             }
             // Pushes `pendingOverlapActivity`'s detail only once this sheet has actually
             // finished dismissing — see that property's own doc comment for why this two-step

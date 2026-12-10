@@ -26,8 +26,10 @@ struct ActivityDetailView: View {
     /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80); same
     /// success/stay-open contract as `onJoin`.
     let onUnjoin: () async -> Bool
+    /// Runs `MicroCycleViewModel.dismissOverlap(_:with:)` (IOS-121); `false` when it couldn't be stored.
+    let onDismissOverlap: (Activity) async -> Bool
     /// Loads the pieces this activity was joined from — empty for an ordinary activity — for the
-    /// "Joined from" section (MVP1-80).
+    /// joined card (MVP1-80).
     let loadComponents: () async -> [Activity]
     /// Runs `MicroCycleViewModel.linkActivity(_:toPlan:)` for the given plan id (MVP2-42) — also used to
     /// confirm the current match. Same success/stay-open contract as `onJoin`.
@@ -74,12 +76,6 @@ struct ActivityDetailView: View {
     /// irreversible-from-the-UI action, so it's never triggered directly from the menu.
     @State private var isShowingDeleteConfirmation = false
 
-    private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
-        var format = Date.FormatStyle.dateTime.hour().minute()
-        format.timeZone = timeZone
-        return format
-    }
-
     private var dateFormat: Date.FormatStyle {
         var format = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).hour().minute()
         format.timeZone = viewModel.timeZone
@@ -99,8 +95,8 @@ struct ActivityDetailView: View {
             }
 
             if let overlapContext = viewModel.overlapContext {
-                Section("Overlap") {
-                    OverlapSectionContent(
+                Section {
+                    ActivityOverlapCard(
                         thisActivity: viewModel.activity,
                         context: overlapContext,
                         timeZone: viewModel.timeZone,
@@ -111,19 +107,44 @@ struct ActivityDetailView: View {
                             }
                         },
                         onJoin: {
+                            joinFailureMessage = nil
                             Task {
-                                if await onJoin(overlapContext.otherActivity) {
-                                    dismiss()
-                                } else {
+                                // The screen stays, now showing the joined activity with its Undo (IOS-121).
+                                if !(await onJoin(overlapContext.otherActivity)) {
                                     joinFailureMessage = "These activities couldn't be joined."
+                                }
+                            }
+                        },
+                        onDismiss: {
+                            joinFailureMessage = nil
+                            Task {
+                                if !(await onDismissOverlap(overlapContext.otherActivity)) {
+                                    joinFailureMessage = "The warning couldn't be dismissed."
                                 }
                             }
                         }
                     )
-                    if let joinFailureMessage {
-                        Text(joinFailureMessage).foregroundStyle(.red)
+                }
+                .listRowBackground(Color.yellow)
+            }
+
+            if !components.isEmpty {
+                Section {
+                    ActivityJoinedCard(components: components, timeZone: viewModel.timeZone) {
+                        joinFailureMessage = nil
+                        Task {
+                            if await onUnjoin() {
+                                dismiss()
+                            } else {
+                                joinFailureMessage = "This activity couldn't be unjoined."
+                            }
+                        }
                     }
                 }
+            }
+
+            if let joinFailureMessage {
+                Text(joinFailureMessage).foregroundStyle(.red)
             }
 
             ActivityDetailsGrid(figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote)
@@ -134,35 +155,8 @@ struct ActivityDetailView: View {
                 }
             }
 
-            if !components.isEmpty {
-                Section {
-                    ForEach(components) { piece in
-                        LabeledContent(
-                            piece.start.formatted(Self.timeFormat(timeZone: viewModel.timeZone)),
-                            value: Duration.seconds(piece.duration).formatted(.time(pattern: .hourMinuteSecond))
-                        )
-                    }
-                    Button("Unjoin Activities") {
-                        Task {
-                            if await onUnjoin() {
-                                dismiss()
-                            } else {
-                                joinFailureMessage = "This activity couldn't be unjoined."
-                            }
-                        }
-                    }
-                    if let joinFailureMessage {
-                        Text(joinFailureMessage).foregroundStyle(.red)
-                    }
-                } header: {
-                    Text("Joined From")
-                } footer: {
-                    Text("This session was recorded in \(components.count) parts and is shown as one activity.")
-                }
-            }
-
             // With a planned workout card the link's controls sit under it; without one, they are a section of their own.
-            if let planLinkContext = viewModel.planLinkContext, viewModel.planComparison == nil {
+            if let planLinkContext = viewModel.planLinkContext, planLinkContext.linkedPlan != nil, viewModel.planComparison == nil {
                 planLinkSection(planLinkContext)
             }
 
@@ -175,6 +169,28 @@ struct ActivityDetailView: View {
                     }
                 } header: {
                     Text("Field Test")
+                }
+            }
+
+            if let suggestion = viewModel.planLinkContext?.suggestion {
+                Section {
+                    ActivityPlanSuggestionCard(
+                        title: suggestion.title, extent: extentText(suggestion.extent),
+                        isExtentEstimated: suggestion.isExtentEstimated
+                    ) {
+                        planLinkFailureMessage = nil
+                        // The screen stays, and shows the planned workout card in this one's place.
+                        Task {
+                            if !(await onLinkPlan(suggestion.id)) {
+                                planLinkFailureMessage = "The planned workout couldn't be changed."
+                            }
+                        }
+                    }
+                    if let planLinkFailureMessage {
+                        Text(planLinkFailureMessage).foregroundStyle(.red)
+                    }
+                } header: {
+                    detailTitle("Planned Workout")
                 }
             }
 
@@ -331,7 +347,7 @@ struct ActivityDetailView: View {
         }
     }
 
-    /// The "Planned Workout" section (MVP2-42) for an activity without a planned workout card: which plan this
+    /// The "Planned Workout" section (MVP2-42) for a linked activity without a planned workout card: which plan this
     /// activity completed, with the means to confirm, change or undo that. Every action dismisses on success, since
     /// the screen's view model is a snapshot of the activity as it was when the screen opened.
     @ViewBuilder
@@ -340,10 +356,6 @@ struct ActivityDetailView: View {
             planLinkRows(context, isUnderCard: false)
         } header: {
             Text("Planned Workout")
-        } footer: {
-            if context.linkedPlan == nil {
-                Text("This activity isn't linked to a planned workout. Only plans on the same day can be linked.")
-            }
         }
     }
 
@@ -458,81 +470,6 @@ struct ActivityDetailView: View {
             viewModel.distanceText(meters)
         case nil:
             ""
-        }
-    }
-}
-
-/// The "Overlap" section's content in `ActivityDetailView` (MVP1-63) — a plain-language
-/// description of the issue plus resolution buttons, both driven by `context.recommendation`.
-/// Split out from `ActivityDetailView.body` since a `switch` over all five recommendation types
-/// reads more clearly as its own small view than inline in that `List`.
-private struct OverlapSectionContent: View {
-    /// The activity whose own detail screen this section is inside — as distinct from
-    /// `context.otherActivity`, the other side of the pair.
-    let thisActivity: Activity
-    let context: OverlapContext
-    let timeZone: TimeZone
-    /// Called with the id of whichever activity (`thisActivity` or `context.otherActivity`) the
-    /// athlete picked to delete.
-    let onResolve: (UUID) -> Void
-    /// Called when the athlete accepts a ``OverlapRecommendation/join`` — combines `thisActivity`
-    /// with `context.otherActivity` into one.
-    let onJoin: () -> Void
-
-    private static func timeFormat(timeZone: TimeZone) -> Date.FormatStyle {
-        var format = Date.FormatStyle.dateTime.hour().minute()
-        format.timeZone = timeZone
-        return format
-    }
-
-    /// "Cycling at 14:32" — names the other side of the pair for the section's description text.
-    private var otherActivityDescription: Text {
-        let time = Text(context.otherActivity.start, format: Self.timeFormat(timeZone: timeZone))
-        return Text("\(context.otherActivityTitle) at \(time)")
-    }
-
-    var body: some View {
-        switch context.recommendation {
-        case .duplicate(_, let remove):
-            Text("This looks like a duplicate of \(otherActivityDescription).")
-                .foregroundStyle(.secondary)
-            // `remove` already names the correct side regardless of whether `thisActivity` is the
-            // one to keep or the one to remove — a single, pre-decided action, unlike
-            // `.merge`/`.conflict` below, which need the athlete to pick.
-            Button("Remove Duplicate", role: .destructive) {
-                onResolve(remove)
-            }
-        case .merge:
-            Text("This overlaps \(otherActivityDescription), but the data differs — pick which one to keep.")
-                .foregroundStyle(.secondary)
-            resolutionButtons
-        case .conflict:
-            Text(
-                "This overlaps \(otherActivityDescription) — they likely describe the same session. Pick which one actually happened."
-            )
-            .foregroundStyle(.secondary)
-            resolutionButtons
-        case .join:
-            Text(
-                "This and \(otherActivityDescription) look like one session that was recorded in two parts."
-            )
-            .foregroundStyle(.secondary)
-            Button("Join into One Activity", action: onJoin)
-        case .possibleMultisport:
-            Text(
-                "This is close to \(otherActivityDescription) — likely a separate leg of the same multisport session. No action needed."
-            )
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder
-    private var resolutionButtons: some View {
-        Button("Keep This, Delete Other") {
-            onResolve(context.otherActivity.id)
-        }
-        Button("Keep Other, Delete This", role: .destructive) {
-            onResolve(thisActivity.id)
         }
     }
 }

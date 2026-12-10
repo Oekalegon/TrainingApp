@@ -91,6 +91,29 @@ struct MicroCycleViewModelJoinTests {
         #expect(viewModel.overlapWarning(for: a) == .join)
     }
 
+    @Test("a dismissed warning leaves the screen, the badges and the review count (IOS-121)")
+    func dismiss() async throws {
+        let (a, b) = splitRun()
+        let (_, viewModel) = try await makeViewModel([a, b])
+
+        #expect(await viewModel.dismissOverlap(a, with: b))
+
+        #expect(viewModel.overlapContext(for: a) == nil)
+        #expect(viewModel.overlapWarning(for: b) == nil)
+        #expect(viewModel.overlapWarningCount == 0)
+    }
+
+    @Test("joinActivities returns the joined activity, which the screen goes on to show (IOS-121)")
+    func joinReturnsTheJoined() async throws {
+        let (a, b) = splitRun()
+        let (_, viewModel) = try await makeViewModel([a, b])
+
+        let joined = try #require(await viewModel.joinActivities(a, with: b, asOf: day(2)))
+
+        #expect(joined.distanceMeters == 5868)
+        #expect(await viewModel.joinedComponents(of: joined).map(\.id) == [a.id, b.id])
+    }
+
     @Test("An activity's review-list label matches its card badge when it's named by several pairs")
     func reviewLabelMatchesBadge() async throws {
         // `a` and `b` share a span (differing data -> .merge); `c` starts 10 s after `a` ends, so
@@ -121,7 +144,7 @@ struct MicroCycleViewModelJoinTests {
 
         let joined = await viewModel.joinActivities(run, with: ride, asOf: day(2))
 
-        #expect(joined == false)
+        #expect(joined == nil)
         #expect(Set(viewModel.activities(on: day(2)).map(\.id)) == [run.id, ride.id])
     }
 
@@ -130,7 +153,7 @@ struct MicroCycleViewModelJoinTests {
         let (a, b) = splitRun()
         let (_, viewModel) = try await makeViewModel([a, b])
 
-        #expect(await viewModel.joinActivities(a, with: b, asOf: day(2)) == true)
+        #expect(await viewModel.joinActivities(a, with: b, asOf: day(2)) != nil)
         let joined = try #require(viewModel.activities(on: day(2)).first)
         #expect(await viewModel.unjoinActivity(joined, asOf: day(2)) == true)
         #expect(await viewModel.unjoinActivity(a, asOf: day(2)) == true)

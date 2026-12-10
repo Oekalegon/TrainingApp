@@ -34,4 +34,7 @@ public struct PlanLinkContext: Equatable {
     /// The other plans the activity could be linked to: same day, not already completed by another
     /// activity. Never includes ``linkedPlan``.
     public let candidates: [PlanOption]
+    /// For an activity without a plan: the candidate that looks like what was done, which the screen suggests linking
+    /// (IOS-121). `nil` when none is of the activity's sport.
+    public var suggestion: PlanOption?
 }
