@@ -126,6 +126,25 @@ struct ActivityPlanComparisonTests {
         #expect(result.onTarget == 1)
     }
 
+    @Test("the interval table reads a recorded, a skipped and an unrecorded step aloud")
+    func intervalTableSpokenText() throws {
+        let result = try #require(comparison(steps: recorded([300, 900]), duration: 900))
+        let done = ActivityIntervalsTable.spokenText(of: result.steps[1])
+        #expect(done.hasPrefix("Goal \(result.steps[1].goal), time 10:00"))
+        let withHeartRate = ActivityPlanComparison.StepRow(
+            id: 0, title: "Work", goal: "5:00", target: nil, targetSymbol: nil, repeatText: nil,
+            actual: WorkoutStepActual(
+                duration: "5:02", distance: nil, averageHeartRate: "152", averagePace: "6:32 /km", wasGoalMet: nil
+            ),
+            isSkipped: false, recordedStepID: 0, completed: nil, onTarget: nil
+        )
+        #expect(ActivityIntervalsTable.spokenText(of: withHeartRate)
+            == "Goal 5:00, time 5:02, pace 6:32 /km, average heart rate 152 beats per minute")
+        #expect(ActivityIntervalsTable.spokenText(of: result.steps[2]).hasSuffix("skipped"))
+        let unscored = try #require(comparison(steps: [], duration: 1200))
+        #expect(ActivityIntervalsTable.spokenText(of: unscored.steps[0]).hasSuffix("not recorded"))
+    }
+
     @Test("without recorded steps the plan is shown alone, with no scores")
     func unscored() throws {
         let result = try #require(comparison(steps: [], duration: 1200))

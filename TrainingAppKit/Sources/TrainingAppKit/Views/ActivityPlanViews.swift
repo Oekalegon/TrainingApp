@@ -100,6 +100,9 @@ struct ActivityPlanDetailScreen: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            if !comparison.steps.isEmpty {
+                Section("Intervals") { ActivityIntervalsTable(steps: comparison.steps) }
+            }
             Section("Steps") {
                 ForEach(comparison.steps) { step in
                     StepRowView(step: step, isHighlighted: step.recordedStepID != nil && step.recordedStepID == highlightedStepID)
