@@ -188,7 +188,7 @@ struct MicroCycleViewModelWatchSyncTests {
         let (joining, plan, activity) = try await makeViewModel(scheduler: joinScheduler, extra: [rest])
         let otherPiece = try #require(joining.model.activities.first { $0.id != activity.id })
 
-        #expect(await joining.joinActivities(activity, with: otherPiece, asOf: today))
+        #expect(await joining.joinActivities(activity, with: otherPiece, asOf: today) != nil)
         await joining.pendingWatchSync?.value
         await expectKeptAsDone(plan, by: joinScheduler)
 
@@ -209,7 +209,7 @@ struct MicroCycleViewModelWatchSyncTests {
         let (viewModel, _, activity) = try await makeViewModel(scheduler: scheduler, extra: [ride])
         let otherPiece = try #require(viewModel.model.activities.first { $0.id != activity.id })
 
-        #expect(await viewModel.joinActivities(activity, with: otherPiece, asOf: today) == false)
+        #expect(await viewModel.joinActivities(activity, with: otherPiece, asOf: today) == nil)
 
         #expect(viewModel.pendingWatchSync == nil)
         #expect(await scheduler.callLog.isEmpty)

@@ -91,22 +91,36 @@ extension MicroCycleViewModel {
     /// (``OverlapRecommendation/join``, MVP1-80) — into a single activity. The originals stay
     /// stored and are only hidden behind the joined activity, so this is undone by
     /// ``unjoinActivity(_:asOf:)``. Failures fail silently, like every other store-mutating action
-    /// here, but unlike those it reports whether the join happened, so the detail sheet only closes
-    /// on success rather than looking as if a refused join (pieces of different sports, or one
-    /// already joined elsewhere) had worked.
+    /// here, but unlike those it returns the joined activity, so the activity screen can show it, and
+    /// say so when a join was refused (pieces of different sports, or one already joined elsewhere).
     ///
     /// Then requests a Watch sync (MVP2-116), since the change can link or unlink a plan.
     ///
-    /// - Returns: `true` if the activities were joined.
+    /// - Returns: The joined activity, or `nil` if nothing was joined.
     @discardableResult
-    public func joinActivities(_ activity: Activity, with other: Activity, asOf today: Date = .now) async -> Bool {
+    public func joinActivities(_ activity: Activity, with other: Activity, asOf today: Date = .now) async -> Activity? {
+        let joinedID: UUID?
         do {
-            try await model.joinActivities(activity.id, other.id, asOf: today)
+            joinedID = try await model.joinActivities(activity.id, other.id, asOf: today)
         } catch {
-            return false
+            return nil
         }
         await refreshPeriodCachesIfNeeded(asOf: today, activitiesChanged: true)
         requestWatchSync(asOf: today)
+        return model.activities.first { $0.id == joinedID }
+    }
+
+    /// Dismisses the overlap warning about this pair for good (IOS-121): the activity screen, the card badges, the More
+    /// tab's count and the review list all leave it out, as they read `TrainingModel.overlapAdvice`.
+    ///
+    /// - Returns: `false` if it couldn't be stored.
+    @discardableResult
+    public func dismissOverlap(_ activity: Activity, with other: Activity) async -> Bool {
+        do {
+            try await model.dismissOverlap(activity.id, other.id)
+        } catch {
+            return false
+        }
         return true
     }
 
@@ -128,7 +142,7 @@ extension MicroCycleViewModel {
     }
 
     /// The pieces `activity` was joined from, earliest first, or empty if it isn't a joined
-    /// activity — backs the detail sheet's "Joined from" section (MVP1-80).
+    /// activity — backs the activity screen's joined card (MVP1-80).
     public func joinedComponents(of activity: Activity) async -> [Activity] {
         (try? await model.components(ofJoinedActivity: activity.id)) ?? []
     }

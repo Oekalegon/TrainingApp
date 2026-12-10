@@ -152,17 +152,6 @@ public struct AppTabView: View {
                     onConnectHealth: { Task { await viewModel.connectHealthData() } },
                     overlapReviewItems: overlapReviewItems,
                     athleteTimeZone: viewModel.athleteTimeZone,
-                    activityDetailViewModel: { viewModel.activityDetailViewModel(for: $0) },
-                    onResolveOverlap: { await viewModel.resolveOverlap(deleting: $0) },
-                    onDeleteActivity: { await viewModel.deleteActivity($0) },
-                    onJoinActivities: { await viewModel.joinActivities($0, with: $1) },
-                    onUnjoinActivity: { await viewModel.unjoinActivity($0) },
-                    loadJoinedComponents: { await viewModel.joinedComponents(of: $0) },
-                    onLinkPlan: { await viewModel.linkActivity($0, toPlan: $1) },
-                    onUnlinkPlan: { await viewModel.unlinkActivity($0) },
-                    onEditActivity: { activity, edit in
-                        await viewModel.editActivity(activity, with: edit) != nil
-                    },
                     watchSync: watchSync,
                     watchCues: watchCues,
                     watchScreens: watchScreens,

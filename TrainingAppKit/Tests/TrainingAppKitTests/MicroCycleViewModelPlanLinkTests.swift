@@ -53,6 +53,62 @@ struct MicroCycleViewModelPlanLinkTests {
         return (viewModel, plans, model.activities[0])
     }
 
+    @Test("an unlinked activity is offered the day's plan closest to what was done (IOS-121)")
+    func suggestion() async throws {
+        let (viewModel, plans, activity) = try await makeViewModel(planMinutes: [90, 30], activityMinutes: 32)
+        #expect(viewModel.planLinkContext(for: activity)?.suggestion == nil)
+
+        await viewModel.unlinkActivity(activity, asOf: day(2))
+
+        let unlinked = try #require(viewModel.activities(on: day(2)).first)
+        let context = try #require(viewModel.planLinkContext(for: unlinked))
+        #expect(context.linkedPlan == nil)
+        #expect(context.suggestion?.id == plans[1].id)
+    }
+
+    @Test("the suggestion goes by distance too, and a plan without a goal to compare comes last (IOS-121)")
+    func suggestionByDistance() async throws {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store
+        )
+        let model = TrainingModel(stores: stores, athlete: AthleteProfile.fixture(timeZoneIdentifier: "UTC"))
+        var plans: [PlannedActivity] = []
+        for (index, goal) in [StepGoal.open, .distance(15_000), .distance(5_000)].enumerated() {
+            let w = StructuredWorkout(
+                name: "Run \(index)", sport: .running,
+                blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: goal)])]
+            )
+            try await model.add(w, asOf: day(2))
+            let plan = PlannedActivity(workoutID: w.id, date: day(2))
+            try await model.add(plan, asOf: day(2))
+            plans.append(plan)
+        }
+        try await model.load(in: day(0)...day(6), asOf: day(2))
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(2))
+        let run = Activity(source: .healthKit(UUID()), sport: .running, start: day(2), duration: 1_800, distanceMeters: 5_200)
+
+        #expect(viewModel.planLinkContext(for: run)?.suggestion?.id == plans[2].id)
+
+        try await model.deletePlan(id: plans[1].id, asOf: day(2))
+        try await model.deletePlan(id: plans[2].id, asOf: day(2))
+        #expect(viewModel.planLinkContext(for: run)?.suggestion?.id == plans[0].id)
+    }
+
+    @Test("no plan is suggested for an activity of another sport (IOS-121)")
+    func noSuggestionForAnotherSport() async throws {
+        let (viewModel, _, activity) = try await makeViewModel(planMinutes: [30], activityMinutes: 30)
+        await viewModel.unlinkActivity(activity, asOf: day(2))
+        var ride = activity
+        ride.linkedPlanID = nil
+        ride.sport = .cycling
+
+        let context = try #require(viewModel.planLinkContext(for: ride))
+        #expect(context.suggestion == nil)
+        #expect(!context.candidates.isEmpty)
+    }
+
     @Test("a clearly matched activity shows its plan, with no ambiguity and no alternatives")
     func linkedContext() async throws {
         let (viewModel, plans, activity) = try await makeViewModel(planMinutes: [30], activityMinutes: 30)

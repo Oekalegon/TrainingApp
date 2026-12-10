@@ -506,7 +506,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   outdoors). Workouts imported before it get theirs after launch (`backfillStoredActivities`, with the best efforts).
 - **Details grid** (IOS-118, `ActivityDetailsGrid`, `ActivityDetailViewModel.figures`): an "Activity Details" section
   with every figure as a label over a value, three to a row (two at accessibility text sizes), right under the header
-  and the overlap section. What belongs together stands side by side: time (moving), distance and pace (per km or
+  and the overlap card. What belongs together stands side by side: time (moving), distance and pace (per km or
   mile; per 100 m or 100 yd swimming; per 500 m rowing) or speed for cycling; then load, average and maximum heart
   rate; then climb, average cadence (steps or revolutions per minute), the elapsed time when it is a minute or more
   longer than the moving time, and how hard it felt. A figure
@@ -624,30 +624,28 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   footer additionally rolls that same breakdown up into the 80/20 low vs. moderate-to-high split
   (MVP1-48, `TimeInZone.polarizedSplit`).
 - No cadence or elevation charts yet.
-- **Overlap section** (MVP1-63): shown when `MicroCycleViewModel.overlapContext(for:)` finds this
-  activity part of a pair — unlike the day-list badge above, this includes `.possibleMultisport`
-  (informational only, no action), since the detail screen is where all five
-  `OverlapRecommendation` cases are meant to surface distinctly (MVP1-29). `.duplicate` offers a
-  single "Remove Duplicate" action (the pair's `remove` side is already decided);
-  `.merge`/`.conflict` offer both "keep this, delete other" and "keep other, delete this", routed
-  through `MicroCycleViewModel.resolveOverlap(deleting:)` → `TrainingModel.deleteActivity(id:)`. Real
-  field-level merge (picking which source's data to keep per field) and multisport-leg linking
-  aren't implemented — both need new `TrainingCore` data modeling — so `.merge` gets the delete-one
-  fallback rather than an actual field picker.
-- **Join** (MVP1-80): `.join` (same-sport pieces back-to-back, e.g. a run accidentally stopped and
-  restarted) offers "Join into One Activity", routed through `MicroCycleViewModel.joinActivities(_:with:)`
-  → `TrainingModel.joinActivities`. No confirmation alert, unlike Delete: a join is reversible. The
-  originals stay stored behind the joined activity, which the week view shows as one. A joined
-  activity's own detail screen has a "Joined From" section listing its pieces with an "Unjoin
-  Activities" button (`MicroCycleViewModel.unjoinActivity(_:)`). Both actions report success, and the
-  screen only closes when they worked — a refused join (different sports, a piece already joined
-  elsewhere) leaves it open with an inline message.
+- **Overlap card** (MVP1-63, IOS-121, `ActivityOverlapCard`): a yellow card under the header, "Overlap" in a larger
+  font, shown when `MicroCycleViewModel.overlapContext(for:)` finds this activity part of a pair — unlike the day-list
+  badge above, this includes `.possibleMultisport` (informational only, no action) (MVP1-29). `.duplicate` offers
+  "Remove Duplicate"; `.merge`/`.conflict` offer "keep this, delete other" and "keep other, delete this", through
+  `MicroCycleViewModel.resolveOverlap(deleting:)`. Field-level merge and multisport-leg linking aren't implemented.
+  Its **Dismiss** button hides the warning for good (`dismissOverlap(_:with:)` → `TrainingModel.dismissOverlap`), which leaves
+  that pair out of `overlapAdvice`, so the badges, the More count and the review list drop it too. Dismissals are
+  stored on the device, like the activities.
+- **Join** (MVP1-80): `.join` (same-sport pieces back-to-back) offers "Join into One Activity", through
+  `MicroCycleViewModel.joinActivities(_:with:)`. No confirmation alert, since a join is reversible. The screen stays
+  and shows the joined activity, with a card where the overlap card was (`ActivityJoinedCard`): the parts it was made
+  from and "Undo" (`unjoinActivity(_:)`), which closes the screen (IOS-121). A refused join (different sports, a piece
+  already joined elsewhere) shows a message.
 - **Edit** (IOS-119, MVP2-151): "Edit…" in the ⋯ menu opens a sheet with the title (the plan's or sport's name in the empty field), sport, venue, relative effort and notes. The venue is a row of on/off buttons (road, trail, track, treadmill; indoor for a sport without a treadmill), with a second row for a track (indoor, outdoor) or a trail (on-trail, off-trail); tapping the selected one unsets it. A plain "indoors" or "outdoors" from Health lights none and is kept unless another is picked. Relative effort is a slider of ten steps (Easy, Moderate, Max Effort), "Not Set" until touched; the details grid shows it as Easy (1–3), Moderate (4–6) or Hard (7–10) with the number. At the accessibility text sizes the buttons stand under each other. `MicroCycleViewModel.editActivity(_:with:)` saves through `TrainingModel.editActivity`, which a re-import keeps, and refreshes the week's caches and the pace history; the screen updates and the athlete's title is also what cards, the Mac calendar and search show. Notes have their own section under the details grid. A failed save keeps the sheet open with an alert. A linked activity otherwise takes its plan's sport and venue, else the athlete's usual venue (TrainingKit). There is not yet a way to give an edited activity back to its plan.
 - **Planned workout link** (MVP2-42): shown when the activity is linked to a plan or an unmatched plan
-  exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). A linked plan shows as the planned workout card (IOS-126,
+  exists on its day (`MicroCycleViewModel.planLinkContext(for:)`). An activity without a plan gets a card in the
+  planned workout's place when an unmatched plan of that day has its sport (`PlanLinkContext.suggestion`, IOS-121,
+  `ActivityPlanSuggestionCard`): the plan closest in duration and distance, with "Link to This Workout", after which the
+  screen stays and shows the planned workout card. Other plans are linked from the ⋯ menu. A linked plan shows as the planned workout card (IOS-126,
   `ActivityPlanComparison`), with the rows that confirm or switch the plan under it (the unlink button is on the detail screen); there is no separate "Planned
-  Workout" section (IOS-138). Without a card (an unlinked activity, or a plan whose workout is gone) those rows, unlink included, are a "Planned
-  Workout" section of their own. The card shows the plan's duration and distance planned against done, with the signed
+  Workout" section (IOS-138). For a plan whose workout is gone there is no card, and those rows, unlink included, are a "Planned Workout" section of
+  their own. The card shows the plan's duration and distance planned against done, with the signed
   difference and its share of the plan ("+6 %"). A figure the steps do not fix is forecast from the athlete's paces (TrainingKit's
   `StatisticsCalculator.projection`) and written in a quieter color; a workout with an open step has neither figure, and the distance
   needs a recorded distance. Then how much was completed and how much of the judged time was on
@@ -679,12 +677,12 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   comes from the screen's snapshot, so it appears once the check has run; linking or unlinking a plan
   runs the check again.
 - **Delete Activity** (MVP1-65, IOS-119): in the ⋯ menu, with "Link to Planned Workout" (or switch and unlink), independent of
-  the Overlap section above
+  the Overlap card above
   (always available, not just when `overlapAdvice` flags something) — e.g. a bad HealthKit import
   the athlete just wants gone. Gated behind a confirmation alert ("Delete Activity? This can't be
   undone."), since it's irreversible from the UI. Routed through
   `MicroCycleViewModel.deleteActivity(_:asOf:)` → the same `TrainingModel.deleteActivity(id:)` the
-  Overlap section's resolution buttons use, so a deleted HealthKit-sourced activity is tombstoned
+  Overlap card's resolution buttons use, so a deleted HealthKit-sourced activity is tombstoned
   (MVP1-64) and won't reappear on the next resync either way.
 
 Tapping a *planned* (not-yet-completed) activity (MVP2-38) pushes a small read-only screen

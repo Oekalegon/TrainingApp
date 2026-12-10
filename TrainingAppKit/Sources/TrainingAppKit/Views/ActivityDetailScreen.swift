@@ -1,25 +1,47 @@
 import SwiftUI
 import TrainingCore
 
-/// A completed activity's detail, pushed onto the tab's navigation stack from the week screen and the Dashboard
-/// (IOS-117): the back button returns to the list.
+/// A completed activity's detail, pushed onto the tab's navigation stack from the week screen, the Dashboard, More and
+/// the search results (IOS-117): the back button returns to the list.
 struct ActivityDetailScreen: View {
     let viewModel: MicroCycleViewModel
     let activity: Activity
+    /// Called after anything done here that changes what a list shows, such as an edit or a dismissed warning.
+    var onChange: () -> Void = {}
+    /// The joined activity, once this one was joined with another: the screen then shows it, with its Undo (IOS-121).
+    @State private var joined: Activity?
 
     var body: some View {
+        let shown = joined ?? activity
         ActivityDetailView(
-            viewModel: viewModel.activityDetailViewModel(for: activity),
-            onResolveOverlap: { id in await viewModel.resolveOverlap(deleting: id) },
-            onDelete: { await viewModel.deleteActivity(activity) },
-            onJoin: { other in await viewModel.joinActivities(activity, with: other) },
-            onUnjoin: { await viewModel.unjoinActivity(activity) },
-            loadComponents: { await viewModel.joinedComponents(of: activity) },
-            onLinkPlan: { await viewModel.linkActivity(activity, toPlan: $0) },
-            onUnlinkPlan: { await viewModel.unlinkActivity(activity) },
-            onEdit: { edit in
-                await viewModel.editActivity(activity, with: edit) != nil
-            }
+            viewModel: viewModel.activityDetailViewModel(for: shown),
+            onResolveOverlap: { id in
+                await viewModel.resolveOverlap(deleting: id)
+                onChange()
+            },
+            onDelete: {
+                await viewModel.deleteActivity(shown)
+                onChange()
+            },
+            onJoin: { other in
+                guard let result = await viewModel.joinActivities(shown, with: other) else { return false }
+                joined = result
+                onChange()
+                return true
+            },
+            onUnjoin: { changed(await viewModel.unjoinActivity(shown)) },
+            onDismissOverlap: { other in changed(await viewModel.dismissOverlap(shown, with: other)) },
+            loadComponents: { await viewModel.joinedComponents(of: shown) },
+            onLinkPlan: { changed(await viewModel.linkActivity(shown, toPlan: $0)) },
+            onUnlinkPlan: { changed(await viewModel.unlinkActivity(shown)) },
+            onEdit: { edit in changed(await viewModel.editActivity(shown, with: edit) != nil) }
         )
+        // A new activity loads its own route, place and parts.
+        .id(shown.id)
+    }
+
+    private func changed(_ succeeded: Bool) -> Bool {
+        if succeeded { onChange() }
+        return succeeded
     }
 }
