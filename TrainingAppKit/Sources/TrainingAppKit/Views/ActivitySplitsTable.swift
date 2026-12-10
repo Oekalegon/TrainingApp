@@ -22,15 +22,18 @@ struct ActivitySplitsTable: View {
                 // A line above every row, the first under the header; in a Grid a view that is no row spans the columns.
                 Divider()
                 GridRow {
+                    // A modifier on a GridRow reaches every cell, so the row is read once, from its first cell.
                     Text(number(of: row.split)).foregroundStyle(.secondary)
-                    Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
-                    Text(measure.text(row.split.value)).foregroundStyle(Color.blue)
-                    Text(row.averageBPM.map { "\($0) bpm" } ?? "–").foregroundStyle(Color.red)
+                        .accessibilityLabel(number(of: row.split))
+                        .accessibilityValue(spoken(row))
+                    Group {
+                        Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
+                        Text(measure.text(row.split.value)).foregroundStyle(Color.blue)
+                        Text(row.averageBPM.map { "\($0) bpm" } ?? "–").foregroundStyle(Color.red)
+                    }
+                    .accessibilityHidden(true)
                 }
                 .font(.subheadline).monospacedDigit()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(number(of: row.split))
-                .accessibilityValue(spoken(row))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

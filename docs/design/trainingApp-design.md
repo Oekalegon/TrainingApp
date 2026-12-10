@@ -636,7 +636,10 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   Core refuses anyway. Routed through `MicroCycleViewModel.linkActivity(_:toPlan:)`/`unlinkActivity(_:)`
   → `TrainingModel.linkActivity`/`unlinkActivity`. Like join, each action closes the screen on success
   and leaves it open with an inline message when refused. An unlink sticks: only newly imported
-  activities are auto-matched.
+  activities are auto-matched. Under the card on the
+  activity screen is a table of the intervals (IOS-141): a row per planned step with its goal, then the time, pace or speed (as the
+  sport has it; no column for a sport with neither) and average heart rate recorded for it. A skipped step says so, a step
+  without a recording has a dash, and there is no total row, since the card has the totals.
 - **Field test** (MVP2-157): for a test activity whose result couldn't be measured, a "Field Test"
   section with the reason and what to do next (the prompt for measured results is in §2.1). It
   comes from the screen's snapshot, so it appears once the check has run; linking or unlinking a plan

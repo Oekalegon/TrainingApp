@@ -15,6 +15,15 @@ public struct WorkoutStepActual: Equatable, Sendable {
     public let averagePace: String?
     /// Whether the Watch counted the step's goal as met; `nil` when it didn't say.
     public let wasGoalMet: Bool?
+    /// The pace behind ``averagePace`` as a number, for a view that writes it as the sport does (``ActivityPaceMeasure``,
+    /// so a ride reads as a speed); `nil` without a distance.
+    public var secondsPerKilometer: Double? = nil
+
+    /// The pace or speed as `measure` writes it; `nil` without a distance, or for a sport with no pace.
+    func paceText(in measure: ActivityPaceMeasure?) -> String? {
+        guard let measure, let secondsPerKilometer else { return nil }
+        return measure.text(measure.value(secondsPerKilometer: secondsPerKilometer))
+    }
 }
 
 /// The stretch after the plan's last step as the step list shows it (MVP2-146): a card of its own
@@ -193,7 +202,8 @@ public struct WorkoutBlockCard: Identifiable, Equatable, Sendable {
             distance: distanceMeters.map { actualDistanceText($0, in: distanceSystem) },
             averageHeartRate: averageHeartRateBPM.map { Int($0.rounded()).formatted() },
             averagePace: pace,
-            wasGoalMet: wasGoalMet
+            wasGoalMet: wasGoalMet,
+            secondsPerKilometer: distanceMeters.flatMap { $0 >= 1 && duration > 0 ? duration / $0 * 1000 : nil }
         )
     }
 
