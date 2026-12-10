@@ -10,8 +10,6 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
     let seconds: Double
     /// Its pace or speed, as ``ActivityPaceMeasure`` writes it.
     let value: Double
-    /// The bar's length against the fastest effort's, from 0.15 to 1: longer for faster, like the splits.
-    let fraction: Double
 
     /// A row per effort of a distance this version knows, shortest first; empty when the efforts are not worked out
     /// (`nil`) or there are none.
@@ -22,15 +20,23 @@ struct ActivityBestEffortRow: Identifiable, Equatable {
             else { return nil }
             return (distance, effort, value)
         }
-        // Plotted values rise with speed whatever the measure.
-        let fastest = found.max { measure.plotted($0.value) < measure.plotted($1.value) }?.value ?? 1
         return found.sorted { $0.distance.meters < $1.distance.meters }.map { row in
             let start = max(row.effort.startOffset, 0)
             return ActivityBestEffortRow(
                 id: row.distance, span: start...(start + row.effort.duration), seconds: row.effort.duration,
-                value: row.value,
-                fraction: ActivityPaceDetailScreen.barFraction(row.value, best: fastest, style: measure.style))
+
+                value: row.value)
         }
+    }
+
+    /// The pace axis the bars are drawn on, as plotted (``ActivityPaceMeasure/plotted(_:)``): it ends at the fastest
+    /// effort and does not start at zero, so the bars end clearly apart; the slowest still has at least a fifth of the
+    /// width. Efforts close together keep an axis of a tenth of the fastest figure, so a second doesn't look like much.
+    static func plottedDomain(of rows: [ActivityBestEffortRow], measure: ActivityPaceMeasure) -> ClosedRange<Double> {
+        let plotted = rows.map { measure.plotted($0.value) }
+        guard let slowest = plotted.min(), let fastest = plotted.max() else { return 0...1 }
+        let width = max((fastest - slowest) * 1.25, abs(fastest) * 0.1)
+        return (fastest - width)...fastest
     }
 
     /// "From 12:34 to 16:39": where in the activity the effort was.

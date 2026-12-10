@@ -1,20 +1,21 @@
+import Charts
 import SwiftUI
 import TrainingCore
 
-/// The best efforts graph in the activity's Pace section (IOS-140): a row per standard distance the run holds, with a bar
-/// that ends in an arrowhead, longer the faster, fading in from the left to the pace blue. The time is in the duration's
-/// color and the pace in the pace chart's blue, as in the splits table. Tapping a row highlights where the effort was on
-/// the pace chart above (`highlighted`); tapping it again clears that.
+/// The best efforts chart in the activity's Pace section (IOS-140): the standard distances the run holds down the side,
+/// each with its time and pace under it, in the colors of the splits table, and a horizontal bar on a shared pace axis,
+/// further to the right the faster, ending in an arrowhead and fading in from the left to the pace blue. Tapping a
+/// distance highlights where the effort was on the pace chart above (`highlighted`); tapping it again clears that.
 struct ActivityBestEffortsView: View {
     let rows: [ActivityBestEffortRow]
     let measure: ActivityPaceMeasure
     @Binding var highlighted: BestEffortDistance?
 
-    @ScaledMetric(relativeTo: .subheadline) private var titleWidth = 104.0
-    @ScaledMetric(relativeTo: .subheadline) private var paceWidth = 68.0
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight = 38.0
+    @ScaledMetric(relativeTo: .subheadline) private var titleWidth = 112.0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Best Efforts").accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -23,53 +24,91 @@ struct ActivityBestEffortsView: View {
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
-            ForEach(rows) { row in
-                Button {
-                    highlighted = highlighted == row.id ? nil : row.id
-                } label: {
-                    line(row)
-                }
-                .buttonStyle(.plain)
-                // The highlight reaches past the text, which stays in line with the header.
-                .padding(.horizontal, -6)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Best \(row.id.spokenTitle)")
-                .accessibilityValue(row.spokenValue(measure: measure))
-                .accessibilityAddTraits(highlighted == row.id ? [.isButton, .isSelected] : .isButton)
-                .accessibilityHint("Highlights it on the \(measure.style == .pace ? "pace" : "speed") chart")
-                .accessibilityAction { highlighted = highlighted == row.id ? nil : row.id }
-            }
+            chart
+                // A chart's bars can't be pressed with VoiceOver, so it gets a button per distance instead.
+                .accessibilityRepresentation { buttons }
         }
         .padding(.vertical, 4)
     }
 
-    private func line(_ row: ActivityBestEffortRow) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(row.id.title).foregroundStyle(.primary)
-                Text(WorkoutBlockCard.durationText(row.seconds)).font(.caption).foregroundStyle(WorkoutColors.duration)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .frame(width: titleWidth, alignment: .leading)
-            GeometryReader { geometry in
-                ArrowBar()
-                    .fill(LinearGradient(colors: [Color.blue.opacity(0), Color.blue], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: geometry.size.width * row.fraction)
-            }
-            .frame(height: 18)
-            Text(measure.text(row.value))
-                .foregroundStyle(Color.blue)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(width: paceWidth, alignment: .trailing)
+    private var chart: some View {
+        let domain = ActivityBestEffortRow.plottedDomain(of: rows, measure: measure)
+        let figures = measure.style == .pace ? (-domain.upperBound)...(-domain.lowerBound) : domain
+        let ticks = ActivityChartData.niceTicks(in: figures, steps: measure.tickSteps, maximumCount: 4)
+            .map { measure.plotted($0) }
+        let titles = rows.map(\.id.title)
+        let byTitle = Dictionary(uniqueKeysWithValues: rows.map { ($0.id.title, $0) })
+        return Chart(rows) { row in
+            BarMark(
+                xStart: .value("Base", domain.lowerBound), xEnd: .value("Pace", measure.plotted(row.value)),
+                y: .value("Distance", row.id.title), height: .fixed(18)
+            )
+            .foregroundStyle(
+                LinearGradient(colors: [Color.blue.opacity(0), Color.blue], startPoint: .leading, endPoint: .trailing))
+            .clipShape(ArrowBar())
+            .opacity(highlighted == nil || highlighted == row.id ? 1 : 0.35)
         }
-        .font(.subheadline).monospacedDigit()
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(
-            RoundedRectangle(cornerRadius: 8).fill(Color.blue.opacity(highlighted == row.id ? 0.12 : 0)))
-        .contentShape(Rectangle())
+        .chartXScale(domain: domain)
+        .chartYScale(domain: titles)
+        .chartXAxis {
+            AxisMarks(values: ticks) { value in
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel {
+                    if let plotted = value.as(Double.self) { Text(measure.figureText(measure.plotted(plotted))) }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(preset: .aligned, position: .leading, values: titles) { value in
+                AxisValueLabel(horizontalSpacing: 8) {
+                    if let title = value.as(String.self), let row = byTitle[title] {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(title).font(.subheadline).foregroundStyle(Color.primary)
+                            HStack(spacing: 6) {
+                                Text(WorkoutBlockCard.durationText(row.seconds)).foregroundStyle(WorkoutColors.duration)
+                                Text(measure.text(row.value)).foregroundStyle(Color.blue)
+                            }
+                            .font(.caption)
+                        }
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(width: titleWidth, alignment: .leading)
+                    }
+                }
+            }
+        }
+        // The whole row is the target, labels included.
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { location in
+                        guard let frame = proxy.plotFrame,
+                              let title: String = proxy.value(atY: location.y - geometry[frame].minY),
+                              let row = byTitle[title]
+                        else { return }
+                        toggle(row.id)
+                    }
+            }
+        }
+        .frame(height: CGFloat(rows.count) * rowHeight + 24)
+    }
+
+    private var buttons: some View {
+        VStack {
+            ForEach(rows) { row in
+                Button("Best \(row.id.spokenTitle)") { toggle(row.id) }
+                    .accessibilityValue(row.spokenValue(measure: measure))
+                    .accessibilityAddTraits(highlighted == row.id ? .isSelected : [])
+                    .accessibilityHint("Highlights it on the \(measure.style == .pace ? "pace" : "speed") chart")
+            }
+        }
+    }
+
+    private func toggle(_ distance: BestEffortDistance) {
+        highlighted = highlighted == distance ? nil : distance
     }
 }
 

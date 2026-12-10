@@ -25,12 +25,21 @@ struct ActivityBestEffortTests {
         #expect(rows[1].seconds == 300)
     }
 
-    @Test("the fastest effort's bar is full length and a slower one's is shorter")
-    func fractions() throws {
+    @Test("the axis ends at the fastest effort and leaves the slowest a fifth of the width")
+    func domain() throws {
         let rows = ActivityBestEffortRow.make(
-            efforts: [effort(.meters400, duration: 96), effort(.kilometer1, duration: 300)], measure: try measure())
-        #expect(rows[0].fraction == 1)
-        #expect(abs(rows[1].fraction - 0.8) < 1e-9)
+            efforts: [effort(.meters400, duration: 96), effort(.kilometer1, duration: 340)], measure: try measure())
+        let domain = ActivityBestEffortRow.plottedDomain(of: rows, measure: try measure())
+        #expect(domain == -365 ... -240)
+        #expect(abs((-340 - domain.lowerBound) / (domain.upperBound - domain.lowerBound) - 0.2) < 1e-9)
+    }
+
+    @Test("efforts close together are not stretched apart")
+    func narrowDomain() throws {
+        let rows = ActivityBestEffortRow.make(
+            efforts: [effort(.kilometer1, duration: 300), effort(.kilometers5, duration: 1505)], measure: try measure())
+        #expect(ActivityBestEffortRow.plottedDomain(of: rows, measure: try measure()) == -330 ... -300)
+        #expect(ActivityBestEffortRow.plottedDomain(of: [], measure: try measure()) == 0...1)
     }
 
     @Test("a miles athlete gets the pace per mile")

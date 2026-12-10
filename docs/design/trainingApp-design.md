@@ -542,12 +542,13 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   trapezoid rule, a gap longer than the chart's adding neither distance nor time); the Watch's own `HKWorkoutEvent`
   segments come with WATCH-116. The fastest split is over whole units only.
 - **Best efforts** (IOS-140, `ActivityBestEffortsView`, `ActivityBestEffortRow`): in the Pace section under the chart, a
-  row per standard distance the run holds (400 m to marathon, `Activity.bestEfforts`; one without an effort is left
-  out): the distance and the time it took (duration yellow), a bar ending in an arrowhead, as long as the effort is fast
-  compared with the fastest one (like the splits, never under 15 %), fading in from the left to the pace blue, and the
-  pace per kilometre or mile. Tapping a row marks the effort on the pace chart (a shaded stretch between two lines, from
+  bar chart with the standard distances the run holds down the side (400 m to marathon, `Activity.bestEfforts`; one
+  without an effort is left out), each with its time (duration yellow) and pace per kilometre or mile (pace blue) under
+  its name, and a horizontal bar on a shared pace axis, ending in an arrowhead and fading in from the left to the pace
+  blue. The axis ends at the fastest effort and doesn't start at zero (`plottedDomain`), so the bars end clearly apart.
+  Tapping a distance's row dims the others and marks the effort on the pace chart (a shaded stretch between two lines, from
   its start for its duration) and writes "From … to …" beside the header; tapping it again clears it. VoiceOver reads
-  each row as a button with its time, pace and place in the activity. Only for a run: the sport changed to another one
+  each distance as a button with its time, pace and place in the activity. Only for a run: the sport changed to another one
   hides the graph. Runs stored before best efforts get them from `TrainingModel.backfillBestEfforts()`, which the app
   starts once the launch screen is gone (`TrainingAppEnvironment.backfillBestEfforts()`, not on a background launch);
   a failure is only logged.
