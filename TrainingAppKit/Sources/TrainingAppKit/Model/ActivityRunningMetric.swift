@@ -88,6 +88,9 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     var speedCheck: SpeedCheck? = nil
     /// For step length: the athlete's height in centimetres, when known, for ``shareOfHeight`` (IOS-154).
     var heightCentimeters: Double? = nil
+    /// The medians by pace band and grade zone, worked out once in ``make(activity:duration:elevation:)``: the tables read
+    /// them on every render and the moments they come from are thousands.
+    private(set) var bands = Bands()
 
     /// One running reading with the speed at its moment and how long it lasted.
     struct Moment: Equatable, Sendable {
@@ -172,7 +175,8 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     // MARK: Making the metrics
 
     /// The metrics `activity` has, in the card's order: those with at least two readings and some running to take
-    /// the figures from. Empty for an activity with none, as for an indoor walk.
+    /// the figures from. A reading of zero is left out, so a ride's cadence is the pedalling cadence: coasting doesn't
+    /// pull the median down. Empty for an activity with none, as for an indoor walk.
     ///
     /// - Parameters:
     ///   - activity: The completed activity.
@@ -268,9 +272,13 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
         guard let median = percentile(0.5, of: weighted), let low = percentile(0.1, of: weighted),
               let high = percentile(0.9, of: weighted)
         else { return nil }
-        return ActivityRunningMetric(
+        var metric = ActivityRunningMetric(
             kind: kind, points: points, duration: end, median: median, low: low, high: high,
             yDomain: domain(of: points.map(\.value), kind: kind), moments: moments)
+        metric.bands = Bands(
+            metric: metric.computePaceBands(in: .metric), imperial: metric.computePaceBands(in: .imperial),
+            grade: metric.computeGradeBands())
+        return metric
     }
 
     /// The `fraction` percentile of values counted for their weights: each value sits at the middle of its share of the
@@ -428,6 +436,13 @@ extension ActivityRunningMetric {
         var id: Double { fastest }
     }
 
+    /// The comparisons of a metric, worked out once: the pace bands in each system and the grade bands.
+    struct Bands: Equatable, Sendable {
+        var metric: [PaceBand] = []
+        var imperial: [PaceBand] = []
+        var grade: [GradeBand] = []
+    }
+
     /// The width of a band, in seconds per kilometre or mile: 30 s/km, and 45 s/mi to be about as wide.
     static func bandWidth(in system: DistanceSystem) -> Double { system == .metric ? 30 : 45 }
 
@@ -437,6 +452,11 @@ extension ActivityRunningMetric {
     /// The median of the readings in each band of pace, fastest first, for the metrics compared by pace. Empty when
     /// fewer than two bands have enough readings: one band says what the headline does.
     func paceBands(in system: DistanceSystem) -> [PaceBand] {
+        system == .metric ? bands.metric : bands.imperial
+    }
+
+    /// The bands of ``paceBands(in:)``, worked out from the moments.
+    fileprivate func computePaceBands(in system: DistanceSystem) -> [PaceBand] {
         guard isComparedByPace else { return [] }
         let width = Self.bandWidth(in: system)
         let unitMeters = system == .metric ? 1000.0 : 1609.344
@@ -473,7 +493,10 @@ extension ActivityRunningMetric {
     /// the headline does). Empty without the route's grades.
     ///
     /// The zones are IOS-130's; whether they are the right ones is IOS-153.
-    func gradeBands() -> [GradeBand] {
+    func gradeBands() -> [GradeBand] { bands.grade }
+
+    /// The bands of ``gradeBands()``, worked out from the moments.
+    fileprivate func computeGradeBands() -> [GradeBand] {
         guard isComparedByPace else { return [] }
         var groups: [ActivityGradeZone: [Moment]] = [:]
         for moment in moments {

@@ -33,6 +33,35 @@ struct ActivityElevationTests {
             track: ActivityDistanceTrack(speed: activity.speed, start: start))
     }
 
+    @Test("a reading's grade is found within half a minute, or a bucket of the line on a long activity (IOS-152)")
+    func gradeLookupReach() throws {
+        // Eight hours, a reading every 75 s: one per bucket of the 400-point line, so between two readings is 37.5 s.
+        let long = (0..<400).map { ElevationSample(time: start.addingTimeInterval(Double($0) * 75), meters: 100 + Double($0)) }
+        let speeds = (0..<500).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 60), metersPerSecond: 3) }
+        let run = Activity(source: .manual, sport: .running, start: start, duration: 30_000, speed: speeds, elevationSamples: long)
+        let elevation = try #require(ActivityElevation.make(
+            activity: run, duration: 30_000, track: ActivityDistanceTrack(speed: speeds, start: start)))
+        #expect(elevation.grade(atElapsed: 37.5 + 75 * 100) != nil)
+        // A short one keeps its half minute.
+        let short = try #require(make(activity(samples([1, 2, 3, 4, 5, 6]), speed: (0..<40).map {
+            SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 3)
+        })))
+        #expect(short.grade(atElapsed: 25 + 28) != nil)
+        #expect(short.grade(atElapsed: 25 + 40) == nil)
+    }
+
+    @Test("across a pause only a reading within ten seconds counts, since the nearest may be of another stretch (IOS-152)")
+    func gradeLookupAcrossPause() throws {
+        let readings = samples([1, 2, 3, 4, 5, 6, 7, 8], pauseAfter: 3, pause: 900)
+        let speeds = (0..<400).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 3) }
+        let elevation = try #require(make(activity(readings, speed: speeds)))
+        // The readings are at 0, 5, 10, 15, then 915, 920, 925, 930.
+        #expect(elevation.grade(atElapsed: 18) != nil)
+        #expect(elevation.grade(atElapsed: 30) == nil)
+        #expect(elevation.grade(atElapsed: 910) != nil)
+        #expect(elevation.grade(atElapsed: 890) == nil)
+    }
+
     @Test("left out when not worked out yet, empty, or a single reading")
     func missingData() {
         #expect(make(activity(nil)) == nil)
