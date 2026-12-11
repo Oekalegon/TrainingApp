@@ -15,8 +15,10 @@ extension MicroCycleViewModel {
         await applyAthleteChange(asOf: today) { $0.avatarImageData = imageData }
     }
 
-    /// Sets the athlete's height, or removes it with `nil` (IOS-154). A height outside the profile's range (50 to 275 cm)
-    /// is saved as none: the profile checks a height on assignment too.
+    /// Sets the athlete's height, or removes it with `nil` (IOS-154). A height outside the profile's range
+    /// (`AthleteProfile.shortestHeightCentimeters` to `tallestHeightCentimeters`) is saved as none, since the profile
+    /// checks a height on assignment too, and that removes one already on record while this reports success: check a
+    /// typed text with ``AthleteViewModel/heightEntry(from:in:)`` first, as the Personal Information screen does.
     ///
     /// - Parameter centimeters: The height in centimetres, or `nil` for none.
     /// - Returns: Whether the profile was saved.

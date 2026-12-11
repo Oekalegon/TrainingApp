@@ -70,7 +70,7 @@ public struct AthleteViewModel {
         case invalid
     }
 
-    /// The heights the field takes, as the profile does (50 to 275 cm), written in the unit `system` types: "50 to 275"
+    /// The heights the field takes, as the profile does, written in the unit `system` types: "50 to 275"
     /// centimetres, or "20 to 108" inches.
     static func heightRangeText(in system: DistanceSystem) -> String {
         let unit = system == .metric ? 1.0 : centimetersPerInch
@@ -80,14 +80,16 @@ public struct AthleteViewModel {
     }
 
     /// What `text` means, read as centimetres, or as inches for miles. Only an empty text removes the height; one that
-    /// can't be read, or that is outside the profile's range of heights (50 to 275 cm), is invalid, so a typing slip doesn't
+    /// can't be read, or that is outside the profile's range of heights (`AthleteProfile.shortestHeightCentimeters` to
+    /// `tallestHeightCentimeters`), is invalid, so a typing slip doesn't
     /// delete the height on record.
     static func heightEntry(from text: String, in system: DistanceSystem) -> HeightEntry {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return .remove }
         guard let value = try? Double(trimmed, format: .number), value > 0 else { return .invalid }
         let centimeters = system == .metric ? value : value * centimetersPerInch
-        return (AthleteProfile.shortestHeightCentimeters...AthleteProfile.tallestHeightCentimeters).contains(centimeters) ? .set(centimeters) : .invalid
+        let range = AthleteProfile.shortestHeightCentimeters...AthleteProfile.tallestHeightCentimeters
+        return range.contains(centimeters) ? .set(centimeters) : .invalid
     }
 
     /// The athlete's picture as encoded image data, if they chose one (MVP2-132); the avatar shows the
