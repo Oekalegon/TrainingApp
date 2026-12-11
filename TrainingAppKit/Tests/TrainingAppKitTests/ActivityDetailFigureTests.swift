@@ -16,7 +16,7 @@ struct ActivityDetailFigureTests {
         ActivityDetailViewModel(activity: activity, athlete: athlete).figures(distanceSystem: system)
     }
 
-    @Test("a run groups time, distance and pace, then load and both heart rates, then ascent and cadence")
+    @Test("a run groups time, distance and pace, then load and both heart rates, then ascent")
     func runOrder() {
         let activity = Activity(
             source: .manual, sport: .running, start: start, duration: 600, distanceMeters: 2000,
@@ -28,14 +28,14 @@ struct ActivityDetailFigureTests {
         let result = figures(activity)
 
         #expect(result.map(\.kind) == [
-            .time, .distance, .pace, .load, .averageHeartRate, .maximumHeartRate, .ascent, .cadence,
+            .time, .distance, .pace, .load, .averageHeartRate, .maximumHeartRate, .ascent,
         ])
         #expect(result.first { $0.kind == .time }?.value == "10:00")
         #expect(result.first { $0.kind == .distance }?.value == "2 km")
         #expect(result.first { $0.kind == .pace }?.value == "5:00 /km")
         #expect(result.first { $0.kind == .ascent }?.value == "42 m")
         #expect(result.first { $0.kind == .maximumHeartRate }?.value == "170 bpm")
-        #expect(result.first { $0.kind == .cadence }?.value == "172 spm")
+        #expect(!result.contains { $0.label.contains("Cadence") })
     }
 
     @Test("pace follows the distance system")

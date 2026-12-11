@@ -57,8 +57,9 @@ public struct ActivityDetailViewModel {
     public let heartRate: ActivityHeartRate?
     /// The elevation card's line and figures (IOS-130); `nil` without elevation samples, as for indoor activities.
     let elevation: ActivityElevation?
-    /// The running dynamics card's cadence line and figures (IOS-132); `nil` for a sport without steps or without cadence samples.
-    let cadence: ActivityCadence?
+    /// The running dynamics card's metrics (IOS-132), in the card's order; empty for a sport without steps and for an
+    /// activity with no cadence or running dynamics.
+    let runningMetrics: [ActivityRunningMetric]
     /// This activity's heart-rate histogram over the same zones, for the heart rate detail screen (IOS-123).
     public let heartRateHistogram: HeartRateHistogram
     /// The same zones as the Watch's zone dial counts in them; `nil` when they can't be worked out.
@@ -116,7 +117,7 @@ public struct ActivityDetailViewModel {
         self.distanceTrack = ActivityDistanceTrack(speed: activity.speed, start: activity.start)
         self.elevation = ActivityElevation.make(
             activity: activity, duration: chartData.duration, track: distanceTrack)
-        self.cadence = ActivityCadence.make(activity: activity, duration: chartData.duration)
+        self.runningMetrics = ActivityRunningMetric.make(activity: activity, duration: chartData.duration)
         self.heartRate = ActivityHeartRate.make(
             activity: activity, athlete: athlete, chartData: chartData,
             averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)

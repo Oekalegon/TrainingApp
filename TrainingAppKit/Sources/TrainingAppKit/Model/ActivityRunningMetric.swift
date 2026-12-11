@@ -1,0 +1,308 @@
+import Foundation
+import TrainingCore
+
+/// One metric of the running dynamics card (IOS-132): cadence, ground contact time, vertical oscillation, step length
+/// or the vertical ratio over time, with the median and the range most of the run lay in.
+///
+/// The rules are the athlete's (`docs/design/activity-sheet.md`, "Running dynamics"):
+/// - Moments of walking, stops and very slow running are left out of the figures (the line still shows them).
+/// - Readings count for how long they lasted, not one each.
+/// - The headline is the median with the 10th to 90th percentile beside it. There is no maximum: it is a sensor
+///   spike, a sprint or a descent.
+public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
+    /// Which metric a line is. The cases are in the order the card shows them.
+    public enum Kind: CaseIterable, Sendable {
+        /// Steps a minute: steps, not strides (170–190 is usual).
+        case cadence
+        /// Milliseconds a foot stays on the ground.
+        case groundContactTime
+        /// Centimetres the torso moves up and down.
+        case verticalOscillation
+        /// Metres between one step and the next: a step, not a stride, to match the cadence.
+        case stepLength
+        /// The vertical oscillation as a share of the step length, in percent (derived).
+        case verticalRatio
+
+        /// The card's title for the metric.
+        public var title: String {
+            switch self {
+            case .cadence: "Cadence"
+            case .groundContactTime: "Ground Contact Time"
+            case .verticalOscillation: "Vertical Oscillation"
+            case .stepLength: "Step Length"
+            case .verticalRatio: "Vertical Ratio"
+            }
+        }
+
+        /// The least height of the axis, in the metric's own unit, so a steady value doesn't look jumpy.
+        fileprivate var minimumSpan: Double {
+            switch self {
+            case .cadence: 30
+            case .groundContactTime: 60
+            case .verticalOscillation: 4
+            case .stepLength: 0.3
+            case .verticalRatio: 4
+            }
+        }
+
+        /// What the axis' ends are rounded outwards to.
+        fileprivate var rounding: Double {
+            switch self {
+            case .cadence, .groundContactTime: 10
+            case .verticalOscillation, .verticalRatio: 1
+            case .stepLength: 0.1
+            }
+        }
+    }
+
+    /// One reading of the line.
+    public struct Point: Equatable, Sendable {
+        /// Seconds since the activity began.
+        public let elapsed: TimeInterval
+        /// The value in the metric's own unit: steps a minute, milliseconds, centimetres, metres or percent.
+        public let value: Double
+        /// Which unbroken stretch the point belongs to: a pause starts a new one.
+        public let segment: Int
+    }
+
+    public let kind: Kind
+    public var id: Kind { kind }
+    /// The readings in order, averaged down to at most ``ActivityChartData/maximumPoints``.
+    public let points: [Point]
+    /// The charts' time axis runs from 0 to this.
+    public let duration: TimeInterval
+    /// The value half of the running lay under.
+    public let median: Double
+    /// The 10th percentile: a tenth of the running lay under this.
+    public let low: Double
+    /// The 90th percentile: a tenth of the running lay over this.
+    public let high: Double
+    /// The axis, worked out once: the chart reads it twice on every render.
+    let yDomain: ClosedRange<Double>
+
+    // MARK: Which moments count
+
+    /// The speed, in metres a second, from which a run counts as running: slower is walking or a stop.
+    static let minimumRunningSpeed = 1.5
+    /// The cadence from which a moment counts as running where there is no speed to go by.
+    static let minimumRunningCadence = 130.0
+    /// How far a speed or cadence reading may lie from a moment and still say what it was.
+    static let reach: TimeInterval = 15
+
+    /// The sports whose cadence is steps a minute; a ride's is revolutions and gets no running dynamics card.
+    static func isStepCadence(_ sport: Sport) -> Bool {
+        switch sport {
+        case .running, .walking, .hiking: true
+        default: false
+        }
+    }
+
+    /// A reading of one metric, before it is aggregated.
+    private struct Reading {
+        let time: Date
+        let value: Double
+    }
+
+    /// Whether a moment counts towards the figures: by the speed when there is one, else by the cadence, else it does.
+    private struct Gate {
+        let speeds: [Reading]
+        let cadences: [Reading]
+        let minimumSpeed: Double
+        let minimumCadence: Double
+
+        init(activity: Activity) {
+            speeds = activity.speed.map { Reading(time: $0.time, value: $0.metersPerSecond) }.sorted { $0.time < $1.time }
+            cadences = (activity.cadenceSamples ?? []).map { Reading(time: $0.time, value: $0.perMinute) }
+                .sorted { $0.time < $1.time }
+            // Only a run is judged by its pace: a walk or a hike is all walking.
+            let isRun = activity.sport == .running
+            minimumSpeed = isRun ? ActivityRunningMetric.minimumRunningSpeed : ActivityChartData.minimumMovingSpeed
+            minimumCadence = isRun ? ActivityRunningMetric.minimumRunningCadence : 0
+        }
+
+        func isRunning(at time: Date) -> Bool {
+            if let speed = ActivityRunningMetric.nearest(in: speeds, to: time) { return speed >= minimumSpeed }
+            if let cadence = ActivityRunningMetric.nearest(in: cadences, to: time) { return cadence >= minimumCadence }
+            return true
+        }
+    }
+
+    /// The value of the reading closest to `time` within ``reach``, or `nil`; `readings` in time order.
+    private static func nearest(in readings: [Reading], to time: Date) -> Double? {
+        var low = 0, high = readings.count
+        while low < high {
+            let middle = (low + high) / 2
+            if readings[middle].time < time { low = middle + 1 } else { high = middle }
+        }
+        let candidates = [low - 1, low].filter { readings.indices.contains($0) }
+        let best = candidates.min { abs(readings[$0].time.timeIntervalSince(time)) < abs(readings[$1].time.timeIntervalSince(time)) }
+        guard let best, abs(readings[best].time.timeIntervalSince(time)) <= reach else { return nil }
+        return readings[best].value
+    }
+
+    // MARK: Making the metrics
+
+    /// The metrics `activity` has, in the card's order: those with at least two readings and some running to take
+    /// the figures from. Empty for an activity with none, as for an indoor walk.
+    ///
+    /// - Parameters:
+    ///   - activity: The completed activity.
+    ///   - duration: Where the other charts' time axis ends, so they line up.
+    static func make(activity: Activity, duration: TimeInterval) -> [ActivityRunningMetric] {
+        let gate = Gate(activity: activity)
+        func readings(_ samples: [RunningDynamicsSample]?) -> [Reading] {
+            (samples ?? []).map { Reading(time: $0.time, value: $0.value) }
+        }
+        let cadence = isStepCadence(activity.sport)
+            ? (activity.cadenceSamples ?? []).map { Reading(time: $0.time, value: $0.perMinute) } : []
+        let dynamics = activity.runningDynamics
+        let oscillation = readings(dynamics?.verticalOscillation)
+        let step = readings(dynamics?.strideLength)
+        // Each oscillation over the step length at its moment: 8 cm over 1.0 m is 8 %.
+        let stepsByTime = step.sorted { $0.time < $1.time }
+        let ratio: [Reading] = oscillation.compactMap { reading in
+            nearest(in: stepsByTime, to: reading.time).flatMap { $0 > 0 ? Reading(time: reading.time, value: reading.value / $0) : nil }
+        }
+        let series: [(Kind, [Reading])] = [
+            (.cadence, cadence), (.groundContactTime, readings(dynamics?.groundContactTime)),
+            (.verticalOscillation, oscillation), (.stepLength, step), (.verticalRatio, ratio)
+        ]
+        return series.compactMap { make($0.0, readings: $0.1, activity: activity, gate: gate, duration: duration) }
+    }
+
+    private static func make(
+        _ kind: Kind, readings: [Reading], activity: Activity, gate: Gate, duration: TimeInterval
+    ) -> ActivityRunningMetric? {
+        let samples = readings
+            .filter { $0.value.isFinite && $0.value > 0 && $0.time >= activity.start }
+            .sorted { $0.time < $1.time }
+        guard samples.count > 1 else { return nil }
+        let elapsed = samples.map { $0.time.timeIntervalSince(activity.start) }
+        let gap = ActivityChartData.gapThreshold(ofElapsed: elapsed)
+        let end = max(duration, elapsed[elapsed.count - 1])
+        let bucket = max(end / Double(ActivityChartData.maximumPoints), 1)
+
+        var points: [Point] = []
+        var segment = 0
+        var bucketIndex = Int(elapsed[0] / bucket)
+        var elapsedSum = 0.0, valueSum = 0.0, count = 0
+        func flush() {
+            guard count > 0 else { return }
+            points.append(Point(elapsed: elapsedSum / Double(count), value: valueSum / Double(count), segment: segment))
+            elapsedSum = 0
+            valueSum = 0
+            count = 0
+        }
+        for (index, sample) in samples.enumerated() {
+            if index > 0, elapsed[index] - elapsed[index - 1] > gap {
+                flush()
+                segment += 1
+            }
+            let next = Int(elapsed[index] / bucket)
+            if next != bucketIndex {
+                flush()
+                bucketIndex = next
+            }
+            elapsedSum += elapsed[index]
+            valueSum += sample.value
+            count += 1
+        }
+        flush()
+
+        // The figures: the running moments only, each for how long it lasted (up to a window, so a pause isn't a long reading).
+        var weighted: [(value: Double, weight: Double)] = []
+        for (index, sample) in samples.enumerated() where gate.isRunning(at: sample.time) {
+            let next = index + 1 < samples.count ? samples[index + 1].time.timeIntervalSince(sample.time) : .infinity
+            weighted.append((sample.value, min(next, RunningDynamicsSample.windowSeconds)))
+        }
+        guard let median = percentile(0.5, of: weighted), let low = percentile(0.1, of: weighted),
+              let high = percentile(0.9, of: weighted)
+        else { return nil }
+        return ActivityRunningMetric(
+            kind: kind, points: points, duration: end, median: median, low: low, high: high,
+            yDomain: domain(of: points.map(\.value), kind: kind))
+    }
+
+    /// The `fraction` percentile of values counted for their weights: each value sits at the middle of its share of the
+    /// total, between which the percentile is interpolated, so two equal readings have the mean for a median. `nil`
+    /// for none.
+    static func percentile(_ fraction: Double, of values: [(value: Double, weight: Double)]) -> Double? {
+        let sorted = values.filter { $0.weight > 0 }.sorted { $0.value < $1.value }
+        let total = sorted.reduce(0) { $0 + $1.weight }
+        guard let first = sorted.first, let last = sorted.last, total > 0 else { return nil }
+        var before = 0.0
+        var previous: (position: Double, value: Double)?
+        for item in sorted {
+            let position = (before + item.weight / 2) / total
+            if fraction <= position {
+                guard let previous else { return first.value }
+                let share = (fraction - previous.position) / (position - previous.position)
+                return previous.value + (item.value - previous.value) * share
+            }
+            previous = (position, item.value)
+            before += item.weight
+        }
+        return last.value
+    }
+
+    /// The axis for `values`: the readings with some room, rounded outwards, and at least the kind's span tall.
+    private static func domain(of values: [Double], kind: Kind) -> ClosedRange<Double> {
+        var low = values.min() ?? 0
+        var high = values.max() ?? 0
+        let short = kind.minimumSpan - (high - low)
+        if short > 0 {
+            low -= short / 2
+            high += short / 2
+        }
+        let lower = (low / kind.rounding).rounded(.down) * kind.rounding
+        let upper = (high / kind.rounding).rounded(.up) * kind.rounding
+        return lower...max(upper, lower + kind.rounding)
+    }
+}
+
+// MARK: Writing the values
+
+extension ActivityRunningMetric {
+    /// A value as a number and its unit, in the unit `system` writes: oscillation in inches and step length in feet
+    /// for miles.
+    func parts(_ value: Double, in system: DistanceSystem) -> (number: String, unit: String) {
+        func number(_ value: Double, _ digits: Int) -> String { value.formatted(.number.precision(.fractionLength(digits))) }
+        switch kind {
+        case .cadence: return (number(value, 0), "spm")
+        case .groundContactTime: return (number(value, 0), "ms")
+        case .verticalOscillation:
+            return system == .metric ? (number(value, 1), "cm") : (number(value / 2.54, 1), "in")
+        case .stepLength:
+            return system == .metric ? (number(value, 2), "m") : (number(value / 0.3048, 2), "ft")
+        case .verticalRatio: return (number(value, 1), "%")
+        }
+    }
+
+    /// "168 spm", the value with its unit.
+    func text(_ value: Double, in system: DistanceSystem) -> String {
+        let parts = parts(value, in: system)
+        return "\(parts.number) \(parts.unit)"
+    }
+
+    /// The median with its unit.
+    func medianText(in system: DistanceSystem) -> String { text(median, in: system) }
+
+    /// "160–176 spm", the range from the 10th to the 90th percentile with the unit once.
+    func rangeText(in system: DistanceSystem) -> String {
+        "\(parts(low, in: system).number)–\(text(high, in: system))"
+    }
+
+    /// "Median 168 steps a minute, from 160 to 176 for most of the run": what the chart says, for VoiceOver.
+    func spokenSummary(in system: DistanceSystem) -> String {
+        let unit: String
+        switch kind {
+        case .cadence: unit = "steps a minute"
+        case .groundContactTime: unit = "milliseconds"
+        case .verticalOscillation: unit = system == .metric ? "centimetres" : "inches"
+        case .stepLength: unit = system == .metric ? "metres" : "feet"
+        case .verticalRatio: unit = "percent"
+        }
+        return "Median \(parts(median, in: system).number) \(unit), from \(parts(low, in: system).number) to "
+            + "\(parts(high, in: system).number) for most of the run"
+    }
+}

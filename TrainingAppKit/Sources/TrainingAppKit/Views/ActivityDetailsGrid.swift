@@ -81,7 +81,7 @@ struct ActivityDetailsGrid: View {
         case .ascent, .medianElevation: WorkoutColors.elevation
         case .averageHeartRate, .maximumHeartRate: .red
         case .perceivedEffort: WorkoutColors.effort
-        case .load, .cadence: .primary
+        case .load: .primary
         }
     }
 

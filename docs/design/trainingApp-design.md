@@ -512,7 +512,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   with every figure as a label over a value, three to a row (two at accessibility text sizes), right under the header
   and the overlap card. What belongs together stands side by side: time (moving), distance and pace (per km or
   mile; per 100 m or 100 yd swimming; per 500 m rowing) or speed for cycling; then load, average and maximum heart
-  rate; then climb, average cadence (steps or revolutions per minute), the elapsed time when it is a minute or more
+  rate; then climb, the elapsed time when it is a minute or more
   longer than the moving time, and how hard it felt. A figure
   without data is left out; pace waits for 100 m, so GPS drift on a treadmill gives none. The maximum heart rate is the
   highest held for 10 seconds, so a single spike from the wrist sensor doesn't stand out against the chart. The grid
