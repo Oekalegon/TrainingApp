@@ -1,7 +1,7 @@
 import Foundation
 import TrainingCore
 
-/// The cadence line and figures of the running dynamics card (IOS-132): steps a minute over time, with the mean and
+/// The cadence line and figures of the running dynamics card (IOS-132): steps a minute over time, with the median and
 /// the highest.
 public struct ActivityCadence: Equatable, Sendable {
     /// One reading of the line.
@@ -18,8 +18,8 @@ public struct ActivityCadence: Equatable, Sendable {
     public let points: [Point]
     /// The charts' time axis runs from 0 to this.
     public let duration: TimeInterval
-    /// The mean cadence, steps a minute.
-    public let mean: Double
+    /// The median cadence, steps a minute.
+    public let median: Double
     /// The highest cadence, steps a minute.
     public let maximum: Double
 
@@ -76,8 +76,15 @@ public struct ActivityCadence: Equatable, Sendable {
         let values = samples.map(\.perMinute)
         return ActivityCadence(
             points: points, duration: end,
-            mean: activity.cadence?.mean ?? values.reduce(0, +) / Double(values.count),
+            median: activity.cadence?.median ?? Self.median(of: values),
             maximum: activity.cadence?.max ?? values.max() ?? 0)
+    }
+
+    /// The middle value, or the mean of the middle two.
+    private static func median(of values: [Double]) -> Double {
+        let sorted = values.sorted()
+        let middle = sorted.count / 2
+        return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 
     /// The cadence axis: the readings with some room, rounded outwards to tens, and at least ``minimumSpan`` tall,
@@ -98,10 +105,10 @@ public struct ActivityCadence: Equatable, Sendable {
 
     static let minimumSpan = 30.0
 
-    /// "From 150 to 182 steps a minute, 168 on average".
+    /// "From 150 to 182 steps a minute, 168 median".
     var spokenSummary: String {
         let low = Int((points.map(\.perMinute).min() ?? 0).rounded())
         let high = Int(maximum.rounded())
-        return "From \(low) to \(high) steps a minute, \(Int(mean.rounded())) on average"
+        return "From \(low) to \(high) steps a minute, \(Int(median.rounded())) median"
     }
 }

@@ -36,11 +36,11 @@ struct ActivityCadenceTests {
     func figures() throws {
         let stored = CadenceStats(min: 150, max: 190, mean: 171, median: 170)
         let withStats = try #require(make(samples([160, 170, 180]), stats: stored))
-        #expect(withStats.mean == 171)
+        #expect(withStats.median == 170)
         #expect(withStats.maximum == 190)
-        let worked = try #require(make(samples([160, 170, 180])))
-        #expect(worked.mean == 170)
-        #expect(worked.maximum == 180)
+        let worked = try #require(make(samples([160, 170, 180, 200])))
+        #expect(worked.median == 175)
+        #expect(worked.maximum == 200)
     }
 
     @Test("a pause starts a new segment")
@@ -60,6 +60,6 @@ struct ActivityCadenceTests {
     @Test("spoken summary")
     func spoken() throws {
         let cadence = try #require(make(samples([150, 182, 170])))
-        #expect(cadence.spokenSummary == "From 150 to 182 steps a minute, 167 on average")
+        #expect(cadence.spokenSummary == "From 150 to 182 steps a minute, 170 median")
     }
 }

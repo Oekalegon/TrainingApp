@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// The running dynamics card of the activity screen (IOS-132): for now the mean and highest cadence and the cadence
+/// The running dynamics card of the activity screen (IOS-132): for now the median and highest cadence and the cadence
 /// over time. The vertical oscillation, ground contact time and stride length join it with IOS-129. Like the other
 /// cards it doesn't react to dragging.
 struct ActivityCadenceCard: View {
@@ -13,7 +13,7 @@ struct ActivityCadenceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ActivityFigureColumns(columns: 3) {
-                ActivityFigure(label: "Mean Cadence", value: "\(Int(cadence.mean.rounded()))", unit: "spm")
+                ActivityFigure(label: "Median Cadence", value: "\(Int(cadence.median.rounded()))", unit: "spm")
                 ActivityFigure(label: "Max Cadence", value: "\(Int(cadence.maximum.rounded()))", unit: "spm")
             }
             chart
@@ -25,7 +25,7 @@ struct ActivityCadenceCard: View {
         Chart {
             ActivityStepMarks(steps: viewModel.chartData.steps, showsBands: false)
             ActivityCadenceLineMarks(cadence: cadence)
-            RuleMark(y: .value("Mean", cadence.mean))
+            RuleMark(y: .value("Median", cadence.median))
                 .foregroundStyle(WorkoutColors.cadence.opacity(0.6))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
         }
