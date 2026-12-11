@@ -37,14 +37,18 @@ public enum MapType: String, CaseIterable, Identifiable, Sendable {
         self == .automatic ? (isNight ? .dark : .standard) : self
     }
 
-    /// The type for a map that isn't of an activity (the Map tab): ``automatic`` follows the clock, dark from 19:00 to 7:00.
-    func resolvedForNow(_ now: Date = .now, timeZone: TimeZone = .autoupdatingCurrent) -> MapType {
-        resolved(isNight: Daylight.isNight(at: now, bounds: nil, timeZone: timeZone))
+    /// Whether it is dark now, for a map that isn't of an activity (the Map tab): by the clock, from 19:00 to 7:00. The
+    /// caller passes the date, so that a test can pin it.
+    static func isNight(at now: Date, timeZone: TimeZone = .autoupdatingCurrent) -> Bool {
+        Daylight.isNight(at: now, bounds: nil, timeZone: timeZone)
     }
 
-    /// The kit's style for it. ``automatic`` has none of its own: resolve it first.
-    var style: MapStyle {
-        switch self {
+    /// The kit's style for it, with ``automatic`` resolved: asking for the style takes the answer to "was it dark?", so no caller
+    /// can draw an automatic map without it.
+    ///
+    /// - Parameter isNight: See ``resolved(isNight:)``.
+    func style(isNight: Bool) -> MapStyle {
+        switch resolved(isNight: isNight) {
         case .automatic, .standard: .standard
         case .dark: .dark
         case .winter: .winter

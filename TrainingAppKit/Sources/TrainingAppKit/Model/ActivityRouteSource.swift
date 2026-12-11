@@ -14,6 +14,8 @@ final class ActivityRouteSource {
     let supply: @MainActor () -> RouteMapViewModel.Supply
     private let load: @MainActor (UUID) async throws -> ActivityRoute?
     private let note: @Sendable (ActivityRoute) async -> Void
+    /// A route for an activity that has none, for the simulator (IOS-149); it is not noted, since its place isn't real.
+    private let fallback: (@MainActor (UUID) -> ActivityRoute?)?
     /// The last route's noting, for tests to wait on.
     private(set) var noting: Task<Void, Never>?
 
@@ -24,8 +26,10 @@ final class ActivityRouteSource {
     init(
         library: MapLibrary, supply: @escaping @MainActor () -> RouteMapViewModel.Supply,
         route: @escaping @MainActor (UUID) async throws -> ActivityRoute?,
-        note: @escaping @Sendable (ActivityRoute) async -> Void
+        note: @escaping @Sendable (ActivityRoute) async -> Void,
+        fallback: (@MainActor (UUID) -> ActivityRoute?)? = nil
     ) {
+        self.fallback = fallback
         self.library = library
         self.supply = supply
         self.load = route
@@ -52,7 +56,8 @@ final class ActivityRouteSource {
         if let route {
             let note = note
             noting = Task { await note(route) }
+            return route
         }
-        return route
+        return fallback?(activityID)
     }
 }

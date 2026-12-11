@@ -53,8 +53,8 @@ public struct RouteMapView: View {
 
     /// The style of the route's map: of the athlete's map type, with or without the data credit (the caller shows it itself) and with or
     /// without labels.
-    static func style(showsCredit: Bool, showsLabels: Bool, mapType: MapType = .standard) -> MapStyle {
-        var style = mapType.resolved(isNight: false).style
+    static func style(showsCredit: Bool, showsLabels: Bool, mapType: MapType, isNight: Bool) -> MapStyle {
+        var style = mapType.style(isNight: isNight)
         if !showsCredit { style.attribution = .hidden }
         if !showsLabels { style.labels = LabelSettings(maximumCount: 0) }
         return style
@@ -90,7 +90,7 @@ public struct RouteMapView: View {
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
             RouteMapReadyView(
-                ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType.resolved(isNight: isNight), marker: marker
+                ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, isNight: isNight, marker: marker
             ) { viewModel.keep(center: $0, zoom: $1) }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 // The look is part of the view as well: the kit reads the style when it makes the map.
@@ -120,6 +120,7 @@ private struct RouteMapReadyView: View {
     let showsCredit: Bool
     let showsLabels: Bool
     let mapType: MapType
+    let isNight: Bool
     let marker: Coordinate?
     /// Told where the athlete moved the map, so a new map view opens there.
     let onMove: (Coordinate, Double) -> Void
@@ -127,13 +128,14 @@ private struct RouteMapReadyView: View {
     @State private var zoom: Double
 
     init(
-        ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, mapType: MapType, marker: Coordinate?,
+        ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, mapType: MapType, isNight: Bool, marker: Coordinate?,
         onMove: @escaping (Coordinate, Double) -> Void
     ) {
         self.ready = ready
         self.showsCredit = showsCredit
         self.showsLabels = showsLabels
         self.mapType = mapType
+        self.isNight = isNight
         self.marker = marker
         self.onMove = onMove
         _center = State(initialValue: ready.center)
@@ -165,7 +167,7 @@ private struct RouteMapReadyView: View {
             }
     }
 
-    private var style: MapStyle { RouteMapView.style(showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType) }
+    private var style: MapStyle { RouteMapView.style(showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, isNight: isNight) }
 }
 
 /// The marker of a place on a route (IOS-130), on a map or on the line alone.

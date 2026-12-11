@@ -16,6 +16,18 @@ enum SampleRoute {
     static let laps = 2
     private static let pointsPerLap = 120
 
+    /// The route the simulator shows for an activity: the stored one when there is one, otherwise the made-up one for an outdoor
+    /// activity only, so that a treadmill run or a swim still shows how a route-less activity looks.
+    ///
+    /// - Parameters:
+    ///   - activity: The activity; `nil` if it isn't known.
+    ///   - stored: The route that is stored for it, if any.
+    static func fallback(for activity: Activity?, stored: ActivityRoute?) -> ActivityRoute? {
+        if let stored { return stored }
+        guard let activity, ActivityWeatherLine.isShown(sport: activity.sport, venue: activity.venue) else { return nil }
+        return vondelpark(activityID: activity.id)
+    }
+
     /// The route of an activity, starting at `start`.
     ///
     /// - Parameters:

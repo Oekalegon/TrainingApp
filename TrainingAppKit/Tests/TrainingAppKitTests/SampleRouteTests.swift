@@ -31,4 +31,27 @@ struct SampleRouteTests {
         let first = try #require(route.points.first), last = try #require(route.points.last)
         #expect(abs(first.latitude - last.latitude) < 1e-9 && abs(first.longitude - last.longitude) < 1e-9)
     }
+
+    @Test func theLengthIsAboutFourKilometres() throws {
+        let points = SampleRoute.vondelpark(activityID: UUID()).points
+        var metres = 0.0
+        for (a, b) in zip(points, points.dropFirst()) {
+            let north = (b.latitude - a.latitude) * 111_320
+            let east = (b.longitude - a.longitude) * 111_320 * cos(a.latitude * .pi / 180)
+            metres += (north * north + east * east).squareRoot()
+        }
+        #expect((3_500...4_500).contains(metres))
+    }
+
+    @Test func aStoredRouteIsKeptAndOnlyAnOutdoorActivityGetsOne() {
+        let run = Activity(source: .manual, sport: .running, start: Date(timeIntervalSince1970: 0), duration: 1_800)
+        let swim = Activity(source: .manual, sport: .swimming, start: Date(timeIntervalSince1970: 0), duration: 1_800)
+        let treadmill = Activity(source: .manual, sport: .running, venue: .indoor(nil), start: Date(timeIntervalSince1970: 0), duration: 1_800)
+        let stored = ActivityRoute(activityID: run.id, points: [])
+        #expect(SampleRoute.fallback(for: run, stored: stored) == stored)
+        #expect(SampleRoute.fallback(for: run, stored: nil)?.activityID == run.id)
+        #expect(SampleRoute.fallback(for: swim, stored: nil) == nil)
+        #expect(SampleRoute.fallback(for: treadmill, stored: nil) == nil)
+        #expect(SampleRoute.fallback(for: nil, stored: nil) == nil)
+    }
 }

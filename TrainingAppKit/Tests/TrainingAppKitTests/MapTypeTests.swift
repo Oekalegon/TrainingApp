@@ -18,24 +18,23 @@ struct MapTypeTests {
     }
 
     @Test func eachTypeHasItsOwnStyleAndTitle() {
-        #expect(MapType.standard.style == MapStyle.standard)
-        #expect(MapType.dark.style.name == "Dark")
-        #expect(MapType.winter.style.name == "Winter")
+        #expect(MapType.standard.style(isNight: true) == MapStyle.standard)
+        #expect(MapType.dark.style(isNight: false).name == "Dark")
+        #expect(MapType.winter.style(isNight: false).name == "Winter")
         #expect(MapType.allCases.map(\.title) == ["Automatic", "Standard", "Dark", "Winter"])
     }
 
     @Test(arguments: MapType.allCases)
     func theRouteMapUsesTheType(type: MapType) {
-        let style = RouteMapView.style(showsCredit: true, showsLabels: true, mapType: type)
-        // Automatic is resolved by the view, before the style is asked for; alone it is the standard map.
-        #expect(style.name == type.resolved(isNight: false).style.name)
-        #expect(style.labels == type.resolved(isNight: false).style.labels)
+        let style = RouteMapView.style(showsCredit: true, showsLabels: true, mapType: type, isNight: false)
+        #expect(style.name == type.style(isNight: false).name)
+        #expect(style.labels == type.style(isNight: false).labels)
     }
 
     @Test func theLabelsAndCreditSettingsApplyToEveryType() {
         for type in MapType.allCases {
-            #expect(RouteMapView.style(showsCredit: false, showsLabels: false, mapType: type).attribution == .hidden)
-            #expect(RouteMapView.style(showsCredit: true, showsLabels: false, mapType: type).labels.maximumCount == 0)
+            #expect(RouteMapView.style(showsCredit: false, showsLabels: false, mapType: type, isNight: false).attribution == .hidden)
+            #expect(RouteMapView.style(showsCredit: true, showsLabels: false, mapType: type, isNight: false).labels.maximumCount == 0)
         }
     }
 
@@ -54,7 +53,13 @@ struct MapTypeTests {
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Amsterdam"))
         let noon = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 12)))
         let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 23)))
-        #expect(MapType.automatic.resolvedForNow(noon, timeZone: calendar.timeZone) == .standard)
-        #expect(MapType.automatic.resolvedForNow(midnight, timeZone: calendar.timeZone) == .dark)
+        #expect(!MapType.isNight(at: noon, timeZone: calendar.timeZone))
+        #expect(MapType.isNight(at: midnight, timeZone: calendar.timeZone))
+    }
+
+    @Test func theStyleOfAutomaticFollowsTheNight() {
+        #expect(MapType.automatic.style(isNight: true).name == "Dark")
+        #expect(MapType.automatic.style(isNight: false) == MapStyle.standard)
+        #expect(MapType.winter.style(isNight: true).name == "Winter")
     }
 }
