@@ -84,11 +84,14 @@ struct ActivityFigure: View {
     /// `text` with its unit small after the value, in the font of the surroundings: for the cells of a table.
     static func textWithSmallUnit(_ text: String, unitWeight: Font.Weight = .semibold) -> Text {
         let parts = split(text)
-        return Text(parts.value) + Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(unitWeight))
+        return Text("\(Text(parts.value))\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(unitWeight)))")
     }
 
-    /// `text` as a value and its unit: the unit is what follows the first space when that starts with a letter, a "/" or a "%"
-    /// ("5:50 /100 m" is "5:50" and "/100 m"); a text without one, such as "+3:30" or "0:28:30", is all value.
+    /// `text` as a value and its unit, for the formats the activity screen writes today: the unit is what follows the first
+    /// space when that starts with a letter, a "/" or a "%" ("5:50 /100 m" is "5:50" and "/100 m", "120–133 bpm" is
+    /// "120–133" and "bpm"), after a leading "< " or "> " that belongs to the value. A text without a unit, such as "+3:30" or
+    /// "0:28:30", is all value. A text with words in it ("1 h 05 min") would be split wrongly: give such a figure its
+    /// `unit` instead.
     static func split(_ text: String) -> (value: String, unit: String?) {
         // A leading "< " or "> " belongs to the value: "< 120 bpm".
         let sign = text.hasPrefix("< ") || text.hasPrefix("> ") ? 2 : 0
@@ -101,7 +104,8 @@ struct ActivityFigure: View {
 
     let label: String
     let value: String
-    /// Written small after the value, for a value whose unit would not fit a column at its full size.
+    /// The unit, written small after the value. Pass it for a new figure; without it the unit is taken from the end of
+    /// `value` by ``split(_:)``, which only knows today's formats.
     var unit: String? = nil
     var font: Font = .title3
 
@@ -110,8 +114,7 @@ struct ActivityFigure: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(label).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            (Text(parts.value).font(font.weight(.semibold)).monospacedDigit()
-                + Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))
+            Text("\(Text(parts.value).font(font.weight(.semibold)).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))")
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }

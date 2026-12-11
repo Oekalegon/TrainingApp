@@ -22,6 +22,8 @@ public struct ActivityCadence: Equatable, Sendable {
     public let median: Double
     /// The highest cadence, steps a minute.
     public let maximum: Double
+    /// The cadence axis, worked out once: the chart reads it twice on every render.
+    let yDomain: ClosedRange<Double>
 
     /// The sports whose cadence is steps a minute; a ride's is revolutions and gets no running dynamics card.
     static func isStepCadence(_ sport: Sport) -> Bool {
@@ -77,7 +79,8 @@ public struct ActivityCadence: Equatable, Sendable {
         return ActivityCadence(
             points: points, duration: end,
             median: activity.cadence?.median ?? Self.median(of: values),
-            maximum: activity.cadence?.max ?? values.max() ?? 0)
+            maximum: activity.cadence?.max ?? values.max() ?? 0,
+            yDomain: domain(of: points.map(\.perMinute)))
     }
 
     /// The middle value, or the mean of the middle two.
@@ -87,13 +90,12 @@ public struct ActivityCadence: Equatable, Sendable {
         return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 
-    /// The cadence axis: the readings with some room, rounded outwards to tens, and at least ``minimumSpan`` tall,
-    /// so a steady cadence doesn't look jumpy.
-    var yDomain: ClosedRange<Double> {
-        let values = points.map(\.perMinute)
+    /// The cadence axis for `values`: the readings with some room, rounded outwards to tens, and at least
+    /// ``minimumSpan`` tall, so a steady cadence doesn't look jumpy.
+    private static func domain(of values: [Double]) -> ClosedRange<Double> {
         var low = values.min() ?? 0
         var high = values.max() ?? 0
-        let short = Self.minimumSpan - (high - low)
+        let short = minimumSpan - (high - low)
         if short > 0 {
             low -= short / 2
             high += short / 2
