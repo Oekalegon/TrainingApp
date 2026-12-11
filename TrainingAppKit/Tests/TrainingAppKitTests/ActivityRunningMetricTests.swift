@@ -44,12 +44,12 @@ struct ActivityRunningMetricTests {
         metrics(activity).first { $0.kind == kind }
     }
 
-    @Test("left out without readings, with a single one, or for a ride's cadence")
+    @Test("left out without readings, with a single one, or for a swim's cadence")
     func missingData() {
         #expect(metrics(activity()).isEmpty)
         #expect(metrics(activity(cadence: [])).isEmpty)
         #expect(metrics(activity(cadence: cadence([170]))).isEmpty)
-        #expect(metrics(activity(.cycling, cadence: cadence([80, 85, 90]))).isEmpty)
+        #expect(metrics(activity(.swimming, cadence: cadence([80, 85, 90]))).isEmpty)
     }
 
     @Test("the headline is the median with the 10th and 90th percentile, in time order")
@@ -257,13 +257,103 @@ struct ActivityRunningMetricTests {
         #expect(miles.allSatisfy { $0.slowest - $0.fastest == 45 })
     }
 
+    /// Four minutes at 3 m/s with a contact time of 230 ms on the flat and 260 ms on a 4.5 % climb, two minutes each.
+    private func flatThenClimb() -> (activity: Activity, elevation: ActivityElevation?) {
+        let speeds = (0..<48).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 3) }
+        let altitudes = (0..<24).map { index in
+            ElevationSample(time: start.addingTimeInterval(Double(index) * 10), meters: index < 12 ? 100 : 100 + Double(index - 11) * 1.35)
+        }
+        let series = RunningDynamicsSeries(groundContactTime: dynamics(Array(repeating: 230, count: 12) + Array(repeating: 260, count: 12)))
+        let run = Activity(
+            source: .manual, sport: .running, start: start, duration: 240, speed: speeds, elevationSamples: altitudes,
+            cadenceSamples: cadence(Array(repeating: 170, count: 24)), runningDynamics: series)
+        let elevation = ActivityElevation.make(
+            activity: run, duration: 240, track: ActivityDistanceTrack(speed: run.speed, start: start))
+        return (run, elevation)
+    }
+
+    @Test("the median is worked out within each grade zone, steepest climb first")
+    func gradeBands() throws {
+        let (run, elevation) = flatThenClimb()
+        let result = try #require(ActivityRunningMetric.make(activity: run, duration: 240, elevation: elevation)
+            .first { $0.kind == .groundContactTime })
+        let bands = result.gradeBands()
+        #expect(bands.map(\.zone) == [.moderateClimb, .gentle])
+        #expect(bands.map(\.median) == [260, 230])
+        #expect(bands.allSatisfy { $0.seconds >= 60 })
+    }
+
+    @Test("without the route's grades, or on one zone, or for cadence, there is no grade comparison")
+    func gradeBandsNeedGrades() throws {
+        let (run, elevation) = flatThenClimb()
+        #expect(try #require(metric(.groundContactTime, run)).gradeBands().isEmpty)
+        let metrics = ActivityRunningMetric.make(activity: run, duration: 240, elevation: elevation)
+        #expect(try #require(metrics.first { $0.kind == .cadence }).gradeBands().isEmpty)
+        let flat = RunningDynamicsSeries(groundContactTime: dynamics(Array(repeating: 240, count: 24)))
+        let speeds = (0..<48).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 3) }
+        let altitudes = (0..<24).map { ElevationSample(time: start.addingTimeInterval(Double($0) * 10), meters: 100) }
+        let level = Activity(source: .manual, sport: .running, start: start, duration: 240, speed: speeds,
+                             elevationSamples: altitudes, runningDynamics: flat)
+        let levelElevation = ActivityElevation.make(
+            activity: level, duration: 240, track: ActivityDistanceTrack(speed: level.speed, start: start))
+        let single = ActivityRunningMetric.make(activity: level, duration: 240, elevation: levelElevation)
+        #expect(try #require(single.first { $0.kind == .groundContactTime }).gradeBands().isEmpty)
+    }
+
+    @Test("each value is rated like the median, so a slow band can rate worse than the run")
+    func ratingOfBands() throws {
+        let result = try #require(metric(.groundContactTime, twoPaces()))
+        #expect(result.rating(of: 230) == .good)
+        #expect(result.rating(of: 260) == .fair)
+        #expect(try #require(metric(.stepLength, activity(dynamics: RunningDynamicsSeries(strideLength: dynamics([1, 1.1, 1.2]))))).rating(of: 1.1) == nil)
+    }
+
+    /// Two minutes at 3 m/s, a cadence of `cadence` and a step of `step` metres.
+    private func speedCheck(cadence value: Double, step: Double, seconds: Int = 120) -> ActivityRunningMetric.SpeedCheck? {
+        let count = seconds / 10
+        let speeds = (0..<(count * 2)).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 3) }
+        let series = RunningDynamicsSeries(strideLength: dynamics(Array(repeating: step, count: count)))
+        let run = activity(cadence: cadence(Array(repeating: value, count: count)), dynamics: series, speed: speeds)
+        return metric(.cadence, run)?.speedCheck
+    }
+
+    @Test("the speed is the cadence times the step length, and a cadence of strides or a stride of a step is noticed")
+    func speedChecks() {
+        #expect(speedCheck(cadence: 180, step: 1.0) == .fits)
+        #expect(speedCheck(cadence: 90, step: 1.0) == .cadenceInStrides)
+        #expect(speedCheck(cadence: 180, step: 2.0) == .stepLengthInStrides)
+        #expect(speedCheck(cadence: 180, step: 1.4) == .differs)
+        #expect(speedCheck(cadence: 180, step: 1.0)?.note == nil)
+        #expect(speedCheck(cadence: 90, step: 1.0)?.note?.contains("strides") == true)
+    }
+
+    @Test("the check needs a minute of cadence, step length and speed together")
+    func speedCheckNeedsReadings() {
+        #expect(speedCheck(cadence: 180, step: 1.0, seconds: 40) == nil)
+        #expect(metric(.cadence, activity(cadence: cadence(Array(repeating: 180, count: 12))))?.speedCheck == nil)
+    }
+
+    @Test("a ride has a cadence card of revolutions a minute without rating, judged by its speed")
+    func pedalCadence() throws {
+        let speeds = (0..<24).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 8) }
+        let ride = activity(.cycling, cadence: cadence([80, 85, 90, 0, 85, 88, 90, 86, 84, 85, 85, 85]), speed: speeds)
+        let result = try #require(metrics(ride).first)
+        #expect(result.kind == .pedalCadence)
+        #expect(result.kind.title == "Cadence")
+        #expect(result.text(result.median, in: .metric).hasSuffix("rpm"))
+        #expect(result.rating == nil)
+        #expect(result.speedCheck == nil)
+        #expect(result.spokenSummary(in: .metric).contains("revolutions a minute"))
+        #expect(metrics(ride).count == 1)
+    }
+
     @Test("spoken summary names the unit")
     func spoken() throws {
         let result = try #require(metric(.cadence, activity(cadence: cadence([150, 182, 170]))))
         #expect(result.spokenSummary(in: .metric).hasPrefix("Median 170 steps a minute, from 150 to"))
     }
 
-    @Test("the detail view model has the metrics for a run, and none for a ride or without readings")
+    @Test("the detail view model has the metrics for a run, and only the cadence for a ride, and none for a swim or without readings")
     func viewModelWiring() {
         func model(_ sport: Sport, _ cadence: [CadenceSample]?) -> ActivityDetailViewModel {
             ActivityDetailViewModel(
@@ -272,7 +362,8 @@ struct ActivityRunningMetricTests {
         }
         #expect(!model(.running, cadence([160, 170, 180])).runningMetrics.isEmpty)
         #expect(!model(.hiking, cadence([100, 110, 120])).runningMetrics.isEmpty)
-        #expect(model(.cycling, cadence([80, 85, 90])).runningMetrics.isEmpty)
+        #expect(model(.cycling, cadence([80, 85, 90])).runningMetrics.map(\.kind) == [.pedalCadence])
+        #expect(model(.swimming, cadence([80, 85, 90])).runningMetrics.isEmpty)
         #expect(model(.running, nil).runningMetrics.isEmpty)
     }
 }

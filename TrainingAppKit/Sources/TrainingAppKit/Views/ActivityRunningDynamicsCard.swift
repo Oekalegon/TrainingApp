@@ -41,7 +41,11 @@ struct ActivityRunningDynamicsCard: View {
                         }
                     }
                     chart(metric)
+                    if let note = metric.speedCheck?.note {
+                        Text(note).font(.caption).foregroundStyle(.secondary)
+                    }
                     ActivityPaceBandsTable(metric: metric, system: system)
+                    ActivityGradeBandsTable(metric: metric, system: system)
                 }
             }
         }
@@ -123,6 +127,7 @@ struct ActivityPaceBandsTable: View {
                         Text("Pace").gridColumnAlignment(.leading)
                         Text("Median")
                         Text("Time")
+                        if metric.rating != nil { Text("Rating") }
                     }
                     .font(.caption).foregroundStyle(.secondary)
                     ForEach(bands) { band in
@@ -132,11 +137,17 @@ struct ActivityPaceBandsTable: View {
                             ActivityFigure.textWithSmallUnit(metric.text(band.median, in: system))
                                 .foregroundStyle(metric.kind.color)
                             Text(WorkoutBlockCard.durationText(band.seconds)).foregroundStyle(WorkoutColors.duration)
+                            if let rating = metric.rating(of: band.median) {
+                                Text(rating.rawValue).foregroundStyle(rating.color(good: metric.kind.color))
+                            }
                         }
                         .font(.subheadline).monospacedDigit()
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Pace \(Self.paceRange(band, in: system))")
-                        .accessibilityValue("\(metric.kind.title) \(metric.text(band.median, in: system)), \(WorkoutBlockCard.durationText(band.seconds))")
+                        .accessibilityValue(
+                            "\(metric.kind.title) \(metric.text(band.median, in: system)), "
+                            + WorkoutBlockCard.durationText(band.seconds)
+                            + (metric.rating(of: band.median).map { ", rated \($0.rawValue.lowercased())" } ?? ""))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -150,5 +161,49 @@ struct ActivityPaceBandsTable: View {
             Duration.seconds(Int(seconds.rounded())).formatted(.time(pattern: .minuteSecond))
         }
         return "\(minutes(band.fastest))–\(minutes(band.slowest)) /\(system == .metric ? "km" : "mi")"
+    }
+}
+
+/// A running metric's median within each grade zone, under the pace bands (IOS-152): the flat is the fair comparison,
+/// since a climb lengthens the contact time and shortens the step. Nothing unless two zones had a minute of running.
+struct ActivityGradeBandsTable: View {
+    let metric: ActivityRunningMetric
+    var system: DistanceSystem = .deviceDefault
+
+    var body: some View {
+        let bands = metric.gradeBands()
+        if !bands.isEmpty {
+            ActivityTableSizing {
+                Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
+                    GridRow {
+                        Text("Grade").gridColumnAlignment(.leading)
+                        Text("Median")
+                        Text("Time")
+                        if metric.rating != nil { Text("Rating") }
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    ForEach(bands) { band in
+                        Divider()
+                        GridRow {
+                            Text("\(band.zone.name) \(band.zone.rangeText)").foregroundStyle(.primary)
+                            ActivityFigure.textWithSmallUnit(metric.text(band.median, in: system))
+                                .foregroundStyle(metric.kind.color)
+                            Text(WorkoutBlockCard.durationText(band.seconds)).foregroundStyle(WorkoutColors.duration)
+                            if let rating = metric.rating(of: band.median) {
+                                Text(rating.rawValue).foregroundStyle(rating.color(good: metric.kind.color))
+                            }
+                        }
+                        .font(.subheadline).monospacedDigit()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(band.zone.name), grade \(band.zone.rangeText)")
+                        .accessibilityValue(
+                            "\(metric.kind.title) \(metric.text(band.median, in: system)), "
+                            + WorkoutBlockCard.durationText(band.seconds)
+                            + (metric.rating(of: band.median).map { ", rated \($0.rawValue.lowercased())" } ?? ""))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
