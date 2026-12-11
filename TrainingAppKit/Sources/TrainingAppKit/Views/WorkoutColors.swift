@@ -31,7 +31,7 @@ enum WorkoutColors {
     static let climb = Color(red: 52 / 255, green: 148 / 255, blue: 84 / 255)
     /// Brown for the elevation on the activity screen (IOS-130): its chart and its figures in the details grid.
     static let elevation = Color(red: 190 / 255, green: 132 / 255, blue: 84 / 255)
-    /// Teal for the cadence on the running dynamics card (IOS-132).
+    /// Teal for all the running dynamics on their card (IOS-132).
     static let cadence = Color(red: 100 / 255, green: 214 / 255, blue: 194 / 255)
     /// A light brown for the pair of shoes (IOS-145).
     static let shoes = Color(red: 205 / 255, green: 170 / 255, blue: 125 / 255)

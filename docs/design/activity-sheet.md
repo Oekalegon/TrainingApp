@@ -103,10 +103,10 @@ the maps are, and a tap opens the full-screen map, which explains.
 - There is no separate row of headline figures (decided 2026-12-09). The grid holds all the figures.
 - Time, distance, load and average heart rate come first. Load is among them because it feeds the form graph, and it isn't
   always from heart rate (an estimate, or from how hard it felt). An estimated load is marked as such.
-- Then the rest, depending on the sport: pace or speed (pace per 100 m for swimming), climb, calories, average cadence and
+- Then the rest, depending on the sport: pace or speed (pace per 100 m for swimming), climb, calories and
   so on.
 - As built (IOS-118), under "Activity Details", with what belongs together side by side (decided 2026-12-09): time,
-  distance and pace (per 500 m for rowing) or speed; load, average and maximum heart rate; then climb, average cadence,
+  distance and pace (per 500 m for rowing) or speed; load, average and maximum heart rate; then climb,
   the elapsed time when it is a minute longer than the moving time, and how hard it felt. Calories aren't stored, so they wait for an
   import. The old sections stay below the grid until their cards and the ⋯ menu replace them (decided 2026-12-09).
 
@@ -194,18 +194,38 @@ The rest of the card still opens its detail screen.
 
 ## Running dynamics
 
-As built (IOS-132, first part), the last card on the screen, below the splits:
+As built (IOS-132, decided 2026-12-11), the last card on the screen, below the splits, with a section for each metric
+the run has readings of (left out otherwise; the card itself without any):
 
-- **The card:** the median and maximum cadence in steps a minute (spm) and the cadence over time in teal, with a dashed
-  line at the median and a line where each recorded step began. The y axis is hidden, as on the elevation card; the
-  figures give the scale. The card has no chevron: there is no detail screen yet.
-- **Which activities:** running, walking and hiking, where the cadence is steps a minute (`ActivityCadence.isStepCadence`).
-  A ride's cadence is revolutions and gets a card of its own later; the details grid still has its average cadence.
-  The card is left out without cadence samples.
-- **The figures** are the activity's stored `CadenceStats` (median, maximum), else worked out from the samples. The
-  graph averages the 10 s samples down to at most 400 points and breaks at a pause, like the elevation line.
-- **Still to do:** vertical oscillation, ground contact time and stride length (IOS-129) on the same card, and a detail
-  screen with a large chart.
+| Metric | Unit (inches and feet for miles) | Source |
+|---|---|---|
+| Cadence | steps a minute | the step count's cadence samples |
+| Ground contact time | ms | the Watch's running dynamics |
+| Vertical oscillation | cm (in) | the Watch's running dynamics |
+| Step length | m (ft) | the Watch's stride length, which HealthKit measures per step, so it matches the cadence without a conversion; called "step length" everywhere |
+| Vertical ratio | % | derived: each oscillation over the step length at the same moment |
+
+- **Figures:** the median as the headline and the 10th to 90th percentile beside it. There is **no maximum** for any of
+  them: a maximum is a sensor spike, a sprint or a descent. A third column, right-aligned, rates the median: Excellent, Good, Fair, or
+  Low (cadence) / High (contact time, oscillation, vertical ratio) at the poor end; Excellent and Good in the metric's
+  green, Fair in a faded orange, Low and High in a faded red. The bands are the colour gauges of Garmin's running
+  dynamics (its owner's manuals; the chest-strap ranges for oscillation and ratio): cadence 185 / 174 / 163 spm;
+  contact time 218 / 249 / 278 ms; oscillation 6.4 / 8.2 / 9.8 cm; vertical ratio 6.1 / 7.5 / 8.7 %. They are for a typical
+  runner, and the Watch is not a chest strap. Step length has no rating: it depends on height. The bands ignore pace (IOS-152).
+- **Which moments count:** walking, stops and very slow running are left out of the figures (in a run a moment counts
+  when the cadence is 130 or more, or else the speed 1.5 m/s or more, so a steep slow climb at a running cadence counts;
+  without cadence the speed decides; a walk or a hike is not judged by its pace). Readings count
+  for how long they lasted, not one each (`ActivityRunningMetric.percentile`). The line still shows every reading.
+- **The chart** of each metric: the line in its colour with a gradient, the range as a band and the median dashed, with a
+  line where each recorded step began. The y axis is hidden, as on the elevation card; the figures give the scale.
+- **Which activities:** cadence for running, walking and hiking (a ride's cadence is revolutions and gets a card of its own
+  later; the details grid has no cadence or running dynamics, they live on this card); the other four where the Watch recorded them (runs only,
+  Series 6 and later).
+- **No detail screen yet.**
+- **Later** (not built): comparing ground contact time, oscillation and step length only within pace bands (about 30 s/km)
+  and on flat ground, since they depend on speed and grade; a check that speed ≈ cadence × step length (a cadence of about
+  half of what is expected is in strides); step length over height; left and right ground contact balance where a
+  source has it (Apple Health doesn't); running power.
 
 ### Figures and units
 

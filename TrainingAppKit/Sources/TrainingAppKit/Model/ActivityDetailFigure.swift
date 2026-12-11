@@ -15,7 +15,6 @@ public struct ActivityDetailFigure: Identifiable, Equatable, Sendable {
         case maximumHeartRate
         case ascent
         case medianElevation
-        case cadence
         case elapsedTime
         case perceivedEffort
     }
@@ -75,9 +74,6 @@ extension ActivityDetailViewModel {
             figures.append(.init(
                 kind: .medianElevation, label: "Median Elevation", value: Self.heightText(median, in: distanceSystem)))
         }
-        if let cadence = activity.cadence?.mean, cadence > 0, let unit = Self.cadenceUnit(sport) {
-            figures.append(.init(kind: .cadence, label: "Avg Cadence", value: "\(Int(cadence.rounded())) \(unit)"))
-        }
         // Only when it differs enough to say something: a pause, or a stop at a crossing or two.
         if activity.duration - moving >= 60 {
             figures.append(.init(kind: .elapsedTime, label: "Elapsed Time", value: Self.timeText(activity.duration)))
@@ -109,16 +105,6 @@ extension ActivityDetailViewModel {
             return .init(kind: .pace, label: "Avg Pace", value: "\(Self.clockText(seconds / meters * 500)) /500 m")
         case .strength, .coreStrengthTraining, .other:
             return nil
-        }
-    }
-
-    /// Steps or strokes per minute for the sports where the Watch counts them; revolutions for cycling.
-    private static func cadenceUnit(_ sport: Sport) -> String? {
-        switch sport {
-        case .running, .walking, .hiking: "spm"
-        case .cycling: "rpm"
-        case .rowing: "spm"
-        case .swimming, .strength, .coreStrengthTraining, .other: nil
         }
     }
 

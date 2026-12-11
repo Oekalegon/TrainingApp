@@ -1,0 +1,240 @@
+import Foundation
+import Testing
+import TrainingCore
+@testable import TrainingAppKit
+
+@Suite("ActivityRunningMetric (IOS-132)")
+struct ActivityRunningMetricTests {
+    private let start = Date(timeIntervalSince1970: 1_700_000_000)
+
+    /// A reading every 10 s from `values`, with a pause of `pause` seconds after index `pauseAfter`.
+    private func times(_ count: Int, pauseAfter: Int? = nil, pause: Double = 300) -> [Date] {
+        var time = 0.0
+        return (0..<count).map { index in
+            defer { time += index == pauseAfter ? pause : 10 }
+            return start.addingTimeInterval(time)
+        }
+    }
+
+    private func cadence(_ values: [Double], pauseAfter: Int? = nil) -> [CadenceSample] {
+        zip(times(values.count, pauseAfter: pauseAfter), values).map { CadenceSample(time: $0, perMinute: $1) }
+    }
+
+    private func dynamics(_ values: [Double], pauseAfter: Int? = nil) -> [RunningDynamicsSample] {
+        zip(times(values.count, pauseAfter: pauseAfter), values).map { RunningDynamicsSample(time: $0, value: $1) }
+    }
+
+    private func activity(
+        _ sport: Sport = .running, cadence: [CadenceSample]? = nil, dynamics: RunningDynamicsSeries? = nil,
+        speed: [SpeedSample] = [], duration: TimeInterval = 600
+    ) -> Activity {
+        Activity(
+            source: .manual, sport: sport, start: start, duration: duration, speed: speed, cadenceSamples: cadence,
+            runningDynamics: dynamics)
+    }
+
+    /// `text` with a decimal point whatever the device's locale writes.
+    private func dotted(_ text: String) -> String { text.replacingOccurrences(of: ",", with: ".") }
+
+    private func metrics(_ activity: Activity) -> [ActivityRunningMetric] {
+        ActivityRunningMetric.make(activity: activity, duration: activity.duration)
+    }
+
+    private func metric(_ kind: ActivityRunningMetric.Kind, _ activity: Activity) -> ActivityRunningMetric? {
+        metrics(activity).first { $0.kind == kind }
+    }
+
+    @Test("left out without readings, with a single one, or for a ride's cadence")
+    func missingData() {
+        #expect(metrics(activity()).isEmpty)
+        #expect(metrics(activity(cadence: [])).isEmpty)
+        #expect(metrics(activity(cadence: cadence([170]))).isEmpty)
+        #expect(metrics(activity(.cycling, cadence: cadence([80, 85, 90]))).isEmpty)
+    }
+
+    @Test("the headline is the median with the 10th and 90th percentile, in time order")
+    func medianAndRange() throws {
+        let cadence = try #require(metric(.cadence, activity(cadence: cadence((0..<10).map { 160 + Double($0) * 2 }))))
+        #expect(cadence.median == 169)
+        #expect(cadence.low == 161)
+        #expect(cadence.high == 177)
+        #expect(cadence.medianText(in: .metric) == "169 spm")
+        #expect(cadence.rangeText(in: .metric) == "161–177 spm")
+    }
+
+    @Test("walking and stops are left out of the figures, though the line still shows them")
+    func walkingIsLeftOut() throws {
+        // Walking at 1.0 m/s with a cadence of 110 for a minute, then running at 3 m/s at 170.
+        let values = Array(repeating: 110.0, count: 6) + Array(repeating: 170.0, count: 12)
+        let speeds = (0..<36).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: $0 < 12 ? 1.0 : 3.0) }
+        let result = try #require(metric(.cadence, activity(cadence: cadence(values), speed: speeds)))
+        #expect(result.median == 170)
+        #expect(result.low == 170)
+        #expect(result.points.contains { $0.value < 120 })
+    }
+
+    @Test("without speed the cadence says what was running")
+    func cadenceGate() throws {
+        let values = Array(repeating: 100.0, count: 5) + Array(repeating: 172.0, count: 10)
+        let result = try #require(metric(.cadence, activity(cadence: cadence(values))))
+        #expect(result.median == 172)
+    }
+
+    @Test("a walk or a hike is not judged by its pace")
+    func walkIsAllWalking() throws {
+        let values = Array(repeating: 110.0, count: 10)
+        let speeds = (0..<20).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 1.2) }
+        let result = try #require(metric(.cadence, activity(.walking, cadence: cadence(values), speed: speeds)))
+        #expect(result.median == 110)
+    }
+
+    @Test("a reading counts for how long it lasted")
+    func weights() {
+        // 160 for a whole window, 200 for one second.
+        #expect((ActivityRunningMetric.percentile(0.5, of: [(160, 10), (200, 1)]) ?? 0) < 165)
+        #expect(ActivityRunningMetric.percentile(0.5, of: [(160, 5), (200, 5)]) == 180)
+        #expect(ActivityRunningMetric.percentile(0.5, of: [(160, 1), (170, 1), (180, 1)]) == 170)
+        #expect(ActivityRunningMetric.percentile(0.1, of: [(160, 1), (170, 1), (180, 1)]) == 160)
+        #expect(ActivityRunningMetric.percentile(0.5, of: []) == nil)
+    }
+
+    @Test("every metric comes from its own series, in the card's order, and shows none that is empty")
+    func order() throws {
+        let series = RunningDynamicsSeries(
+            verticalOscillation: dynamics([8, 8.4, 8.2]), groundContactTime: dynamics([240, 250, 245]),
+            strideLength: dynamics([1.0, 1.05, 1.1]))
+        let all = metrics(activity(cadence: cadence([170, 172, 171]), dynamics: series))
+        #expect(all.map(\.kind) == [.cadence, .groundContactTime, .verticalOscillation, .stepLength, .verticalRatio])
+        let onlyContact = metrics(activity(dynamics: RunningDynamicsSeries(groundContactTime: dynamics([240, 250, 245]))))
+        #expect(onlyContact.map(\.kind) == [.groundContactTime])
+    }
+
+    @Test("the vertical ratio is the oscillation over the step length at the same moment, in percent")
+    func verticalRatio() throws {
+        let series = RunningDynamicsSeries(
+            verticalOscillation: dynamics([8, 8, 8, 8]), strideLength: dynamics([1.0, 1.0, 1.0, 1.0]))
+        let ratio = try #require(metric(.verticalRatio, activity(dynamics: series)))
+        #expect(ratio.median == 8)
+        #expect(dotted(ratio.medianText(in: .metric)) == "8.0 %")
+        // Without a step length there is no ratio.
+        let oscillationOnly = RunningDynamicsSeries(verticalOscillation: dynamics([8, 8, 8]))
+        #expect(metric(.verticalRatio, activity(dynamics: oscillationOnly)) == nil)
+    }
+
+    @Test("values are written in the unit of the system, and the step is a step")
+    func units() throws {
+        let series = RunningDynamicsSeries(
+            verticalOscillation: dynamics([8, 8, 8]), groundContactTime: dynamics([250, 250, 250]),
+            strideLength: dynamics([1.2, 1.2, 1.2]))
+        let all = metrics(activity(dynamics: series))
+        let step = try #require(all.first { $0.kind == .stepLength })
+        #expect(step.kind.title == "Step Length")
+        #expect(dotted(step.medianText(in: .metric)) == "1.20 m")
+        #expect(step.medianText(in: .imperial).hasSuffix(" ft"))
+        let oscillation = try #require(all.first { $0.kind == .verticalOscillation })
+        #expect(dotted(oscillation.medianText(in: .metric)) == "8.0 cm")
+        #expect(oscillation.medianText(in: .imperial).hasSuffix(" in"))
+        let contact = try #require(all.first { $0.kind == .groundContactTime })
+        #expect(contact.medianText(in: .metric) == "250 ms")
+    }
+
+    @Test("a pause starts a new segment, and a reading alone in one is its own")
+    func segments() throws {
+        let paused = try #require(metric(.cadence, activity(cadence: cadence([170, 172, 168, 171], pauseAfter: 1))))
+        #expect(Set(paused.points.map(\.segment)) == [0, 1])
+        let offsets = [0.0, 10, 20, 30, 40, 400, 800, 810, 820, 830, 840]
+        let lone = offsets.map { CadenceSample(time: start.addingTimeInterval($0), perMinute: 170) }
+        let alone = try #require(metric(.cadence, activity(cadence: lone)))
+        let counts = Dictionary(alone.points.map { ($0.segment, 1) }, uniquingKeysWith: +)
+        #expect(counts.values.contains(1))
+        #expect(counts.count == 3)
+    }
+
+    @Test("the axis has room, at least the kind's span, rounded outwards")
+    func domain() throws {
+        let steady = try #require(metric(.cadence, activity(cadence: cadence([170, 171, 170]))))
+        #expect(steady.yDomain == 150...190)
+        let step = try #require(metric(.stepLength, activity(dynamics: RunningDynamicsSeries(strideLength: dynamics([1.0, 1.0, 1.0])))))
+        #expect(step.yDomain.upperBound - step.yDomain.lowerBound >= 0.3)
+    }
+
+    @Test("long activities are averaged down to at most the chart's points")
+    func downsamples() throws {
+        let values = (0..<720).map { 160 + Double($0 % 20) }
+        let long = activity(cadence: cadence(values), duration: 7200)
+        let result = try #require(metric(.cadence, long))
+        #expect(result.points.count <= ActivityChartData.maximumPoints)
+        #expect(result.points.count > 100)
+    }
+
+    @Test("readings before the start and zero readings are left out, and unsorted ones are put in order")
+    func filtersAndSorts() throws {
+        let early = CadenceSample(time: start.addingTimeInterval(-30), perMinute: 250)
+        let zero = CadenceSample(time: start.addingTimeInterval(15), perMinute: 0)
+        let shuffled = (cadence([160, 170, 180]) + [early, zero]).reversed()
+        let result = try #require(metric(.cadence, activity(cadence: Array(shuffled))))
+        #expect(result.median == 170)
+        #expect(result.points.map(\.elapsed) == result.points.map(\.elapsed).sorted())
+        #expect(result.points.allSatisfy { $0.value < 250 })
+    }
+
+    @Test("the median is rated against the usual ranges, boundaries included", arguments: [
+        (ActivityRunningMetric.Kind.cadence, 185.0, ActivityRunningMetric.Rating.excellent),
+        (.cadence, 184, .good), (.cadence, 174, .good), (.cadence, 173, .fair), (.cadence, 163, .fair),
+        (.cadence, 162, .low),
+        (.groundContactTime, 217, .excellent), (.groundContactTime, 218, .good), (.groundContactTime, 249, .fair),
+        (.groundContactTime, 278, .high),
+        (.verticalOscillation, 6.3, .excellent), (.verticalOscillation, 6.4, .good), (.verticalOscillation, 8.2, .fair),
+        (.verticalOscillation, 9.8, .high),
+        (.verticalRatio, 6.0, .excellent), (.verticalRatio, 6.1, .good), (.verticalRatio, 7.5, .fair),
+        (.verticalRatio, 8.7, .high),
+    ])
+    func ratings(kind: ActivityRunningMetric.Kind, value: Double, expected: ActivityRunningMetric.Rating) throws {
+        let constant = [value, value, value]
+        let series = RunningDynamicsSeries(
+            verticalOscillation: kind == .verticalOscillation || kind == .verticalRatio ? dynamics(constant) : [],
+            groundContactTime: kind == .groundContactTime ? dynamics(constant) : [],
+            strideLength: kind == .verticalRatio ? dynamics([1.0, 1.0, 1.0]) : [])
+        let result = try #require(metric(kind, activity(cadence: kind == .cadence ? cadence(constant) : nil, dynamics: series)))
+        #expect(result.rating == expected)
+    }
+
+    @Test("step length has no rating, and the spoken summary says the rating")
+    func noStepRating() throws {
+        let step = RunningDynamicsSeries(strideLength: dynamics([1.0, 1.0, 1.0]))
+        #expect(try #require(metric(.stepLength, activity(dynamics: step))).rating == nil)
+        let cadenceMetric = try #require(metric(.cadence, activity(cadence: cadence([190, 190, 190]))))
+        #expect(cadenceMetric.spokenSummary(in: .metric).hasSuffix(", rated excellent"))
+    }
+
+    @Test("a steep slow climb at a running cadence still counts, a slow walk does not")
+    func steepClimbCounts() throws {
+        // 1.0 m/s at a cadence of 160 for a minute, then 3 m/s at 180 for two; a walk at 1.0 m/s and 110 is left out.
+        let values = Array(repeating: 160.0, count: 6) + Array(repeating: 180.0, count: 12)
+        let speeds = (0..<36).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: $0 < 12 ? 1.0 : 3.0) }
+        let climbing = try #require(metric(.cadence, activity(cadence: cadence(values), speed: speeds)))
+        #expect(climbing.low < 175)
+        let walking = Array(repeating: 110.0, count: 6) + Array(repeating: 180.0, count: 12)
+        let walked = try #require(metric(.cadence, activity(cadence: cadence(walking), speed: speeds)))
+        #expect(walked.low == 180)
+    }
+
+    @Test("spoken summary names the unit")
+    func spoken() throws {
+        let result = try #require(metric(.cadence, activity(cadence: cadence([150, 182, 170]))))
+        #expect(result.spokenSummary(in: .metric).hasPrefix("Median 170 steps a minute, from 150 to"))
+    }
+
+    @Test("the detail view model has the metrics for a run, and none for a ride or without readings")
+    func viewModelWiring() {
+        func model(_ sport: Sport, _ cadence: [CadenceSample]?) -> ActivityDetailViewModel {
+            ActivityDetailViewModel(
+                activity: Activity(source: .manual, sport: sport, start: start, duration: 600, cadenceSamples: cadence),
+                athlete: AthleteProfile.fixture(timeZoneIdentifier: "UTC"))
+        }
+        #expect(!model(.running, cadence([160, 170, 180])).runningMetrics.isEmpty)
+        #expect(!model(.hiking, cadence([100, 110, 120])).runningMetrics.isEmpty)
+        #expect(model(.cycling, cadence([80, 85, 90])).runningMetrics.isEmpty)
+        #expect(model(.running, nil).runningMetrics.isEmpty)
+    }
+}

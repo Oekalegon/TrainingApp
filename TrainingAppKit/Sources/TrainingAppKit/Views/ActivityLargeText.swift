@@ -108,16 +108,22 @@ struct ActivityFigure: View {
     /// `value` by ``split(_:)``, which only knows today's formats.
     var unit: String? = nil
     var font: Font = .title3
+    /// Where the label and the value sit: `.trailing` for a figure at the right edge of the card.
+    var alignment: HorizontalAlignment = .leading
+    /// The colour of the value; the surroundings' when nil.
+    var valueColor: Color? = nil
 
     var body: some View {
         let parts = unit.map { (value: value, unit: Optional($0)) } ?? Self.split(value)
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: alignment, spacing: 0) {
             Text(label).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text("\(Text(parts.value).font(font.weight(.semibold)).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))")
+                .foregroundStyle(valueColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
+        .frame(maxWidth: alignment == .trailing ? .infinity : nil, alignment: alignment == .trailing ? .trailing : .leading)
         .accessibilityElement(children: .combine)
     }
 }

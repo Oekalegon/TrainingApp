@@ -291,10 +291,11 @@ struct ActivityDetailView: View {
                     }
                 }
             }
-            // The running dynamics card (IOS-132), left out without cadence samples, at the bottom of the screen.
-            if let cadence = viewModel.cadence {
+            // The running dynamics card (IOS-132): cadence, ground contact time, vertical oscillation, step length and
+            // vertical ratio, each left out without readings; at the bottom of the screen.
+            if !viewModel.runningMetrics.isEmpty {
                 Section {
-                    ActivityCadenceCard(viewModel: viewModel, cadence: cadence)
+                    ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics)
                 } header: {
                     // No chevron: the card has no detail screen yet.
                     Text("Running Dynamics")
