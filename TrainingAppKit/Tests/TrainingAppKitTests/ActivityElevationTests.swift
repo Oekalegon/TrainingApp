@@ -149,7 +149,10 @@ struct ActivityElevationTests {
 
     @Test("the highlighted row is named as the table numbers it")
     func spokenHighlight() throws {
-        let altitudes = (0...60).map { 10 + Double($0) * 0.8 } + (1...60).map { 58 - Double($0) * 0.8 }
+        // Typed step by step: the one expression was too much for the compiler on CI.
+        let up: [Double] = (0...60).map { (step: Int) -> Double in 10 + Double(step) * 0.8 }
+        let down: [Double] = (1...60).map { (step: Int) -> Double in 58 - Double(step) * 0.8 }
+        let altitudes: [Double] = up + down
         let elevation = try #require(make(activity(samples(altitudes), speed: steady(121))))
         #expect(elevation.climbs.count == 1 && elevation.descents.count == 1)
         #expect(elevation.spokenHighlight(ofClimb: 0) == ", climb 1 highlighted")
