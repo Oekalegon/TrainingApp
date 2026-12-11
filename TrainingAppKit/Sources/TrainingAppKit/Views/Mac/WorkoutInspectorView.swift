@@ -63,7 +63,7 @@ struct WorkoutInspectorView: View {
         } label: {
             Color.clear
                 .frame(height: 220)
-                .overlay { RouteMapView(viewModel: map).allowsHitTesting(false) }
+                .overlay { RouteMapView(viewModel: map, showsLabels: false).allowsHitTesting(false) }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
         }

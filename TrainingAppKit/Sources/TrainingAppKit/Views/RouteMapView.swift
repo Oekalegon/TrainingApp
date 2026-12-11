@@ -19,9 +19,14 @@ public struct RouteMapView: View {
     private let sketchesWithoutMap: Bool
     /// A place marked on the route (IOS-130); `nil` marks none.
     private let marker: Coordinate?
+    /// Whether the map writes the names of places, roads and water. A picture in a screen (the activity's header and its
+    /// small maps) has none, since nobody can read it there and the route is the point; only the map that is panned and
+    /// zoomed has them (IOS-149).
+    private let showsLabels: Bool
 
-    public init(viewModel: RouteMapViewModel) {
-        self.init(viewModel: viewModel, topInset: 0, bottomInset: 0, showsCredit: true)
+    /// - Parameter showsLabels: `false` for a map that is only a picture.
+    public init(viewModel: RouteMapViewModel, showsLabels: Bool = true) {
+        self.init(viewModel: viewModel, topInset: 0, bottomInset: 0, showsCredit: true, showsLabels: showsLabels)
     }
 
     /// - Parameters:
@@ -29,9 +34,10 @@ public struct RouteMapView: View {
     ///   - bottomInset: The same at the bottom.
     ///   - showsCredit: `false` when the caller covers the map's corner and shows the data credit itself.
     ///   - sketchesWithoutMap: Draws the route alone where there is no map, and nothing while the map opens.
+    ///   - showsLabels: `false` for a map that is only a picture, which has no names on it.
     init(
         viewModel: RouteMapViewModel, topInset: Double, bottomInset: Double, showsCredit: Bool,
-        sketchesWithoutMap: Bool = false, marker: Coordinate? = nil
+        sketchesWithoutMap: Bool = false, marker: Coordinate? = nil, showsLabels: Bool = true
     ) {
         self.viewModel = viewModel
         self.topInset = topInset
@@ -39,6 +45,15 @@ public struct RouteMapView: View {
         self.showsCredit = showsCredit
         self.sketchesWithoutMap = sketchesWithoutMap
         self.marker = marker
+        self.showsLabels = showsLabels
+    }
+
+    /// The style of the route's map: with or without the data credit (the caller shows it itself) and with or without labels.
+    static func style(showsCredit: Bool, showsLabels: Bool) -> MapStyle {
+        var style = MapStyle.standard
+        if !showsCredit { style.attribution = .hidden }
+        if !showsLabels { style.labels = LabelSettings(maximumCount: 0) }
+        return style
     }
 
     public var body: some View {
@@ -70,7 +85,7 @@ public struct RouteMapView: View {
         case .failed(let text):
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
-            RouteMapReadyView(ready: ready, showsCredit: showsCredit, marker: marker) { viewModel.keep(center: $0, zoom: $1) }
+            RouteMapReadyView(ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, marker: marker) { viewModel.keep(center: $0, zoom: $1) }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 .id(ready.maps.key)
         }
@@ -96,15 +111,20 @@ public struct RouteMapView: View {
 private struct RouteMapReadyView: View {
     let ready: RouteMapViewModel.Ready
     let showsCredit: Bool
+    let showsLabels: Bool
     let marker: Coordinate?
     /// Told where the athlete moved the map, so a new map view opens there.
     let onMove: (Coordinate, Double) -> Void
     @State private var center: Coordinate
     @State private var zoom: Double
 
-    init(ready: RouteMapViewModel.Ready, showsCredit: Bool, marker: Coordinate?, onMove: @escaping (Coordinate, Double) -> Void) {
+    init(
+        ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, marker: Coordinate?,
+        onMove: @escaping (Coordinate, Double) -> Void
+    ) {
         self.ready = ready
         self.showsCredit = showsCredit
+        self.showsLabels = showsLabels
         self.marker = marker
         self.onMove = onMove
         _center = State(initialValue: ready.center)
@@ -136,11 +156,7 @@ private struct RouteMapReadyView: View {
             }
     }
 
-    private var style: MapStyle {
-        var style = MapStyle.standard
-        if !showsCredit { style.attribution = .hidden }
-        return style
-    }
+    private var style: MapStyle { RouteMapView.style(showsCredit: showsCredit, showsLabels: showsLabels) }
 }
 
 /// The marker of a place on a route (IOS-130), on a map or on the line alone.
