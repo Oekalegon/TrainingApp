@@ -24,6 +24,19 @@ public final class NewActivityPrompt {
         }
     }
 
+    /// "Wed 25 Nov at 16:21 · 5.2 km · 42:10", to tell which activity is asked about; without a distance, none is named.
+    static func summary(
+        of activity: Activity, timeZone: TimeZone, distanceSystem: DistanceSystem, locale: Locale = .current
+    ) -> String {
+        var style = Date.FormatStyle(locale: locale).weekday(.abbreviated).day().month(.abbreviated).hour().minute()
+        style.timeZone = timeZone
+        let distance = activity.distanceMeters.flatMap {
+            $0 > 0 ? WorkoutBlockCard.distanceText($0, in: distanceSystem) : nil
+        }
+        return [activity.start.formatted(style), distance, ActivityDetailViewModel.timeText(activity.duration)]
+            .compactMap(\.self).joined(separator: " · ")
+    }
+
     /// How far back an activity is still asked about.
     static let reach: TimeInterval = 7 * 86_400
     private static let sinceKey = "newActivities.since"

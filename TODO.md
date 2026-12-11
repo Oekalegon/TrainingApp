@@ -273,6 +273,7 @@ Design and decisions (agreed 2026-12-09): `docs/design/activity-sheet.md`. Repla
   - **Built** (`feature/IOS-146-new-activity-sheet`): the sheet shows one new activity at a time, oldest first, with Skip All and a map of the route; the edit sheet now has one Sport section with icons. Only those of the last 7 days, started after the app first looked. What was asked is kept on the device. The Mac does not ask.
 - [ ] **IOS-147** (TrainingKit, App) The calendar export carries the athlete's own title and notes of an activity (IOS-119); it writes the planned workout's name only
 - [x] **IOS-148** (TrainingKit, App) Tags on workout templates (asked for 2026-12-11): pills in the template editor; activities done from the template get them, so a long run made from scratch can be tagged Long Run (IOS-120). Done 2026-12-11 (TrainingKit#173, TrainingApp#294). The tags only label activities; a session type in the editor, which planning reads to space a long run, is still open
+- [ ] **IOS-149** (GeoMapKit, App) Choose the map type (asked for 2026-12-11): map styles that differ in the colours of the map elements, which GeoMapKit supports (`MapStyle`). Probably a light map, a dark map and a map for winter.
 
 ## FIT: Garmin/COROS import
 

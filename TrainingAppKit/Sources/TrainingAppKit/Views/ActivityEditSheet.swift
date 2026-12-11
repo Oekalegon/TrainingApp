@@ -15,10 +15,15 @@ struct ActivityEditSheet: View {
     let onSave: (ActivityEdit) async -> Bool
     /// Set when the sheet came up by itself for a new activity (IOS-146).
     var new: New?
+    /// Whether a map is coming, to keep its room while ``loadMap`` reads it.
+    var hasRoute = false
     /// The map of the activity's route, to help remember it; `nil` without a route or maps. A model of its own:
     /// the activity screen behind draws its map at another size.
     var loadMap: () async -> RouteMapViewModel? = { nil }
     @State private var routeMap: RouteMapViewModel?
+    /// What the sheet opened with, to tell whether something was entered.
+    @State private var original: ActivityEdit?
+    @State private var isConfirmingSkipAll = false
     @Environment(\.dismiss) private var dismiss
     @State private var isSaving = false
     @State private var isShowingSaveError = false
@@ -38,7 +43,7 @@ struct ActivityEditSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if routeMap != nil || new != nil {
+                if routeMap != nil || hasRoute || new != nil {
                     Section {
                         if let routeMap {
                             // A picture only: it must not take the form's scrolling.
@@ -48,15 +53,28 @@ struct ActivityEditSheet: View {
                             )
                             .frame(height: 180)
                             .allowsHitTesting(false)
-                            .accessibilityElement()
+                            // The map's credit stays readable inside it.
+                            .accessibilityElement(children: .contain)
                             .accessibilityLabel("Map of the route")
                             .listRowInsets(EdgeInsets())
+                        } else if hasRoute {
+                            ProgressView()
+                                .frame(maxWidth: .infinity, minHeight: 180)
+                                .listRowInsets(EdgeInsets())
                         }
                         if let new {
                             Text(new.summary)
                             if let skipAll = new.skipAll {
-                                Button("Skip All", action: skipAll)
-                                    .disabled(isSaving)
+                                Button("Skip All") {
+                                    if hasInput { isConfirmingSkipAll = true } else { skipAll() }
+                                }
+                                .disabled(isSaving)
+                                .confirmationDialog(
+                                    "Discard what you entered?", isPresented: $isConfirmingSkipAll,
+                                    titleVisibility: .visible
+                                ) {
+                                    Button("Skip All", role: .destructive, action: skipAll)
+                                }
                             }
                         }
                     }
@@ -128,12 +146,18 @@ struct ActivityEditSheet: View {
             }
             .task { ownTags = await loadOwnTags() }
             .task { routeMap = await loadMap() }
+            .onAppear { if original == nil { original = edit } }
             // A swipe can't close the sheet while the save runs, whose failure it has to report.
-            .interactiveDismissDisabled(isSaving)
+            // A new activity isn't asked about again, so a swipe mustn't lose what was entered for it; ✕ still does.
+            .interactiveDismissDisabled(isSaving || (new != nil && hasInput))
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
             }
         }
+    }
+
+    private var hasInput: Bool {
+        !newTag.isEmpty || original.map { $0 != edit } == true
     }
 
     /// The pairs in use, and the activity's own when it has been retired since.

@@ -70,4 +70,62 @@ struct NewActivityPromptTests {
         await prompt.check(asOf: today)
         #expect(prompt.request == nil)
     }
+
+    @Test("calendar placeholders aren't asked about, and one deleted while waiting is passed over")
+    func leftOut() async throws {
+        let (store, prompt, _) = make()
+        await prompt.check(asOf: today.addingTimeInterval(-30 * 86_400))
+        var placeholder = activity(daysAgo: 3)
+        placeholder.isCalendarImport = true
+        let first = activity(daysAgo: 2), deleted = activity(daysAgo: 1)
+        try await store.upsert([placeholder, first, deleted])
+        await prompt.check(asOf: today)
+        #expect(prompt.request?.id == first.id)
+        #expect(prompt.request?.total == 2)
+
+        try await store.deleteActivity(id: deleted.id)
+        prompt.request = nil
+        await prompt.advance()
+        #expect(prompt.request == nil)
+    }
+
+    @Test("joining two that were asked about asks nothing")
+    func joined() async throws {
+        let (store, prompt, defaults) = make()
+        await prompt.check(asOf: today.addingTimeInterval(-30 * 86_400))
+        let first = activity(daysAgo: 1)
+        let second = Activity(
+            source: .healthKit(UUID()), sport: .running, start: first.start.addingTimeInterval(1860), duration: 600)
+        try await store.upsert([first, second])
+        await prompt.check(asOf: today)
+        prompt.shown(try #require(prompt.request))
+        prompt.request = nil
+        await prompt.advance()
+        prompt.shown(try #require(prompt.request))
+        prompt.request = nil
+
+        let model = TrainingModel(
+            stores: StoreSet(
+                activityStore: store, planStore: store, workoutStore: store,
+                cycleStore: store, raceStore: store, athleteStore: store),
+            athlete: .fixture())
+        _ = try #require(try await model.joinActivities(first.id, second.id, asOf: today))
+        let next = NewActivityPrompt(model: model, defaults: defaults)
+        await next.check(asOf: today)
+        #expect(next.request == nil)
+    }
+
+    @Test("the summary names the day, distance and duration, and no distance when there is none")
+    func summary() throws {
+        let zone = try #require(TimeZone(identifier: "UTC"))
+        var run = activity(daysAgo: 1)
+        let locale = Locale(identifier: "en_GB")
+        let without = NewActivityPrompt.summary(of: run, timeZone: zone, distanceSystem: .metric, locale: locale)
+        #expect(without.hasSuffix(" · 30:00"))
+        #expect(without.components(separatedBy: " · ").count == 2)
+        run.distanceMeters = 5200
+        let with = NewActivityPrompt.summary(of: run, timeZone: zone, distanceSystem: .metric, locale: locale)
+        #expect(with.components(separatedBy: " · ").count == 3)
+        #expect(with.contains("km"))
+    }
 }
