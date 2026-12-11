@@ -206,12 +206,15 @@ the run has readings of (left out otherwise; the card itself without any):
 | Vertical ratio | % | derived: each oscillation over the step length at the same moment |
 
 - **Figures:** the median as the headline and the 10th to 90th percentile beside it. There is **no maximum** for any of
-  them: a maximum is a sensor spike, a sprint or a descent. A third column rates the median: Excellent, Good, Fair, or
-  Low (cadence) / High (contact time, oscillation, vertical ratio) at the poor end. The bands are the ones Garmin
-  publishes (cadence 183 / 174 / 163 spm; contact time 218 / 249 / 278 ms; oscillation 6.7 / 8.4 / 10.1 cm; vertical
-  ratio 6.1 / 7.5 / 8.7 %). Step length has no rating: it depends on height. The bands ignore pace (IOS-152).
-- **Which moments count:** walking, stops and very slow running are left out of the figures (a run's speed under
-  1.5 m/s, else a cadence under 130 where there is no speed; a walk or a hike is not judged by its pace). Readings count
+  them: a maximum is a sensor spike, a sprint or a descent. A third column, right-aligned, rates the median: Excellent, Good, Fair, or
+  Low (cadence) / High (contact time, oscillation, vertical ratio) at the poor end; Excellent and Good in the metric's
+  green, Fair in a faded orange, Low and High in a faded red. The bands are the colour gauges of Garmin's running
+  dynamics (its owner's manuals; the chest-strap ranges for oscillation and ratio): cadence 185 / 174 / 163 spm;
+  contact time 218 / 249 / 278 ms; oscillation 6.4 / 8.2 / 9.8 cm; vertical ratio 6.1 / 7.5 / 8.7 %. They are for a typical
+  runner, and the Watch is not a chest strap. Step length has no rating: it depends on height. The bands ignore pace (IOS-152).
+- **Which moments count:** walking, stops and very slow running are left out of the figures (in a run a moment counts
+  when the cadence is 130 or more, or else the speed 1.5 m/s or more, so a steep slow climb at a running cadence counts;
+  without cadence the speed decides; a walk or a hike is not judged by its pace). Readings count
   for how long they lasted, not one each (`ActivityRunningMetric.percentile`). The line still shows every reading.
 - **The chart** of each metric: the line in its colour with a gradient, the range as a band and the median dashed, with a
   line where each recorded step began. The y axis is hidden, as on the elevation card; the figures give the scale.

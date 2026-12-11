@@ -178,27 +178,45 @@ struct ActivityRunningMetricTests {
         #expect(result.points.allSatisfy { $0.value < 250 })
     }
 
-    @Test("the median is rated against the usual ranges: cadence low is poor, the others high, step length not at all")
-    func ratings() throws {
-        func cadenceRating(_ value: Double) throws -> ActivityRunningMetric.Rating? {
-            try #require(metric(.cadence, activity(cadence: cadence([value, value, value])))).rating
-        }
-        #expect(try cadenceRating(185) == .excellent)
-        #expect(try cadenceRating(175) == .good)
-        #expect(try cadenceRating(165) == .fair)
-        #expect(try cadenceRating(150) == .low)
+    @Test("the median is rated against the usual ranges, boundaries included", arguments: [
+        (ActivityRunningMetric.Kind.cadence, 185.0, ActivityRunningMetric.Rating.excellent),
+        (.cadence, 184, .good), (.cadence, 174, .good), (.cadence, 173, .fair), (.cadence, 163, .fair),
+        (.cadence, 162, .low),
+        (.groundContactTime, 217, .excellent), (.groundContactTime, 218, .good), (.groundContactTime, 249, .fair),
+        (.groundContactTime, 278, .high),
+        (.verticalOscillation, 6.3, .excellent), (.verticalOscillation, 6.4, .good), (.verticalOscillation, 8.2, .fair),
+        (.verticalOscillation, 9.8, .high),
+        (.verticalRatio, 6.0, .excellent), (.verticalRatio, 6.1, .good), (.verticalRatio, 7.5, .fair),
+        (.verticalRatio, 8.7, .high),
+    ])
+    func ratings(kind: ActivityRunningMetric.Kind, value: Double, expected: ActivityRunningMetric.Rating) throws {
+        let constant = [value, value, value]
+        let series = RunningDynamicsSeries(
+            verticalOscillation: kind == .verticalOscillation || kind == .verticalRatio ? dynamics(constant) : [],
+            groundContactTime: kind == .groundContactTime ? dynamics(constant) : [],
+            strideLength: kind == .verticalRatio ? dynamics([1.0, 1.0, 1.0]) : [])
+        let result = try #require(metric(kind, activity(cadence: kind == .cadence ? cadence(constant) : nil, dynamics: series)))
+        #expect(result.rating == expected)
+    }
 
-        func contactRating(_ value: Double) throws -> ActivityRunningMetric.Rating? {
-            let series = RunningDynamicsSeries(groundContactTime: dynamics([value, value, value]))
-            return try #require(metric(.groundContactTime, activity(dynamics: series))).rating
-        }
-        #expect(try contactRating(200) == .excellent)
-        #expect(try contactRating(230) == .good)
-        #expect(try contactRating(260) == .fair)
-        #expect(try contactRating(300) == .high)
-
+    @Test("step length has no rating, and the spoken summary says the rating")
+    func noStepRating() throws {
         let step = RunningDynamicsSeries(strideLength: dynamics([1.0, 1.0, 1.0]))
         #expect(try #require(metric(.stepLength, activity(dynamics: step))).rating == nil)
+        let cadenceMetric = try #require(metric(.cadence, activity(cadence: cadence([190, 190, 190]))))
+        #expect(cadenceMetric.spokenSummary(in: .metric).hasSuffix(", rated excellent"))
+    }
+
+    @Test("a steep slow climb at a running cadence still counts, a slow walk does not")
+    func steepClimbCounts() throws {
+        // 1.0 m/s at a cadence of 160 for a minute, then 3 m/s at 180 for two; a walk at 1.0 m/s and 110 is left out.
+        let values = Array(repeating: 160.0, count: 6) + Array(repeating: 180.0, count: 12)
+        let speeds = (0..<36).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: $0 < 12 ? 1.0 : 3.0) }
+        let climbing = try #require(metric(.cadence, activity(cadence: cadence(values), speed: speeds)))
+        #expect(climbing.low < 175)
+        let walking = Array(repeating: 110.0, count: 6) + Array(repeating: 180.0, count: 12)
+        let walked = try #require(metric(.cadence, activity(cadence: cadence(walking), speed: speeds)))
+        #expect(walked.low == 180)
     }
 
     @Test("spoken summary names the unit")

@@ -3,20 +3,23 @@ import SwiftUI
 import TrainingCore
 
 extension ActivityRunningMetric.Kind {
-    /// The colour of the metric's line and figures.
-    var color: Color {
+    /// The colour of the metric's line and figures: one green for all the running dynamics.
+    var color: Color { WorkoutColors.cadence }
+}
+
+extension ActivityRunningMetric.Rating {
+    /// The metric's own green for Excellent and Good, a faded orange for Fair and a faded red for Low and High.
+    func color(good: Color) -> Color {
         switch self {
-        case .cadence: WorkoutColors.cadence
-        case .groundContactTime: WorkoutColors.groundContact
-        case .verticalOscillation: WorkoutColors.verticalOscillation
-        case .stepLength: WorkoutColors.stepLength
-        case .verticalRatio: WorkoutColors.verticalRatio
+        case .excellent, .good: good
+        case .fair: Color.orange.opacity(0.75)
+        case .low, .high: Color.red.opacity(0.75)
         }
     }
 }
 
 /// The running dynamics card of the activity screen (IOS-132): for each metric the median, the range most of the run
-/// lay in (10th to 90th percentile) and how the median rates (Excellent to Low or High), and the line over time with that range as a band and the median dashed. No
+/// lay in (10th to 90th percentile) and how the median rates (Excellent to Low or High, at the right edge in green, orange or red), and the line over time with that range as a band and the median dashed. No
 /// maximum: it would be a sensor spike. The card doesn't react to dragging and has no detail screen yet.
 struct ActivityRunningDynamicsCard: View {
     let viewModel: ActivityDetailViewModel
@@ -32,7 +35,9 @@ struct ActivityRunningDynamicsCard: View {
                         ActivityFigure(label: "Median", value: metric.medianText(in: system))
                         ActivityFigure(label: "10th–90th Percentile", value: metric.rangeText(in: system))
                         if let rating = metric.rating {
-                            ActivityFigure(label: "Rating", value: rating.rawValue)
+                            ActivityFigure(
+                                label: "Rating", value: rating.rawValue, alignment: .trailing,
+                                valueColor: rating.color(good: metric.kind.color))
                         }
                     }
                     chart(metric)
