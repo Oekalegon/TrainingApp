@@ -7,7 +7,8 @@ struct ActivityGradeZonesTable: View {
     let system: DistanceSystem
 
     var body: some View {
-        ActivityTableSizing { table }
+        // Its own height, never less, as the step table has it (IOS-120): a squeezed row would shrink its zone name.
+        ActivityTableSizing { table }.fixedSize(horizontal: false, vertical: true)
     }
 
     private var table: some View {
