@@ -30,6 +30,7 @@ struct ActivityEditSheet: View {
     @State private var ownTags: [ActivityTag] = []
     @State private var newTag = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(MapType.storageKey) private var mapType = MapType.standard
 
     /// What the sheet says about an activity that just came in.
     struct New {
@@ -57,6 +58,10 @@ struct ActivityEditSheet: View {
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Map of the route")
                             .listRowInsets(EdgeInsets())
+                            // The look of every map, not of this activity's alone.
+                            Picker("Map Type", selection: $mapType) {
+                                ForEach(MapType.allCases) { Text($0.title).tag($0) }
+                            }
                         } else if hasRoute {
                             ProgressView()
                                 .frame(maxWidth: .infinity, minHeight: 180)

@@ -73,6 +73,9 @@ A card without data is left out.
 - **No labels on the pictures (IOS-149).** The still map in the header, the small map of the edit sheet and the one on the
   elevation screen are pictures, so they write no names of places, roads or water. Only the map that is panned and
   zoomed (the header's full-screen map, the Map tab) has labels (`RouteMapView`'s `showsLabels`).
+- **The map type (IOS-149).** The edit sheet has a **Map Type** picker (Standard, Dark, Winter) under its map, when the activity
+  has one. It is the look of every map in the app (the activity's maps, the Map tab and the map previews), saved on this
+  device (`MapType`, `@AppStorage`). Standard is the default.
 - **The map never downloads or asks to download when the sheet opens.** If the map blocks for the route aren't on the
   phone, the route line is drawn on a plain dark background. A download can only be offered from the map's own full screen.
 - **Without a route** (treadmill, pool swim, strength, indoor ride, calendar import): a shorter header in the sport's

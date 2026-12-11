@@ -13,6 +13,7 @@ struct MapTabView: View {
     @State private var maps: OpenedMaps?
     /// The map looks at the athlete or their maps once, when the tab first opens; a map added later doesn't move it.
     @State private var hasOpened = false
+    @AppStorage(MapType.storageKey) private var mapType = MapType.standard
     @State private var center = Coordinate(latitude: 20, longitude: 0)
     @State private var zoom = 2.0
     @State private var bearing = 0.0
@@ -55,9 +56,9 @@ struct MapTabView: View {
             if let source = WorldOverview.display(over: maps?.source) {
                 ZStack {
                     // The athlete's maps as one with the world overview under them; the overview alone while there is no map.
-                    MapView(source: source, center: $center, zoom: $zoom, bearing: $bearing)
-                        // The map view reads its source once: another set of maps is a new view.
-                        .id(maps?.key ?? "")
+                    MapView(source: source, style: mapType.style, center: $center, zoom: $zoom, bearing: $bearing)
+                        // The map view reads its source and style once: another set of maps or another look is a new view.
+                        .id((maps?.key ?? "") + mapType.rawValue)
                         .accessibilityLabel("Map")
                         .accessibilityHint("Pan and pinch to look around.")
                     if let coordinate = location.coordinate {

@@ -23,6 +23,8 @@ public struct RouteMapView: View {
     /// small maps) has none, since nobody can read it there and the route is the point; only the map that is panned and
     /// zoomed has them (IOS-149).
     private let showsLabels: Bool
+    /// The look of the map, chosen in the activity's edit sheet.
+    @AppStorage(MapType.storageKey) private var mapType = MapType.standard
 
     /// - Parameter showsLabels: `false` for a map that is only a picture.
     public init(viewModel: RouteMapViewModel, showsLabels: Bool = true) {
@@ -48,9 +50,10 @@ public struct RouteMapView: View {
         self.showsLabels = showsLabels
     }
 
-    /// The style of the route's map: with or without the data credit (the caller shows it itself) and with or without labels.
-    static func style(showsCredit: Bool, showsLabels: Bool) -> MapStyle {
-        var style = MapStyle.standard
+    /// The style of the route's map: of the athlete's map type, with or without the data credit (the caller shows it itself) and with or
+    /// without labels.
+    static func style(showsCredit: Bool, showsLabels: Bool, mapType: MapType = .standard) -> MapStyle {
+        var style = mapType.style
         if !showsCredit { style.attribution = .hidden }
         if !showsLabels { style.labels = LabelSettings(maximumCount: 0) }
         return style
@@ -85,9 +88,12 @@ public struct RouteMapView: View {
         case .failed(let text):
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
-            RouteMapReadyView(ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, marker: marker) { viewModel.keep(center: $0, zoom: $1) }
+            RouteMapReadyView(
+                ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, marker: marker
+            ) { viewModel.keep(center: $0, zoom: $1) }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
-                .id(ready.maps.key)
+                // The look is part of the view as well: the kit reads the style when it makes the map.
+                .id(ready.maps.key + mapType.rawValue)
         }
     }
 
@@ -112,6 +118,7 @@ private struct RouteMapReadyView: View {
     let ready: RouteMapViewModel.Ready
     let showsCredit: Bool
     let showsLabels: Bool
+    let mapType: MapType
     let marker: Coordinate?
     /// Told where the athlete moved the map, so a new map view opens there.
     let onMove: (Coordinate, Double) -> Void
@@ -119,12 +126,13 @@ private struct RouteMapReadyView: View {
     @State private var zoom: Double
 
     init(
-        ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, marker: Coordinate?,
+        ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, mapType: MapType, marker: Coordinate?,
         onMove: @escaping (Coordinate, Double) -> Void
     ) {
         self.ready = ready
         self.showsCredit = showsCredit
         self.showsLabels = showsLabels
+        self.mapType = mapType
         self.marker = marker
         self.onMove = onMove
         _center = State(initialValue: ready.center)
@@ -156,7 +164,7 @@ private struct RouteMapReadyView: View {
             }
     }
 
-    private var style: MapStyle { RouteMapView.style(showsCredit: showsCredit, showsLabels: showsLabels) }
+    private var style: MapStyle { RouteMapView.style(showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType) }
 }
 
 /// The marker of a place on a route (IOS-130), on a map or on the line alone.
