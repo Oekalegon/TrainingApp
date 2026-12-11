@@ -271,7 +271,9 @@ it needs the parameter.
 ## The planned workout
 
 The card shows the planned figures against what was done, with the difference, and the two figures below. The template's
-name leads to the template.
+name leads to the template. The figures are one row of three per measure (duration, distance): Planned, Done and the
+Difference with its share of the plan after the unit (IOS-152), in the columns and font of the other cards' metrics
+(`ActivityFigureColumns`, so at the accessibility sizes they stack like those); an estimated planned value is grey.
 
 Its detail screen has one row per step. The heart rate and pace charts stay at the top while the steps scroll under them,
 and tapping a step highlights its span in the charts and fades the rest (MVP4-100 asked for this: today the highlight can
