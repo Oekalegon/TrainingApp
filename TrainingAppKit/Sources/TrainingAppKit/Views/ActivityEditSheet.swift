@@ -1,7 +1,8 @@
 import SwiftUI
 import TrainingCore
 
-/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport, venue, tags, shoes, relative effort and notes.
+/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu, and by itself for a new
+/// activity (IOS-146): title, sport, venue, shoes, relative effort, tags and notes.
 struct ActivityEditSheet: View {
     @State var edit: ActivityEdit
     /// What the activity is called without a name of its own, shown in the empty title field.
@@ -12,6 +13,17 @@ struct ActivityEditSheet: View {
     let shoes: [Shoe]
     /// Saves the edit; `false` keeps the sheet open with a message.
     let onSave: (ActivityEdit) async -> Bool
+    /// Set when the sheet came up by itself for a new activity (IOS-146).
+    var new: New?
+    /// Whether a map is coming, to keep its room while ``loadMap`` reads it.
+    var hasRoute = false
+    /// The map of the activity's route, to help remember it; `nil` without a route or maps. A model of its own:
+    /// the activity screen behind draws its map at another size.
+    var loadMap: () async -> RouteMapViewModel? = { nil }
+    @State private var routeMap: RouteMapViewModel?
+    /// What the sheet opened with, to tell whether something was entered.
+    @State private var original: ActivityEdit?
+    @State private var isConfirmingSkipAll = false
     @Environment(\.dismiss) private var dismiss
     @State private var isSaving = false
     @State private var isShowingSaveError = false
@@ -19,24 +31,74 @@ struct ActivityEditSheet: View {
     @State private var newTag = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// What the sheet says about an activity that just came in.
+    struct New {
+        let title: String
+        /// When and how long it was, to tell which activity it is.
+        let summary: String
+        /// Closes this one and those waiting after it; `nil` for the last.
+        let skipAll: (() -> Void)?
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                if routeMap != nil || hasRoute || new != nil {
+                    Section {
+                        if let routeMap {
+                            // A picture only: it must not take the form's scrolling.
+                            RouteMapView(
+                                viewModel: routeMap, topInset: 0, bottomInset: 0, showsCredit: true,
+                                sketchesWithoutMap: true
+                            )
+                            .frame(height: 180)
+                            .allowsHitTesting(false)
+                            // The map's credit stays readable inside it.
+                            .accessibilityElement(children: .contain)
+                            .accessibilityLabel("Map of the route")
+                            .listRowInsets(EdgeInsets())
+                        } else if hasRoute {
+                            ProgressView()
+                                .frame(maxWidth: .infinity, minHeight: 180)
+                                .listRowInsets(EdgeInsets())
+                        }
+                        if let new {
+                            Text(new.summary)
+                            if let skipAll = new.skipAll {
+                                Button("Skip All") {
+                                    if hasInput { isConfirmingSkipAll = true } else { skipAll() }
+                                }
+                                .disabled(isSaving)
+                                .confirmationDialog(
+                                    "Discard what you entered?", isPresented: $isConfirmingSkipAll,
+                                    titleVisibility: .visible
+                                ) {
+                                    Button("Skip All", role: .destructive, action: skipAll)
+                                }
+                            }
+                        }
+                    }
+                }
                 Section("Title") {
                     TextField(defaultTitle, text: $edit.title)
                         .accessibilityLabel("Title")
                 }
-                Section {
-                    Picker("Sport", selection: Binding(get: { edit.sport }, set: { edit.select($0) })) {
-                        ForEach(sportOptions, id: \.self) { sport in
-                            Text(sport.displayName).tag(sport)
+                Section("Sport") {
+                    sportMenu
+                    if !VenueButton.row(for: edit.sport).isEmpty {
+                        venueButtons
+                    }
+                    if ShoeKind.sports.contains(edit.sport), !offeredShoes.isEmpty {
+                        Picker("Shoes", selection: $edit.shoeID) {
+                            Text("None").tag(nil as UUID?)
+                            ForEach(offeredShoes) { shoe in
+                                Text(shoe.displayName).tag(shoe.id as UUID?)
+                            }
                         }
                     }
                 }
-                if !VenueButton.row(for: edit.sport).isEmpty {
-                    Section("Venue") {
-                        venueButtons
-                    }
+                Section("Relative Effort") {
+                    RelativeEffortSlider(effort: $edit.perceivedExertion)
                 }
                 Section("Tags") {
                     TagFlowLayout(spacing: 8) {
@@ -51,25 +113,12 @@ struct ActivityEditSheet: View {
                         .accessibilityLabel("New tag")
                         .onSubmit(addNewTag)
                 }
-                if ShoeKind.sports.contains(edit.sport), !offeredShoes.isEmpty {
-                    Section {
-                        Picker("Shoes", selection: $edit.shoeID) {
-                            Text("None").tag(nil as UUID?)
-                            ForEach(offeredShoes) { shoe in
-                                Text(shoe.displayName).tag(shoe.id as UUID?)
-                            }
-                        }
-                    }
-                }
-                Section("Relative Effort") {
-                    RelativeEffortSlider(effort: $edit.perceivedExertion)
-                }
                 Section("Notes") {
                     TextField("Notes", text: $edit.notes, axis: .vertical)
                         .lineLimit(4...)
                 }
             }
-            .navigationTitle("Edit Activity")
+            .navigationTitle(new?.title ?? "Edit Activity")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -96,12 +145,19 @@ struct ActivityEditSheet: View {
                 }
             }
             .task { ownTags = await loadOwnTags() }
+            .task { routeMap = await loadMap() }
+            .onAppear { if original == nil { original = edit } }
             // A swipe can't close the sheet while the save runs, whose failure it has to report.
-            .interactiveDismissDisabled(isSaving)
+            // A new activity isn't asked about again, so a swipe mustn't lose what was entered for it; ✕ still does.
+            .interactiveDismissDisabled(isSaving || (new != nil && hasInput))
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
             }
         }
+    }
+
+    private var hasInput: Bool {
+        !newTag.isEmpty || original.map { $0 != edit } == true
     }
 
     /// The pairs in use, and the activity's own when it has been retired since.
@@ -127,6 +183,31 @@ struct ActivityEditSheet: View {
     /// The selectable sports, plus the activity's own when it's another (e.g. imported from Health).
     private var sportOptions: [Sport] {
         Sport.selectable.contains(edit.sport) ? Sport.selectable : Sport.selectable + [edit.sport]
+    }
+
+    /// The sport with its icon, in a row that opens the list: a picker's own row would repeat the section's "Sport".
+    private var sportMenu: some View {
+        Menu {
+            Picker("Sport", selection: Binding(get: { edit.sport }, set: { edit.select($0) })) {
+                ForEach(sportOptions, id: \.self) { sport in
+                    Label(sport.displayName, systemImage: sport.symbolName).tag(sport)
+                }
+            }
+        } label: {
+            HStack {
+                Label(edit.sport.displayName, systemImage: edit.sport.symbolName)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        // The row reads as one of the form's, not as a blue button.
+        .tint(.primary)
+        .accessibilityLabel("Sport")
+        .accessibilityValue(edit.sport.displayName)
     }
 
     /// The venue as on/off buttons: tapping the one that is on turns it off, leaving the venue unset.

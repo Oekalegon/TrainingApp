@@ -226,6 +226,7 @@ public struct AppTabView: View {
             if let mapLibrary { macUpload?.maps?.show(in: mapLibrary) }
         }
         .modifier(MacUploadPresentation(viewModel: macUpload))
+        .modifier(NewActivityPresentation(viewModel: viewModel))
         .environment(\.activityRouteSource, activityRouteSource)
         .environment(\.activityPlaceNames, activityPlaceNames)
     }
