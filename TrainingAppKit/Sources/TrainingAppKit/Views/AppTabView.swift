@@ -89,7 +89,14 @@ public struct AppTabView: View {
         _activityRouteSource = State(initialValue: mapLibrary.map { library in
             ActivityRouteSource(
                 library: library, supply: { macUpload?.isPaired == true ? .askedOfMac : .fixed },
-                route: { try await model.route(activityID: $0) },
+                route: { id in
+                    let stored = try await model.route(activityID: id)
+                    #if DEBUG && targetEnvironment(simulator)
+                    // The simulator's sample activity has no route: a made-up one shows the maps (IOS-149).
+                    if stored == nil { return SampleRoute.vondelpark(activityID: id) }
+                    #endif
+                    return stored
+                },
                 // A map that isn't here is asked of the Mac the next time the two connect (MVP4-107).
                 note: { await WantedMapBlocks.app.note($0) })
         })
