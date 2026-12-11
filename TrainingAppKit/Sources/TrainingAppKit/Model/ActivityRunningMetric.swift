@@ -362,7 +362,8 @@ extension ActivityRunningMetric {
         case .stepLength: unit = system == .metric ? "metres" : "feet"
         case .verticalRatio: unit = "percent"
         }
-        let rated = rating.map { ", rated \($0.rawValue.lowercased())" } ?? ""
+        let rated = rating.map { ", rated \($0.rawValue.lowercased())" }
+            ?? shareOfHeight.map { ", \($0.formatted(.number.precision(.fractionLength(0)))) percent of your height" } ?? ""
         return "Median \(parts(median, in: system).number) \(unit), from \(parts(low, in: system).number) to "
             + "\(parts(high, in: system).number) for most of the run\(rated)"
     }
@@ -385,8 +386,8 @@ extension ActivityRunningMetric {
         case high = "High"
     }
 
-    /// The rating of the median, or nil for step length (what suits a runner depends on their height, which the athlete
-    /// profile doesn't have) and for a ride's cadence (it depends on the rider and the gear).
+    /// The rating of the median, or nil for step length (what suits a runner depends on their height and pace, and there is no
+    /// source of ranges yet, IOS-154) and for a ride's cadence (it depends on the rider and the gear).
     var rating: Rating? { rating(of: median) }
 
     /// The rating of any value of this metric, such as the median of a pace band (IOS-152): the bands are the same at
@@ -578,6 +579,7 @@ extension ActivityRunningMetric {
     /// metrics and without a height.
     var shareOfHeight: Double? {
         guard kind == .stepLength, let heightCentimeters, heightCentimeters > 0 else { return nil }
-        return median * 100 / heightCentimeters * 100
+        // Metres to centimetres, then a percent.
+        return median * 10_000 / heightCentimeters
     }
 }

@@ -62,13 +62,28 @@ public struct AthleteViewModel {
         return value.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
     }
 
-    /// The height in centimetres that `text` means, read as centimetres, or as inches for miles; `nil` for an empty
-    /// or unreadable text, or a height the profile would not take (zero, or over 275 cm).
-    static func heightCentimeters(from text: String, in system: DistanceSystem) -> Double? {
+    /// What a typed height means (IOS-154).
+    enum HeightEntry: Equatable {
+        /// An empty field: the athlete means to remove the height.
+        case remove
+        /// A height in centimetres.
+        case set(Double)
+        /// A text that is no height: the stored one stays and the screen says so.
+        case invalid
+    }
+
+    /// The shortest height the field takes, in centimetres (20 inches): shorter is a mistake such as feet typed as inches.
+    static let shortestHeightCentimeters = 50.0
+
+    /// What `text` means, read as centimetres, or as inches for miles. Only an empty text removes the height; one that
+    /// can't be read, or that is shorter than 50 cm or taller than 275 cm, is invalid, so a typing slip doesn't
+    /// delete the height on record.
+    static func heightEntry(from text: String, in system: DistanceSystem) -> HeightEntry {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard let value = try? Double(trimmed, format: .number), value > 0 else { return nil }
+        if trimmed.isEmpty { return .remove }
+        guard let value = try? Double(trimmed, format: .number), value > 0 else { return .invalid }
         let centimeters = system == .metric ? value : value * centimetersPerInch
-        return centimeters <= tallestHeightCentimeters ? centimeters : nil
+        return (shortestHeightCentimeters...tallestHeightCentimeters).contains(centimeters) ? .set(centimeters) : .invalid
     }
 
     /// The athlete's picture as encoded image data, if they chose one (MVP2-132); the avatar shows the

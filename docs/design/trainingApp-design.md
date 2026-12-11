@@ -836,7 +836,8 @@ The screens:
   `AthleteProfile.avatarImageData` and so is saved and synced with the profile; a file that can't be
   read shows "Couldn't Use That Photo"), name (tap the row to change it; an
   empty name shows as "Athlete"), height (IOS-154: tap the row to type it in centimetres, or inches for miles,
-  shown as "181 cm" or "5′11″"; an empty or impossible entry removes it. It is kept in `AthleteProfile.heightCentimeters`,
+  shown as "181 cm" or "5′11″"; an empty field removes it, and a text that is no height (unreadable, under 50 cm or over
+  275 cm) is refused with a message and leaves the height as it was. It is kept in `AthleteProfile.heightCentimeters`,
   on this device only, so the Mac has its own), biological sex, and age
   (MVP2-124: whole years in the athlete's time zone, shown once `AthleteProfile.dateOfBirth` is on
   record; `AthleteProfile.merging(_:asOf:)` fills it from HealthKit on each import and never wipes it

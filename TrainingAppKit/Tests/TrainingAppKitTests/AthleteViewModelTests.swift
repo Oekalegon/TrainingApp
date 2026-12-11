@@ -284,13 +284,28 @@ struct AthleteViewModelEditingTests {
         #expect(viewModel(height: 177.8).heightFieldText(in: .imperial) == "70")
     }
 
-    @Test("a typed height is read as centimetres or inches, and an empty, zero or impossible one is none")
-    func heightParsing() throws {
-        #expect(AthleteViewModel.heightCentimeters(from: " 181 ", in: .metric) == 181)
-        #expect(try #require(AthleteViewModel.heightCentimeters(from: "71", in: .imperial)) - 180.34 < 0.001)
-        for text in ["", "abc", "0", "-170", "300"] {
-            #expect(AthleteViewModel.heightCentimeters(from: text, in: .metric) == nil, "\(text)")
+    @Test("a typed height is read as centimetres or inches, and only an empty field removes it")
+    func heightEntries() throws {
+        #expect(AthleteViewModel.heightEntry(from: " 181 ", in: .metric) == .set(181))
+        guard case .set(let inches) = AthleteViewModel.heightEntry(from: "71", in: .imperial) else {
+            Issue.record("71 inches is a height")
+            return
         }
-        #expect(AthleteViewModel.heightCentimeters(from: "110", in: .imperial) == nil)
+        #expect(abs(inches - 180.34) < 0.001)
+        #expect(AthleteViewModel.heightEntry(from: "", in: .metric) == .remove)
+        #expect(AthleteViewModel.heightEntry(from: "   ", in: .imperial) == .remove)
+        for text in ["abc", "18l", "0", "-170", "300", "49", "5.11x"] {
+            #expect(AthleteViewModel.heightEntry(from: text, in: .metric) == .invalid, "\(text)")
+        }
+        #expect(AthleteViewModel.heightEntry(from: "110", in: .imperial) == .invalid)
+        // Feet typed as inches ("5") is far too short.
+        #expect(AthleteViewModel.heightEntry(from: "5", in: .imperial) == .invalid)
+        #expect(AthleteViewModel.heightEntry(from: "50", in: .metric) == .set(50))
+    }
+
+    @Test("a decimal height is read the way the device's locale writes it")
+    func decimalHeight() {
+        let text = 181.5.formatted(.number.precision(.fractionLength(1)).grouping(.never))
+        #expect(AthleteViewModel.heightEntry(from: text, in: .metric) == .set(181.5))
     }
 }

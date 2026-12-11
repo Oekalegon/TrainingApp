@@ -48,6 +48,8 @@ struct MicroCycleViewModelAthleteEditingTests {
 
         #expect(await viewModel.setAthleteHeight(centimeters: -3, asOf: now))
         #expect(model.athlete.heightCentimeters == nil)
+        #expect(await viewModel.setAthleteHeight(centimeters: 30, asOf: now))
+        #expect(model.athlete.heightCentimeters == nil)
         #expect(await viewModel.setAthleteHeight(centimeters: 170, asOf: now))
         #expect(await viewModel.setAthleteHeight(centimeters: nil, asOf: now))
         #expect(try await store.athleteProfile()?.heightCentimeters == nil)
@@ -188,6 +190,7 @@ struct MicroCycleViewModelAthleteEditingTests {
         let before = model.athlete
 
         #expect(await viewModel.setAthleteName("Alex", asOf: now) == false)
+        #expect(await viewModel.setAthleteHeight(centimeters: 181, asOf: now) == false)
         #expect(await viewModel.setWeekStartsOn(.saturday, asOf: now) == false)
 
         #expect(model.athlete == before)

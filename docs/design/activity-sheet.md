@@ -232,10 +232,11 @@ the run has readings of (left out otherwise; the card itself without any):
   its only metric, with no rating and under the title "Cadence" (IOS-152); the details grid has no cadence or running dynamics, they live on this card; the other four where the Watch recorded them (runs only,
   Series 6 and later).
 - **No detail screen yet.**
-- **Later** (not built): comparing ground contact time, oscillation and step length only within pace bands (about 30 s/km)
-  and on flat ground, since they depend on speed and grade; a check that speed ≈ cadence × step length (a cadence of about
-  half of what is expected is in strides); step length over height; left and right ground contact balance where a
-  source has it (Apple Health doesn't); running power.
+- **Of Height (IOS-154):** the step length card's third column is the median step as a share of the athlete's height
+  ("61 %"), where the other metrics show a rating, and only when a height is set (Personal Information). Step length
+  has no rating: what suits a runner depends on height and pace, and there is no source of ranges yet.
+- **Later** (not built): a rating for step length; left and right ground contact balance where a source has it (Apple
+  Health doesn't); running power.
 
 ### Figures and units
 
