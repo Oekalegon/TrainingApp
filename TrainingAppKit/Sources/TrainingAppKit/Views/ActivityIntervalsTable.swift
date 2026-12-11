@@ -16,7 +16,9 @@ struct ActivityIntervalsTable: View {
     @Binding var highlighted: Int?
 
     var body: some View {
-        ActivityTableSizing { table }
+        // Its own height, never less: the stack drew the table shorter than the list had measured it, shrinking the step
+        // names, which left a blank space above and below the card that grew with the number of steps (IOS-120).
+        ActivityTableSizing { table }.fixedSize(horizontal: false, vertical: true)
     }
 
     private var table: some View {
@@ -55,8 +57,7 @@ struct ActivityIntervalsTable: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // One line each, shrinking where the row is narrow: with cells that could wrap, the card's row was measured
-        // taller than it was drawn, which left a blank space above the card (IOS-120).
+        // One line each: a cell that wraps squeezes the other columns.
         .lineLimit(1)
     }
 
