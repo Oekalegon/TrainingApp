@@ -279,7 +279,8 @@ struct ActivityDetailView: View {
         .sheet(isPresented: $isEditing) {
             ActivityEditSheet(
                 edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
-                loadOwnTags: loadOwnTags, shoes: viewModel.shoes, onSave: onEdit)
+                loadOwnTags: loadOwnTags, shoes: viewModel.shoes, onSave: onEdit,
+                loadMap: { await routeSource?.map(activityID: viewModel.activity.id, parts: components.map(\.id)) })
         }
         .navigationTitle(isTitleInBar ? viewModel.title : "")
         .modifier(ActivityHeaderBackdrop(

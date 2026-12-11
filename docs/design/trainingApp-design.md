@@ -1375,3 +1375,7 @@ HealthKit or CloudKit involved.
 ## Shoes (IOS-145)
 
 More > Shoes lists the athlete's pairs, in use and retired, each with the distance run in it: what it started with plus its activities. A pair has a brand and model (completed while typing from a built-in list and the athlete's earlier ones, or any other), a version, an optional nickname, a starting distance and the kinds of workout it is the default for (road, track, trail, treadmill and indoor). A new run, walk or hike gets the default pair of its kind; the activity's Edit screen changes it, and its detail screen names it under Activity Details in light brown. The relative effort there is light purple, its number in a circle before its word. A worn pair can't be deleted, only retired. The Mac neither shows an activity's pair nor has a Shoes screen yet.
+
+## New activities (IOS-146)
+
+When an activity comes in, its Edit screen opens by itself, titled "New Activity", with the date, distance and duration on top. The Edit screen, opened either way, shows the route on a map first (when there is one), and keeps sport, venue and shoes in one Sport section. With several waiting they come one at a time, oldest first, counted in the title, with Skip All. An activity is asked about once, saved or not. Only activities started after the app first looked, and in the last 7 days, are asked about, so a first import of a history asks nothing. What was asked is kept on the device; nothing is synced.
