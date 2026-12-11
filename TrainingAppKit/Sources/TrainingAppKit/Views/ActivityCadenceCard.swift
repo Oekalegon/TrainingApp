@@ -34,7 +34,7 @@ struct ActivityCadenceCard: View {
         .chartXAxis { activityTimeAxis(duration: cadence.duration, distance: viewModel.distanceTrack, system: system) }
         .activityTimeAxisLine()
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
-        .chartYAxis { AxisMarks(position: .leading) }
+        .chartYAxis(.hidden)
         .activityChartSizing(height: 90)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Cadence over time")

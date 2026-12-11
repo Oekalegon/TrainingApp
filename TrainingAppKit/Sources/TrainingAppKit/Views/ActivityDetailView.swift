@@ -244,14 +244,6 @@ struct ActivityDetailView: View {
                     detailTitle("Elevation")
                 }
             }
-            // The running dynamics card (IOS-132), left out without cadence samples.
-            if let cadence = viewModel.cadence {
-                Section {
-                    ActivityCadenceCard(viewModel: viewModel, cadence: cadence)
-                } header: {
-                    detailTitle("Running Dynamics")
-                }
-            }
             // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
             // the planned workout card: a tap on a step of its detail screen highlights its span here.
             if let heartRate = viewModel.heartRate {
@@ -297,6 +289,15 @@ struct ActivityDetailView: View {
                     } header: {
                         detailTitle("Splits")
                     }
+                }
+            }
+            // The running dynamics card (IOS-132), left out without cadence samples, at the bottom of the screen.
+            if let cadence = viewModel.cadence {
+                Section {
+                    ActivityCadenceCard(viewModel: viewModel, cadence: cadence)
+                } header: {
+                    // No chevron: the card has no detail screen yet.
+                    Text("Running Dynamics")
                 }
             }
         }
