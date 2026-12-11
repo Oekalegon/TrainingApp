@@ -109,6 +109,12 @@ public final class SearchViewModel {
         self.library = library
     }
 
+    /// The templates' tags, which activities done from them show (IOS-148): the results reload when this changes.
+    public var templateTags: [UUID: [ActivityTag]] {
+        Dictionary(model.templates.compactMap { template in template.tags.map { (template.id, $0) } },
+                   uniquingKeysWith: { first, _ in first })
+    }
+
     /// Reads every plan, workout and activity from the stores, and reloads ``library``.
     public func reload() async {
         reloadGeneration += 1
@@ -142,7 +148,8 @@ public final class SearchViewModel {
                     let plan = activity.linkedPlanID.flatMap { plansByID[$0] }
                     let planName = plan.flatMap { workoutsByID[$0.workoutID]?.name }
                     let tags = model.tags(
-                        chosen: activity.tags, linkedPlanID: activity.linkedPlanID, plans: allPlans, workouts: workouts)
+                        chosen: activity.tags, linkedPlanID: activity.linkedPlanID, plans: allPlans, workouts: workouts,
+                        templates: model.templates)
                     return ActivityResult(
                         id: activity.id, sport: activity.sport, start: activity.start,
                         duration: activity.duration, distanceMeters: activity.distanceMeters,

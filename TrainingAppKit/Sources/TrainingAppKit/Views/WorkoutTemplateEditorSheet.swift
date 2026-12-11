@@ -18,6 +18,9 @@ struct WorkoutTemplateEditorSheet: View {
     /// The repeat whose repeat count is open for editing, if any. Like the open step, only one thing
     /// is open at a time.
     @State private var expandedRepeatID: UUID?
+    /// The athlete's own tags, offered as pills beside the built-in ones, and the one being typed (IOS-148).
+    @State private var ownTags: [ActivityTag] = []
+    @State private var newTag = ""
     /// Where each movable block currently sits on screen, measured as they lay out, so a drag can tell
     /// which neighbour it has passed.
     @State private var blockFrames: [UUID: CGRect] = [:]
@@ -60,6 +63,7 @@ struct WorkoutTemplateEditorSheet: View {
 
     var body: some View {
         editor(viewModel.summary)
+            .task { ownTags = await viewModel.ownTags() }
             // Swiping the sheet away would lose a long edit without asking.
             .interactiveDismissDisabled(viewModel.hasChanges)
             .alert("Couldn't Save Workout Template", isPresented: $isShowingSaveError, presenting: viewModel.saveError) { _ in
@@ -86,6 +90,8 @@ struct WorkoutTemplateEditorSheet: View {
     }
 
     private func save() {
+        // A tag still in the field counts.
+        addNewTag()
         Task {
             if await viewModel.save() {
                 dismiss()
@@ -93,6 +99,36 @@ struct WorkoutTemplateEditorSheet: View {
                 isShowingSaveError = true
             }
         }
+    }
+
+    /// The tags activities done from the template get (IOS-148): the built-in ones and the athlete's own as pills,
+    /// with a field for a new one.
+    @ViewBuilder private var tagFields: some View {
+        TagFlowLayout(spacing: 8) {
+            ForEach(offeredTags, id: \.self) { tag in
+                TagPill(title: tag.displayName, isOn: viewModel.draft.shownTags.contains(tag)) {
+                    viewModel.draft.toggle(tag)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        TextField("New Tag", text: $newTag)
+            .accessibilityLabel("New tag")
+            .onSubmit(addNewTag)
+    }
+
+    private var offeredTags: [ActivityTag] {
+        ActivityTag.normalized(ActivityTag.builtIn + ownTags + viewModel.draft.shownTags)
+    }
+
+    private func addNewTag() {
+        guard let tag = ActivityTag(newTag) else { return }
+        // Spelled as it is already, when it differs only in case.
+        let spelled = offeredTags.first { $0 == tag } ?? tag
+        if !viewModel.draft.shownTags.contains(spelled) { viewModel.draft.toggle(spelled) }
+        // Kept in the list when it is turned off again before saving.
+        if !spelled.isBuiltIn, !ownTags.contains(spelled) { ownTags.append(spelled) }
+        newTag = ""
     }
 
     /// The workout's name, sport, venue and purpose.
@@ -140,6 +176,11 @@ struct WorkoutTemplateEditorSheet: View {
                     if viewModel.draft.purpose != .general {
                         footnote(viewModel.draft.purpose.explanation)
                     }
+                    Text("Tags")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.top, 4)
+                        .accessibilityAddTraits(.isHeader)
+                    tagFields
                     Text("Steps")
                         .font(.subheadline.weight(.semibold))
                         .padding(.top, 4)
@@ -202,6 +243,14 @@ struct WorkoutTemplateEditorSheet: View {
                     if viewModel.draft.purpose != .general {
                         Text(viewModel.draft.purpose.explanation)
                     }
+                }
+
+                Section {
+                    tagFields
+                } header: {
+                    Text("Tags")
+                } footer: {
+                    Text("Activities done from this workout get these tags.")
                 }
 
                 stepsSection

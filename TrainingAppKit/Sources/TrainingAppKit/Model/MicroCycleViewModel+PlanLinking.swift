@@ -136,10 +136,7 @@ extension MicroCycleViewModel {
     /// The athlete's own tags on any activity, in alphabetical order, for the Edit screen to offer (IOS-120).
     /// Empty when the activities couldn't be read: a tag can still be typed.
     public func ownActivityTags() async -> [ActivityTag] {
-        let everything = Date.distantPast...Date.distantFuture
-        let items = (try? await model.stores.activityStore.activityListItems(in: everything)) ?? []
-        return Set(items.flatMap { $0.tags ?? [] }.filter { !$0.isBuiltIn })
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        await model.ownTags()
     }
 
     private func planOption(_ plan: PlannedActivity) -> PlanLinkContext.PlanOption {
