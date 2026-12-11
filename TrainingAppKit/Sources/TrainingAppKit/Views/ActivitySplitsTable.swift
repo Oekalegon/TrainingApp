@@ -35,7 +35,7 @@ struct ActivitySplitsTable: View {
                         .highlightsStretchAccessibly(row.id, of: $highlighted, isEnabled: row.span != nil)
                     Group {
                         Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
-                        Text(measure.text(row.split.value)).foregroundStyle(Color.blue)
+                        ActivityFigure.textWithSmallUnit(measure.text(row.split.value)).foregroundStyle(Color.blue)
                         Text(row.averageBPM.map { "\($0)" } ?? "–").foregroundStyle(Color.red)
                     }
                     .accessibilityHidden(true)

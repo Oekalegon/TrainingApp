@@ -81,6 +81,12 @@ struct ActivityFigureColumns<Content: View>: View {
 /// A label over a value, as the activity screen's cards write a figure. The unit is written small after the value, as
 /// the heart rate card does: one given as `unit`, or else the one at the end of `value` ("5:50 /km", "136 bpm", "48 m").
 struct ActivityFigure: View {
+    /// `text` with its unit small after the value, in the font of the surroundings: for the cells of a table.
+    static func textWithSmallUnit(_ text: String) -> Text {
+        let parts = split(text)
+        return Text(parts.value) + Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold))
+    }
+
     /// `text` as a value and its unit: the unit is what follows the first space when that starts with a letter, a "/" or a "%"
     /// ("5:50 /100 m" is "5:50" and "/100 m"); a text without one, such as "+3:30" or "0:28:30", is all value.
     static func split(_ text: String) -> (value: String, unit: String?) {

@@ -74,7 +74,7 @@ struct ActivityIntervalsTable: View {
         } else if let actual = step.actual {
             Text(actual.duration).fixedSize().foregroundStyle(WorkoutColors.duration).accessibilityHidden(true)
             if measure != nil {
-                Text(actual.paceText(in: measure) ?? "–").fixedSize().foregroundStyle(Color.blue).accessibilityHidden(true)
+                ActivityFigure.textWithSmallUnit(actual.paceText(in: measure) ?? "–").fixedSize().foregroundStyle(Color.blue).accessibilityHidden(true)
             }
             // Without the unit, which the header's "HR" stands for: with it the table is wider than a narrow row.
             Text(actual.averageHeartRate.map { "\($0)" } ?? "–").fixedSize().foregroundStyle(Color.red).accessibilityHidden(true)
