@@ -31,7 +31,12 @@ struct ActivityDetailsGrid: View {
                                         // The effort's circle holds a number, so it is as large as the text beside it.
                                         .font(figure.effort == nil ? .subheadline.weight(.semibold) : .title2)
                                 }
-                                Text(figure.effort.map(RelativeEffort.word) ?? figure.value)
+                                if let effort = figure.effort {
+                                    Text(RelativeEffort.word(effort))
+                                } else {
+                                    // The unit small after the value, as the cards' figures write it.
+                                    ActivityFigure.textWithSmallUnit(figure.value)
+                                }
                             }
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(Self.color(figure.kind))

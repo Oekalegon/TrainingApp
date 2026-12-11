@@ -78,20 +78,43 @@ struct ActivityFigureColumns<Content: View>: View {
     }
 }
 
-/// A label over a value, as the activity screen's cards write a figure.
+/// A label over a value, as the activity screen's cards write a figure. The unit is written small after the value, as
+/// the heart rate card does: one given as `unit`, or else the one at the end of `value` ("5:50 /km", "136 bpm", "48 m").
 struct ActivityFigure: View {
+    /// `text` with its unit small after the value, in the font of the surroundings: for the cells of a table.
+    static func textWithSmallUnit(_ text: String, unitWeight: Font.Weight = .semibold) -> Text {
+        let parts = split(text)
+        return Text("\(Text(parts.value))\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(unitWeight)))")
+    }
+
+    /// `text` as a value and its unit, for the formats the activity screen writes today: the unit is what follows the first
+    /// space when that starts with a letter, a "/" or a "%" ("5:50 /100 m" is "5:50" and "/100 m", "120–133 bpm" is
+    /// "120–133" and "bpm"), after a leading "< " or "> " that belongs to the value. A text without a unit, such as "+3:30" or
+    /// "0:28:30", is all value. A text with words in it ("1 h 05 min") would be split wrongly: give such a figure its
+    /// `unit` instead.
+    static func split(_ text: String) -> (value: String, unit: String?) {
+        // A leading "< " or "> " belongs to the value: "< 120 bpm".
+        let sign = text.hasPrefix("< ") || text.hasPrefix("> ") ? 2 : 0
+        let body = text.dropFirst(sign)
+        guard let space = body.firstIndex(of: " ") else { return (text, nil) }
+        let rest = body[body.index(after: space)...]
+        guard let first = rest.first, first.isLetter || first == "/" || first == "%" else { return (text, nil) }
+        return (String(text[..<space]), String(rest))
+    }
+
     let label: String
     let value: String
-    /// Written small after the value, for a value whose unit would not fit a column at its full size.
+    /// The unit, written small after the value. Pass it for a new figure; without it the unit is taken from the end of
+    /// `value` by ``split(_:)``, which only knows today's formats.
     var unit: String? = nil
     var font: Font = .title3
 
     var body: some View {
+        let parts = unit.map { (value: value, unit: Optional($0)) } ?? Self.split(value)
         VStack(alignment: .leading, spacing: 0) {
             Text(label).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            (Text(value).font(font.weight(.semibold)).monospacedDigit()
-                + Text(unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))
+            Text("\(Text(parts.value).font(font.weight(.semibold)).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))")
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }

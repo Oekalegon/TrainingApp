@@ -33,7 +33,7 @@ struct ActivityGradeZonesTable: View {
                     .accessibilityValue("\(distance(total)), \(WorkoutBlockCard.durationText(total.seconds))")
                     Group {
                         Text(total.zone.rangeText).foregroundStyle(.secondary)
-                        Text(distance(total)).foregroundStyle(WorkoutColors.distance)
+                        ActivityFigure.textWithSmallUnit(distance(total)).foregroundStyle(WorkoutColors.distance)
                         Text(WorkoutBlockCard.durationText(total.seconds)).foregroundStyle(WorkoutColors.duration)
                     }
                     .lineLimit(1)

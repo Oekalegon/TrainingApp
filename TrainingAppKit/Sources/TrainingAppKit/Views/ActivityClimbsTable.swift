@@ -53,10 +53,10 @@ struct ActivityClimbsTable: View {
                 .accessibilityValue(spoken(climb))
                 .highlightsStretchAccessibly(first + index, of: $highlighted)
                 Group {
-                    Text(length(climb)).foregroundStyle(WorkoutColors.distance)
-                    Text(heightText(climb)).foregroundStyle(WorkoutColors.elevation)
+                    ActivityFigure.textWithSmallUnit(length(climb)).foregroundStyle(WorkoutColors.distance)
+                    ActivityFigure.textWithSmallUnit(heightText(climb)).foregroundStyle(WorkoutColors.elevation)
                     Text(grade(climb)).foregroundStyle(ActivityGradeZone(grade: climb.grade).color ?? .primary)
-                    Text(effortText(climb)).foregroundStyle(measure == nil ? WorkoutColors.duration : .blue)
+                    ActivityFigure.textWithSmallUnit(effortText(climb)).foregroundStyle(measure == nil ? WorkoutColors.duration : .blue)
                 }
                 .accessibilityHidden(true)
             }

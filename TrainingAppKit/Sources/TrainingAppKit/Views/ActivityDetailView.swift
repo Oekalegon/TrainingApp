@@ -291,6 +291,15 @@ struct ActivityDetailView: View {
                     }
                 }
             }
+            // The running dynamics card (IOS-132), left out without cadence samples, at the bottom of the screen.
+            if let cadence = viewModel.cadence {
+                Section {
+                    ActivityCadenceCard(viewModel: viewModel, cadence: cadence)
+                } header: {
+                    // No chevron: the card has no detail screen yet.
+                    Text("Running Dynamics")
+                }
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) { moreMenu }

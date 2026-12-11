@@ -19,7 +19,7 @@ have no histograms or splits.
 The work is split in two projects (decided 2026-12-09):
 
 1. **The new sheet with the data stored today.** An `Activity` holds heart rate (`heartRate`) and speed (`speed`) over time.
-   Elevation and cadence are only totals and averages (`ElevationStats`, `CadenceStats`); power, vertical oscillation and
+   Elevation and cadence were first only totals and averages (`ElevationStats`, `CadenceStats`; their series came with IOS-127); power, vertical oscillation and
    ground contact time aren't stored. Everything that needs only heart rate, speed and the steps is built first.
 2. **The data that's missing.** Elevation, cadence, power and running dynamics over time are stored in TrainingKit and
    imported from HealthKit and Strava (see also FIT-4). Their cards appear as each lands.
@@ -191,6 +191,30 @@ As built (IOS-130), above heart rate, left out without elevation samples (so als
 **Rows highlight their stretch:** a tap on a climb, a split or a planned step in the table under a chart marks where
 it was on that chart and dims the other rows, as a tap on a best effort does on the pace chart; a second tap clears it.
 The rest of the card still opens its detail screen.
+
+## Running dynamics
+
+As built (IOS-132, first part), the last card on the screen, below the splits:
+
+- **The card:** the median and maximum cadence in steps a minute (spm) and the cadence over time in teal, with a dashed
+  line at the median and a line where each recorded step began. The y axis is hidden, as on the elevation card; the
+  figures give the scale. The card has no chevron: there is no detail screen yet.
+- **Which activities:** running, walking and hiking, where the cadence is steps a minute (`ActivityCadence.isStepCadence`).
+  A ride's cadence is revolutions and gets a card of its own later; the details grid still has its average cadence.
+  The card is left out without cadence samples.
+- **The figures** are the activity's stored `CadenceStats` (median, maximum), else worked out from the samples. The
+  graph averages the 10 s samples down to at most 400 points and breaks at a pause, like the elevation line.
+- **Still to do:** vertical oscillation, ground contact time and stride length (IOS-129) on the same card, and a detail
+  screen with a large chart.
+
+### Figures and units
+
+A figure's unit is written small after its value, as the heart rate card does: "136 bpm" is a large 136 and a small bpm. This holds
+for the details grid, the cards' figures, the planned workout card's planned, done and difference, and the table cells that
+have a unit (pace in the step and splits tables; distance, height and pace in the climbs table; distance in the grade
+zones table; the range in the heart-rate zones table). `ActivityFigure` takes the unit as a parameter, or else splits it off
+the end of the value text (`ActivityFigure.split`), which only knows the formats written today: a text with words in
+it needs the parameter.
 
 ## Heart rate
 

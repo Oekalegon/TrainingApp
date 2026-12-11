@@ -38,7 +38,7 @@ struct ActivityZonesTable: View {
                     .accessibilityLabel(row.zone.map { "Zone \($0.rawValue), \($0.displayName)" } ?? "Below Zone 1")
                     .accessibilityValue(spoken(row))
                     Group {
-                        if showsRange { Text(row.rangeText).foregroundStyle(.secondary) }
+                        if showsRange { ActivityFigure.textWithSmallUnit(row.rangeText, unitWeight: .regular).foregroundStyle(.secondary) }
                         Text(WorkoutBlockCard.durationText(row.seconds)).foregroundStyle(WorkoutColors.duration)
                         Text(row.percentText)
                     }
