@@ -126,6 +126,15 @@ struct ActivityPlanComparisonTests {
         #expect(result.onTarget == 1)
     }
 
+    @Test("a highlighted step lies where it was recorded; a skipped or unknown one has no stretch")
+    func stepSpan() throws {
+        let result = try #require(comparison(steps: recorded([300, 900]), duration: 900))
+        let spans = (0..<2).map { ActivityChartData.StepSpan(id: $0, kind: nil, start: Double($0) * 300, end: Double($0 + 1) * 300) }
+        #expect(result.span(ofStep: result.steps[1].id, in: spans) == 300...600)
+        #expect(result.span(ofStep: result.steps[2].id, in: spans) == nil)
+        #expect(result.span(ofStep: 99, in: spans) == nil)
+    }
+
     @Test("the interval table reads a recorded, a skipped and an unrecorded step aloud")
     func intervalTableSpokenText() throws {
         let result = try #require(comparison(steps: recorded([300, 900]), duration: 900))

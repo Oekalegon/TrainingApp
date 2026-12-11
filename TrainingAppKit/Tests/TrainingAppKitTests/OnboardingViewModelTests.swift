@@ -10,6 +10,7 @@ private final class FakeProgress: OnboardingProgress {
     var hasDismissedICloudBanner = false
     var hasDismissedDistanceBanner = false
     var hasDismissedRouteBanner = false
+    var hasDismissedCadenceBanner = false
 }
 
 @MainActor
@@ -339,6 +340,34 @@ struct OnboardingViewModelTests {
         #expect(!viewModel.isAllowingRoutes)
     }
 
+    @Test("allowing cadence asks for access, checks again, then reads the series again; dismissing it hides it for good (IOS-130)")
+    func allowCadence() async throws {
+        let (store, stores) = makeStores()
+        try await store.saveImportAnchor(ImportAnchor(data: Data([1])))
+        let model = TrainingModel(stores: stores, athlete: .fixture(timeZoneIdentifier: "UTC"))
+        let refresher = RecordingRefresher(unanswered: false)
+        refresher.unansweredSeries = true
+        let progress = FakeProgress()
+        progress.hasCompletedOnboarding = true
+        let viewModel = MicroCycleViewModel(model: model, refresher: refresher, onboardingProgress: progress, today: day(0))
+        await viewModel.load(asOf: day(0))
+        await viewModel.refreshHealthAccessStatus()
+        #expect(viewModel.bottomBanner == .allowCadence)
+
+        refresher.unansweredSeries = false
+        await viewModel.allowCadence()
+
+        #expect(refresher.calls == ["unanswered", "authorize", "unanswered", "series again"])
+        #expect(viewModel.bottomBanner == nil)
+        #expect(!viewModel.isAllowingCadence)
+
+        refresher.unansweredSeries = true
+        await viewModel.refreshHealthAccessStatus()
+        viewModel.onboarding.dismissCadenceBanner()
+        #expect(viewModel.bottomBanner == nil)
+        #expect(progress.hasDismissedCadenceBanner)
+    }
+
     @Test("only one banner shows at a time, the most important first, and dismissing it brings up the next")
     func oneBannerAtATime() async throws {
         let progress = FakeProgress()
@@ -532,4 +561,7 @@ private final class RecordingRefresher: ActivityRefreshing {
     var unansweredRoutes = false
     func hasUnansweredRouteAccess() async -> Bool { unansweredRoutes }
     func readRoutesAgain() async { calls.append("routes again") }
+    var unansweredSeries = false
+    func hasUnansweredSeriesAccess() async -> Bool { unansweredSeries }
+    func readSeriesAgain() async { calls.append("series again") }
 }

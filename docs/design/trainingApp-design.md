@@ -478,6 +478,10 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
     once (the same re-import as Force Full Resync), since activities imported earlier have no steps
     either. The banner goes once the athlete has answered the Health sheet, allowing or not (steps
     then have times and heart rate but no distance); dismissing it hides it for good.
+  - **Allow steps and cadence** (IOS-130): while Health is connected but the athlete was never asked to allow step
+    counts and cycling cadence (`ActivityRefreshing.hasUnansweredSeriesAccess()`). Shown after "Allow routes".
+    "Allow Cadence" asks, then fills in the cadence of earlier workouts in the background. Dismissing it hides it
+    for good.
 - **What isn't detected**: a Health permission turned off later. HealthKit doesn't say, so there is no
   revocation banner, only the Apple Health row's explanation of where to turn access back on.
   `OnboardingViewModel` holds the logic and is tested.
@@ -626,7 +630,12 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   bands), so the row itself carries the same color association as the chart above it. Its section
   footer additionally rolls that same breakdown up into the 80/20 low vs. moderate-to-high split
   (MVP1-48, `TimeInZone.polarizedSplit`).
-- No cadence or elevation charts yet.
+- **Elevation card** (IOS-130, `ActivityElevationCard`): the altitude over time from the route, with the highest,
+  median and lowest altitude, ascent and descent, and a table of climbs and downhills (hardest first); the line is
+  filled by grade zone. Its detail screen adds a map marker that follows the chart, the time and distance per grade
+  zone and the Watch's own totals. Left out without elevation samples. See `activity-sheet.md`. A tap on a row of
+  the climbs, splits or planned-steps table highlights its stretch on that card's chart.
+- No cadence chart yet.
 - **Overlap card** (MVP1-63, IOS-121, `ActivityOverlapCard`): a yellow card under the header, "Overlap" in a larger
   font, shown when `MicroCycleViewModel.overlapContext(for:)` finds this activity part of a pair — unlike the day-list
   badge above, this includes `.possibleMultisport` (informational only, no action) (MVP1-29). `.duplicate` offers

@@ -12,6 +12,7 @@ enum WorkoutColors {
     static let duration = adaptive(light: (138, 99, 0), dark: (255, 214, 10))
     static let distance = adaptive(light: (0, 98, 184), dark: (100, 181, 255))
     static let climb = adaptive(light: (30, 110, 60), dark: (72, 176, 108))
+    static let elevation = adaptive(light: (140, 82, 40), dark: (190, 132, 84))
     static let shoes = adaptive(light: (130, 90, 50), dark: (205, 170, 125))
     static let effort = adaptive(light: (120, 80, 180), dark: (192, 164, 255))
 
@@ -27,9 +28,28 @@ enum WorkoutColors {
     static let distance = Color(red: 100 / 255, green: 181 / 255, blue: 255 / 255)
     /// A dark green, apart from the brighter green of low intensity, yet readable on a dark card.
     static let climb = Color(red: 52 / 255, green: 148 / 255, blue: 84 / 255)
+    /// Brown for the elevation on the activity screen (IOS-130): its chart and its figures in the details grid.
+    static let elevation = Color(red: 190 / 255, green: 132 / 255, blue: 84 / 255)
     /// A light brown for the pair of shoes (IOS-145).
     static let shoes = Color(red: 205 / 255, green: 170 / 255, blue: 125 / 255)
     /// A light purple for the relative effort.
     static let effort = Color(red: 192 / 255, green: 164 / 255, blue: 255 / 255)
     #endif
+}
+
+extension ActivityGradeZone {
+    /// Warm going up and cool going down, so the two can't be mistaken; `nil` for gentle ground, which isn't coloured.
+    var color: Color? {
+        switch self {
+        case .gentle: nil
+        case .moderateClimb: .yellow
+        case .steepClimb: .orange
+        case .verySteepClimb: .red
+        case .extremeClimb: .purple
+        case .moderateDescent: Color(red: 120 / 255, green: 205 / 255, blue: 255 / 255)
+        case .steepDescent: .blue
+        case .verySteepDescent: .indigo
+        case .extremeDescent: Color(red: 88 / 255, green: 44 / 255, blue: 150 / 255)
+        }
+    }
 }

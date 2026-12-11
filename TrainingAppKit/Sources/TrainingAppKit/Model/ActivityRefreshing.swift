@@ -32,6 +32,13 @@ public protocol ActivityRefreshing {
     /// Reads the routes of earlier workouts again, also those already found to have none: after the
     /// athlete was asked about routes (MAC-108), so a route that is now allowed is read.
     func readRoutesAgain() async
+
+    /// Whether the athlete has not been asked about step counts and cycling cadence yet (IOS-127): every install that
+    /// connected Health before the app read them. `false` once answered, whatever the answer was.
+    func hasUnansweredSeriesAccess() async -> Bool
+
+    /// Reads the cadence of earlier workouts, after the athlete was asked about step counts and cycling cadence.
+    func readSeriesAgain() async
 }
 
 extension ActivityRefreshing {
@@ -40,4 +47,6 @@ extension ActivityRefreshing {
     public func hasUnansweredRouteAccess() async -> Bool { false }
     /// Sources without routes have nothing to read.
     public func readRoutesAgain() async {}
+    public func hasUnansweredSeriesAccess() async -> Bool { false }
+    public func readSeriesAgain() async {}
 }

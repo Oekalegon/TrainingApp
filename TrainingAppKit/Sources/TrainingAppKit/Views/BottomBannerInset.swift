@@ -51,6 +51,12 @@ struct BottomBannerInset: ViewModifier {
                 onAllow: { Task { await viewModel.allowRoutes() } },
                 onDismiss: { viewModel.onboarding.dismissRouteBanner() }
             )
+        case .allowCadence:
+            HealthCadenceBanner(
+                isAsking: viewModel.isAllowingCadence,
+                onAllow: { Task { await viewModel.allowCadence() } },
+                onDismiss: { viewModel.onboarding.dismissCadenceBanner() }
+            )
         case .watchPermission:
             WatchPermissionBanner(
                 onShowWatchSettings: onShowWatchSettings,

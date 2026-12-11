@@ -13,7 +13,8 @@ public struct ActivityDetailFigure: Identifiable, Equatable, Sendable {
         case load
         case averageHeartRate
         case maximumHeartRate
-        case climb
+        case ascent
+        case medianElevation
         case cadence
         case elapsedTime
         case perceivedEffort
@@ -33,7 +34,7 @@ public struct ActivityDetailFigure: Identifiable, Equatable, Sendable {
 extension ActivityDetailViewModel {
     /// The figures of the details grid (IOS-118), what belongs together side by side (decided 2026-12-09): time,
     /// distance and pace (per 100 m swimming, per 500 m rowing) or speed for cycling; then load, average and maximum
-    /// heart rate and the relative effort; then climb, cadence, and the elapsed time when the activity stood still for
+    /// heart rate and the relative effort; then ascent and median elevation, cadence, and the elapsed time when the activity stood still for
     /// a while. Load is near the top because it feeds the form graph. A figure without data is left out.
     ///
     /// - Parameters:
@@ -68,7 +69,11 @@ extension ActivityDetailViewModel {
             figures.append(.init(kind: .perceivedEffort, label: "Relative Effort", value: RelativeEffort.text(effort), effort: effort))
         }
         if let gain = activity.elevation?.gainMeters, gain >= 1 {
-            figures.append(.init(kind: .climb, label: "Climb", value: Self.climbText(gain, in: distanceSystem)))
+            figures.append(.init(kind: .ascent, label: "Ascent", value: Self.heightText(gain, in: distanceSystem)))
+        }
+        if let median = elevation?.medianMeters {
+            figures.append(.init(
+                kind: .medianElevation, label: "Median Elevation", value: Self.heightText(median, in: distanceSystem)))
         }
         if let cadence = activity.cadence?.mean, cadence > 0, let unit = Self.cadenceUnit(sport) {
             figures.append(.init(kind: .cadence, label: "Avg Cadence", value: "\(Int(cadence.rounded())) \(unit)"))
@@ -141,7 +146,8 @@ extension ActivityDetailViewModel {
         "\(Int(bpm.rounded())) bpm"
     }
 
-    private static func climbText(_ meters: Double, in system: DistanceSystem) -> String {
+    /// "124 m" or "407 ft": a climb or an altitude, in whole metres or feet.
+    static func heightText(_ meters: Double, in system: DistanceSystem) -> String {
         system == .metric ? "\(Int(meters.rounded())) m" : "\(Int((meters / 0.3048).rounded())) ft"
     }
 }

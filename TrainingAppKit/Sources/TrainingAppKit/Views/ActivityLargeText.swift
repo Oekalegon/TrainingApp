@@ -56,6 +56,49 @@ struct ActivityFigures<Content: View>: View {
     }
 }
 
+/// A card's figures in equal columns across the card, four by default, so they line up from one row of figures to the
+/// next; columns without a figure stay empty. Half as many at the accessibility text sizes. Each direct child takes a
+/// column, and the values of a row share their bottom edge when one of the labels needs two lines.
+struct ActivityFigureColumns<Content: View>: View {
+    var columns = 4
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Between the columns, and within a figure that takes two of them.
+    static var spacing: CGFloat { 12 }
+
+    var body: some View {
+        let count = typeSize.isAccessibilitySize ? max(columns / 2, 1) : columns
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing, alignment: .bottomLeading), count: count),
+            alignment: .leading, spacing: 8
+        ) {
+            content
+        }
+    }
+}
+
+/// A label over a value, as the activity screen's cards write a figure.
+struct ActivityFigure: View {
+    let label: String
+    let value: String
+    /// Written small after the value, for a value whose unit would not fit a column at its full size.
+    var unit: String? = nil
+    var font: Font = .title3
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            (Text(value).font(font.weight(.semibold)).monospacedDigit()
+                + Text(unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A table at the largest text size, up to ``ActivityTextSize/largest``, at which its columns fit the width: a table of
 /// five columns has room for less than the chart's labels do (IOS-143). The athlete's own size is the limit at smaller sizes.
 struct ActivityTableSizing<Content: View>: View {

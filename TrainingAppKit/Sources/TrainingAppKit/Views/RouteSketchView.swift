@@ -1,3 +1,4 @@
+import GeoCore
 import SwiftUI
 import Tracks
 
@@ -8,6 +9,7 @@ struct RouteSketchView: View {
     let route: Route
     var topInset: Double = 0
     var bottomInset: Double = 0
+    var marker: Coordinate? = nil
 
     private static let line = Color(red: 0x2F / 255, green: 0x6F / 255, blue: 0xED / 255)
     private static let start = Color(red: 0x2E / 255, green: 0xA4 / 255, blue: 0x4F / 255)
@@ -31,6 +33,17 @@ struct RouteSketchView: View {
             }
         }
         .accessibilityHidden(true)
+        .overlay {
+            if let marker {
+                GeometryReader { geometry in
+                    if let point = RouteSketch.point(
+                        for: marker, on: route, in: geometry.size, topInset: topInset, bottomInset: bottomInset
+                    ) {
+                        RouteMarkerDot().position(point)
+                    }
+                }
+            }
+        }
     }
 
     private func dot(at point: CGPoint, color: Color, in context: inout GraphicsContext) {
