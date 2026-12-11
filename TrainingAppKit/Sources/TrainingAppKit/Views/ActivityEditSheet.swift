@@ -54,7 +54,7 @@ struct ActivityEditSheet: View {
                         if let routeMap {
                             // A picture only: it must not take the form's scrolling.
                             RouteMapView(
-                                viewModel: routeMap, topInset: 0, bottomInset: 0, showsCredit: true,
+                                viewModel: routeMap, topInset: 0, bottomInset: 0, showsCredit: false,
                                 sketchesWithoutMap: true, showsLabels: false
                             )
                             // The sheet can come up outside the activity's screen (a new activity), so it says it itself.
@@ -62,6 +62,8 @@ struct ActivityEditSheet: View {
                             .environment(\.mapIsNight, startedAtNight)
                             .frame(height: 180)
                             .allowsHitTesting(false)
+                            // The short credit, as on the header, and not the map's long one.
+                            .overlay(alignment: .bottomTrailing) { MapCredit().padding(8) }
                             // The map's credit stays readable inside it.
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Map of the route")
