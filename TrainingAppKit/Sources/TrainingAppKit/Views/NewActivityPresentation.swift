@@ -95,6 +95,9 @@ struct NewActivityPresentation: ViewModifier {
                 summary: NewActivityPrompt.summary(
                     of: activity, timeZone: viewModel.athleteTimeZone, distanceSystem: .deviceDefault),
                 skipAll: request.position < request.total ? { Task { await prompt.skipAll() } } : nil),
+            activityID: activity.id,
+            startedAtNight: Daylight.isNight(
+                at: activity.start, bounds: activity.geographicBounds, timeZone: viewModel.athleteTimeZone),
             hasRoute: item.map != nil,
             loadMap: { item.map })
     }

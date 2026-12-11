@@ -1,7 +1,7 @@
 import Foundation
 import MapStyle
 
-/// How the maps look (IOS-149): the colours of the map's elements, chosen in the activity's edit sheet and used by every map.
+/// How the maps look (IOS-149): the colours of the map's elements, chosen for each activity in its edit sheet (``ActivityMapTypes``) and used by that activity's maps.
 ///
 /// The raw value is what is saved, so a case keeps its raw value when it is renamed.
 public enum MapType: String, CaseIterable, Identifiable, Sendable {
@@ -15,9 +15,6 @@ public enum MapType: String, CaseIterable, Identifiable, Sendable {
     /// A pale map for a winter landscape.
     case winter
 
-    /// The key the choice is saved under (`@AppStorage`).
-    public static let storageKey = "mapType"
-
     public var id: String { rawValue }
 
     /// What the picker calls it.
@@ -28,6 +25,19 @@ public enum MapType: String, CaseIterable, Identifiable, Sendable {
         case .dark: "Dark"
         case .winter: "Winter"
         }
+    }
+
+    /// The three looks the chooser shows, one tile each (``automatic`` is a switch beside them).
+    static let tiles: [MapType] = [.standard, .dark, .winter]
+
+    /// What the athlete's choice looks like on the tiles: the look that is drawn, so with Automatic the tile for dark or
+    /// standard is the selected one.
+    func selectedTile(isNight: Bool) -> MapType { resolved(isNight: isNight) }
+
+    /// The choice after the Automatic switch is turned on or off: on is ``automatic``; off keeps the look that is drawn now, so
+    /// that the map doesn't change when the athlete takes over.
+    func settingAutomatic(_ isOn: Bool, isNight: Bool) -> MapType {
+        isOn ? .automatic : resolved(isNight: isNight)
     }
 
     /// The type that is drawn: ``automatic`` is dark at night and standard by day; the others are what they are.

@@ -9,7 +9,8 @@ struct MapPreviewView: View {
     let library: MapLibrary
     let map: MapItem
     @State private var maps: OpenedMaps?
-    @AppStorage(MapType.storageKey) private var mapType = MapType.automatic
+    /// Not of an activity: automatic, so dark in the evening (IOS-149).
+    private let mapType = MapType.automatic
     @State private var center = Coordinate(latitude: 0, longitude: 0)
     @State private var zoom = 3.0
 

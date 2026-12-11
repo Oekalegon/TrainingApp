@@ -79,6 +79,7 @@ struct ActivityDetailView: View {
     @State private var planLinkFailureMessage: String?
     /// Whether the Edit screen (IOS-119) is up.
     @State private var isEditing = false
+    @Environment(\.activityMapTypes) private var activityMapTypes
     /// Whether the "Delete Activity?" confirmation alert (MVP1-65) is presented — a destructive,
     /// irreversible-from-the-UI action, so it's never triggered directly from the menu.
     @State private var isShowingDeleteConfirmation = false
@@ -307,10 +308,12 @@ struct ActivityDetailView: View {
         }
         // Before the sheet and the screens it opens, so their maps know it too.
         .environment(\.mapIsNight, viewModel.startedAtNight)
+        .environment(\.activityMapType, activityMapTypes.type(for: viewModel.activity.id))
         .sheet(isPresented: $isEditing) {
             ActivityEditSheet(
                 edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
                 loadOwnTags: loadOwnTags, shoes: viewModel.shoes, onSave: onEdit,
+                activityID: viewModel.activity.id, startedAtNight: viewModel.startedAtNight,
                 hasRoute: routeMap != nil,
                 loadMap: { await routeSource?.map(activityID: viewModel.activity.id, parts: components.map(\.id)) })
         }

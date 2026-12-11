@@ -24,7 +24,7 @@ public struct RouteMapView: View {
     /// zoomed has them (IOS-149).
     private let showsLabels: Bool
     /// The look of the map, chosen in the activity's edit sheet.
-    @AppStorage(MapType.storageKey) private var mapType = MapType.automatic
+    @Environment(\.activityMapType) private var mapType
     @Environment(\.mapIsNight) private var isNight
 
     /// - Parameter showsLabels: `false` for a map that is only a picture.

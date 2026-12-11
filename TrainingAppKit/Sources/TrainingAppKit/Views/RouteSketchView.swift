@@ -11,7 +11,7 @@ struct RouteSketchView: View {
     var bottomInset: Double = 0
     var marker: Coordinate? = nil
 
-    private static let line = Color(red: 0x2F / 255, green: 0x6F / 255, blue: 0xED / 255)
+    private static let line = AppAccent.color
     private static let start = Color(red: 0x2E / 255, green: 0xA4 / 255, blue: 0x4F / 255)
     private static let end = Color(red: 0xD7 / 255, green: 0x3A / 255, blue: 0x49 / 255)
 

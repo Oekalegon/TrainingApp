@@ -9,7 +9,6 @@ struct MapTypeTests {
     /// The raw values are what is saved: renaming a case must not lose the athlete's choice.
     @Test func rawValuesAreWhatIsSaved() {
         #expect(MapType.allCases.map(\.rawValue) == ["automatic", "standard", "dark", "winter"])
-        #expect(MapType.storageKey == "mapType")
     }
 
     @Test func aValueNoLongerKnownIsNoType() {
@@ -61,5 +60,19 @@ struct MapTypeTests {
         #expect(MapType.automatic.style(isNight: true).name == "Dark")
         #expect(MapType.automatic.style(isNight: false) == MapStyle.standard)
         #expect(MapType.winter.style(isNight: true).name == "Winter")
+    }
+
+    @Test func theChooserShowsThreeTilesAndAutomaticSelectsTheOneDrawn() {
+        #expect(MapType.tiles == [.standard, .dark, .winter])
+        #expect(MapType.automatic.selectedTile(isNight: true) == .dark)
+        #expect(MapType.automatic.selectedTile(isNight: false) == .standard)
+        #expect(MapType.winter.selectedTile(isNight: true) == .winter)
+    }
+
+    @Test func theAutomaticSwitchKeepsTheLookWhenTurnedOff() {
+        #expect(MapType.dark.settingAutomatic(true, isNight: false) == .automatic)
+        #expect(MapType.automatic.settingAutomatic(false, isNight: true) == .dark)
+        #expect(MapType.automatic.settingAutomatic(false, isNight: false) == .standard)
+        #expect(MapType.winter.settingAutomatic(false, isNight: true) == .winter)
     }
 }

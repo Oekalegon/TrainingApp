@@ -13,7 +13,8 @@ struct MapTabView: View {
     @State private var maps: OpenedMaps?
     /// The map looks at the athlete or their maps once, when the tab first opens; a map added later doesn't move it.
     @State private var hasOpened = false
-    @AppStorage(MapType.storageKey) private var mapType = MapType.automatic
+    /// Not of an activity: automatic, so dark in the evening (IOS-149).
+    private let mapType = MapType.automatic
     @State private var center = Coordinate(latitude: 20, longitude: 0)
     @State private var zoom = 2.0
     @State private var bearing = 0.0

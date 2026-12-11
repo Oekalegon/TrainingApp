@@ -15,6 +15,10 @@ struct ActivityEditSheet: View {
     let onSave: (ActivityEdit) async -> Bool
     /// Set when the sheet came up by itself for a new activity (IOS-146).
     var new: New?
+    /// The activity, whose map type the picker under the map chooses (IOS-149).
+    let activityID: UUID
+    /// Whether it started at night, for the automatic map type.
+    var startedAtNight = false
     /// Whether a map is coming, to keep its room while ``loadMap`` reads it.
     var hasRoute = false
     /// The map of the activity's route, to help remember it; `nil` without a route or maps. A model of its own:
@@ -30,7 +34,8 @@ struct ActivityEditSheet: View {
     @State private var ownTags: [ActivityTag] = []
     @State private var newTag = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @AppStorage(MapType.storageKey) private var mapType = MapType.automatic
+    @Environment(\.activityMapTypes) private var mapTypes
+    @State private var isChoosingMapType = false
 
     /// What the sheet says about an activity that just came in.
     struct New {
@@ -52,16 +57,27 @@ struct ActivityEditSheet: View {
                                 viewModel: routeMap, topInset: 0, bottomInset: 0, showsCredit: true,
                                 sketchesWithoutMap: true, showsLabels: false
                             )
+                            // The sheet can come up outside the activity's screen (a new activity), so it says it itself.
+                            .environment(\.activityMapType, mapTypes.type(for: activityID))
+                            .environment(\.mapIsNight, startedAtNight)
                             .frame(height: 180)
                             .allowsHitTesting(false)
                             // The map's credit stays readable inside it.
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Map of the route")
                             .listRowInsets(EdgeInsets())
-                            // The look of every map, not of this activity's alone.
-                            Picker("Map Type", selection: $mapType) {
-                                ForEach(MapType.allCases) { Text($0.title).tag($0) }
+                            // This activity's maps only.
+                            Button {
+                                isChoosingMapType = true
+                            } label: {
+                                HStack {
+                                    Text("Map Type")
+                                    Spacer()
+                                    Text(mapTypes.type(for: activityID).title).foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                }
                             }
+                            .foregroundStyle(.primary)
                         } else if hasRoute {
                             ProgressView()
                                 .frame(maxWidth: .infinity, minHeight: 180)
@@ -155,6 +171,9 @@ struct ActivityEditSheet: View {
             // A swipe can't close the sheet while the save runs, whose failure it has to report.
             // A new activity isn't asked about again, so a swipe mustn't lose what was entered for it; ✕ still does.
             .interactiveDismissDisabled(isSaving || (new != nil && hasInput))
+            .sheet(isPresented: $isChoosingMapType) {
+                MapTypeSheet(activityID: activityID, startedAtNight: startedAtNight, loadMap: loadMap)
+            }
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
             }

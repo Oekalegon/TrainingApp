@@ -2,6 +2,7 @@ import FeatureStore
 import Foundation
 import GeoCore
 import MapLibrary
+import MapStyle
 import Observation
 import TrackOverlays
 import Tracks
@@ -117,7 +118,7 @@ public final class RouteMapViewModel {
             let kept = moved.flatMap { $0.size == viewSize ? $0 : nil }
             state = .ready(Ready(
                 maps: maps, source: source, center: kept?.center ?? center, zoom: kept?.zoom ?? zoom,
-                overlay: previous?.overlay ?? RouteOverlay(route: route)))
+                overlay: previous?.overlay ?? RouteOverlay(route: route, style: AppAccent.routeStyle)))
         }
     }
 

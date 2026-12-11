@@ -73,12 +73,16 @@ A card without data is left out.
 - **No labels on the pictures (IOS-149).** The still map in the header, the small map of the edit sheet and the one on the
   elevation screen are pictures, so they write no names of places, roads or water. Only the map that is panned and
   zoomed (the header's full-screen map, the Map tab) has labels (`RouteMapView`'s `showsLabels`).
-- **The map type (IOS-149).** The edit sheet has a **Map Type** picker (Automatic, Standard, Dark, Winter) under its map, when the
-  activity has one. It is the look of every map in the app (the activity's maps, the Map tab and the map previews), saved on
-  this device (`MapType`, `@AppStorage`). **Automatic** is the default: an activity's maps are dark when the sun had set where
-  it took place when the activity started (`Daylight.isNight`, between sunset and sunrise by the sun's height at the
-  route's middle; by the clock, 19:00 to 7:00, without a route) and standard otherwise. The Map tab has no activity and
-  follows the clock.
+- **The map type (IOS-149).** The edit sheet has a **Map Type** row under its map, when the
+  activity has one. It opens its own sheet (`MapTypeSheet`): the route drawn small in each look (Standard, Dark, Winter), side by
+  side, the chosen one with an orange border and a check mark, and an **Automatic** switch below. It is **per activity**: it changes the maps of that activity (its header, the edit sheet, the elevation screen
+  and the full-screen map) and no other, and is saved on this device (`ActivityMapTypes`, in the defaults, keyed by the activity;
+  not synced, since it is how the athlete likes to see one activity and not health data). **Automatic** is the default: dark when the
+  sun had set where the activity took place when it started (`Daylight.isNight`, between sunset and sunrise by the sun's height at
+  the route's middle; by the clock, 19:00 to 7:00, without a route) and standard otherwise. The Map tab and the map previews are
+  not of an activity: they are automatic, by the clock.
+- **The orange (IOS-149).** The app's accent colour is orange (`AccentColor`, `AppAccent.hex`) and so is the line of a route on a map
+  and in the sketch, with the green start and red end kept.
 - **The map never downloads or asks to download when the sheet opens.** If the map blocks for the route aren't on the
   phone, the route line is drawn on a plain dark background. A download can only be offered from the map's own full screen.
 - **Without a route** (treadmill, pool swim, strength, indoor ride, calendar import): a shorter header in the sport's

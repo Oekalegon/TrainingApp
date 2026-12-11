@@ -9,6 +9,10 @@ extension EnvironmentValues {
     @Entry var activityRouteSource: ActivityRouteSource?
     /// Whether the activity the maps below show started at night, for the automatic map type (IOS-149).
     @Entry var mapIsNight = false
+    /// The map type chosen for the activity the maps below show (IOS-149).
+    @Entry var activityMapType = MapType.automatic
+    /// Where the athlete's map type choices are kept.
+    @Entry var activityMapTypes = ActivityMapTypes.shared
     /// Where the activity screen finds the name of the place an activity started (IOS-118): set on the iPhone's tabs;
     /// `nil` elsewhere, and the screen then names no place.
     @Entry var activityPlaceNames: ActivityPlaceNames?
