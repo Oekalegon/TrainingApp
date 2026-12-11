@@ -11,6 +11,8 @@ struct ActivityFigureSplitTests {
         #expect(ActivityFigure.split("4,9 km") == ("4,9", "km"))
         #expect(ActivityFigure.split("48 m") == ("48", "m"))
         #expect(ActivityFigure.split("100 %") == ("100", "%"))
+        #expect(ActivityFigure.split("120–133 bpm") == ("120–133", "bpm"))
+        #expect(ActivityFigure.split("< 120 bpm") == ("< 120", "bpm"))
     }
 
     @Test("a text without a unit is all value")
