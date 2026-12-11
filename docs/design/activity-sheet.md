@@ -234,6 +234,7 @@ Project 1, with the data stored today:
 | IOS-121 | App | Overlap as a banner; linking in the ⋯ menu; a card suggesting a matching planned workout |
 | IOS-122 | TrainingKit | Heart-rate zones as they were on a date |
 | IOS-123 | App | Heart rate card and detail screen |
+| IOS-151 | TrainingKit, App | The sensors that measured the heart rate, named in small type at the bottom of its card, the one with the most readings first |
 | IOS-124 | App | Pace card and detail screen: chart, splits (the Watch's where present), histogram; speed for cycling, per 100 m for swimming |
 | IOS-125 | TrainingKit | Completed and on target for an activity against its planned workout, with the ramp rules |
 | IOS-126 | App | The planned workout card; its detail screen with a row per step, charts that stay in view, a tapped step highlighted |

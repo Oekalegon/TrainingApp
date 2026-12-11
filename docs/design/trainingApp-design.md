@@ -529,7 +529,10 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   effect when the activity started (`AthleteProfile.heartRateZoneModel(asOf:)`), so an old activity keeps its colours
   when the zones change; without zone settings the line is grey. The line is cut into runs of one zone that share the
   reading at each change, and at a pause, so there is no gap in the colour and none drawn across a pause; a reading alone
-  between two pauses is a dot. Tapping the card pushes the **heart rate detail screen**
+  between two pauses is a dot. At the bottom, in small type, the sensors that measured it (IOS-151,
+  `ActivityHeartRate.sensorNames`), the one with the most readings first: each one's model, unless that only says
+  "Watch", else its name, else its source's. No line when none is known. Activities imported earlier get theirs after
+  launch (`backfillStoredActivities`). Tapping the card pushes the **heart rate detail screen**
   (`ActivityHeartRateDetailScreen`): the line large over a band for each zone; the heart-rate histogram
   (`HeartRateHistogramChartView`, the same chart as the week's, for this activity); and "Time in Zone" with the 80/20
   split (moved here from the main screen), with the same rows as the card's table, as the Mac's inspector has. Dragging along the line shows the bpm, zone and time at that moment and marks
