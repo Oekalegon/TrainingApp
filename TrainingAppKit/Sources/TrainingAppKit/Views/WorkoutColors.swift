@@ -13,6 +13,7 @@ enum WorkoutColors {
     static let distance = adaptive(light: (0, 98, 184), dark: (100, 181, 255))
     static let climb = adaptive(light: (30, 110, 60), dark: (72, 176, 108))
     static let elevation = adaptive(light: (140, 82, 40), dark: (190, 132, 84))
+    static let cadence = adaptive(light: (0, 125, 110), dark: (100, 214, 194))
     static let shoes = adaptive(light: (130, 90, 50), dark: (205, 170, 125))
     static let effort = adaptive(light: (120, 80, 180), dark: (192, 164, 255))
 
@@ -30,6 +31,8 @@ enum WorkoutColors {
     static let climb = Color(red: 52 / 255, green: 148 / 255, blue: 84 / 255)
     /// Brown for the elevation on the activity screen (IOS-130): its chart and its figures in the details grid.
     static let elevation = Color(red: 190 / 255, green: 132 / 255, blue: 84 / 255)
+    /// Teal for the cadence on the running dynamics card (IOS-132).
+    static let cadence = Color(red: 100 / 255, green: 214 / 255, blue: 194 / 255)
     /// A light brown for the pair of shoes (IOS-145).
     static let shoes = Color(red: 205 / 255, green: 170 / 255, blue: 125 / 255)
     /// A light purple for the relative effort.
