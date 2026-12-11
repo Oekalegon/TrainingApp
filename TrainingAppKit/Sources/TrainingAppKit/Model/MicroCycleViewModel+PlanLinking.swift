@@ -115,7 +115,7 @@ extension MicroCycleViewModel {
     }
 
     /// Saves what the athlete entered on an activity's Edit screen (IOS-119): sport and venue (MVP2-151), title, how
-    /// hard it felt, notes and tags (IOS-120). The choices survive a re-import. Refreshes the week's caches and the pace history,
+    /// hard it felt, notes, tags (IOS-120) and shoes (IOS-145). The choices survive a re-import. Refreshes the week's caches and the pace history,
     /// which the sport, venue and effort feed.
     ///
     /// - Returns: The activity as saved, or `nil` if it couldn't be saved.
@@ -124,7 +124,8 @@ extension MicroCycleViewModel {
         do {
             saved = try await model.editActivity(
                 id: activity.id, sport: edit.sport, venue: edit.venue, title: edit.title,
-                perceivedExertion: edit.perceivedExertion, notes: edit.notes, tags: edit.chosenTags, asOf: today)
+                perceivedExertion: edit.perceivedExertion, notes: edit.notes, tags: edit.chosenTags,
+                shoeID: edit.shoeID, asOf: today)
         } catch {
             return nil
         }

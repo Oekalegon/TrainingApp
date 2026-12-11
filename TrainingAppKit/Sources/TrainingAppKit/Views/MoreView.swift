@@ -5,7 +5,7 @@ import MapLibrary
 
 /// The More tab (MVP2-123, IOS-112, design doc §2.3 and `docs/design/ios-redesign.md`): the avatar and name, the
 /// live overlap warning, and a settings-style list in four groups, each row opening its own screen:
-/// Training (Plans, Workout Library), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar),
+/// Training (Plans, Workout Library, Shoes), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar),
 /// Integrations (Apple Health, Apple Watch, Mac) and, last, Map Data and Developer. The screens it opens edit the profile where
 /// the athlete knows better than Health (MVP2-132); this list itself only navigates.
 ///
@@ -89,6 +89,7 @@ struct MoreView: View {
                 Section("Training") {
                     MoreRouteRow(route: .plans)
                     MoreRouteRow(route: .workoutLibrary)
+                    MoreRouteRow(route: .shoes)
                 }
 
                 Section("General") {
@@ -154,6 +155,8 @@ struct MoreView: View {
             PlansView(microCycleViewModel: microCycleViewModel)
         case .workoutLibrary:
             WorkoutLibraryView(viewModel: libraryViewModel, searchViewModel: searchViewModel, microCycleViewModel: microCycleViewModel)
+        case .shoes:
+            ShoesView(viewModel: ShoesViewModel(model: microCycleViewModel.model))
         case .personalInformation:
             PersonalInformationView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .heartRateZones:

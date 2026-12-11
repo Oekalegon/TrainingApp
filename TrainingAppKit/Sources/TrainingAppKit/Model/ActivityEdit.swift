@@ -1,3 +1,4 @@
+import Foundation
 import TrainingCore
 
 /// What the Edit screen of an activity changes (IOS-119).
@@ -13,6 +14,8 @@ public struct ActivityEdit: Equatable, Sendable {
     public private(set) var tags: [ActivityTag]
     /// The tags the screen opened with, to tell whether the athlete changed them.
     private let initialTags: [ActivityTag]
+    /// The pair of shoes it was done in (IOS-145), or `nil` for none.
+    public var shoeID: UUID?
     /// Whether the athlete had chosen tags before.
     private let hadChosenTags: Bool
 
@@ -42,6 +45,7 @@ public struct ActivityEdit: Equatable, Sendable {
     ///   - tags: The tags it shows, which may come from its plan; its own choice when `nil`.
     public init(_ activity: Activity, tags: [ActivityTag]? = nil) {
         sport = activity.sport
+        shoeID = activity.shoeID
         venue = activity.venue
         title = activity.title ?? ""
         perceivedExertion = activity.perceivedExertion
@@ -51,10 +55,11 @@ public struct ActivityEdit: Equatable, Sendable {
         hadChosenTags = activity.tags != nil
     }
 
-    /// Changes the sport; a venue the new sport doesn't have is dropped.
+    /// Changes the sport; a venue the new sport doesn't have is dropped, and the shoes for a sport done without.
     public mutating func select(_ sport: Sport) {
         guard sport != self.sport else { return }
         self.sport = sport
+        if !ShoeKind.sports.contains(sport) { shoeID = nil }
         if let venue, !Venue.choices(for: sport).contains(venue) { self.venue = nil }
     }
 }

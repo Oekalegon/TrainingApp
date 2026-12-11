@@ -857,7 +857,7 @@ public final class MicroCycleViewModel {
             planLinkContext: planLinkContext(for: activity), planWorkout: linkedWorkout(for: activity),
             title: activityTitle(for: activity), defaultTitle: defaultActivityTitle(for: activity),
             fieldTestFailureMessage: fieldTestFailures[activity.id]?.explanation,
-            intensity: intensity(for: activity), tags: model.tags(for: activity)
+            intensity: intensity(for: activity), tags: model.tags(for: activity), shoes: model.shoes
         )
     }
 

@@ -24,6 +24,8 @@ public struct ActivityDetailFigure: Identifiable, Equatable, Sendable {
     public let value: String
     /// Whether the value is an estimate (MVP2-8), which the grid marks.
     public var isEstimated = false
+    /// The relative effort's number, which the grid shows in a circle before its word.
+    public var effort: Int?
 
     public var id: Kind { kind }
 }
@@ -63,7 +65,7 @@ extension ActivityDetailViewModel {
             figures.append(.init(kind: .maximumHeartRate, label: "Max Heart Rate", value: Self.bpmText(maximum)))
         }
         if let effort = activity.perceivedExertion {
-            figures.append(.init(kind: .perceivedEffort, label: "Relative Effort", value: RelativeEffort.text(effort)))
+            figures.append(.init(kind: .perceivedEffort, label: "Relative Effort", value: RelativeEffort.text(effort), effort: effort))
         }
         if let gain = activity.elevation?.gainMeters, gain >= 1 {
             figures.append(.init(kind: .climb, label: "Climb", value: Self.climbText(gain, in: distanceSystem)))

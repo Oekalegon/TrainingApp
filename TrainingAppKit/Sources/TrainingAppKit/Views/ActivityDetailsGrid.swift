@@ -2,40 +2,58 @@ import SwiftUI
 
 /// The activity screen's details grid (IOS-118): every figure as a label over a value, in rows of three, or two at
 /// large text sizes, under "Activity Details". The values take the colours the workout cards give them (``WorkoutFigures``, IOS-101): time
-/// yellow, distance blue, climb green, the load with its bolt; heart rate red and pace blue, as the charts draw them. There is no separate row of headline figures; the order (see
+/// yellow, distance blue, climb green, the load with its bolt; heart rate red and pace blue, as the charts draw them; the relative effort light purple, its number in a circle, and the shoes light brown. There is no separate row of headline figures; the order (see
 /// ``ActivityDetailViewModel/figures(distanceSystem:)``) puts what belongs together side by side.
 struct ActivityDetailsGrid: View {
     let figures: [ActivityDetailFigure]
     /// Said under the grid, such as where an estimated load comes from.
     var footnote: String?
+    /// The pair of shoes the activity was done in (IOS-145), under the figures across the card: a name is too long
+    /// for one of the grid's columns.
+    var shoeName: String?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Section {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                ForEach(figures) { figure in
+            VStack(alignment: .leading, spacing: 16) {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    ForEach(figures) { figure in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(figure.label)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            HStack(spacing: 3) {
+                                if let symbol = Self.symbolName(figure) {
+                                    Image(systemName: symbol)
+                                        // The effort's circle holds a number, so it is as large as the text beside it.
+                                        .font(figure.effort == nil ? .subheadline.weight(.semibold) : .title2)
+                                }
+                                Text(figure.effort.map(RelativeEffort.word) ?? figure.value)
+                            }
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(Self.color(figure.kind))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(figure.label)
+                        .accessibilityValue(EstimateMarker.spoken(figure.value, isEstimated: figure.isEstimated))
+                    }
+                }
+                if let shoeName {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(figure.label)
+                        Text("Shoes")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        HStack(spacing: 3) {
-                            if let symbol = Self.symbolName(figure.kind) {
-                                Image(systemName: symbol)
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            Text(figure.value)
-                        }
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(Self.color(figure.kind))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        Text(shoeName)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WorkoutColors.shoes)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(figure.label)
-                    .accessibilityValue(EstimateMarker.spoken(figure.value, isEstimated: figure.isEstimated))
+                    .accessibilityElement(children: .combine)
                 }
             }
             .padding(.vertical, 6)
@@ -55,13 +73,16 @@ struct ActivityDetailsGrid: View {
         case .distance, .pace, .speed: WorkoutColors.distance
         case .climb: WorkoutColors.climb
         case .averageHeartRate, .maximumHeartRate: .red
-        case .load, .cadence, .perceivedEffort: .primary
+        case .perceivedEffort: WorkoutColors.effort
+        case .load, .cadence: .primary
         }
     }
 
-    /// The symbol before the value: the load's bolt, as on the cards, since it has no unit to name it.
-    static func symbolName(_ kind: ActivityDetailFigure.Kind) -> String? {
-        kind == .load ? TrainingMetricKind.load.icon : nil
+    /// The symbol before the value: the load's bolt, as on the cards, since it has no unit to name it, and the
+    /// relative effort's number in a circle.
+    static func symbolName(_ figure: ActivityDetailFigure) -> String? {
+        if let effort = figure.effort { return "\(effort).circle.fill" }
+        return figure.kind == .load ? TrainingMetricKind.load.icon : nil
     }
 
     private var columns: [GridItem] {
