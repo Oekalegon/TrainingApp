@@ -218,6 +218,10 @@ the run has readings of (left out otherwise; the card itself without any):
   for how long they lasted, not one each (`ActivityRunningMetric.percentile`). The line still shows every reading.
 - **The chart** of each metric: the line in its colour with a gradient, the range as a band and the median dashed, with a
   line where each recorded step began. The y axis is hidden, as on the elevation card; the figures give the scale.
+- **By pace (IOS-152):** under the chart of ground contact time, vertical oscillation and step length, a table of the
+  median within each band of pace, fastest first: bands 30 s/km wide (45 s/mi), a minute of readings at least, only
+  the running moments, and nothing when fewer than two bands qualify. Cadence and the vertical ratio have no table. The
+  rating still ignores pace; rating each band is a follow-up.
 - **Which activities:** cadence for running, walking and hiking (a ride's cadence is revolutions and gets a card of its own
   later; the details grid has no cadence or running dynamics, they live on this card); the other four where the Watch recorded them (runs only,
   Series 6 and later).

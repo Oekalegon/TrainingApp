@@ -219,6 +219,44 @@ struct ActivityRunningMetricTests {
         #expect(walked.low == 180)
     }
 
+    /// Two minutes at 3.33 m/s (5:00 /km) with a contact time of 230 ms, then two at 2.86 m/s (5:50 /km) with 260 ms.
+    private func twoPaces(slowSeconds: Int = 120) -> Activity {
+        let fast = Array(repeating: 230.0, count: 12), slow = Array(repeating: 260.0, count: slowSeconds / 10)
+        let speeds = (0..<(24 + slowSeconds / 5)).map {
+            SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: $0 < 24 ? 1000.0 / 300 : 1000.0 / 350)
+        }
+        let series = RunningDynamicsSeries(groundContactTime: dynamics(fast + slow))
+        return activity(cadence: cadence(Array(repeating: 170, count: 12 + slowSeconds / 10)), dynamics: series, speed: speeds)
+    }
+
+    @Test("the median is worked out within each band of pace, fastest first")
+    func paceBands() throws {
+        let result = try #require(metric(.groundContactTime, twoPaces()))
+        let bands = result.paceBands(in: .metric)
+        #expect(bands.map(\.median) == [230, 260])
+        #expect(bands.map(\.fastest) == [300, 330])
+        #expect(bands.allSatisfy { $0.slowest - $0.fastest == 30 })
+        #expect(bands.allSatisfy { $0.seconds >= 60 })
+        #expect(ActivityPaceBandsTable.paceRange(bands[0], in: .metric) == "5:00–5:30 /km")
+    }
+
+    @Test("a band with under a minute of readings, or a run at one pace, shows no bands")
+    func paceBandsNeedEnoughReadings() throws {
+        #expect(try #require(metric(.groundContactTime, twoPaces(slowSeconds: 40))).paceBands(in: .metric).isEmpty)
+        let steady = RunningDynamicsSeries(groundContactTime: dynamics(Array(repeating: 240, count: 24)))
+        let speeds = (0..<48).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 3) }
+        #expect(try #require(metric(.groundContactTime, activity(dynamics: steady, speed: speeds))).paceBands(in: .metric).isEmpty)
+    }
+
+    @Test("cadence and the vertical ratio are not compared by pace, and miles use wider bands")
+    func paceBandsWhichMetrics() throws {
+        let activity = twoPaces()
+        #expect(try #require(metric(.cadence, activity)).paceBands(in: .metric).isEmpty)
+        #expect(ActivityRunningMetric.bandWidth(in: .imperial) == 45)
+        let miles = try #require(metric(.groundContactTime, activity)).paceBands(in: .imperial)
+        #expect(miles.allSatisfy { $0.slowest - $0.fastest == 45 })
+    }
+
     @Test("spoken summary names the unit")
     func spoken() throws {
         let result = try #require(metric(.cadence, activity(cadence: cadence([150, 182, 170]))))

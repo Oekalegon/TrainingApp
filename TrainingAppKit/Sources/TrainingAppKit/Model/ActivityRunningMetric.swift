@@ -79,6 +79,16 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     public let high: Double
     /// The axis, worked out once: the chart reads it twice on every render.
     let yDomain: ClosedRange<Double>
+    /// The running moments that have a speed, for ``paceBands(in:)``.
+    let moments: [Moment]
+
+    /// One running reading with the speed at its moment and how long it lasted.
+    struct Moment: Equatable, Sendable {
+        let value: Double
+        let weight: Double
+        /// Metres a second.
+        let speed: Double
+    }
 
     // MARK: Which moments count
 
@@ -86,6 +96,8 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     static let minimumRunningSpeed = 1.5
     /// The cadence from which a moment counts as running where there is no speed to go by.
     static let minimumRunningCadence = 130.0
+    /// The speed below which a moment has no pace band: a pace of over 20 minutes a kilometre is a crawl.
+    static let minimumPaceSpeed = 1000.0 / 1200.0
     /// How far a speed or cadence reading may lie from a moment and still say what it was.
     static let reach: TimeInterval = 15
 
@@ -216,16 +228,21 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
 
         // The figures: the running moments only, each for how long it lasted (up to a window, so a pause isn't a long reading).
         var weighted: [(value: Double, weight: Double)] = []
+        var moments: [Moment] = []
         for (index, sample) in samples.enumerated() where gate.isRunning(at: sample.time) {
             let next = index + 1 < samples.count ? samples[index + 1].time.timeIntervalSince(sample.time) : .infinity
-            weighted.append((sample.value, min(next, RunningDynamicsSample.windowSeconds)))
+            let weight = min(next, RunningDynamicsSample.windowSeconds)
+            weighted.append((sample.value, weight))
+            if let speed = nearest(in: gate.speeds, to: sample.time), speed >= minimumPaceSpeed {
+                moments.append(Moment(value: sample.value, weight: weight, speed: speed))
+            }
         }
         guard let median = percentile(0.5, of: weighted), let low = percentile(0.1, of: weighted),
               let high = percentile(0.9, of: weighted)
         else { return nil }
         return ActivityRunningMetric(
             kind: kind, points: points, duration: end, median: median, low: low, high: high,
-            yDomain: domain(of: points.map(\.value), kind: kind))
+            yDomain: domain(of: points.map(\.value), kind: kind), moments: moments)
     }
 
     /// The `fraction` percentile of values counted for their weights: each value sits at the middle of its share of the
@@ -349,5 +366,57 @@ extension ActivityRunningMetric {
 
     private static func lowerIsBetter(_ value: Double, excellent: Double, good: Double, fair: Double) -> Rating {
         value < excellent ? .excellent : value < good ? .good : value < fair ? .fair : .high
+    }
+}
+
+// MARK: By pace
+
+extension ActivityRunningMetric {
+    /// The metrics that change with speed, and so are compared within a pace band (IOS-152). Cadence is left out: it is
+    /// what the athlete sets, and the ratio is itself a share of the step.
+    var isComparedByPace: Bool {
+        switch kind {
+        case .groundContactTime, .verticalOscillation, .stepLength: true
+        case .cadence, .verticalRatio: false
+        }
+    }
+
+    /// The median within one band of pace.
+    struct PaceBand: Equatable, Sendable, Identifiable {
+        /// The band's first pace, in seconds per kilometre or mile (the faster end).
+        let fastest: Double
+        /// The band's last pace, in the same unit.
+        let slowest: Double
+        /// The median of the readings in the band.
+        let median: Double
+        /// How long the readings in the band lasted, in seconds.
+        let seconds: Double
+        var id: Double { fastest }
+    }
+
+    /// The width of a band, in seconds per kilometre or mile: 30 s/km, and 45 s/mi to be about as wide.
+    static func bandWidth(in system: DistanceSystem) -> Double { system == .metric ? 30 : 45 }
+
+    /// The least time a band needs to be shown: a minute of readings, or its median is one stride's luck.
+    static let minimumBandSeconds = 60.0
+
+    /// The median of the readings in each band of pace, fastest first, for the metrics compared by pace. Empty when
+    /// fewer than two bands have enough readings: one band says what the headline does.
+    func paceBands(in system: DistanceSystem) -> [PaceBand] {
+        guard isComparedByPace else { return [] }
+        let width = Self.bandWidth(in: system)
+        let unitMeters = system == .metric ? 1000.0 : 1609.344
+        var groups: [Int: [Moment]] = [:]
+        for moment in moments {
+            groups[Int((unitMeters / moment.speed / width).rounded(.down)), default: []].append(moment)
+        }
+        let bands: [PaceBand] = groups.sorted { $0.key < $1.key }.compactMap { index, group in
+            let seconds = group.reduce(0) { $0 + $1.weight }
+            guard seconds >= Self.minimumBandSeconds,
+                  let median = Self.percentile(0.5, of: group.map { ($0.value, $0.weight) })
+            else { return nil }
+            return PaceBand(fastest: Double(index) * width, slowest: Double(index + 1) * width, median: median, seconds: seconds)
+        }
+        return bands.count >= 2 ? bands : []
     }
 }

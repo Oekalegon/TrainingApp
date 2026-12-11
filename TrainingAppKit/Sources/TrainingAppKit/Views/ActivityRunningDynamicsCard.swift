@@ -41,6 +41,7 @@ struct ActivityRunningDynamicsCard: View {
                         }
                     }
                     chart(metric)
+                    ActivityPaceBandsTable(metric: metric, system: system)
                 }
             }
         }
@@ -104,5 +105,50 @@ struct ActivityRunningMetricLineMarks: ChartContent {
                 .symbolSize(12)
                 .foregroundStyle(color)
         }
+    }
+}
+
+/// A running metric's median within each band of pace, under its chart (IOS-152): ground contact time, oscillation and
+/// step length change with speed, so only readings at a similar pace compare. Nothing when the run had one pace.
+struct ActivityPaceBandsTable: View {
+    let metric: ActivityRunningMetric
+    var system: DistanceSystem = .deviceDefault
+
+    var body: some View {
+        let bands = metric.paceBands(in: system)
+        if !bands.isEmpty {
+            ActivityTableSizing {
+                Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
+                    GridRow {
+                        Text("Pace").gridColumnAlignment(.leading)
+                        Text("Median")
+                        Text("Time")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    ForEach(bands) { band in
+                        Divider()
+                        GridRow {
+                            Text(Self.paceRange(band, in: system)).foregroundStyle(Color.blue)
+                            ActivityFigure.textWithSmallUnit(metric.text(band.median, in: system))
+                                .foregroundStyle(metric.kind.color)
+                            Text(WorkoutBlockCard.durationText(band.seconds)).foregroundStyle(WorkoutColors.duration)
+                        }
+                        .font(.subheadline).monospacedDigit()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Pace \(Self.paceRange(band, in: system))")
+                        .accessibilityValue("\(metric.kind.title) \(metric.text(band.median, in: system)), \(WorkoutBlockCard.durationText(band.seconds))")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// "5:00–5:30 /km": the band's paces with the unit once.
+    static func paceRange(_ band: ActivityRunningMetric.PaceBand, in system: DistanceSystem) -> String {
+        func minutes(_ seconds: Double) -> String {
+            Duration.seconds(Int(seconds.rounded())).formatted(.time(pattern: .minuteSecond))
+        }
+        return "\(minutes(band.fastest))–\(minutes(band.slowest)) /\(system == .metric ? "km" : "mi")"
     }
 }
