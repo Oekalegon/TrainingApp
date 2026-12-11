@@ -178,6 +178,29 @@ struct ActivityRunningMetricTests {
         #expect(result.points.allSatisfy { $0.value < 250 })
     }
 
+    @Test("the median is rated against the usual ranges: cadence low is poor, the others high, step length not at all")
+    func ratings() throws {
+        func cadenceRating(_ value: Double) throws -> ActivityRunningMetric.Rating? {
+            try #require(metric(.cadence, activity(cadence: cadence([value, value, value])))).rating
+        }
+        #expect(try cadenceRating(185) == .excellent)
+        #expect(try cadenceRating(175) == .good)
+        #expect(try cadenceRating(165) == .fair)
+        #expect(try cadenceRating(150) == .low)
+
+        func contactRating(_ value: Double) throws -> ActivityRunningMetric.Rating? {
+            let series = RunningDynamicsSeries(groundContactTime: dynamics([value, value, value]))
+            return try #require(metric(.groundContactTime, activity(dynamics: series))).rating
+        }
+        #expect(try contactRating(200) == .excellent)
+        #expect(try contactRating(230) == .good)
+        #expect(try contactRating(260) == .fair)
+        #expect(try contactRating(300) == .high)
+
+        let step = RunningDynamicsSeries(strideLength: dynamics([1.0, 1.0, 1.0]))
+        #expect(try #require(metric(.stepLength, activity(dynamics: step))).rating == nil)
+    }
+
     @Test("spoken summary names the unit")
     func spoken() throws {
         let result = try #require(metric(.cadence, activity(cadence: cadence([150, 182, 170]))))

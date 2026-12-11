@@ -15,8 +15,8 @@ extension ActivityRunningMetric.Kind {
     }
 }
 
-/// The running dynamics card of the activity screen (IOS-132): for each metric the median and the range most of the run
-/// lay in (10th to 90th percentile), and the line over time with that range as a band and the median dashed. No
+/// The running dynamics card of the activity screen (IOS-132): for each metric the median, the range most of the run
+/// lay in (10th to 90th percentile) and how the median rates (Excellent to Low or High), and the line over time with that range as a band and the median dashed. No
 /// maximum: it would be a sensor spike. The card doesn't react to dragging and has no detail screen yet.
 struct ActivityRunningDynamicsCard: View {
     let viewModel: ActivityDetailViewModel
@@ -28,9 +28,12 @@ struct ActivityRunningDynamicsCard: View {
             ForEach(metrics) { metric in
                 VStack(alignment: .leading, spacing: 10) {
                     Text(metric.kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(metric.kind.color)
-                    ActivityFigureColumns(columns: 2) {
+                    ActivityFigureColumns(columns: 3) {
                         ActivityFigure(label: "Median", value: metric.medianText(in: system))
                         ActivityFigure(label: "10th–90th Percentile", value: metric.rangeText(in: system))
+                        if let rating = metric.rating {
+                            ActivityFigure(label: "Rating", value: rating.rawValue)
+                        }
                     }
                     chart(metric)
                 }

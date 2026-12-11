@@ -284,6 +284,40 @@ extension ActivityRunningMetric {
         return "\(parts.number) \(parts.unit)"
     }
 
+    /// How the median reads against the usual ranges for runners (IOS-132): the bands Garmin publishes for its running
+    /// dynamics, in metric units. Rough guidance, not a verdict: they ignore pace, which moves ground contact time and
+    /// oscillation a lot (comparing within pace bands is IOS-152).
+    enum Rating: String, Equatable, Sendable {
+        case excellent = "Excellent"
+        case good = "Good"
+        case fair = "Fair"
+        /// The poor end of a metric where more is better (cadence).
+        case low = "Low"
+        /// The poor end of a metric where less is better (contact time, oscillation, vertical ratio).
+        case high = "High"
+    }
+
+    /// The rating of the median, or nil for step length: what suits a runner depends on their height, which the app
+    /// doesn't use yet (IOS-152).
+    var rating: Rating? {
+        switch kind {
+        case .cadence:
+            median >= 183 ? .excellent : median >= 174 ? .good : median >= 163 ? .fair : .low
+        case .groundContactTime:
+            Self.lowerIsBetter(median, excellent: 218, good: 249, fair: 278)
+        case .verticalOscillation:
+            Self.lowerIsBetter(median, excellent: 6.7, good: 8.4, fair: 10.1)
+        case .verticalRatio:
+            Self.lowerIsBetter(median, excellent: 6.1, good: 7.5, fair: 8.7)
+        case .stepLength:
+            nil
+        }
+    }
+
+    private static func lowerIsBetter(_ value: Double, excellent: Double, good: Double, fair: Double) -> Rating {
+        value < excellent ? .excellent : value < good ? .good : value < fair ? .fair : .high
+    }
+
     /// The median with its unit.
     func medianText(in system: DistanceSystem) -> String { text(median, in: system) }
 
