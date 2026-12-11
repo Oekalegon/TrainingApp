@@ -179,7 +179,7 @@ struct PersonalInformationView: View {
         .alert("Couldn't Use That Height", isPresented: $isShowingHeightError) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Type your height in \(system == .metric ? "centimetres, from 50 to 275" : "inches, from 20 to 108"). Leave the field empty to remove it. Your height is unchanged.")
+            Text("Type your height in \(system == .metric ? "centimetres" : "inches"), from \(AthleteViewModel.heightRangeText(in: system)). Leave the field empty to remove it. Your height is unchanged.")
         }
         .alert("Couldn't Save", isPresented: $isShowingError) {
             Button("OK", role: .cancel) {}

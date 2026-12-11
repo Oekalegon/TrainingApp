@@ -308,4 +308,10 @@ struct AthleteViewModelEditingTests {
         let text = 181.5.formatted(.number.precision(.fractionLength(1)).grouping(.never))
         #expect(AthleteViewModel.heightEntry(from: text, in: .metric) == .set(181.5))
     }
+
+    @Test("the range of heights the field takes is the profile's, written in the unit typed")
+    func heightRange() {
+        #expect(AthleteViewModel.heightRangeText(in: .metric) == "50 to 275")
+        #expect(AthleteViewModel.heightRangeText(in: .imperial) == "20 to 108")
+    }
 }

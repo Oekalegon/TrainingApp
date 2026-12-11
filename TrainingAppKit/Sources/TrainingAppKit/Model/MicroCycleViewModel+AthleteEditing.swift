@@ -15,16 +15,13 @@ extension MicroCycleViewModel {
         await applyAthleteChange(asOf: today) { $0.avatarImageData = imageData }
     }
 
-    /// Sets the athlete's height, or removes it with `nil` (IOS-154). A height that isn't a plausible one (under 50 cm, a
-    /// negative or over 275 cm) is saved as none: the profile only checks a height it is created or decoded with, not
-    /// one assigned to it.
+    /// Sets the athlete's height, or removes it with `nil` (IOS-154). A height outside the profile's range (50 to 275 cm)
+    /// is saved as none: the profile checks a height on assignment too.
     ///
     /// - Parameter centimeters: The height in centimetres, or `nil` for none.
     /// - Returns: Whether the profile was saved.
     public func setAthleteHeight(centimeters: Double?, asOf today: Date = .now) async -> Bool {
-        await applyAthleteChange(asOf: today) {
-            $0.heightCentimeters = centimeters.flatMap { (AthleteViewModel.shortestHeightCentimeters...AthleteViewModel.tallestHeightCentimeters).contains($0) ? $0 : nil }
-        }
+        await applyAthleteChange(asOf: today) { $0.heightCentimeters = centimeters }
     }
 
     /// Renames the athlete. Surrounding whitespace is dropped, and an empty name is allowed: the
