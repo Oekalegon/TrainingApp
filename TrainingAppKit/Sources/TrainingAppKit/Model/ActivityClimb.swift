@@ -116,19 +116,29 @@ public struct ActivityClimb: Equatable, Sendable {
     ) -> [ActivityClimb] {
         guard range.count > 1 else { return [] }
         let distances = profile.distances, altitudes = profile.altitudes
-        func excess(_ index: Int) -> Double { altitudes[index] - trimGrade * distances[index] }
-        var lowest = range.lowerBound
-        var foot = range.lowerBound, top = range.lowerBound
-        var best = 0.0
-        for index in range {
-            if excess(index) <= excess(lowest) { lowest = index }
-            if excess(index) - excess(lowest) > best {
-                best = excess(index) - excess(lowest)
-                foot = lowest
-                top = index
+        /// The part of the range that gains most above a slope of `trim`.
+        func steepPart(above trim: Double) -> (foot: Int, top: Int)? {
+            func excess(_ index: Int) -> Double { altitudes[index] - trim * distances[index] }
+            var lowest = range.lowerBound
+            var foot = range.lowerBound, top = range.lowerBound
+            var best = 0.0
+            for index in range {
+                if excess(index) <= excess(lowest) { lowest = index }
+                if excess(index) - excess(lowest) > best {
+                    best = excess(index) - excess(lowest)
+                    foot = lowest
+                    top = index
+                }
             }
+            return top > foot && distances[top] > distances[foot] ? (foot, top) : nil
         }
-        guard top > foot, distances[top] > distances[foot] else { return [] }
+        guard var (foot, top) = steepPart(above: trimGrade) else { return [] }
+        // A long gentle lead-in or tail, steeper than the trim, can pull the average under the limit and would take the
+        // climb with it: cut it back to the limit itself, which leaves a part that is at least that steep.
+        if (altitudes[top] - altitudes[foot]) / (distances[top] - distances[foot]) < minimumGrade {
+            guard let steeper = steepPart(above: minimumGrade) else { return [] }
+            (foot, top) = steeper
+        }
         let shape = shape(of: profile, foot: foot, top: top)
         let climb = ActivityClimb(
             isDescent: false, startMeters: distances[foot], lengthMeters: distances[top] - distances[foot],

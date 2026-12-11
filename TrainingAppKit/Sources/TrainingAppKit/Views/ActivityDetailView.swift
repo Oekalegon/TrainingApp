@@ -484,9 +484,8 @@ struct ActivityDetailView: View {
                 viewModel: viewModel, bars: bars, measure: measure, label: "Steps",
                 spokenValue: bars.map { "\(titles[$0.id] ?? ""): \(measure.text($0.value))" }.joined(separator: ", "),
                 stackSpacing: Self.planCardSpacing,
-                highlight: comparison.steps.first { $0.id == highlightedStep }.flatMap { step in
-                    viewModel.chartData.steps.first { $0.id == step.recordedStepID }
-                        .map { (step.id, $0.start...max($0.start, $0.end)) }
+                highlight: highlightedStep.flatMap { id in
+                    comparison.span(ofStep: id, in: viewModel.chartData.steps).map { (id, $0, titles[id] ?? "step") }
                 })
         }
     }

@@ -37,6 +37,32 @@ public struct ActivityElevation: Equatable, Sendable {
     /// The silence, in seconds, longer than which there is no reading.
     let gap: TimeInterval
 
+    /// A stretch of the line filled in one colour: neighbouring readings in the same grade zone.
+    struct Fill: Equatable, Identifiable {
+        /// The index of its first reading in ``ActivityElevation/points``.
+        let id: Int
+        let zone: ActivityGradeZone
+        var points: [Point]
+    }
+
+    /// The fill under the line, one piece for each stretch in a zone with a colour, so the chart draws no more series
+    /// than the grade changes zones.
+    var fills: [Fill] {
+        var fills: [Fill] = []
+        for index in points.indices.dropFirst() {
+            let (from, to) = (points[index - 1], points[index])
+            guard from.segment == to.segment else { continue }
+            let zone = ActivityGradeZone(grade: (from.grade + to.grade) / 2)
+            if zone.color == nil { continue }
+            if let last = fills.last, last.zone == zone, last.points.last == from {
+                fills[fills.count - 1].points.append(to)
+            } else {
+                fills.append(Fill(id: index - 1, zone: zone, points: [from, to]))
+            }
+        }
+        return fills
+    }
+
     /// How far past a stretch's first or last reading still counts as in it: half a sample window, rounded up.
     private static let reach: TimeInterval = 5
 

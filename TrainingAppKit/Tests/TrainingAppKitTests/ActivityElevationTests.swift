@@ -123,6 +123,42 @@ struct ActivityElevationTests {
         #expect(climbs([(300, 15), (1500, 0), (300, 15)]).count == 2)
     }
 
+    @Test("a long gentle lead-in or tail doesn't take the climb with it")
+    func gentleTail() throws {
+        let climb = try #require(climbs([(300, 24), (2000, 44)]).first)
+        #expect(climb.lengthMeters == 300)
+        #expect(abs(climb.grade - 0.08) < 0.001)
+        #expect(climbs([(2000, 44), (300, 24)]).first?.lengthMeters == 300)
+        let descent = try #require(climbs([(400, -32), (1000, -30)], down: true).first)
+        #expect(descent.lengthMeters == 400)
+        #expect(abs(descent.grade + 0.08) < 0.001)
+    }
+
+    @Test("neighbouring readings in one zone are filled as one stretch; flat ground and pauses aren't filled")
+    func fills() throws {
+        let altitudes = Array(repeating: 10.0, count: 21) + (1...20).map { 10 + Double($0) * 0.8 }
+        let elevation = try #require(make(activity(samples(altitudes), speed: steady(41))))
+        let fills = elevation.fills
+        #expect(!fills.isEmpty && fills.count < 6)
+        #expect(fills.allSatisfy { $0.zone.color != nil && $0.points.count > 1 })
+        #expect(fills.last?.points.last == elevation.points.last)
+
+        let paused = try #require(make(activity(samples(altitudes, pauseAfter: 30), speed: steady(41))))
+        #expect(paused.fills.allSatisfy { Set($0.points.map(\.segment)).count == 1 })
+    }
+
+    @Test("the highlighted row is named as the table numbers it")
+    func spokenHighlight() throws {
+        let altitudes = (0...60).map { 10 + Double($0) * 0.8 } + (1...60).map { 58 - Double($0) * 0.8 }
+        let elevation = try #require(make(activity(samples(altitudes), speed: steady(121))))
+        #expect(elevation.climbs.count == 1 && elevation.descents.count == 1)
+        #expect(elevation.spokenHighlight(ofClimb: 0) == ", climb 1 highlighted")
+        #expect(elevation.spokenHighlight(ofClimb: 1) == ", downhill 1 highlighted")
+        #expect(elevation.spokenHighlight(ofClimb: 2).isEmpty && elevation.spokenHighlight(ofClimb: nil).isEmpty)
+        #expect(elevation.span(ofClimb: 1) == elevation.descents.first?.span)
+        #expect(elevation.span(ofClimb: 2) == nil)
+    }
+
     @Test("too short, too low or too gentle is no climb")
     func noClimb() {
         #expect(climbs([(150, 15)]).isEmpty)

@@ -271,11 +271,13 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     private func catchUpRoutes() {
         guard routeCatchUp == nil else { return }
         let reader = HealthKitRouteReader(healthStore: healthStore)
-        routeCatchUp = Task { [model, healthStore] in
+        routeCatchUp = Task { [model] in
             var found = 0
             defer {
                 routeCatchUp = nil
                 if found > 0 { NotificationCenter.default.post(name: .trainingAppDidFindRoutes, object: nil) }
+                // A task of its own: it can take long, and neither the routes found nor the next catch-up wait for it.
+                backfillSeries()
             }
             while !Task.isCancelled {
                 let result: RouteCatchUpResult?
@@ -288,8 +290,16 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
                 found += result?.routesSaved ?? 0
                 guard RouteCatchUpSchedule.continues(after: result) else { break }
             }
-            let series = HealthKitSeriesReader(healthStore: healthStore)
-            await SeriesBackfill.run(reader: series) { reader, limit in
+        }
+    }
+
+    /// Fills in the elevation and cadence series (see ``SeriesBackfill``). One run at a time.
+    private func backfillSeries() {
+        guard seriesBackfill == nil else { return }
+        let reader = HealthKitSeriesReader(healthStore: healthStore)
+        seriesBackfill = Task { [model] in
+            defer { seriesBackfill = nil }
+            await SeriesBackfill.run(reader: reader) { reader, limit in
                 try await model.backfillSeries(using: reader, limit: limit)
             }
         }
@@ -307,12 +317,13 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     /// See ``ActivityRefreshing/readSeriesAgain()``.
     public func readSeriesAgain() async {
         // A running pass may have started before access was granted: let it end first.
-        await routeCatchUp?.value
-        catchUpRoutes()
+        await seriesBackfill?.value
+        backfillSeries()
     }
 
     private static let logger = Logger(subsystem: "TrainingApp", category: "Routes")
     private var routeCatchUp: Task<Void, Never>?
+    private var seriesBackfill: Task<Void, Never>?
 
     /// See ``ActivityRefreshing/hasUnansweredDistanceAccess()``: whether HealthKit would show its sheet
     /// for the distance and speed types, and only those, so the "Allow distance" banner never appears

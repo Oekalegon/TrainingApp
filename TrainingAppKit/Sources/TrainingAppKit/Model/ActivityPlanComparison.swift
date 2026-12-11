@@ -177,3 +177,14 @@ public struct ActivityPlanComparison: Equatable {
         return rows
     }
 }
+
+extension ActivityPlanComparison {
+    /// Where the planned step `id` was run, on the charts' time axis, from the recorded steps in `spans`; `nil` for a
+    /// step that wasn't recorded.
+    func span(ofStep id: Int, in spans: [ActivityChartData.StepSpan]) -> ClosedRange<Double>? {
+        guard let recorded = steps.first(where: { $0.id == id })?.recordedStepID,
+              let span = spans.first(where: { $0.id == recorded })
+        else { return nil }
+        return span.start...max(span.start, span.end)
+    }
+}

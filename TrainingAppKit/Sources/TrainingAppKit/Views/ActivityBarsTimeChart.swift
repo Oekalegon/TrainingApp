@@ -16,7 +16,7 @@ struct ActivityBarsTimeChart: View {
     /// The spacing of the stack the chart and its table are in, which makes up part of the gap between them.
     let stackSpacing: CGFloat
     /// The split or step highlighted from the table under the chart.
-    var highlight: (id: Int, span: ClosedRange<Double>)? = nil
+    var highlight: (id: Int, span: ClosedRange<Double>, name: String)? = nil
 
     /// From a chart down to what is listed under it, the same in the splits, planned workout and pace cards.
     static let gapToTable: CGFloat = 24
@@ -45,7 +45,7 @@ struct ActivityBarsTimeChart: View {
             .activityChartSizing(height: 90)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(spokenValue)
+            .accessibilityValue(spokenValue + (highlight.map { ", \($0.name) highlighted" } ?? ""))
             .padding(.bottom, Self.gapToTable - stackSpacing)
     }
 

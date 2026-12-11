@@ -127,7 +127,9 @@ struct ActivitySplitsCard: View {
                     label: "Splits",
                     spokenValue: rows.map { "\($0.id): \(measure.text($0.split.value))" }.joined(separator: ", "),
                     system: system, stackSpacing: Self.spacing,
-                    highlight: rows.first { $0.id == highlightedSplit }.flatMap { row in row.span.map { (row.id, $0) } })
+                    highlight: rows.first { $0.id == highlightedSplit }.flatMap { row in
+                        row.span.map { (row.id, $0, "split \(row.id)") }
+                    })
             }
             .contentShape(Rectangle())
           }

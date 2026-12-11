@@ -1,0 +1,50 @@
+import SwiftUI
+import TrainingCore
+
+/// The distance and time run in each grade zone, with the zone's colour and bounds.
+struct ActivityGradeZonesTable: View {
+    let zones: [ActivityGradeZoneTotal]
+    let system: DistanceSystem
+
+    var body: some View {
+        ActivityTableSizing { table }
+    }
+
+    private var table: some View {
+        Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 6) {
+            GridRow {
+                Text("Zone").gridColumnAlignment(.leading)
+                Text("Grade")
+                Text("Distance")
+                Text("Time")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            ForEach(zones) { total in
+                Divider()
+                GridRow {
+                    // A modifier on a GridRow reaches every cell, so the row is read once, from its first cell.
+                    HStack(spacing: 6) {
+                        Circle().fill(total.zone.color ?? .gray).frame(width: 8, height: 8)
+                        Text(total.zone.name).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(total.zone.name), \(total.zone.rangeText)")
+                    .accessibilityValue("\(distance(total)), \(WorkoutBlockCard.durationText(total.seconds))")
+                    Group {
+                        Text(total.zone.rangeText).foregroundStyle(.secondary)
+                        Text(distance(total)).foregroundStyle(WorkoutColors.distance)
+                        Text(WorkoutBlockCard.durationText(total.seconds)).foregroundStyle(WorkoutColors.duration)
+                    }
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
+                }
+                .font(.footnote).monospacedDigit()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func distance(_ total: ActivityGradeZoneTotal) -> String {
+        ActivityDistanceTrack.axisText(meters: total.meters, in: system)
+    }
+}
