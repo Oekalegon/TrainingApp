@@ -31,28 +31,20 @@ struct ActivityPlanCard: View {
         .accessibilityHint("Shows each step of the plan against what was done")
     }
 
+    /// One row of three figures per measure, in the columns and font of the other cards' metrics: Planned, Done and the
+    /// Difference with its share of the plan after the unit.
     private var figures: some View {
-        // The font set here, under the capped size: the one the row hands down doesn't follow the cap.
-        ActivityTableSizing { figuresTable.font(.body) }
-    }
-
-    private var figuresTable: some View {
-        Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 4) {
-            GridRow {
-                Text("Planned").font(.caption).foregroundStyle(.secondary)
-                Text("Done").font(.caption).foregroundStyle(.secondary)
-                Text("Difference").font(.caption).foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(comparison.figures) { figure in
-                GridRow {
-                    ActivityFigure.textWithSmallUnit(figure.planned, unitWeight: .regular).monospacedDigit()
-                        .foregroundStyle(figure.isPlannedEstimated ? AnyShapeStyle(.secondary) : AnyShapeStyle(color(of: figure)))
-                    ActivityFigure.textWithSmallUnit(figure.done).monospacedDigit().fontWeight(.semibold).foregroundStyle(color(of: figure))
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        ActivityFigure.textWithSmallUnit(figure.difference, unitWeight: .regular)
-                        Text(figure.relativeDifference).font(.caption)
-                    }
-                    .monospacedDigit().foregroundStyle(.secondary)
+                ActivityFigureColumns(columns: 3) {
+                    let planned = ActivityFigure.split(figure.planned)
+                    let difference = ActivityFigure.split(figure.difference)
+                    ActivityFigure(label: "Planned", value: planned.value, unit: planned.unit,
+                                   valueColor: figure.isPlannedEstimated ? .secondary : color(of: figure))
+                    ActivityFigure(label: "Done", value: figure.done, valueColor: color(of: figure))
+                    ActivityFigure(label: "Difference", value: difference.value,
+                                   unit: [difference.unit, figure.relativeDifference].compactMap { $0 }.joined(separator: " "),
+                                   valueColor: .secondary)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(figure.label)
