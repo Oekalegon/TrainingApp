@@ -50,7 +50,7 @@ struct ActivityElevationDetailScreen: View {
                 Section {
                     RouteMapView(
                         viewModel: map, topInset: 0, bottomInset: 0, showsCredit: true, sketchesWithoutMap: true,
-                        marker: marker)
+                        marker: marker, showsLabels: false)
                         .frame(height: 220)
                         // A drag on it scrolls the screen; the full map is a tap on the activity's header.
                         .allowsHitTesting(false)

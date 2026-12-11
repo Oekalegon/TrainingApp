@@ -264,7 +264,8 @@ struct ActivityHeaderBackdrop: ViewModifier {
                     viewModel: map, topInset: top + ActivityHeaderLayout.gap,
                     // Down to the name's line: the margin `RouteMapPlan.fill` leaves is the room between the route and
                     // the name.
-                    bottomInset: heightBelowName(layout, plus: 0), showsCredit: false, sketchesWithoutMap: true
+                    bottomInset: heightBelowName(layout, plus: 0), showsCredit: false, sketchesWithoutMap: true,
+                    showsLabels: false
                 )
             case .sport(let symbolName, let tint):
                 ZStack(alignment: .top) {

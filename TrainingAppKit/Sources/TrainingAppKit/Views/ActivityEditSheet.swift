@@ -49,7 +49,7 @@ struct ActivityEditSheet: View {
                             // A picture only: it must not take the form's scrolling.
                             RouteMapView(
                                 viewModel: routeMap, topInset: 0, bottomInset: 0, showsCredit: true,
-                                sketchesWithoutMap: true
+                                sketchesWithoutMap: true, showsLabels: false
                             )
                             .frame(height: 180)
                             .allowsHitTesting(false)
