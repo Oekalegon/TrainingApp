@@ -17,4 +17,5 @@ public protocol OnboardingProgress: AnyObject {
     var hasDismissedDistanceBanner: Bool { get set }
     /// Whether the athlete dismissed the "Allow routes" banner (MAC-108).
     var hasDismissedRouteBanner: Bool { get set }
+    var hasDismissedCadenceBanner: Bool { get set }
 }

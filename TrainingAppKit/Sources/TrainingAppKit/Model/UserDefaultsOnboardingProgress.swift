@@ -11,6 +11,7 @@ public final class UserDefaultsOnboardingProgress: OnboardingProgress {
     private static let iCloudBannerKey = "onboarding.hasDismissedICloudBanner"
     private static let distanceBannerKey = "onboarding.hasDismissedDistanceBanner"
     private static let routeBannerKey = "onboarding.hasDismissedRouteBanner"
+    private static let cadenceBannerKey = "onboarding.hasDismissedCadenceBanner"
     private let defaults: UserDefaults
 
     /// - Parameter defaults: Where to store the progress; defaults to `.standard`.
@@ -41,5 +42,10 @@ public final class UserDefaultsOnboardingProgress: OnboardingProgress {
     public var hasDismissedRouteBanner: Bool {
         get { defaults.bool(forKey: Self.routeBannerKey) }
         set { defaults.set(newValue, forKey: Self.routeBannerKey) }
+    }
+
+    public var hasDismissedCadenceBanner: Bool {
+        get { defaults.bool(forKey: Self.cadenceBannerKey) }
+        set { defaults.set(newValue, forKey: Self.cadenceBannerKey) }
     }
 }

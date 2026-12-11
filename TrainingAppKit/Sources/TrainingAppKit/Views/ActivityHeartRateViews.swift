@@ -74,7 +74,7 @@ struct ActivityHeartRateCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                ActivityFigures { figures }
+                ActivityFigureColumns(columns: 2) { figures }
                 chart
                 histogram
                 let zoneRows = viewModel.heartRateZoneRows
@@ -131,7 +131,7 @@ struct ActivityHeartRateCard: View {
     @ViewBuilder
     private var histogram: some View {
         if let percentile = viewModel.heartRateHistogram.percentileBPM(0.8) {
-            ActivityFigures { figure("80th Percentile", percentile) }
+            ActivityFigureColumns(columns: 2) { figure("80th Percentile", percentile) }
                 .padding(.top, 6)
             HeartRateHistogramChartView(
                 histogram: viewModel.heartRateHistogram, showsCaption: false, horizontalPadding: 0, height: 130
@@ -160,9 +160,10 @@ struct ActivityHeartRateFigure: View {
     let font: Font
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            value(ActivityHeartRate.bpmText(bpm), label)
-            if let zone { value(zone, "Zone") }
+        // Two of the card's four columns: the heart rate in one, its zone in the next.
+        HStack(alignment: .bottom, spacing: ActivityFigureColumns<EmptyView>.spacing) {
+            value("\(Int(bpm.rounded()))", label, unit: "bpm")
+            value(zone ?? "", zone == nil ? "" : "Zone")
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -176,12 +177,9 @@ struct ActivityHeartRateFigure: View {
         return heartRate + (zone == "<1" ? ", below zone 1" : ", zone \(zone)")
     }
 
-    private func value(_ text: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(text).font(font.weight(.semibold)).monospacedDigit()
-        }
-        .lineLimit(1)
+    private func value(_ text: String, _ label: String, unit: String? = nil) -> some View {
+        ActivityFigure(label: label, value: text, unit: unit, font: font)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -236,7 +234,7 @@ struct ActivityHeartRateDetailScreen: View {
                 Text(Duration.seconds(point.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
-                ActivityFigures { averageAndMaximum(heartRate) }
+                ActivityFigureColumns(columns: 2) { averageAndMaximum(heartRate) }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

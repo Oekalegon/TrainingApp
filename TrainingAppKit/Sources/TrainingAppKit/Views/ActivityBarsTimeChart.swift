@@ -15,6 +15,8 @@ struct ActivityBarsTimeChart: View {
     var system: DistanceSystem = .deviceDefault
     /// The spacing of the stack the chart and its table are in, which makes up part of the gap between them.
     let stackSpacing: CGFloat
+    /// The split or step highlighted from the table under the chart.
+    var highlight: (id: Int, span: ClosedRange<Double>)? = nil
 
     /// From a chart down to what is listed under it, the same in the splits, planned workout and pace cards.
     static let gapToTable: CGFloat = 24
@@ -28,8 +30,12 @@ struct ActivityBarsTimeChart: View {
         let domain = Self.domain(
             pace, holding: bars.map { measure.plotted($0.value) },
             slowestShown: ActivityBar.slowestShown(pace, measure: measure))
-        let marks = BarMarks(bars: bars, measure: measure, domain: domain, gap: max(data.duration, 1) * 0.002)
-        return Chart { marks }
+        let marks = BarMarks(
+            bars: bars, measure: measure, domain: domain, gap: max(data.duration, 1) * 0.002, highlightedID: highlight?.id)
+        return Chart {
+            ActivityStretchMarks(span: highlight?.span)
+            marks
+        }
             .chartXScale(domain: 0...max(data.duration, 1))
             .chartYScale(domain: domain)
             .chartXAxis { activityTimeAxis(duration: data.duration, distance: viewModel.distanceTrack) }
@@ -59,6 +65,7 @@ private struct BarMarks: ChartContent {
     let domain: ClosedRange<Double>
     /// Space between neighbouring bars, in seconds.
     let gap: Double
+    var highlightedID: Int? = nil
     /// The least height of a bar, as a share of the chart's, so a stop still shows.
     static let least = 0.04
 
@@ -74,6 +81,7 @@ private struct BarMarks: ChartContent {
                 yStart: PlottableValue.value("Base", base), yEnd: PlottableValue.value("Pace", top)
             )
             .foregroundStyle(fill(strength: bar.strength))
+            .opacity(highlightedID == nil || highlightedID == bar.id ? 1 : 0.35)
         }
     }
 
@@ -81,5 +89,20 @@ private struct BarMarks: ChartContent {
         LinearGradient(
             colors: [Color.blue.opacity(ActivityBar.opacity(strength: strength)), Color.blue.opacity(0)],
             startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// The band over the stretch that is highlighted on a chart, as the pace chart marks a best effort.
+struct ActivityStretchMarks: ChartContent {
+    /// In seconds since the activity began; `nil` for no highlight.
+    let span: ClosedRange<Double>?
+
+    var body: some ChartContent {
+        if let span {
+            RectangleMark(xStart: .value("Start", span.lowerBound), xEnd: .value("End", span.upperBound))
+                .foregroundStyle(Color.blue.opacity(0.3))
+            RuleMark(x: .value("Start", span.lowerBound)).foregroundStyle(Color.blue)
+            RuleMark(x: .value("End", span.upperBound)).foregroundStyle(Color.blue)
+        }
     }
 }

@@ -1050,6 +1050,7 @@ public final class MicroCycleViewModel {
     public func refreshHealthAccessStatus() async {
         onboarding.setHasUnansweredDistanceAccess(await refresher.hasUnansweredDistanceAccess())
         onboarding.setHasUnansweredRouteAccess(await refresher.hasUnansweredRouteAccess())
+        onboarding.setHasUnansweredCadenceAccess(await refresher.hasUnansweredSeriesAccess())
     }
 
     /// Whether the "Allow distance" banner applies (see ``OnboardingViewModel/showsDistanceBanner``).
@@ -1066,6 +1067,8 @@ public final class MicroCycleViewModel {
         case allowDistance
         /// Health is connected but routes were never asked for (MAC-108).
         case allowRoutes
+        /// Health is connected but steps and cycling cadence were never asked for (IOS-130).
+        case allowCadence
         /// Planned workouts can't reach the Watch.
         case watchPermission
         /// iCloud isn't available.
@@ -1090,6 +1093,7 @@ public final class MicroCycleViewModel {
         if onboarding.showsHealthBanner(showsCalendar: showsCalendar) { return .connectHealth }
         if showsDistanceBanner { return .allowDistance }
         if onboarding.showsRouteBanner { return .allowRoutes }
+        if onboarding.showsCadenceBanner { return .allowCadence }
         if showsWatchPermissionBanner { return .watchPermission }
         if onboarding.showsICloudBanner { return .iCloud }
         return nil
@@ -1121,6 +1125,20 @@ public final class MicroCycleViewModel {
         await refreshHealthAccessStatus()
         await refresher.readRoutesAgain()
     }
+
+    /// Asks the athlete to allow steps and cycling cadence (IOS-130), then reads the cadence of earlier workouts in
+    /// the background.
+    public func allowCadence() async {
+        guard !isAllowingCadence else { return }
+        isAllowingCadence = true
+        defer { isAllowingCadence = false }
+        try? await refresher.requestAuthorization()
+        await refreshHealthAccessStatus()
+        await refresher.readSeriesAgain()
+    }
+
+    /// `true` while the Health sheet asked for by "Allow Cadence" is up.
+    public private(set) var isAllowingCadence = false
 
     /// `true` while the Health sheet asked for by "Allow Routes" is up (MAC-108).
     public private(set) var isAllowingRoutes = false

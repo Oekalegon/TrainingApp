@@ -161,6 +161,37 @@ Within one detail screen the charts move together: dragging along one shows the 
 marker on the map where the screen shows one. So each detail screen keeps one shared moment that its charts and map read. The
 cards on the main sheet don't take part, and screens don't share a moment.
 
+## Elevation
+
+As built (IOS-130), above heart rate, left out without elevation samples (so also indoors):
+
+- **The card:** altitude over time in brown, with max, median and min elevation, ascent and descent, and a table of
+  the climbs under the chart (a small profile in the zone colours, sloped by average grade; distance, ascent, grade and the pace or speed over
+  it, without pauses). The details grid has Ascent and Median Elevation, in the same brown.
+- **Grade zones** colour the fill under the line, warm going up and cool going down, with bounds of their own since a
+  climb tires the heart and lungs and a descent the legs: climbs at 3, 6, 10 and 15 % (moderate, steep, very steep,
+  extreme), descents at 5, 10, 15 and 20 %. Gentle ground between them isn't coloured. A climb's grade in the table has
+  its zone's colour, and the detail screen has the distance and time in each zone (`ActivityGradeZone`). Surface and
+  technicality can't be read from altitude and aren't shown.
+- **The detail screen:** the chart large, the route on a map with a marker that follows the finger (no marker in a pause
+  or where the route says nothing), min, median and max, the same climbs, and the Watch's own ascent and descent, labelled
+  as the Watch's: its barometer can be off when clothing covers it. The route's figures are the main ones.
+- **The marker** is a view over the map, not a map overlay, so moving it doesn't draw the map again. The elevation
+  samples carry only a time, which is looked up in the route (the pieces' routes for a joined activity).
+- **Grade** for the zones is taken over 50 m of horizontal distance, from the speed samples' distance, never across
+  a pause.
+- **A climb** is at least 200 m long, gains at least 10 m and averages at least 3 %. A dip of up to 5 m is part of it;
+  the flat before and after (under 2 %) is left out, and a long flat step makes two climbs. A stop doesn't cut a climb,
+  a jump in altitude over a pause does.
+- **A descent** is the same turned over, but averages at least 5 %, where the moderate descent zone begins.
+- **The table** lists the climbs and then the descents, each under a header of its own and hardest first, by height ×
+  average grade: the two are hard in different ways, so they aren't ranked against each other. All first choices
+  (`ActivityClimb`).
+
+**Rows highlight their stretch:** a tap on a climb, a split or a planned step in the table under a chart marks where
+it was on that chart and dims the other rows, as a tap on a best effort does on the pace chart; a second tap clears it.
+The rest of the card still opens its detail screen.
+
 ## Heart rate
 
 - **Zones:** the ones that applied on the activity's date, not today's, so an old activity keeps its colors when the zones

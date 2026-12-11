@@ -54,7 +54,7 @@ struct ActivityPaceCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                if let averageText { figure("Average", averageText) }
+                if let averageText { ActivityFigureColumns { figure("Average", averageText) } }
                 chart
             }
             .padding(.vertical, 4)
@@ -65,11 +65,7 @@ struct ActivityPaceCard: View {
     }
 
     private func figure(_ label: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
+        ActivityFigure(label: label, value: text, font: .title3)
     }
 
     private var chart: some View {
@@ -111,14 +107,17 @@ struct ActivitySplitsCard: View {
     var onSelect: () -> Void
 
     private static let spacing: CGFloat = 10
+    @State private var highlightedSplit: Int?
 
     var body: some View {
         let rows = viewModel.splitRows(measure: measure)
         let splits = rows.map(\.split)
-        return Button(action: onSelect) {
+        // The table is outside the button: a tap on one of its rows highlights the split on the chart.
+        return VStack(alignment: .leading, spacing: Self.spacing) {
+          Button(action: onSelect) {
             VStack(alignment: .leading, spacing: Self.spacing) {
                 if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
-                    ActivityFigures {
+                    ActivityFigureColumns {
                         figure("Fastest Split", measure.text(fastest.value))
                         figure("Slowest Split", measure.text(slowest.value))
                     }
@@ -127,22 +126,20 @@ struct ActivitySplitsCard: View {
                     viewModel: viewModel, bars: ActivityBar.make(splits: rows, measure: measure), measure: measure,
                     label: "Splits",
                     spokenValue: rows.map { "\($0.id): \(measure.text($0.split.value))" }.joined(separator: ", "),
-                    system: system, stackSpacing: Self.spacing)
-                ActivitySplitsTable(rows: rows, measure: measure, system: system)
+                    system: system, stackSpacing: Self.spacing,
+                    highlight: rows.first { $0.id == highlightedSplit }.flatMap { row in row.span.map { (row.id, $0) } })
             }
-            .padding(.vertical, 4)
             .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
+          ActivitySplitsTable(rows: rows, measure: measure, system: system, highlighted: $highlightedSplit)
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
+        .padding(.vertical, 4)
     }
 
     private func figure(_ label: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
+        ActivityFigure(label: label, value: text, font: .title3)
     }
 }
 
@@ -207,7 +204,7 @@ struct ActivityPaceDetailScreen: View {
                 Text(Duration.seconds(selectedPoint.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
-                ActivityFigures {
+                ActivityFigureColumns {
                     if let averageText { figure("Average", averageText) }
                     if let best = fastestSplit { figure("Fastest Split", measure.text(best.value)) }
                 }
@@ -218,10 +215,7 @@ struct ActivityPaceDetailScreen: View {
     }
 
     private func figure(_ label: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(text).font(.title2.weight(.semibold)).monospacedDigit()
-        }
+        ActivityFigure(label: label, value: text, font: .title2)
     }
 
     private var fastestSplit: ActivitySplit? { measure.fastestSplit(in: splits) }

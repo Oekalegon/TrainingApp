@@ -10,6 +10,10 @@ struct ActivityIntervalsTable: View {
     let steps: [ActivityPlanComparison.StepRow]
     /// How the sport's pace or speed is written, or `nil` for a sport without one.
     let measure: ActivityPaceMeasure?
+    /// The recorded steps that have a stretch on the chart above.
+    var shownStepIDs: Set<Int> = []
+    /// The row highlighted there.
+    @Binding var highlighted: Int?
 
     var body: some View {
         ActivityTableSizing { table }
@@ -42,16 +46,22 @@ struct ActivityIntervalsTable: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(step.repeatText.map { "\(step.title), \($0)" } ?? step.title)
                     .accessibilityValue(Self.spokenText(of: step, measure: measure))
+                    .highlightsStretchAccessibly(step.id, of: $highlighted, isEnabled: isShown(step))
                     Text(step.goal).fixedSize().foregroundStyle(.secondary).accessibilityHidden(true)
                     cells(of: step)
                 }
                 .font(.subheadline).monospacedDigit()
+                .highlightsStretch(step.id, of: $highlighted, isEnabled: isShown(step))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // One line each, shrinking where the row is narrow: with cells that could wrap, the card's row was measured
         // taller than it was drawn, which left a blank space above the card (IOS-120).
         .lineLimit(1)
+    }
+
+    private func isShown(_ step: ActivityPlanComparison.StepRow) -> Bool {
+        step.recordedStepID.map(shownStepIDs.contains) ?? false
     }
 
     /// The recorded cells, or "Skipped" across them, or a dash when nothing was recorded.

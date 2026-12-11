@@ -1,5 +1,6 @@
 import GeoCore
 import MapLibrary
+import MapRender
 import MapStyle
 import MapUI
 import SwiftUI
@@ -16,6 +17,8 @@ public struct RouteMapView: View {
     private let showsCredit: Bool
     /// Whether a route without a map is drawn on the background alone, rather than with a message why there is no map.
     private let sketchesWithoutMap: Bool
+    /// A place marked on the route (IOS-130); `nil` marks none.
+    private let marker: Coordinate?
 
     public init(viewModel: RouteMapViewModel) {
         self.init(viewModel: viewModel, topInset: 0, bottomInset: 0, showsCredit: true)
@@ -28,13 +31,14 @@ public struct RouteMapView: View {
     ///   - sketchesWithoutMap: Draws the route alone where there is no map, and nothing while the map opens.
     init(
         viewModel: RouteMapViewModel, topInset: Double, bottomInset: Double, showsCredit: Bool,
-        sketchesWithoutMap: Bool = false
+        sketchesWithoutMap: Bool = false, marker: Coordinate? = nil
     ) {
         self.viewModel = viewModel
         self.topInset = topInset
         self.bottomInset = bottomInset
         self.showsCredit = showsCredit
         self.sketchesWithoutMap = sketchesWithoutMap
+        self.marker = marker
     }
 
     public var body: some View {
@@ -56,7 +60,7 @@ public struct RouteMapView: View {
         case .idle where sketchesWithoutMap:
             Color.clear
         case .noMap where sketchesWithoutMap, .outsideMaps where sketchesWithoutMap, .failed where sketchesWithoutMap:
-            RouteSketchView(route: viewModel.route, topInset: topInset, bottomInset: bottomInset)
+            RouteSketchView(route: viewModel.route, topInset: topInset, bottomInset: bottomInset, marker: marker)
         case .idle:
             ProgressView()
         case .noMap:
@@ -66,7 +70,7 @@ public struct RouteMapView: View {
         case .failed(let text):
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
-            RouteMapReadyView(ready: ready, showsCredit: showsCredit) { viewModel.keep(center: $0, zoom: $1) }
+            RouteMapReadyView(ready: ready, showsCredit: showsCredit, marker: marker) { viewModel.keep(center: $0, zoom: $1) }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 .id(ready.maps.key)
         }
@@ -92,14 +96,16 @@ public struct RouteMapView: View {
 private struct RouteMapReadyView: View {
     let ready: RouteMapViewModel.Ready
     let showsCredit: Bool
+    let marker: Coordinate?
     /// Told where the athlete moved the map, so a new map view opens there.
     let onMove: (Coordinate, Double) -> Void
     @State private var center: Coordinate
     @State private var zoom: Double
 
-    init(ready: RouteMapViewModel.Ready, showsCredit: Bool, onMove: @escaping (Coordinate, Double) -> Void) {
+    init(ready: RouteMapViewModel.Ready, showsCredit: Bool, marker: Coordinate?, onMove: @escaping (Coordinate, Double) -> Void) {
         self.ready = ready
         self.showsCredit = showsCredit
+        self.marker = marker
         self.onMove = onMove
         _center = State(initialValue: ready.center)
         _zoom = State(initialValue: ready.zoom)
@@ -115,11 +121,35 @@ private struct RouteMapReadyView: View {
             .onChange(of: [center.latitude, center.longitude, zoom]) { onMove(center, zoom) }
             .accessibilityLabel("Map of the route")
             .accessibilityHint("Pan and pinch to look around.")
+            // Over the map, not an overlay of it: those are part of the map's cached image, which a moving marker
+            // would draw again at every step.
+            .overlay {
+                if let marker {
+                    GeometryReader { geometry in
+                        let point = MapViewport(
+                            center: center, zoom: zoom, width: geometry.size.width, height: geometry.size.height
+                        ).screenPoint(for: marker)
+                        RouteMarkerDot().position(x: point.x, y: point.y)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
     }
 
     private var style: MapStyle {
         var style = MapStyle.standard
         if !showsCredit { style.attribution = .hidden }
         return style
+    }
+}
+
+/// The marker of a place on a route (IOS-130), on a map or on the line alone.
+struct RouteMarkerDot: View {
+    var body: some View {
+        Circle().fill(.orange).frame(width: 16, height: 16)
+            .overlay(Circle().stroke(.white, lineWidth: 3))
+            .shadow(color: .black.opacity(0.3), radius: 2)
+            .accessibilityElement()
+            .accessibilityLabel("Selected position")
     }
 }

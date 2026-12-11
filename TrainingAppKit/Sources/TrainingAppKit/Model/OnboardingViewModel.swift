@@ -44,6 +44,9 @@ public final class OnboardingViewModel {
     private var hasDismissedICloudBanner: Bool
     private var hasDismissedDistanceBanner: Bool
     private var hasDismissedRouteBanner: Bool
+    private var hasDismissedCadenceBanner: Bool
+    /// Whether the athlete was never asked to allow steps and cycling cadence, as last checked (IOS-130).
+    public private(set) var hasUnansweredCadenceAccess = false
     /// Whether the athlete was never asked to allow routes, as last checked (MAC-108).
     public private(set) var hasUnansweredRouteAccess = false
     /// Whether the athlete was never asked to allow distance, as last checked (MVP2-146).
@@ -62,6 +65,7 @@ public final class OnboardingViewModel {
         hasDismissedICloudBanner = progress.hasDismissedICloudBanner
         hasDismissedDistanceBanner = progress.hasDismissedDistanceBanner
         hasDismissedRouteBanner = progress.hasDismissedRouteBanner
+        hasDismissedCadenceBanner = progress.hasDismissedCadenceBanner
     }
 
     /// Tells the view model the first load has finished (see `MicroCycleViewModel.load(asOf:)`).
@@ -182,5 +186,23 @@ public final class OnboardingViewModel {
     public func dismissRouteBanner() {
         hasDismissedRouteBanner = true
         progress.hasDismissedRouteBanner = true
+    }
+
+    /// Records whether the athlete was never asked to allow steps and cycling cadence (see
+    /// ``ActivityRefreshing/hasUnansweredSeriesAccess()``).
+    func setHasUnansweredCadenceAccess(_ value: Bool) {
+        hasUnansweredCadenceAccess = value
+    }
+
+    /// Whether the Dashboard and the week screen show the "Allow steps and cadence" banner (IOS-130): Health is
+    /// connected but they were never asked about, it wasn't dismissed, and the introduction isn't up.
+    public var showsCadenceBanner: Bool {
+        isHealthConnected && hasUnansweredCadenceAccess && !hasDismissedCadenceBanner && !showsOnboarding
+    }
+
+    /// Hides the "Allow steps and cadence" banner for good.
+    public func dismissCadenceBanner() {
+        hasDismissedCadenceBanner = true
+        progress.hasDismissedCadenceBanner = true
     }
 }

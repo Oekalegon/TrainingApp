@@ -67,18 +67,14 @@ struct ActivityPlanCard: View {
     }
 
     private var scores: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 24) {
+        ActivityFigureColumns {
             if let completed = comparison.completed { figure("Completed", ActivityPlanComparison.percentText(completed)) }
             if let onTarget = comparison.onTarget { figure("On Target", ActivityPlanComparison.percentText(onTarget)) }
         }
     }
 
     private func figure(_ label: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(text).font(.title3.weight(.semibold)).monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
+        ActivityFigure(label: label, value: text, font: .title3)
     }
 }
 
@@ -96,10 +92,9 @@ struct ActivityPlanDetailScreen: View {
     var body: some View {
         List {
             Section {
-                HStack(alignment: .firstTextBaseline, spacing: 24) {
+                ActivityFigureColumns {
                     if let completed = comparison.completed { figure("Completed", ActivityPlanComparison.percentText(completed)) }
                     if let onTarget = comparison.onTarget { figure("On Target", ActivityPlanComparison.percentText(onTarget)) }
-                    Spacer()
                 }
                 if !comparison.isScored {
                     Text("The Watch recorded no steps for this workout, so there is nothing to score.")
@@ -139,11 +134,7 @@ struct ActivityPlanDetailScreen: View {
     }
 
     private func figure(_ label: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(text).font(.title2.weight(.semibold)).monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
+        ActivityFigure(label: label, value: text, font: .title2)
     }
 
     /// Whether there is a chart to pin: heart rate, or pace for a sport that has one.

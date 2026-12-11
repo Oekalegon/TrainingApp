@@ -3,7 +3,7 @@ import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
 /// header without a route; the name with the sport, place and date; the overlap card or the joined card (IOS-121);
-/// the details grid; then the planned workout, heart rate and pace cards. Edit, the plan link and Delete are in the ⋯
+/// the details grid; then the planned workout, elevation, heart rate and pace cards. Edit, the plan link and Delete are in the ⋯
 /// menu (IOS-119).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
@@ -58,8 +58,12 @@ struct ActivityDetailView: View {
     /// Whether the heart rate detail screen (IOS-123) is pushed.
     @State private var isShowingHeartRate = false
     @State private var isShowingPace = false
+    /// Whether the elevation detail screen (IOS-130) is pushed.
+    @State private var isShowingElevation = false
     /// The best effort marked on the pace chart (IOS-140).
     @State private var highlightedEffort: BestEffortDistance?
+    /// The planned step highlighted from the table under the step bars.
+    @State private var highlightedStep: Int?
     /// Whether the planned workout detail screen (IOS-126) is pushed.
     @State private var isShowingPlan = false
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
@@ -215,7 +219,12 @@ struct ActivityDetailView: View {
                             stepBars(comparison, measure: measure)
                         }
                         if !comparison.steps.isEmpty {
-                            ActivityIntervalsTable(steps: comparison.steps, measure: paceMeasure)
+                            ActivityIntervalsTable(
+                                steps: comparison.steps, measure: paceMeasure,
+                                // Without the bars there is nothing to highlight on.
+                                shownStepIDs: paceMeasure != nil && viewModel.chartData.hasPace
+                                    ? Set(viewModel.chartData.steps.map(\.id)) : [],
+                                highlighted: $highlightedStep)
                         }
                     }
                     if let planLinkContext = viewModel.planLinkContext {
@@ -223,6 +232,16 @@ struct ActivityDetailView: View {
                     }
                 } header: {
                     detailTitle("Planned Workout")
+                }
+            }
+            // The elevation card (IOS-130), left out without elevation samples.
+            if let elevation = viewModel.elevation {
+                Section {
+                    ActivityElevationCard(viewModel: viewModel, elevation: elevation, measure: paceMeasure) {
+                        isShowingElevation = true
+                    }
+                } header: {
+                    detailTitle("Elevation")
                 }
             }
             // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
@@ -287,6 +306,12 @@ struct ActivityDetailView: View {
         .modifier(ActivityHeaderBackdrop(
             picture: headerPicture, nameHeight: headerNameHeight, top: $headerTop, isScrolledAway: $isHeaderScrolledAway
         ))
+        .navigationDestination(isPresented: $isShowingElevation) {
+            if let elevation = viewModel.elevation {
+                ActivityElevationDetailScreen(
+                    viewModel: viewModel, elevation: elevation, routeMap: routeMap, measure: paceMeasure)
+            }
+        }
         .navigationDestination(isPresented: $isShowingHeartRate) {
             ActivityHeartRateDetailScreen(viewModel: viewModel)
         }
@@ -458,7 +483,11 @@ struct ActivityDetailView: View {
             ActivityBarsTimeChart(
                 viewModel: viewModel, bars: bars, measure: measure, label: "Steps",
                 spokenValue: bars.map { "\(titles[$0.id] ?? ""): \(measure.text($0.value))" }.joined(separator: ", "),
-                stackSpacing: Self.planCardSpacing)
+                stackSpacing: Self.planCardSpacing,
+                highlight: comparison.steps.first { $0.id == highlightedStep }.flatMap { step in
+                    viewModel.chartData.steps.first { $0.id == step.recordedStepID }
+                        .map { (step.id, $0.start...max($0.start, $0.end)) }
+                })
         }
     }
 

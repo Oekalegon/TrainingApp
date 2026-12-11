@@ -10,6 +10,7 @@ private final class FakeProgress: OnboardingProgress {
     var hasDismissedICloudBanner = false
     var hasDismissedDistanceBanner = false
     var hasDismissedRouteBanner = false
+    var hasDismissedCadenceBanner = false
 }
 
 @MainActor

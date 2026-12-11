@@ -46,7 +46,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "The map shows where you are and can be centred on you."
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "Training reads your workouts and heart-rate data to compute your training load and fitness trend."
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Training reads your workouts and heart-rate data to compute your training load and fitness trend, and your step count and cycling cadence to show your cadence."
         # Some HealthKit APIs require this present even for read-only access (see TrainingKit's HealthKitHarness).
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Training does not write any data to Health; this key is required by some HealthKit APIs even when only read access is requested."
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

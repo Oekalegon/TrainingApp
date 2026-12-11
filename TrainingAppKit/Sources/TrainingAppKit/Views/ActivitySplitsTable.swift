@@ -8,6 +8,8 @@ struct ActivitySplitsTable: View {
     let rows: [ActivitySplitRow]
     let measure: ActivityPaceMeasure
     var system: DistanceSystem = .deviceDefault
+    /// The split highlighted on the chart above.
+    @Binding var highlighted: Int?
 
     var body: some View {
         ActivityTableSizing { table }
@@ -30,6 +32,7 @@ struct ActivitySplitsTable: View {
                     Text(number(of: row.split)).foregroundStyle(.secondary)
                         .accessibilityLabel(number(of: row.split))
                         .accessibilityValue(spoken(row))
+                        .highlightsStretchAccessibly(row.id, of: $highlighted, isEnabled: row.span != nil)
                     Group {
                         Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
                         Text(measure.text(row.split.value)).foregroundStyle(Color.blue)
@@ -38,6 +41,7 @@ struct ActivitySplitsTable: View {
                     .accessibilityHidden(true)
                 }
                 .font(.subheadline).monospacedDigit()
+                .highlightsStretch(row.id, of: $highlighted, isEnabled: row.span != nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
