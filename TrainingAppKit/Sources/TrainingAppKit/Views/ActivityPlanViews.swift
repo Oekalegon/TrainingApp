@@ -45,11 +45,11 @@ struct ActivityPlanCard: View {
             }
             ForEach(comparison.figures) { figure in
                 GridRow {
-                    Text(figure.planned).monospacedDigit()
+                    ActivityFigure.textWithSmallUnit(figure.planned, unitWeight: .regular).monospacedDigit()
                         .foregroundStyle(figure.isPlannedEstimated ? AnyShapeStyle(.secondary) : AnyShapeStyle(color(of: figure)))
-                    Text(figure.done).monospacedDigit().fontWeight(.semibold).foregroundStyle(color(of: figure))
+                    ActivityFigure.textWithSmallUnit(figure.done).monospacedDigit().fontWeight(.semibold).foregroundStyle(color(of: figure))
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(figure.difference)
+                        ActivityFigure.textWithSmallUnit(figure.difference, unitWeight: .regular)
                         Text(figure.relativeDifference).font(.caption)
                     }
                     .monospacedDigit().foregroundStyle(.secondary)
