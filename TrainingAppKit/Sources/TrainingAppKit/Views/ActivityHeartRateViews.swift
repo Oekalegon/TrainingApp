@@ -62,7 +62,7 @@ struct ActivityHeartRateLineMarks: ChartContent {
 
 /// The heart rate card of the activity screen (IOS-123): the line over time in zone colours, with the average and
 /// maximum, and a line where each recorded step began. Under it the heart-rate histogram with the 80th percentile above
-/// it, and the time in each zone as a table. Tapping it pushes ``ActivityHeartRateDetailScreen`` (through `onSelect`). The
+/// it, and the time in each zone as a table; at the bottom the sensors that measured it (IOS-151). Tapping it pushes ``ActivityHeartRateDetailScreen`` (through `onSelect`). The
 /// card doesn't react to dragging (`docs/design/activity-sheet.md`, "Moving through the charts").
 struct ActivityHeartRateCard: View {
     let viewModel: ActivityDetailViewModel
@@ -81,6 +81,7 @@ struct ActivityHeartRateCard: View {
                 if !zoneRows.isEmpty {
                     ActivityZonesTable(rows: zoneRows)
                 }
+                sensors
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -104,6 +105,19 @@ struct ActivityHeartRateCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Heart rate over time")
         .accessibilityValue(ActivityHeartRateChart.spokenSummary(of: viewModel.chartData) + viewModel.spokenDistance())
+    }
+
+    /// What measured the heart rate (IOS-151), left out when unknown.
+    @ViewBuilder
+    private var sensors: some View {
+        if let text = heartRate.sensorText, let spoken = heartRate.spokenSensorText {
+            Label(text, systemImage: "sensor")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken)
+        }
     }
 
     @ViewBuilder

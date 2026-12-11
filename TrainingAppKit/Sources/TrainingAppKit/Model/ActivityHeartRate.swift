@@ -38,6 +38,19 @@ public struct ActivityHeartRate: Equatable, Sendable {
     public let maximumBPM: Double?
     /// The activity's duration in seconds: the time axis runs from 0 to this.
     public let duration: TimeInterval
+    /// The names of the sensors that measured it, the one with the most readings first; empty when none is known
+    /// (IOS-151).
+    public let sensorNames: [String]
+
+    /// ``sensorNames`` as the card writes them ("COROS HR31, Apple Watch"); `nil` without any.
+    public var sensorText: String? {
+        sensorNames.isEmpty ? nil : sensorNames.joined(separator: ", ")
+    }
+
+    /// What VoiceOver reads for the sensors' line; `nil` without any.
+    public var spokenSensorText: String? {
+        sensorText.map { (sensorNames.count > 1 ? "Heart rate sensors, " : "Heart rate sensor, ") + $0 }
+    }
 
     /// The heart rate of `activity` for its card, or `nil` when there is nothing to draw (fewer than two readings).
     ///
@@ -87,8 +100,20 @@ public struct ActivityHeartRate: Equatable, Sendable {
         }
         closeRun()
         return ActivityHeartRate(
-            points: points, runs: runs, averageBPM: averageBPM, maximumBPM: maximumBPM, duration: chartData.duration
+            points: points, runs: runs, averageBPM: averageBPM, maximumBPM: maximumBPM, duration: chartData.duration,
+            sensorNames: sensorNames(activity.heartRateSensors)
         )
+    }
+
+    /// The names of `sensors` in the order given, each once: the model, unless that only says "Watch", else the
+    /// device's name, else the source's. A sensor without any of them is left out.
+    static func sensorNames(_ sensors: [HeartRateSensor]?) -> [String] {
+        var names: [String] = []
+        for sensor in sensors ?? [] {
+            let model = sensor.model == "Watch" ? nil : sensor.model
+            if let name = model ?? sensor.name ?? sensor.sourceName, !names.contains(name) { names.append(name) }
+        }
+        return names
     }
 
     /// The range the heart rate axis covers: the readings' range padded by 5 bpm and rounded outwards to a multiple of
