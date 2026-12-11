@@ -30,7 +30,7 @@ struct ActivityEditSheet: View {
     @State private var ownTags: [ActivityTag] = []
     @State private var newTag = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @AppStorage(MapType.storageKey) private var mapType = MapType.standard
+    @AppStorage(MapType.storageKey) private var mapType = MapType.automatic
 
     /// What the sheet says about an activity that just came in.
     struct New {

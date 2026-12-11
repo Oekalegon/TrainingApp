@@ -1,3 +1,4 @@
+import Foundation
 import MapStyle
 import Testing
 
@@ -7,7 +8,7 @@ import Testing
 struct MapTypeTests {
     /// The raw values are what is saved: renaming a case must not lose the athlete's choice.
     @Test func rawValuesAreWhatIsSaved() {
-        #expect(MapType.allCases.map(\.rawValue) == ["standard", "dark", "winter"])
+        #expect(MapType.allCases.map(\.rawValue) == ["automatic", "standard", "dark", "winter"])
         #expect(MapType.storageKey == "mapType")
     }
 
@@ -20,14 +21,15 @@ struct MapTypeTests {
         #expect(MapType.standard.style == MapStyle.standard)
         #expect(MapType.dark.style.name == "Dark")
         #expect(MapType.winter.style.name == "Winter")
-        #expect(MapType.allCases.map(\.title) == ["Standard", "Dark", "Winter"])
+        #expect(MapType.allCases.map(\.title) == ["Automatic", "Standard", "Dark", "Winter"])
     }
 
     @Test(arguments: MapType.allCases)
     func theRouteMapUsesTheType(type: MapType) {
         let style = RouteMapView.style(showsCredit: true, showsLabels: true, mapType: type)
-        #expect(style.name == type.style.name)
-        #expect(style.labels == type.style.labels)
+        // Automatic is resolved by the view, before the style is asked for; alone it is the standard map.
+        #expect(style.name == type.resolved(isNight: false).style.name)
+        #expect(style.labels == type.resolved(isNight: false).style.labels)
     }
 
     @Test func theLabelsAndCreditSettingsApplyToEveryType() {
@@ -35,5 +37,24 @@ struct MapTypeTests {
             #expect(RouteMapView.style(showsCredit: false, showsLabels: false, mapType: type).attribution == .hidden)
             #expect(RouteMapView.style(showsCredit: true, showsLabels: false, mapType: type).labels.maximumCount == 0)
         }
+    }
+
+    @Test func automaticIsDarkAtNightAndStandardByDay() {
+        #expect(MapType.automatic.resolved(isNight: true) == .dark)
+        #expect(MapType.automatic.resolved(isNight: false) == .standard)
+    }
+
+    @Test(arguments: [true, false])
+    func aChosenTypeIsKeptDayOrNight(isNight: Bool) {
+        for type in [MapType.standard, .dark, .winter] { #expect(type.resolved(isNight: isNight) == type) }
+    }
+
+    @Test func theMapTabFollowsTheClock() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Amsterdam"))
+        let noon = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 12)))
+        let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 23)))
+        #expect(MapType.automatic.resolvedForNow(noon, timeZone: calendar.timeZone) == .standard)
+        #expect(MapType.automatic.resolvedForNow(midnight, timeZone: calendar.timeZone) == .dark)
     }
 }

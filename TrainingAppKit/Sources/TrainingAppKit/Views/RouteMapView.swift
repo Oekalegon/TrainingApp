@@ -24,7 +24,8 @@ public struct RouteMapView: View {
     /// zoomed has them (IOS-149).
     private let showsLabels: Bool
     /// The look of the map, chosen in the activity's edit sheet.
-    @AppStorage(MapType.storageKey) private var mapType = MapType.standard
+    @AppStorage(MapType.storageKey) private var mapType = MapType.automatic
+    @Environment(\.mapIsNight) private var isNight
 
     /// - Parameter showsLabels: `false` for a map that is only a picture.
     public init(viewModel: RouteMapViewModel, showsLabels: Bool = true) {
@@ -53,7 +54,7 @@ public struct RouteMapView: View {
     /// The style of the route's map: of the athlete's map type, with or without the data credit (the caller shows it itself) and with or
     /// without labels.
     static func style(showsCredit: Bool, showsLabels: Bool, mapType: MapType = .standard) -> MapStyle {
-        var style = mapType.style
+        var style = mapType.resolved(isNight: false).style
         if !showsCredit { style.attribution = .hidden }
         if !showsLabels { style.labels = LabelSettings(maximumCount: 0) }
         return style
@@ -89,11 +90,11 @@ public struct RouteMapView: View {
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
             RouteMapReadyView(
-                ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, marker: marker
+                ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType.resolved(isNight: isNight), marker: marker
             ) { viewModel.keep(center: $0, zoom: $1) }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 // The look is part of the view as well: the kit reads the style when it makes the map.
-                .id(ready.maps.key + mapType.rawValue)
+                .id(ready.maps.key + mapType.resolved(isNight: isNight).rawValue)
         }
     }
 

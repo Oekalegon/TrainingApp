@@ -9,7 +9,7 @@ struct MapPreviewView: View {
     let library: MapLibrary
     let map: MapItem
     @State private var maps: OpenedMaps?
-    @AppStorage(MapType.storageKey) private var mapType = MapType.standard
+    @AppStorage(MapType.storageKey) private var mapType = MapType.automatic
     @State private var center = Coordinate(latitude: 0, longitude: 0)
     @State private var zoom = 3.0
 
@@ -20,7 +20,7 @@ struct MapPreviewView: View {
                     if let failure = maps.failures.first(where: { $0.id == map.id }) {
                         ContentUnavailableView("Map Not Available", systemImage: "exclamationmark.triangle", description: Text(failure.message))
                     } else if let source = WorldOverview.display(over: maps.source) {
-                        MapView(source: source, style: mapType.style, center: $center, zoom: $zoom, bearing: .constant(0))
+                        MapView(source: source, style: mapType.resolvedForNow().style, center: $center, zoom: $zoom, bearing: .constant(0))
                             .accessibilityLabel("Map")
                             .accessibilityHint("Pan and pinch to look around.")
                     }

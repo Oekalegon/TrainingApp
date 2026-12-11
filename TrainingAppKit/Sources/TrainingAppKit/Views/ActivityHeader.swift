@@ -7,6 +7,8 @@ extension EnvironmentValues {
     /// The source of route maps: set on the iPhone's tabs and the Mac's planning window; `nil` where there are no maps
     /// (previews, tests), and the screen then shows none.
     @Entry var activityRouteSource: ActivityRouteSource?
+    /// Whether the activity the maps below show started at night, for the automatic map type (IOS-149).
+    @Entry var mapIsNight = false
     /// Where the activity screen finds the name of the place an activity started (IOS-118): set on the iPhone's tabs;
     /// `nil` elsewhere, and the screen then names no place.
     @Entry var activityPlaceNames: ActivityPlaceNames?

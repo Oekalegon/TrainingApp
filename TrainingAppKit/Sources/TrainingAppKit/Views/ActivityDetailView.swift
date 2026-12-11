@@ -305,6 +305,8 @@ struct ActivityDetailView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { moreMenu }
         }
+        // Before the sheet and the screens it opens, so their maps know it too.
+        .environment(\.mapIsNight, viewModel.startedAtNight)
         .sheet(isPresented: $isEditing) {
             ActivityEditSheet(
                 edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
