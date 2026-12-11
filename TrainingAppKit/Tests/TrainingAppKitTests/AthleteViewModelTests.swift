@@ -266,4 +266,31 @@ struct AthleteViewModelEditingTests {
         athlete.avatarImageData = Data([1, 2, 3])
         #expect(AthleteViewModel(athlete: athlete).avatarImageData == Data([1, 2, 3]))
     }
+
+    private func viewModel(height: Double?) -> AthleteViewModel {
+        var athlete = AthleteProfile.fixture()
+        athlete.heightCentimeters = height
+        return AthleteViewModel(athlete: athlete)
+    }
+
+    @Test("the height is written in centimetres, or in feet and inches for miles, and not at all without one (IOS-154)")
+    func heightText() {
+        #expect(viewModel(height: 181).heightText(in: .metric) == "181 cm")
+        #expect(viewModel(height: 180.34).heightText(in: .imperial) == "5′11″")
+        #expect(viewModel(height: 152.4).heightText(in: .imperial) == "5′0″")
+        #expect(viewModel(height: nil).heightText(in: .metric) == nil)
+        #expect(viewModel(height: nil).heightFieldText(in: .metric) == "")
+        #expect(viewModel(height: 181).heightFieldText(in: .metric) == "181")
+        #expect(viewModel(height: 177.8).heightFieldText(in: .imperial) == "70")
+    }
+
+    @Test("a typed height is read as centimetres or inches, and an empty, zero or impossible one is none")
+    func heightParsing() throws {
+        #expect(AthleteViewModel.heightCentimeters(from: " 181 ", in: .metric) == 181)
+        #expect(try #require(AthleteViewModel.heightCentimeters(from: "71", in: .imperial)) - 180.34 < 0.001)
+        for text in ["", "abc", "0", "-170", "300"] {
+            #expect(AthleteViewModel.heightCentimeters(from: text, in: .metric) == nil, "\(text)")
+        }
+        #expect(AthleteViewModel.heightCentimeters(from: "110", in: .imperial) == nil)
+    }
 }

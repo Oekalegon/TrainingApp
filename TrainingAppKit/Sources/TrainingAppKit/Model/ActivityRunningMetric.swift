@@ -86,6 +86,8 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     /// For cadence: whether the speed fits the cadence and the step length (IOS-152); `nil` for the other metrics or
     /// without the readings to say.
     var speedCheck: SpeedCheck? = nil
+    /// For step length: the athlete's height in centimetres, when known, for ``shareOfHeight`` (IOS-154).
+    var heightCentimeters: Double? = nil
 
     /// One running reading with the speed at its moment and how long it lasted.
     struct Moment: Equatable, Sendable {
@@ -176,8 +178,10 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     ///   - activity: The completed activity.
     ///   - duration: Where the other charts' time axis ends, so they line up.
     ///   - elevation: The route's grades, to compare within grade zones; without it there is no such comparison.
+    ///   - heightCentimeters: The athlete's height, for the step length as a share of it.
     static func make(
-        activity: Activity, duration: TimeInterval, elevation: ActivityElevation? = nil
+        activity: Activity, duration: TimeInterval, elevation: ActivityElevation? = nil,
+        heightCentimeters: Double? = nil
     ) -> [ActivityRunningMetric] {
         let gate = Gate(activity: activity)
         func readings(_ samples: [RunningDynamicsSample]?) -> [Reading] {
@@ -202,6 +206,9 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
         }
         if let index = metrics.firstIndex(where: { $0.kind == .cadence }) {
             metrics[index].speedCheck = SpeedCheck.make(cadences: cadence, steps: step, gate: gate)
+        }
+        if let height = heightCentimeters, let index = metrics.firstIndex(where: { $0.kind == .stepLength }) {
+            metrics[index].heightCentimeters = height
         }
         return metrics
     }
@@ -537,5 +544,17 @@ extension ActivityRunningMetric {
             default: return .differs
             }
         }
+    }
+}
+
+// MARK: Step length over height
+
+extension ActivityRunningMetric {
+    /// The median step length as a share of the athlete's height, in percent (IOS-154): a step is about 60–70 % of the
+    /// height at a running pace and shortens as the pace falls, so it is shown without a rating. `nil` for the other
+    /// metrics and without a height.
+    var shareOfHeight: Double? {
+        guard kind == .stepLength, let heightCentimeters, heightCentimeters > 0 else { return nil }
+        return median * 100 / heightCentimeters * 100
     }
 }

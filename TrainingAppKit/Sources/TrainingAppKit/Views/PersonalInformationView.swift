@@ -13,6 +13,9 @@ struct PersonalInformationView: View {
     @State private var isEditingName = false
     @State private var nameText = ""
     @State private var isShowingError = false
+    @State private var isEditingHeight = false
+    @State private var heightText = ""
+    private let system = DistanceSystem.deviceDefault
     /// The photo the athlete picked, consumed as soon as it's loaded (MVP2-132).
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var isShowingPhotoError = false
@@ -82,6 +85,13 @@ struct PersonalInformationView: View {
                     LabeledContent("Name", value: viewModel.displayName)
                 }
                 .foregroundStyle(.primary)
+                Button {
+                    heightText = viewModel.heightFieldText(in: system)
+                    isEditingHeight = true
+                } label: {
+                    LabeledContent("Height", value: viewModel.heightText(in: system) ?? "Not Set")
+                }
+                .foregroundStyle(.primary)
                 LabeledContent("Sex", value: viewModel.athlete.sex.displayName)
                 if let age = viewModel.ageText() {
                     LabeledContent("Age", value: age)
@@ -125,6 +135,22 @@ struct PersonalInformationView: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .alert("Height (\(system == .metric ? "cm" : "in"))", isPresented: $isEditingHeight) {
+            TextField("Height", text: $heightText)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+            Button("Save") {
+                // An empty or unreadable text removes the height.
+                let centimeters = AthleteViewModel.heightCentimeters(from: heightText, in: system)
+                Task {
+                    if await !microCycleViewModel.setAthleteHeight(centimeters: centimeters) { isShowingError = true }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Used for what depends on body size, such as how long your steps are. It stays on this device.")
         }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }

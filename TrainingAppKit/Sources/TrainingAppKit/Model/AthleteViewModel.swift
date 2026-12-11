@@ -39,6 +39,38 @@ public struct AthleteViewModel {
         athlete.weekStartsOn.weekOrder
     }
 
+    private static let centimetersPerInch = 2.54
+    /// The tallest height the field takes, the same as the profile's (it is not public there).
+    static let tallestHeightCentimeters = 275.0
+
+    /// The height as the screen writes it: "181 cm", or feet and inches ("5′11″") for miles; `nil` without one (IOS-154).
+    func heightText(in system: DistanceSystem) -> String? {
+        guard let centimeters = athlete.heightCentimeters else { return nil }
+        switch system {
+        case .metric:
+            return "\(centimeters.formatted(.number.precision(.fractionLength(0...1)))) cm"
+        case .imperial:
+            let inches = Int((centimeters / Self.centimetersPerInch).rounded())
+            return "\(inches / 12)′\(inches % 12)″"
+        }
+    }
+
+    /// What the height field starts with: the height in centimetres, or in inches for miles; empty without one.
+    func heightFieldText(in system: DistanceSystem) -> String {
+        guard let centimeters = athlete.heightCentimeters else { return "" }
+        let value = system == .metric ? centimeters : centimeters / Self.centimetersPerInch
+        return value.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+    }
+
+    /// The height in centimetres that `text` means, read as centimetres, or as inches for miles; `nil` for an empty
+    /// or unreadable text, or a height the profile would not take (zero, or over 275 cm).
+    static func heightCentimeters(from text: String, in system: DistanceSystem) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard let value = try? Double(trimmed, format: .number), value > 0 else { return nil }
+        let centimeters = system == .metric ? value : value * centimetersPerInch
+        return centimeters <= tallestHeightCentimeters ? centimeters : nil
+    }
+
     /// The athlete's picture as encoded image data, if they chose one (MVP2-132); the avatar shows the
     /// monogram otherwise.
     public var avatarImageData: Data? {
