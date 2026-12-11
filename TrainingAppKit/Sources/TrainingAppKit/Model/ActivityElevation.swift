@@ -29,6 +29,26 @@ public struct ActivityElevation: Equatable, Sendable {
     public let climbs: [ActivityClimb]
     /// The descents, likewise.
     public let descents: [ActivityClimb]
+    /// The grade, as a fraction, around `elapsed` seconds into the activity: that of the nearest reading when it is
+    /// within half a minute, or within a bucket of the line on a long activity, whose points lie further apart; else
+    /// `nil` (IOS-152). Across a pause, where the nearest reading may be of another stretch, only a reading within ten
+    /// seconds counts.
+    func grade(atElapsed elapsed: TimeInterval) -> Double? {
+        var low = 0, high = points.count
+        while low < high {
+            let middle = (low + high) / 2
+            if points[middle].elapsed < elapsed { low = middle + 1 } else { high = middle }
+        }
+        let best = [low - 1, low].filter { points.indices.contains($0) }
+            .min { abs(points[$0].elapsed - elapsed) < abs(points[$1].elapsed - elapsed) }
+        guard let best else { return nil }
+        // The line has at most `maximumPoints` readings, so one reading stands for `duration / maximumPoints` seconds.
+        let reach = max(30, duration / Double(ActivityChartData.maximumPoints))
+        let crossesPause = low > 0 && low < points.count && points[low - 1].segment != points[low].segment
+        guard abs(points[best].elapsed - elapsed) <= (crossesPause ? min(reach, 10) : reach) else { return nil }
+        return points[best].grade
+    }
+
     /// The distance and time in each grade zone, steepest climb first and steepest descent last, all nine zones;
     /// empty without speed samples.
     public let zones: [ActivityGradeZoneTotal]

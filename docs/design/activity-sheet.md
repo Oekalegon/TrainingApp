@@ -218,8 +218,18 @@ the run has readings of (left out otherwise; the card itself without any):
   for how long they lasted, not one each (`ActivityRunningMetric.percentile`). The line still shows every reading.
 - **The chart** of each metric: the line in its colour with a gradient, the range as a band and the median dashed, with a
   line where each recorded step began. The y axis is hidden, as on the elevation card; the figures give the scale.
-- **Which activities:** cadence for running, walking and hiking (a ride's cadence is revolutions and gets a card of its own
-  later; the details grid has no cadence or running dynamics, they live on this card); the other four where the Watch recorded them (runs only,
+- **By pace (IOS-152):** under the chart of ground contact time, vertical oscillation and step length, a table of the
+  median within each band of pace, fastest first: bands 30 s/km wide (45 s/mi), a minute of readings at least, only
+  the running moments, and nothing when fewer than two bands qualify. Each band has its own rating, from the same
+  ranges as the headline, so a slow band can rate worse than the run did. Cadence and the vertical ratio have no table.
+- **By grade (IOS-152):** below it, the same median within each grade zone of IOS-130 (the steepest climb first), a
+  minute of readings at least, and only with two zones or more: on a climb the contact time is longer and the step
+  shorter, so the flat is the fair comparison. The zone bounds are IOS-130's until IOS-153 decides them.
+- **Speed check (IOS-152):** a speed is the cadence times the step length, so when the median of that over the measured
+  speed lies outside 0.8–1.2 a line under the cadence chart says so: about half means the cadence may be strides, about
+  twice that the step length may be a stride. Nothing when it fits or without a minute of all three readings.
+- **Which activities:** cadence for running, walking and hiking, and for a ride the pedals' revolutions a minute (rpm) as
+  its only metric, with no rating and under the title "Cadence" (IOS-152); the details grid has no cadence or running dynamics, they live on this card; the other four where the Watch recorded them (runs only,
   Series 6 and later).
 - **No detail screen yet.**
 - **Later** (not built): comparing ground contact time, oscillation and step length only within pace bands (about 30 s/km)
@@ -261,7 +271,9 @@ it needs the parameter.
 ## The planned workout
 
 The card shows the planned figures against what was done, with the difference, and the two figures below. The template's
-name leads to the template.
+name leads to the template. The figures are one row of three per measure (duration, distance): Planned, Done and the
+Difference with its share of the plan after the unit (IOS-152), in the columns and font of the other cards' metrics
+(`ActivityFigureColumns`, so at the accessibility sizes they stack like those); an estimated planned value is grey.
 
 Its detail screen has one row per step. The heart rate and pace charts stay at the top while the steps scroll under them,
 and tapping a step highlights its span in the charts and fades the rest (MVP4-100 asked for this: today the highlight can

@@ -297,8 +297,8 @@ struct ActivityDetailView: View {
                 Section {
                     ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics)
                 } header: {
-                    // No chevron: the card has no detail screen yet.
-                    Text("Running Dynamics")
+                    // No chevron: the card has no detail screen yet. A ride has only its cadence.
+                    Text(viewModel.runningMetrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
                 }
             }
         }

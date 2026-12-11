@@ -14,6 +14,8 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     public enum Kind: CaseIterable, Sendable {
         /// Steps a minute: steps, not strides (170–190 is usual).
         case cadence
+        /// Revolutions a minute of a ride's pedals (IOS-152): the cycling cadence card.
+        case pedalCadence
         /// Milliseconds a foot stays on the ground.
         case groundContactTime
         /// Centimetres the torso moves up and down.
@@ -26,7 +28,7 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
         /// The card's title for the metric.
         public var title: String {
             switch self {
-            case .cadence: "Cadence"
+            case .cadence, .pedalCadence: "Cadence"
             case .groundContactTime: "Ground Contact Time"
             case .verticalOscillation: "Vertical Oscillation"
             case .stepLength: "Step Length"
@@ -37,7 +39,7 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
         /// The least height of the axis, in the metric's own unit, so a steady value doesn't look jumpy.
         fileprivate var minimumSpan: Double {
             switch self {
-            case .cadence: 30
+            case .cadence, .pedalCadence: 30
             case .groundContactTime: 60
             case .verticalOscillation: 4
             case .stepLength: 0.3
@@ -48,7 +50,7 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
         /// What the axis' ends are rounded outwards to.
         fileprivate var rounding: Double {
             switch self {
-            case .cadence, .groundContactTime: 10
+            case .cadence, .pedalCadence, .groundContactTime: 10
             case .verticalOscillation, .verticalRatio: 1
             case .stepLength: 0.1
             }
@@ -79,6 +81,24 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     public let high: Double
     /// The axis, worked out once: the chart reads it twice on every render.
     let yDomain: ClosedRange<Double>
+    /// The running moments that have a speed, for ``paceBands(in:)``.
+    let moments: [Moment]
+    /// For cadence: whether the speed fits the cadence and the step length (IOS-152); `nil` for the other metrics or
+    /// without the readings to say.
+    var speedCheck: SpeedCheck? = nil
+    /// The medians by pace band and grade zone, worked out once in ``make(activity:duration:elevation:)``: the tables read
+    /// them on every render and the moments they come from are thousands.
+    private(set) var bands = Bands()
+
+    /// One running reading with the speed at its moment and how long it lasted.
+    struct Moment: Equatable, Sendable {
+        let value: Double
+        let weight: Double
+        /// Metres a second.
+        let speed: Double
+        /// The grade at the moment, as a fraction, when the route's altitude says.
+        let grade: Double?
+    }
 
     // MARK: Which moments count
 
@@ -86,6 +106,8 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     static let minimumRunningSpeed = 1.5
     /// The cadence from which a moment counts as running where there is no speed to go by.
     static let minimumRunningCadence = 130.0
+    /// The speed below which a moment has no pace band: a pace of over 20 minutes a kilometre is a crawl.
+    static let minimumPaceSpeed = 1000.0 / 1200.0
     /// How far a speed or cadence reading may lie from a moment and still say what it was.
     static let reach: TimeInterval = 15
 
@@ -97,15 +119,18 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// The sports whose cadence is the pedals' revolutions a minute (IOS-152).
+    static func isPedalCadence(_ sport: Sport) -> Bool { sport == .cycling }
+
     /// A reading of one metric, before it is aggregated.
-    private struct Reading {
+    fileprivate struct Reading {
         let time: Date
         let value: Double
     }
 
     /// Whether a moment counts towards the figures: a running cadence counts it, else the speed decides, and without
     /// either it counts.
-    private struct Gate {
+    fileprivate struct Gate {
         let speeds: [Reading]
         let cadences: [Reading]
         let minimumSpeed: Double
@@ -133,7 +158,7 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     }
 
     /// The value of the reading closest to `time` within ``reach``, or `nil`; `readings` in time order.
-    private static func nearest(in readings: [Reading], to time: Date) -> Double? {
+    fileprivate static func nearest(in readings: [Reading], to time: Date) -> Double? {
         var low = 0, high = readings.count
         while low < high {
             let middle = (low + high) / 2
@@ -148,17 +173,21 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     // MARK: Making the metrics
 
     /// The metrics `activity` has, in the card's order: those with at least two readings and some running to take
-    /// the figures from. Empty for an activity with none, as for an indoor walk.
+    /// the figures from. A reading of zero is left out, so a ride's cadence is the pedalling cadence: coasting doesn't
+    /// pull the median down. Empty for an activity with none, as for an indoor walk.
     ///
     /// - Parameters:
     ///   - activity: The completed activity.
     ///   - duration: Where the other charts' time axis ends, so they line up.
-    static func make(activity: Activity, duration: TimeInterval) -> [ActivityRunningMetric] {
+    ///   - elevation: The route's grades, to compare within grade zones; without it there is no such comparison.
+    static func make(
+        activity: Activity, duration: TimeInterval, elevation: ActivityElevation? = nil
+    ) -> [ActivityRunningMetric] {
         let gate = Gate(activity: activity)
         func readings(_ samples: [RunningDynamicsSample]?) -> [Reading] {
             (samples ?? []).map { Reading(time: $0.time, value: $0.value) }
         }
-        let cadence = isStepCadence(activity.sport)
+        let cadence = isStepCadence(activity.sport) || isPedalCadence(activity.sport)
             ? (activity.cadenceSamples ?? []).map { Reading(time: $0.time, value: $0.perMinute) } : []
         let dynamics = activity.runningDynamics
         let oscillation = readings(dynamics?.verticalOscillation)
@@ -169,14 +198,21 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
             nearest(in: stepsByTime, to: reading.time).flatMap { $0 > 0 ? Reading(time: reading.time, value: reading.value / $0) : nil }
         }
         let series: [(Kind, [Reading])] = [
-            (.cadence, cadence), (.groundContactTime, readings(dynamics?.groundContactTime)),
+            (isPedalCadence(activity.sport) ? .pedalCadence : .cadence, cadence), (.groundContactTime, readings(dynamics?.groundContactTime)),
             (.verticalOscillation, oscillation), (.stepLength, step), (.verticalRatio, ratio)
         ]
-        return series.compactMap { make($0.0, readings: $0.1, activity: activity, gate: gate, duration: duration) }
+        var metrics = series.compactMap {
+            make($0.0, readings: $0.1, activity: activity, gate: gate, duration: duration, elevation: elevation)
+        }
+        if let index = metrics.firstIndex(where: { $0.kind == .cadence }) {
+            metrics[index].speedCheck = SpeedCheck.make(cadences: cadence, steps: step, gate: gate)
+        }
+        return metrics
     }
 
     private static func make(
-        _ kind: Kind, readings: [Reading], activity: Activity, gate: Gate, duration: TimeInterval
+        _ kind: Kind, readings: [Reading], activity: Activity, gate: Gate, duration: TimeInterval,
+        elevation: ActivityElevation?
     ) -> ActivityRunningMetric? {
         let samples = readings
             .filter { $0.value.isFinite && $0.value > 0 && $0.time >= activity.start }
@@ -216,16 +252,26 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
 
         // The figures: the running moments only, each for how long it lasted (up to a window, so a pause isn't a long reading).
         var weighted: [(value: Double, weight: Double)] = []
+        var moments: [Moment] = []
         for (index, sample) in samples.enumerated() where gate.isRunning(at: sample.time) {
             let next = index + 1 < samples.count ? samples[index + 1].time.timeIntervalSince(sample.time) : .infinity
-            weighted.append((sample.value, min(next, RunningDynamicsSample.windowSeconds)))
+            let weight = min(next, RunningDynamicsSample.windowSeconds)
+            weighted.append((sample.value, weight))
+            if let speed = nearest(in: gate.speeds, to: sample.time), speed >= minimumPaceSpeed {
+                let grade = elevation?.grade(atElapsed: sample.time.timeIntervalSince(activity.start))
+                moments.append(Moment(value: sample.value, weight: weight, speed: speed, grade: grade))
+            }
         }
         guard let median = percentile(0.5, of: weighted), let low = percentile(0.1, of: weighted),
               let high = percentile(0.9, of: weighted)
         else { return nil }
-        return ActivityRunningMetric(
+        var metric = ActivityRunningMetric(
             kind: kind, points: points, duration: end, median: median, low: low, high: high,
-            yDomain: domain(of: points.map(\.value), kind: kind))
+            yDomain: domain(of: points.map(\.value), kind: kind), moments: moments)
+        metric.bands = Bands(
+            metric: metric.computePaceBands(in: .metric), imperial: metric.computePaceBands(in: .imperial),
+            grade: metric.computeGradeBands())
+        return metric
     }
 
     /// The `fraction` percentile of values counted for their weights: each value sits at the middle of its share of the
@@ -274,6 +320,7 @@ extension ActivityRunningMetric {
         func number(_ value: Double, _ digits: Int) -> String { value.formatted(.number.precision(.fractionLength(digits))) }
         switch kind {
         case .cadence: return (number(value, 0), "spm")
+        case .pedalCadence: return (number(value, 0), "rpm")
         case .groundContactTime: return (number(value, 0), "ms")
         case .verticalOscillation:
             return system == .metric ? (number(value, 1), "cm") : (number(value / 2.54, 1), "in")
@@ -302,6 +349,7 @@ extension ActivityRunningMetric {
         let unit: String
         switch kind {
         case .cadence: unit = "steps a minute"
+        case .pedalCadence: unit = "revolutions a minute"
         case .groundContactTime: unit = "milliseconds"
         case .verticalOscillation: unit = system == .metric ? "centimetres" : "inches"
         case .stepLength: unit = system == .metric ? "metres" : "feet"
@@ -319,7 +367,7 @@ extension ActivityRunningMetric {
     /// How the median reads against the usual ranges for runners (IOS-132): the colour bands of Garmin's running
     /// dynamics gauges (its owner's manuals, the chest-strap ranges for oscillation and ratio), in metric units. Rough
     /// guidance, not a verdict: they are for a typical runner and ignore pace, which moves ground contact time and
-    /// oscillation a lot (comparing within pace bands is IOS-152).
+    /// oscillation a lot (each pace band is rated too, so the part pace plays shows).
     enum Rating: String, Equatable, Sendable {
         case excellent = "Excellent"
         case good = "Good"
@@ -330,24 +378,187 @@ extension ActivityRunningMetric {
         case high = "High"
     }
 
-    /// The rating of the median, or nil for step length: what suits a runner depends on their height, which the app
-    /// doesn't use yet (IOS-152).
-    var rating: Rating? {
+    /// The rating of the median, or nil for step length (what suits a runner depends on their height, which the athlete
+    /// profile doesn't have) and for a ride's cadence (it depends on the rider and the gear).
+    var rating: Rating? { rating(of: median) }
+
+    /// The rating of any value of this metric, such as the median of a pace band (IOS-152): the bands are the same at
+    /// every pace, so a slow band can rate worse than the run did.
+    func rating(of value: Double) -> Rating? {
         switch kind {
         case .cadence:
-            median >= 185 ? .excellent : median >= 174 ? .good : median >= 163 ? .fair : .low
+            value >= 185 ? .excellent : value >= 174 ? .good : value >= 163 ? .fair : .low
         case .groundContactTime:
-            Self.lowerIsBetter(median, excellent: 218, good: 249, fair: 278)
+            Self.lowerIsBetter(value, excellent: 218, good: 249, fair: 278)
         case .verticalOscillation:
-            Self.lowerIsBetter(median, excellent: 6.4, good: 8.2, fair: 9.8)
+            Self.lowerIsBetter(value, excellent: 6.4, good: 8.2, fair: 9.8)
         case .verticalRatio:
-            Self.lowerIsBetter(median, excellent: 6.1, good: 7.5, fair: 8.7)
-        case .stepLength:
+            Self.lowerIsBetter(value, excellent: 6.1, good: 7.5, fair: 8.7)
+        case .stepLength, .pedalCadence:
             nil
         }
     }
 
     private static func lowerIsBetter(_ value: Double, excellent: Double, good: Double, fair: Double) -> Rating {
         value < excellent ? .excellent : value < good ? .good : value < fair ? .fair : .high
+    }
+}
+
+// MARK: By pace
+
+extension ActivityRunningMetric {
+    /// The metrics that change with speed, and so are compared within a pace band (IOS-152). Cadence is left out: it is
+    /// what the athlete sets, and the ratio is itself a share of the step.
+    var isComparedByPace: Bool {
+        switch kind {
+        case .groundContactTime, .verticalOscillation, .stepLength: true
+        case .cadence, .pedalCadence, .verticalRatio: false
+        }
+    }
+
+    /// The median within one band of pace.
+    struct PaceBand: Equatable, Sendable, Identifiable {
+        /// The band's first pace, in seconds per kilometre or mile (the faster end).
+        let fastest: Double
+        /// The band's last pace, in the same unit.
+        let slowest: Double
+        /// The median of the readings in the band.
+        let median: Double
+        /// How long the readings in the band lasted, in seconds.
+        let seconds: Double
+        var id: Double { fastest }
+    }
+
+    /// The comparisons of a metric, worked out once: the pace bands in each system and the grade bands.
+    struct Bands: Equatable, Sendable {
+        var metric: [PaceBand] = []
+        var imperial: [PaceBand] = []
+        var grade: [GradeBand] = []
+    }
+
+    /// The width of a band, in seconds per kilometre or mile: 30 s/km, and 45 s/mi to be about as wide.
+    static func bandWidth(in system: DistanceSystem) -> Double { system == .metric ? 30 : 45 }
+
+    /// The least time a band needs to be shown: a minute of readings, or its median is one stride's luck.
+    static let minimumBandSeconds = 60.0
+
+    /// The median of the readings in each band of pace, fastest first, for the metrics compared by pace. Empty when
+    /// fewer than two bands have enough readings: one band says what the headline does.
+    func paceBands(in system: DistanceSystem) -> [PaceBand] {
+        system == .metric ? bands.metric : bands.imperial
+    }
+
+    /// The bands of ``paceBands(in:)``, worked out from the moments.
+    fileprivate func computePaceBands(in system: DistanceSystem) -> [PaceBand] {
+        guard isComparedByPace else { return [] }
+        let width = Self.bandWidth(in: system)
+        let unitMeters = system == .metric ? 1000.0 : 1609.344
+        var groups: [Int: [Moment]] = [:]
+        for moment in moments {
+            groups[Int((unitMeters / moment.speed / width).rounded(.down)), default: []].append(moment)
+        }
+        let bands: [PaceBand] = groups.sorted { $0.key < $1.key }.compactMap { index, group in
+            let seconds = group.reduce(0) { $0 + $1.weight }
+            guard seconds >= Self.minimumBandSeconds,
+                  let median = Self.percentile(0.5, of: group.map { ($0.value, $0.weight) })
+            else { return nil }
+            return PaceBand(fastest: Double(index) * width, slowest: Double(index + 1) * width, median: median, seconds: seconds)
+        }
+        return bands.count >= 2 ? bands : []
+    }
+}
+
+// MARK: By grade
+
+extension ActivityRunningMetric {
+    /// The median within one grade zone (IOS-152).
+    struct GradeBand: Equatable, Sendable, Identifiable {
+        let zone: ActivityGradeZone
+        let median: Double
+        /// How long the readings in the zone lasted, in seconds.
+        let seconds: Double
+        var id: Int { zone.rawValue }
+    }
+
+    /// The median within each grade zone, the steepest climb first, for the metrics compared by pace: on a climb the
+    /// feet stay on the ground longer and the steps are shorter, so the flat is the fair comparison. Zones with under a
+    /// minute of readings are left out, and so is the whole table unless two zones remain (a run on the flat says what
+    /// the headline does). Empty without the route's grades.
+    ///
+    /// The zones are IOS-130's; whether they are the right ones is IOS-153.
+    func gradeBands() -> [GradeBand] { bands.grade }
+
+    /// The bands of ``gradeBands()``, worked out from the moments.
+    fileprivate func computeGradeBands() -> [GradeBand] {
+        guard isComparedByPace else { return [] }
+        var groups: [ActivityGradeZone: [Moment]] = [:]
+        for moment in moments {
+            guard let grade = moment.grade else { continue }
+            groups[ActivityGradeZone(grade: grade), default: []].append(moment)
+        }
+        let bands: [GradeBand] = groups.sorted { $0.key.rawValue > $1.key.rawValue }.compactMap { zone, group in
+            let seconds = group.reduce(0) { $0 + $1.weight }
+            guard seconds >= Self.minimumBandSeconds,
+                  let median = Self.percentile(0.5, of: group.map { ($0.value, $0.weight) })
+            else { return nil }
+            return GradeBand(zone: zone, median: median, seconds: seconds)
+        }
+        return bands.count >= 2 ? bands : []
+    }
+}
+
+// MARK: Speed check
+
+extension ActivityRunningMetric {
+    /// Whether the speed fits the cadence and the step length (IOS-152): a speed is a cadence of steps a minute times the
+    /// step length, so a cadence counted in strides (half the steps) or a step length that is a stride (twice a step)
+    /// doesn't fit.
+    enum SpeedCheck: Equatable, Sendable {
+        /// The speed the cadence and step length give is within a fifth of the measured speed.
+        case fits
+        /// The cadence and step length give about half the speed: the cadence is probably strides, not steps.
+        case cadenceInStrides
+        /// They give about twice the speed: the step length is probably a stride.
+        case stepLengthInStrides
+        /// They give another speed than the one measured.
+        case differs
+
+        /// The speed the cadence and step length give, over the measured one, that counts as fitting.
+        static let fitRange = 0.8...1.2
+
+        /// A line for the cadence card when the speed doesn't fit; `nil` when it does.
+        var note: String? {
+            switch self {
+            case .fits: nil
+            case .cadenceInStrides: "The cadence and step length give half the speed: the cadence may be strides, not steps."
+            case .stepLengthInStrides: "The cadence and step length give twice the speed: the step length may be a stride."
+            case .differs: "The cadence and step length don't match the speed."
+            }
+        }
+
+        /// The check for the running moments that have a cadence, a step length and a speed, or `nil` for under a
+        /// minute of them.
+        fileprivate static func make(cadences: [Reading], steps: [Reading], gate: Gate) -> SpeedCheck? {
+            let steps = steps.sorted { $0.time < $1.time }
+            let sorted = cadences.filter { $0.value > 0 }.sorted { $0.time < $1.time }
+            var ratios: [(value: Double, weight: Double)] = []
+            for (index, cadence) in sorted.enumerated() where gate.isRunning(at: cadence.time) {
+                guard let step = ActivityRunningMetric.nearest(in: steps, to: cadence.time), step > 0,
+                      let speed = ActivityRunningMetric.nearest(in: gate.speeds, to: cadence.time),
+                      speed >= ActivityRunningMetric.minimumPaceSpeed
+                else { continue }
+                let next = index + 1 < sorted.count ? sorted[index + 1].time.timeIntervalSince(cadence.time) : .infinity
+                ratios.append((cadence.value / 60 * step / speed, min(next, RunningDynamicsSample.windowSeconds)))
+            }
+            guard ratios.reduce(0, { $0 + $1.weight }) >= ActivityRunningMetric.minimumBandSeconds,
+                  let ratio = ActivityRunningMetric.percentile(0.5, of: ratios)
+            else { return nil }
+            switch ratio {
+            case fitRange: return .fits
+            case 0.4...0.6: return .cadenceInStrides
+            case 1.7...2.3: return .stepLengthInStrides
+            default: return .differs
+            }
+        }
     }
 }
