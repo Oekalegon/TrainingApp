@@ -347,6 +347,35 @@ struct ActivityRunningMetricTests {
         #expect(metrics(ride).count == 1)
     }
 
+    @Test("the step length is shown as a share of the athlete's height, and only with a height (IOS-154)")
+    func shareOfHeight() throws {
+        let run = activity(dynamics: RunningDynamicsSeries(strideLength: dynamics([1.1, 1.1, 1.1])))
+        let withHeight = ActivityRunningMetric.make(activity: run, duration: 600, heightCentimeters: 180)
+        let step = try #require(withHeight.first { $0.kind == .stepLength })
+        #expect(abs(try #require(step.shareOfHeight) - 61.1) < 0.1)
+        #expect(try #require(metric(.stepLength, run)).shareOfHeight == nil)
+        let others = ActivityRunningMetric.make(
+            activity: activity(cadence: cadence([170, 170, 170]), dynamics: RunningDynamicsSeries(strideLength: dynamics([1, 1, 1]))),
+            duration: 600, heightCentimeters: 180)
+        #expect(others.filter { $0.kind != .stepLength }.allSatisfy { $0.shareOfHeight == nil })
+    }
+
+    @Test("the detail view model passes the athlete's height to the step length (IOS-154)")
+    func heightWiring() throws {
+        func model(height: Double?) -> ActivityDetailViewModel {
+            var athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+            athlete.heightCentimeters = height
+            let run = Activity(
+                source: .manual, sport: .running, start: start, duration: 600,
+                runningDynamics: RunningDynamicsSeries(strideLength: dynamics([1.1, 1.1, 1.1])))
+            return ActivityDetailViewModel(activity: run, athlete: athlete)
+        }
+        let step = try #require(model(height: 180).runningMetrics.first { $0.kind == .stepLength })
+        #expect(abs(try #require(step.shareOfHeight) - 61.1) < 0.1)
+        #expect(step.spokenSummary(in: .metric).hasSuffix("percent of your height"))
+        #expect(try #require(model(height: nil).runningMetrics.first { $0.kind == .stepLength }).shareOfHeight == nil)
+    }
+
     @Test("spoken summary names the unit")
     func spoken() throws {
         let result = try #require(metric(.cadence, activity(cadence: cadence([150, 182, 170]))))

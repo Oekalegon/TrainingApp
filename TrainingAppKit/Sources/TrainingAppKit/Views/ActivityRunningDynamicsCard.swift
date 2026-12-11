@@ -34,7 +34,11 @@ struct ActivityRunningDynamicsCard: View {
                     ActivityFigureColumns(columns: 3) {
                         ActivityFigure(label: "Median", value: metric.medianText(in: system))
                         ActivityFigure(label: "10th–90th Percentile", value: metric.rangeText(in: system))
-                        if let rating = metric.rating {
+                        if let share = metric.shareOfHeight {
+                            ActivityFigure(
+                                label: "Of Height", value: share.formatted(.number.precision(.fractionLength(0))), unit: "%",
+                                alignment: .trailing)
+                        } else if let rating = metric.rating {
                             ActivityFigure(
                                 label: "Rating", value: rating.rawValue, alignment: .trailing,
                                 valueColor: rating.color(good: metric.kind.color))

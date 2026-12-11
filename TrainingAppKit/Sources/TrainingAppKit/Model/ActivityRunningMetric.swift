@@ -86,6 +86,8 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     /// For cadence: whether the speed fits the cadence and the step length (IOS-152); `nil` for the other metrics or
     /// without the readings to say.
     var speedCheck: SpeedCheck? = nil
+    /// For step length: the athlete's height in centimetres, when known, for ``shareOfHeight`` (IOS-154).
+    var heightCentimeters: Double? = nil
     /// The medians by pace band and grade zone, worked out once in ``make(activity:duration:elevation:)``: the tables read
     /// them on every render and the moments they come from are thousands.
     private(set) var bands = Bands()
@@ -180,8 +182,10 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
     ///   - activity: The completed activity.
     ///   - duration: Where the other charts' time axis ends, so they line up.
     ///   - elevation: The route's grades, to compare within grade zones; without it there is no such comparison.
+    ///   - heightCentimeters: The athlete's height, for the step length as a share of it.
     static func make(
-        activity: Activity, duration: TimeInterval, elevation: ActivityElevation? = nil
+        activity: Activity, duration: TimeInterval, elevation: ActivityElevation? = nil,
+        heightCentimeters: Double? = nil
     ) -> [ActivityRunningMetric] {
         let gate = Gate(activity: activity)
         func readings(_ samples: [RunningDynamicsSample]?) -> [Reading] {
@@ -206,6 +210,9 @@ public struct ActivityRunningMetric: Equatable, Sendable, Identifiable {
         }
         if let index = metrics.firstIndex(where: { $0.kind == .cadence }) {
             metrics[index].speedCheck = SpeedCheck.make(cadences: cadence, steps: step, gate: gate)
+        }
+        if let height = heightCentimeters, let index = metrics.firstIndex(where: { $0.kind == .stepLength }) {
+            metrics[index].heightCentimeters = height
         }
         return metrics
     }
@@ -355,7 +362,8 @@ extension ActivityRunningMetric {
         case .stepLength: unit = system == .metric ? "metres" : "feet"
         case .verticalRatio: unit = "percent"
         }
-        let rated = rating.map { ", rated \($0.rawValue.lowercased())" } ?? ""
+        let rated = rating.map { ", rated \($0.rawValue.lowercased())" }
+            ?? shareOfHeight.map { ", \($0.formatted(.number.precision(.fractionLength(0)))) percent of your height" } ?? ""
         return "Median \(parts(median, in: system).number) \(unit), from \(parts(low, in: system).number) to "
             + "\(parts(high, in: system).number) for most of the run\(rated)"
     }
@@ -378,8 +386,8 @@ extension ActivityRunningMetric {
         case high = "High"
     }
 
-    /// The rating of the median, or nil for step length (what suits a runner depends on their height, which the athlete
-    /// profile doesn't have) and for a ride's cadence (it depends on the rider and the gear).
+    /// The rating of the median, or nil for step length (what suits a runner depends on their height and pace, and there is no
+    /// source of ranges yet, IOS-154) and for a ride's cadence (it depends on the rider and the gear).
     var rating: Rating? { rating(of: median) }
 
     /// The rating of any value of this metric, such as the median of a pace band (IOS-152): the bands are the same at
@@ -560,5 +568,18 @@ extension ActivityRunningMetric {
             default: return .differs
             }
         }
+    }
+}
+
+// MARK: Step length over height
+
+extension ActivityRunningMetric {
+    /// The median step length as a share of the athlete's height, in percent (IOS-154): a step is about 60–70 % of the
+    /// height at a running pace and shortens as the pace falls, so it is shown without a rating. `nil` for the other
+    /// metrics and without a height.
+    var shareOfHeight: Double? {
+        guard kind == .stepLength, let heightCentimeters, heightCentimeters > 0 else { return nil }
+        // Metres to centimetres, then a percent.
+        return median * 10_000 / heightCentimeters
     }
 }

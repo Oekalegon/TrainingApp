@@ -117,7 +117,8 @@ public struct ActivityDetailViewModel {
         self.distanceTrack = ActivityDistanceTrack(speed: activity.speed, start: activity.start)
         self.elevation = ActivityElevation.make(
             activity: activity, duration: chartData.duration, track: distanceTrack)
-        self.runningMetrics = ActivityRunningMetric.make(activity: activity, duration: chartData.duration, elevation: elevation)
+        self.runningMetrics = ActivityRunningMetric.make(activity: activity, duration: chartData.duration, elevation: elevation,
+            heightCentimeters: athlete.heightCentimeters)
         self.heartRate = ActivityHeartRate.make(
             activity: activity, athlete: athlete, chartData: chartData,
             averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)

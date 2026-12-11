@@ -2,7 +2,8 @@ import PhotosUI
 import SwiftUI
 import TrainingCore
 
-/// Personal Information (MVP2-123, MVP2-132, design doc §2.3): the avatar, name, sex and age, the main
+/// Personal Information (MVP2-123, MVP2-132, design doc §2.3): the avatar, name, height (IOS-154: typed in centimetres,
+/// or inches for miles, kept on this device; an empty field removes it and one that is no height is refused), sex and age, the main
 /// sport and usual venue (MVP2-151), and the two zone screens, Heart Rate Zones and Pace Zones. The name can be changed: tapping its row asks
 /// for a new one. So can the avatar: tapping it picks a photo, and "Remove Photo" goes back to the
 /// initials. The age is shown once a date of birth is on record, which the HealthKit merge fills
@@ -13,6 +14,10 @@ struct PersonalInformationView: View {
     @State private var isEditingName = false
     @State private var nameText = ""
     @State private var isShowingError = false
+    @State private var isEditingHeight = false
+    @State private var isShowingHeightError = false
+    @State private var heightText = ""
+    private let system = DistanceSystem.deviceDefault
     /// The photo the athlete picked, consumed as soon as it's loaded (MVP2-132).
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var isShowingPhotoError = false
@@ -82,6 +87,13 @@ struct PersonalInformationView: View {
                     LabeledContent("Name", value: viewModel.displayName)
                 }
                 .foregroundStyle(.primary)
+                Button {
+                    heightText = viewModel.heightFieldText(in: system)
+                    isEditingHeight = true
+                } label: {
+                    LabeledContent("Height", value: viewModel.heightText(in: system) ?? "Not Set")
+                }
+                .foregroundStyle(.primary)
                 LabeledContent("Sex", value: viewModel.athlete.sex.displayName)
                 if let age = viewModel.ageText() {
                     LabeledContent("Age", value: age)
@@ -126,6 +138,27 @@ struct PersonalInformationView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+        .alert("Height (\(system == .metric ? "cm" : "in"))", isPresented: $isEditingHeight) {
+            TextField("Height", text: $heightText)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+            Button("Save") {
+                // Only an empty field removes the height; a text that is no height keeps the one on record.
+                let entry = AthleteViewModel.heightEntry(from: heightText, in: system)
+                if entry == .invalid {
+                    isShowingHeightError = true
+                    return
+                }
+                let centimeters: Double? = if case .set(let value) = entry { value } else { nil }
+                Task {
+                    if await !microCycleViewModel.setAthleteHeight(centimeters: centimeters) { isShowingError = true }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Used for what depends on body size, such as how long your steps are. It stays on this device.")
+        }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             Task {
@@ -142,6 +175,11 @@ struct PersonalInformationView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("That photo couldn't be read. Try another one.")
+        }
+        .alert("Couldn't Use That Height", isPresented: $isShowingHeightError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Type your height in \(system == .metric ? "centimetres, from 50 to 275" : "inches, from 20 to 108"). Leave the field empty to remove it. Your height is unchanged.")
         }
         .alert("Couldn't Save", isPresented: $isShowingError) {
             Button("OK", role: .cancel) {}

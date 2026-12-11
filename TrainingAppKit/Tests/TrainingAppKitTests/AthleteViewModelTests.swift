@@ -266,4 +266,46 @@ struct AthleteViewModelEditingTests {
         athlete.avatarImageData = Data([1, 2, 3])
         #expect(AthleteViewModel(athlete: athlete).avatarImageData == Data([1, 2, 3]))
     }
+
+    private func viewModel(height: Double?) -> AthleteViewModel {
+        var athlete = AthleteProfile.fixture()
+        athlete.heightCentimeters = height
+        return AthleteViewModel(athlete: athlete)
+    }
+
+    @Test("the height is written in centimetres, or in feet and inches for miles, and not at all without one (IOS-154)")
+    func heightText() {
+        #expect(viewModel(height: 181).heightText(in: .metric) == "181 cm")
+        #expect(viewModel(height: 180.34).heightText(in: .imperial) == "5′11″")
+        #expect(viewModel(height: 152.4).heightText(in: .imperial) == "5′0″")
+        #expect(viewModel(height: nil).heightText(in: .metric) == nil)
+        #expect(viewModel(height: nil).heightFieldText(in: .metric) == "")
+        #expect(viewModel(height: 181).heightFieldText(in: .metric) == "181")
+        #expect(viewModel(height: 177.8).heightFieldText(in: .imperial) == "70")
+    }
+
+    @Test("a typed height is read as centimetres or inches, and only an empty field removes it")
+    func heightEntries() throws {
+        #expect(AthleteViewModel.heightEntry(from: " 181 ", in: .metric) == .set(181))
+        guard case .set(let inches) = AthleteViewModel.heightEntry(from: "71", in: .imperial) else {
+            Issue.record("71 inches is a height")
+            return
+        }
+        #expect(abs(inches - 180.34) < 0.001)
+        #expect(AthleteViewModel.heightEntry(from: "", in: .metric) == .remove)
+        #expect(AthleteViewModel.heightEntry(from: "   ", in: .imperial) == .remove)
+        for text in ["abc", "18l", "0", "-170", "300", "49", "5.11x"] {
+            #expect(AthleteViewModel.heightEntry(from: text, in: .metric) == .invalid, "\(text)")
+        }
+        #expect(AthleteViewModel.heightEntry(from: "110", in: .imperial) == .invalid)
+        // Feet typed as inches ("5") is far too short.
+        #expect(AthleteViewModel.heightEntry(from: "5", in: .imperial) == .invalid)
+        #expect(AthleteViewModel.heightEntry(from: "50", in: .metric) == .set(50))
+    }
+
+    @Test("a decimal height is read the way the device's locale writes it")
+    func decimalHeight() {
+        let text = 181.5.formatted(.number.precision(.fractionLength(1)).grouping(.never))
+        #expect(AthleteViewModel.heightEntry(from: text, in: .metric) == .set(181.5))
+    }
 }
