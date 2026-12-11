@@ -1,8 +1,8 @@
 import SwiftUI
 import TrainingCore
 
-/// Adds or changes a pair of shoes (IOS-145): its brand, model, version and nickname, the distance already on it and the workouts it is worn for
-/// by default; for a pair that exists, retiring and deleting it.
+/// Adds or changes a pair of shoes (IOS-145): its brand, model, version and nickname, the distance already on it
+/// and the workouts it is worn for by default; for a pair that exists, retiring and deleting it.
 struct ShoeEditorSheet: View {
     let viewModel: ShoesViewModel
     @State var draft: ShoeDraft
@@ -14,6 +14,12 @@ struct ShoeEditorSheet: View {
     private enum SuggestingField { case brand, model }
 
     private var shoe: Shoe? { (viewModel.inUse + viewModel.retired).first { $0.id == draft.id } }
+
+    /// The pair with what has been changed on the screen, so that retiring it or using it again doesn't drop
+    /// those changes.
+    private func edited(_ shoe: Shoe) -> Shoe {
+        draft.build() ?? shoe
+    }
 
     var body: some View {
         NavigationStack {
@@ -59,9 +65,9 @@ struct ShoeEditorSheet: View {
                 if let shoe {
                     Section {
                         if shoe.isRetired {
-                            Button("Use Again") { run { await viewModel.bringBack(shoe) } }
+                            Button("Use Again") { run { await viewModel.bringBack(edited(shoe)) } }
                         } else {
-                            Button("Retire") { run { await viewModel.retire(shoe) } }
+                            Button("Retire") { run { await viewModel.retire(edited(shoe)) } }
                         }
                         Button("Delete", role: .destructive) { isConfirmingDelete = true }
                     }
