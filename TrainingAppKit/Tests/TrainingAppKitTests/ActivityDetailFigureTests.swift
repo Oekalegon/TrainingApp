@@ -66,6 +66,7 @@ struct ActivityDetailFigureTests {
         #expect(result.map(\.kind) == [.time, .load, .perceivedEffort])
         #expect(result.first { $0.kind == .load }?.isEstimated == true)
         #expect(result.first { $0.kind == .perceivedEffort }?.value == "Moderate 6")
+        #expect(result.first { $0.kind == .perceivedEffort }?.effort == 6)
     }
 
     @Test("leaves out a load that couldn't be computed")

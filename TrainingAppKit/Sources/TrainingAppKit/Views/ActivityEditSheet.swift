@@ -1,13 +1,15 @@
 import SwiftUI
 import TrainingCore
 
-/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport, venue, tags, relative effort and notes.
+/// The Edit screen of an activity (IOS-119), opened from its ⋯ menu: title, sport, venue, tags, shoes, relative effort and notes.
 struct ActivityEditSheet: View {
     @State var edit: ActivityEdit
     /// What the activity is called without a name of its own, shown in the empty title field.
     let defaultTitle: String
     /// Loads the athlete's own tags, to offer next to the built-in ones (IOS-120).
     let loadOwnTags: () async -> [ActivityTag]
+    /// The athlete's shoes (IOS-145).
+    let shoes: [Shoe]
     /// Saves the edit; `false` keeps the sheet open with a message.
     let onSave: (ActivityEdit) async -> Bool
     @Environment(\.dismiss) private var dismiss
@@ -48,6 +50,16 @@ struct ActivityEditSheet: View {
                     TextField("New Tag", text: $newTag)
                         .accessibilityLabel("New tag")
                         .onSubmit(addNewTag)
+                }
+                if ShoeKind.sports.contains(edit.sport), !offeredShoes.isEmpty {
+                    Section {
+                        Picker("Shoes", selection: $edit.shoeID) {
+                            Text("None").tag(nil as UUID?)
+                            ForEach(offeredShoes) { shoe in
+                                Text(shoe.displayName).tag(shoe.id as UUID?)
+                            }
+                        }
+                    }
                 }
                 Section("Relative Effort") {
                     RelativeEffortSlider(effort: $edit.perceivedExertion)
@@ -90,6 +102,11 @@ struct ActivityEditSheet: View {
                 Button("OK", role: .cancel) {}
             }
         }
+    }
+
+    /// The pairs in use, and the activity's own when it has been retired since.
+    private var offeredShoes: [Shoe] {
+        shoes.filter { !$0.isRetired || $0.id == edit.shoeID }
     }
 
     /// The built-in tags, then the athlete's own: those on other activities and those just added here.

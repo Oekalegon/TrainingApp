@@ -155,7 +155,9 @@ struct ActivityDetailView: View {
                 Text(planLinkFailureMessage).foregroundStyle(.red)
             }
 
-            ActivityDetailsGrid(figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote)
+            ActivityDetailsGrid(
+                figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote,
+                shoeName: viewModel.shoeName)
 
             if let notes = viewModel.activity.notes {
                 Section("Notes") {
@@ -277,7 +279,7 @@ struct ActivityDetailView: View {
         .sheet(isPresented: $isEditing) {
             ActivityEditSheet(
                 edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
-                loadOwnTags: loadOwnTags, onSave: onEdit)
+                loadOwnTags: loadOwnTags, shoes: viewModel.shoes, onSave: onEdit)
         }
         .navigationTitle(isTitleInBar ? viewModel.title : "")
         .modifier(ActivityHeaderBackdrop(

@@ -6,6 +6,7 @@ import Foundation
 enum MoreRoute: Hashable {
     case plans
     case workoutLibrary
+    case shoes
     case personalInformation
     case heartRateZones
     case paceZones
@@ -28,6 +29,7 @@ enum MoreRoute: Hashable {
         switch self {
         case .plans: "Plans"
         case .workoutLibrary: "Workout Library"
+        case .shoes: "Shoes"
         case .personalInformation: "Personal Information"
         case .heartRateZones: "Heart Rate Zones"
         case .paceZones: "Pace Zones"
@@ -48,6 +50,7 @@ enum MoreRoute: Hashable {
         switch self {
         case .plans: "list.bullet.rectangle"
         case .workoutLibrary: "books.vertical"
+        case .shoes: "shoe.2"
         case .personalInformation: "person.crop.circle"
         case .heartRateZones: "heart.fill"
         case .paceZones: "figure.run"

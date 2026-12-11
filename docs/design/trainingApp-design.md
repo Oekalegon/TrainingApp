@@ -1371,3 +1371,7 @@ HealthKit or CloudKit involved.
 4. Build activity detail.
 5. Build the athlete account view (read-only).
 6. (MVP 2) Onboarding screen (done, §2.1a).
+
+## Shoes (IOS-145)
+
+More > Shoes lists the athlete's pairs, in use and retired, each with the distance run in it: what it started with plus its activities. A pair has a brand and model (completed while typing from a built-in list and the athlete's earlier ones, or any other), a version, an optional nickname, a starting distance and the kinds of workout it is the default for (road, track, trail, treadmill and indoor). A new run, walk or hike gets the default pair of its kind; the activity's Edit screen changes it, and its detail screen names it under Activity Details in light brown. The relative effort there is light purple, its number in a circle before its word. A worn pair can't be deleted, only retired. The Mac neither shows an activity's pair nor has a Shoes screen yet.

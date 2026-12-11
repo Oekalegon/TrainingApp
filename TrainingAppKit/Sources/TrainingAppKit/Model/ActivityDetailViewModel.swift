@@ -62,6 +62,8 @@ public struct ActivityDetailViewModel {
     /// The tags under the title (IOS-120): the athlete's choice, or else the linked plan's; see
     /// `TrainingModel.tags(for:)`.
     public let tags: [ActivityTag]
+    /// The athlete's pairs of shoes (IOS-145), to name this activity's and to offer on the Edit screen.
+    public let shoes: [Shoe]
     private let athlete: AthleteProfile
     private let planWorkout: StructuredWorkout?
 
@@ -93,6 +95,7 @@ public struct ActivityDetailViewModel {
         fieldTestFailureMessage: String? = nil,
         intensity: IntensityAssessment? = nil,
         tags: [ActivityTag]? = nil,
+        shoes: [Shoe] = [],
         calculator: StatisticsCalculator = StatisticsCalculator()
     ) {
         self.activity = activity
@@ -115,8 +118,14 @@ public struct ActivityDetailViewModel {
         self.zoneBands = athlete.heartRateZoneSettings(asOf: activity.start)
             .flatMap { ZoneBands(zones: WatchZones(settings: $0)) }
         self.tags = tags ?? activity.tags ?? []
+        self.shoes = shoes
         self.athlete = athlete
         self.planWorkout = planWorkout
+    }
+
+    /// The name of the pair it was done in, or `nil` for none or a pair that is gone.
+    public var shoeName: String? {
+        shoes.first { $0.id == activity.shoeID }?.displayName
     }
 
     /// The planned workout against what was done, for the planned workout card and its detail screen (IOS-126); `nil`
