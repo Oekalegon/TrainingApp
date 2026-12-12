@@ -25,13 +25,23 @@ enum MapBlockNeeds {
     /// The blocks within ``margin`` of the routes. A point with an invalid coordinate is passed over, and so is one
     /// beyond the latitudes the tile grid covers.
     static func tiles(for routes: some Sequence<ActivityRoute>) -> Set<TileID> {
+        tiles(along: routes.map { $0.points.filter(\.hasValidCoordinate).map { ($0.latitude, $0.longitude) } })
+    }
+
+    /// The blocks within ``margin`` of a course (IOS-160), as of a route: a course is run where it lies.
+    static func tiles(for course: Course) -> Set<TileID> {
+        tiles(along: [course.points.filter(\.hasValidCoordinate).map { ($0.latitude, $0.longitude) }])
+    }
+
+    /// The blocks within ``margin`` of the lines, given as their points' latitudes and longitudes, all valid.
+    private static func tiles(along lines: [[(latitude: Double, longitude: Double)]]) -> Set<TileID> {
         // A degree of latitude, and of longitude at the equator, in metres.
         let degree = 111_320.0
         let columns = 1 << blockZoom
         let north = margin / degree
         var tiles = Set<TileID>()
-        for route in routes {
-            for point in route.points where point.hasValidCoordinate && abs(point.latitude) <= TileID.maximumLatitude {
+        for line in lines {
+            for point in line where abs(point.latitude) <= TileID.maximumLatitude {
                 let east = margin / (degree * cos(point.latitude * .pi / 180))
                 // The corners of the square of `margin` round the point, and every tile between them.
                 guard let first = TileID.containing(

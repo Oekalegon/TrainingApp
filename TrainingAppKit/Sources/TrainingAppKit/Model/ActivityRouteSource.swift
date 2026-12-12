@@ -1,4 +1,5 @@
 import Foundation
+import GeoCore
 import MapLibrary
 import TrainingCore
 
@@ -14,6 +15,8 @@ final class ActivityRouteSource {
     let supply: @MainActor () -> RouteMapViewModel.Supply
     private let load: @MainActor (UUID) async throws -> ActivityRoute?
     private let note: @Sendable (ActivityRoute) async -> Void
+    /// Called with the blocks of every course whose map is made (IOS-160), as `note` is with every route.
+    private let noteTiles: @Sendable (Set<TileID>) async -> Void
     /// A route for an activity that has none, for the simulator (IOS-149); it is not noted, since its place isn't real.
     private let fallback: (@MainActor (UUID) -> ActivityRoute?)?
     /// The last route's noting, for tests to wait on.
@@ -27,8 +30,10 @@ final class ActivityRouteSource {
         library: MapLibrary, supply: @escaping @MainActor () -> RouteMapViewModel.Supply,
         route: @escaping @MainActor (UUID) async throws -> ActivityRoute?,
         note: @escaping @Sendable (ActivityRoute) async -> Void,
+        noteTiles: @escaping @Sendable (Set<TileID>) async -> Void = { _ in },
         fallback: (@MainActor (UUID) -> ActivityRoute?)? = nil
     ) {
+        self.noteTiles = noteTiles
         self.fallback = fallback
         self.library = library
         self.supply = supply
@@ -65,8 +70,16 @@ final class ActivityRouteSource {
 extension ActivityRouteSource {
     /// The map of `course` (IOS-158), from the same maps and in the same way as a workout's route: a map the course
     /// lacks is asked of the Mac by a paired iPhone and built on the Mac.
+    ///
+    /// The blocks the course needs are noted on the side (IOS-160): on the iPhone they are asked of the Mac at once, on
+    /// the Mac they are built first.
     func courseMap(_ course: Course) -> RouteMapViewModel? {
-        RouteMapViewModel.courseMap(for: course, library: library, supply: supply())
+        let noteTiles = noteTiles
+        noting = Task {
+            let tiles = await Task.detached { MapBlockNeeds.tiles(for: course) }.value
+            if !tiles.isEmpty { await noteTiles(tiles) }
+        }
+        return RouteMapViewModel.courseMap(for: course, library: library, supply: supply())
     }
 
     /// What makes a course's map from `source`, for ``CourseViewModel``; `nil` without one (no maps on this device).

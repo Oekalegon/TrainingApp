@@ -123,7 +123,8 @@ public final class PlanningSession {
     func received(_ summary: LinkReceiver.Summary, asOf today: Date = .now) async {
         let wanted = summary.wantedBlocks.compactMap { TileID(zoom: MapBlockNeeds.blockZoom, x: $0.x, y: $0.y) }
         maps?.request(Set(wanted))
-        if summary.routes > 0 || !wanted.isEmpty { updateMaps() }
+        // Courses that arrived have their maps built before the workouts' (IOS-160).
+        if summary.routes > 0 || summary.courses > 0 || !wanted.isEmpty { updateMaps() }
         // Asking for maps changes nothing the calendar shows; courses do (MAC-108).
         guard summary.changesWhatIsShown else { return }
         guard case .ready(let viewModel) = state else { return }

@@ -8,7 +8,7 @@ import TrainingCore
 @testable import TrainingAppKit
 
 /// Builds nothing: records what it was asked and remembers it as built, or as empty when it is in `sea`.
-private final class FakeBlockBuilder: MapBlockBuilding {
+final class FakeBlockBuilder: MapBlockBuilding {
     private struct State {
         var built = Set<TileID>()
         var empty = Set<TileID>()

@@ -50,6 +50,10 @@ struct LinkSender: Sendable {
         let opened = try await open(channel)
         var pending = opened.pending
         pending.coursesChangedHere = try await syncCourses(with: opened.macCourses, on: channel)
+        // The maps of the courses, those from the Mac included, are wanted before the athlete gets there (IOS-160).
+        if let wanted, let courses {
+            try await wanted.note(courses: try await courses.courseSummaries()) { try await courses.course(id: $0) }
+        }
         if let places = await wanted?.blocks(), !places.isEmpty {
             try await send(.wantMapBlocks(places), on: channel)
         }
