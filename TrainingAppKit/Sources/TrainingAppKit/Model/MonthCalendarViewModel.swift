@@ -199,6 +199,8 @@ public final class MonthCalendarViewModel {
     var selectedCycleID: UUID?
     /// The course selected in the Courses side for the inspector (IOS-159); never together with another selection.
     var selectedCourseID: UUID?
+    /// A done workout was copied whose route could be the copy's course (IOS-164): asked once the copy is made.
+    var routeCourseQuestion: RouteCourseQuestion?
     /// The course whose deletion awaits confirmation.
     var courseToDelete: CourseSummary?
     /// The courses, added from GPX files, renamed and deleted (IOS-159), as on the iPhone.
@@ -523,6 +525,9 @@ public final class MonthCalendarViewModel {
     /// active training plan, with the same workout, load target and course, linked to nothing. Its micro-cycle
     /// follows from its date.
     ///
+    /// The copy of a done workout without a course, whose activity has a route here, asks whether the route becomes
+    /// the copy's course (IOS-164, ``routeCourseQuestion``): to run the same way again.
+    ///
     /// - Returns: Whether the plan was added.
     @discardableResult
     public func copy(planID: UUID, to day: Date, asOf today: Date = .now) async -> Bool {
@@ -537,6 +542,9 @@ public final class MonthCalendarViewModel {
                 courseID: source.courseID
             )
             try await model.add(copy, asOf: today)
+            if source.courseID == nil, let activityID = source.completedActivityID {
+                routeCourseQuestion = try await routeQuestion(copyID: copy.id, activityID: activityID, workoutID: source.workoutID)
+            }
             return PlanChange(name: "Copy Workout", planID: copy.id, before: nil, after: try await snapshot(planID: copy.id))
         }
     }

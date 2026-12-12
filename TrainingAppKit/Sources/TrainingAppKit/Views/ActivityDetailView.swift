@@ -42,6 +42,8 @@ struct ActivityDetailView: View {
     let onEdit: (ActivityEdit) async -> Bool
     /// Loads the athlete's own tags for the Edit screen (IOS-120).
     var loadOwnTags: () async -> [ActivityTag] = { [] }
+    /// Makes a course of the activity's track (IOS-164); no "Save as Course" without it.
+    var courses: CoursesViewModel?
     @Environment(\.dismiss) private var dismiss
     /// The pieces this activity was joined from, loaded once by `.task`; empty for an ordinary one.
     @State private var components: [Activity] = []
@@ -369,6 +371,7 @@ struct ActivityDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .modifier(CourseFromActivityAlerts(courses: courses))
         // Irreversible from the UI (MVP1-65) -- always confirmed, never triggered directly from
         // the menu.
         .alert("Delete Activity?", isPresented: $isShowingDeleteConfirmation) {
@@ -482,6 +485,13 @@ struct ActivityDetailView: View {
                         changePlanLink { await onUnlinkPlan() }
                     }
                 }
+            }
+            // A course of its track, to run it again (IOS-164): only with a route to make it of.
+            if let courses, routeMap != nil {
+                Button("Save as Course", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath") {
+                    Task { await courses.saveCourse(from: viewModel.activity, named: viewModel.title) }
+                }
+                .disabled(courses.isImporting)
             }
             Divider()
             Button("Delete Activity", systemImage: "trash", role: .destructive) {

@@ -1,6 +1,6 @@
 # Courses (IOS-156 to IOS-164)
 
-**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (#313, merged 2026-12-12; link version 5, see `mac-app.md`); IOS-160 (part 6, built 2026-12-12). Takes up the part of MAC-108 still to do (courses for planned
+**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (#313, merged 2026-12-12; link version 5, see `mac-app.md`); IOS-160 (#314, merged 2026-12-12; part 6); IOS-164 (part 10, built 2026-12-12). Takes up the part of MAC-108 still to do (courses for planned
 workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
 WATCH-150 (the Watch's course map and elevation graphs) build on this later.
 
@@ -83,6 +83,13 @@ Each part is its own pull request.
     The course is a copy, so editing it later leaves the activity alone. On the Mac a drag-copy of a done workout asks
     whether its route becomes the new plan's course (MAC-108's question, moved here from IOS-159). Needs the route on the device (on the iPhone from
     Health, on the Mac from what the iPhone sent).
+
+    **As built (2026-12-12):** `CourseFromActivity` makes the course: the route's points, or a joined activity's parts' in
+    order, with the activity's heights (its elevation samples, between which a height is on the line) where they reach and
+    the GPS height elsewhere; source `.gpx` (a recorded line, no new `CourseSource` case, so TrainingKit is unchanged).
+    "New Course from Activity…" lists the last year's activities with a route (`CoursesViewModel.routeChoices`). On the
+    Mac, a copy of a done plan without a course asks (`routeCourseQuestion`); yes is one undoable change to the copy.
+    See `trainingApp-design.md` and `mac-app.md`.
 
 ## Open
 

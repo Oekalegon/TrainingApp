@@ -224,8 +224,8 @@ during an upload. If the Mac lacks something, a sheet asks **Upload** or
   the time of its last change, so the next comparison finds them alike. "Later" is by each device's own clock, which are
   set by the network and agree to well within the time between two edits by hand. This runs without asking, as courses are small and
   the athlete's own; the iPhone reloads when courses arrived, the Mac's calendar when they reached it. Never through iCloud.
-  Asking on a drag-copy of a done workout whether to copy its route as the new plan's course is part of IOS-164, a course
-  from an activity's track.
+  A copy of a done workout without a course, whose activity has a route here, asks whether the route becomes the copy's
+  course (IOS-164, below).
 
 **Courses** (IOS-159, see `courses.md`): the library panel has a fourth side, Courses, with the courses by name and length,
 a search field, and a "+" that adds one or more GPX files; GPX files dropped on that side are added too, and the last one
@@ -234,6 +234,12 @@ field, its map and Elevation cards, which open larger in a sheet, and Delete, wh
 the Delete key) and takes the course off its plans and races. The race inspector has the Course row, and the inspector of a
 plan not yet done shows its course (its own, else its race day's) below the steps; the plan's Course row comes with the
 iPhone's form (IOS-158). A plan copied with Option keeps its course. Courses aren't undone with Command-Z.
+
+A course from a done workout's track (IOS-164): "Save as Course" in the card's menu and under the route in the inspector
+makes one, named as the card is, and selects it; the "+" of the Courses side has "New Course from Activity…", a list of
+the last year's workouts with a route. A copy of a done workout without a course (a drag, Option or "Plan Again a Week
+Later") asks "Use the route of … as the course?" when the workout has a route here: "Use Route as Course" makes the
+course and gives it to the copy, which Command-Z takes back (the course stays); "No Course" leaves the copy without.
 
 **On the Mac:** an iPhone button above the calendar shows the code or the pairing; a bar shows an upload coming in. A new profile
 gives the calendar a new model, with the athlete's zones, week start and time zone.

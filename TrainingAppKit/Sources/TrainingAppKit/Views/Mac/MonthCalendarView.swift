@@ -572,6 +572,11 @@ private struct MonthEntryView: View {
     /// The details, and moving and copying without a drag, for the keyboard and VoiceOver.
     @ViewBuilder private var menu: some View {
         Button("Show Details") { select() }
+        // A course of a done workout's track (IOS-164); one without a route says so.
+        if entry.status == .completed {
+            Button("Save as Course") { Task { await viewModel.saveCourse(fromActivityID: entry.id, named: entry.title) } }
+                .disabled(viewModel.courses.isImporting)
+        }
         if let planID = entry.planID {
             Divider()
             moveButton("Move to Today", planID: planID, to: .now, copies: false)
@@ -782,6 +787,20 @@ private struct CourseDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // A done workout was copied (IOS-164): its route can be the copy's course.
+            .confirmationDialog(
+                "Use the route of “\(viewModel.routeCourseQuestion?.title ?? "")” as the course?",
+                isPresented: Binding(
+                    get: { viewModel.routeCourseQuestion != nil },
+                    set: { if !$0 { viewModel.routeCourseQuestion = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Use Route as Course") { Task { await viewModel.useRouteAsCourse() } }
+                Button("No Course", role: .cancel) { viewModel.routeCourseQuestion = nil }
+            } message: {
+                Text("The copy is then run the same way, with its map and elevation. The course is added to your Courses.")
+            }
             .confirmationDialog(
                 "Delete “\(viewModel.courseToDelete?.name ?? "")”?",
                 isPresented: Binding(

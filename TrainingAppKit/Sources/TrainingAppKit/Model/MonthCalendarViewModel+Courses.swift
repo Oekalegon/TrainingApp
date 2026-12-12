@@ -81,4 +81,78 @@ extension MonthCalendarViewModel {
         guard let plan = plan(id: planID) else { return nil }
         return model.courseID(for: plan, calendar: calendar)
     }
+
+    // MARK: - From an activity (IOS-164)
+
+    /// Makes a course of the done workout's track, named as the calendar shows it, and selects the course, which the
+    /// inspector then shows; ``CoursesViewModel/errorMessage`` says why when there is none to make.
+    ///
+    /// - Returns: Whether a course was made.
+    @discardableResult
+    func saveCourse(fromActivityID id: UUID, named name: String, asOf today: Date = .now) async -> Bool {
+        guard let activity = await activity(id: id) else { return false }
+        guard let course = await courses.saveCourse(from: activity, named: name, asOf: today) else { return false }
+        // The course in the inspector says where it went; no note is needed.
+        courses.savedCourse = nil
+        select(courseID: course.id)
+        return true
+    }
+
+    /// "Use Route as Course": makes a course of the copied workout's track and gives it to the copy, as one change that
+    /// Command-Z takes back (the course itself stays in the list, as courses live outside the plans' undo).
+    ///
+    /// - Returns: Whether the copy has the course.
+    @discardableResult
+    func useRouteAsCourse(asOf today: Date = .now) async -> Bool {
+        guard let question = routeCourseQuestion else { return false }
+        routeCourseQuestion = nil
+        guard let activity = await activity(id: question.activityID) else { return false }
+        let course: Course
+        do {
+            course = try await CoursesViewModel.saveCourse(from: activity, named: question.title, into: model, asOf: today)
+        } catch {
+            courses.errorMessage = CoursesViewModel.fromActivityErrorText(error)
+            return false
+        }
+        return await change("given its course", asOf: today) { [self] in
+            // The copy may have been undone meanwhile.
+            guard let before = try await snapshot(planID: question.planID) else { return nil }
+            var plan = before.plan
+            plan.courseID = course.id
+            try await model.add(plan, asOf: today)
+            return PlanChange(
+                name: "Use Route as Course", planID: plan.id, before: before, after: try await snapshot(planID: plan.id))
+        }
+    }
+
+    /// The question for a copy of the done workout `activityID`, or `nil` when it has no route here to ask about.
+    func routeQuestion(copyID: UUID, activityID: UUID, workoutID: UUID) async throws -> RouteCourseQuestion? {
+        guard let activity = await activity(id: activityID) else { return nil }
+        var hasRoute = try await model.route(activityID: activityID) != nil
+        if !hasRoute {
+            for part in try await model.components(ofJoinedActivity: activityID) where !hasRoute {
+                hasRoute = try await model.route(activityID: part.id) != nil
+            }
+        }
+        guard hasRoute else { return nil }
+        let workoutName = model.workouts.first { $0.id == workoutID }?.name
+        let title = activity.title ?? workoutName.flatMap { $0.isEmpty ? nil : $0 } ?? activity.sport.displayName
+        return RouteCourseQuestion(planID: copyID, activityID: activityID, title: title)
+    }
+
+    /// The activity, loaded or from the store.
+    private func activity(id: UUID) async -> Activity? {
+        if let loaded = model.activities.first(where: { $0.id == id }) { return loaded }
+        return try? await model.stores.activityStore.activity(id: id)
+    }
+}
+
+/// Whether the route of a copied done workout becomes the copy's course (IOS-164).
+struct RouteCourseQuestion: Equatable, Sendable {
+    /// The copy.
+    let planID: UUID
+    /// The done workout whose route it would be.
+    let activityID: UUID
+    /// The done workout's name, which the course takes.
+    let title: String
 }

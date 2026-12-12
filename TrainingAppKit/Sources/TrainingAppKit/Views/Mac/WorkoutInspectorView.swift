@@ -175,6 +175,11 @@ struct WorkoutInspectorView: View {
         let activity = completed.activity
         if let routeMap {
             routeMapPreview(routeMap)
+            // To run it again (IOS-164): the course is then selected and shown here.
+            Button("Save as Course") {
+                Task { await viewModel.saveCourse(fromActivityID: activity.activity.id, named: entry.title) }
+            }
+            .disabled(viewModel.courses.isImporting)
         }
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
             row("Sport", activity.activity.sport.displayName)

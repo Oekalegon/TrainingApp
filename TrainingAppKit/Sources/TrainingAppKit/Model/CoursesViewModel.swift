@@ -11,6 +11,8 @@ public final class CoursesViewModel {
     private let system: DistanceSystem
     /// What went wrong with the last import or change, for an alert.
     public var errorMessage: String?
+    /// The course just made of an activity (IOS-164), for a note that says where it went; cleared when that closes.
+    public var savedCourse: CourseSummary?
     /// Whether an import is running, so a second tap doesn't read the file twice.
     public private(set) var isImporting = false
 
@@ -87,5 +89,90 @@ public final class CoursesViewModel {
     static func importErrorText(_ error: Error) -> String {
         if let error = error as? CourseGPXReader.ReadError, let text = error.errorDescription { return text }
         return "Couldn't add the course: \(error.localizedDescription)"
+    }
+
+    // MARK: - From an activity (IOS-164)
+
+    /// Makes a course of `activity`'s track and adds it; the course, or `nil` with ``errorMessage`` set. Sets
+    /// ``savedCourse`` for the note that says where it went.
+    ///
+    /// - Parameter name: The activity's name as it is shown, which the course takes.
+    @discardableResult
+    public func saveCourse(from activity: Activity, named name: String, asOf now: Date = .now) async -> Course? {
+        guard !isImporting else { return nil }
+        isImporting = true
+        defer { isImporting = false }
+        do {
+            let course = try await Self.saveCourse(from: activity, named: name, into: model, asOf: now)
+            savedCourse = course.summary
+            return course
+        } catch {
+            errorMessage = Self.fromActivityErrorText(error)
+            return nil
+        }
+    }
+
+    /// Why an activity has no course to make: it has no route here.
+    enum FromActivityError: Error, Equatable {
+        case noRoute
+    }
+
+    static func saveCourse(from activity: Activity, named name: String, into model: TrainingModel, asOf now: Date) async throws -> Course {
+        guard let course = try await CourseFromActivity.make(of: activity, named: name, model: model, now: now) else {
+            throw FromActivityError.noRoute
+        }
+        return try await model.save(course, asOf: now)
+    }
+
+    static func fromActivityErrorText(_ error: Error) -> String {
+        if error as? FromActivityError == .noRoute {
+            return "This activity has no route on this device, so there's no course to make of it."
+        }
+        return "Couldn't make the course: \(error.localizedDescription)"
+    }
+
+    /// An activity a course can be made of, for "New Course from Activity…".
+    public struct RouteChoice: Identifiable, Equatable, Sendable {
+        public let activity: Activity
+        /// Its name as the calendar shows it, which the course takes.
+        public let title: String
+        public var id: UUID { activity.id }
+
+        public static func == (lhs: RouteChoice, rhs: RouteChoice) -> Bool {
+            lhs.activity.id == rhs.activity.id && lhs.title == rhs.title
+        }
+    }
+
+    /// How far back "New Course from Activity…" looks.
+    static let choiceDays = 365
+
+    /// The activities of the last year that have a route on this device, their own or their parts', newest first.
+    public func routeChoices(asOf today: Date = .now) async -> [RouteChoice] {
+        do {
+            guard let routeStore = model.stores.routeStore else { return [] }
+            let withRoute = try await routeStore.activityIDsWithRoute()
+            guard !withRoute.isEmpty else { return [] }
+            let start = today.addingTimeInterval(-Double(Self.choiceDays) * 86_400)
+            let activities = try await model.stores.activityStore.activities(in: start...today)
+            let plans = try await model.stores.planStore.plans(in: start...today.addingTimeInterval(86_400))
+            let workoutNames = Dictionary(model.workouts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            var choices: [RouteChoice] = []
+            for activity in activities.sorted(by: { $0.start > $1.start }) {
+                var hasRoute = withRoute.contains(activity.id)
+                if !hasRoute {
+                    hasRoute = try await model.components(ofJoinedActivity: activity.id).contains { withRoute.contains($0.id) }
+                }
+                guard hasRoute else { continue }
+                let planName = activity.linkedPlanID
+                    .flatMap { id in plans.first { $0.id == id } }
+                    .flatMap { workoutNames[$0.workoutID] }
+                    .flatMap { $0.isEmpty ? nil : $0 }
+                choices.append(RouteChoice(activity: activity, title: activity.title ?? planName ?? activity.sport.displayName))
+            }
+            return choices
+        } catch {
+            errorMessage = "The activities couldn't be read: \(error.localizedDescription)"
+            return []
+        }
     }
 }
