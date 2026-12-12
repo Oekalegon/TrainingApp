@@ -286,7 +286,7 @@ Design and decisions (agreed 2026-12-09): `docs/design/activity-sheet.md`. Repla
 
 Design and decisions (agreed 2026-12-12): `docs/design/courses.md`. Routes for coming runs and races, from GPX files or drawn on the map, attached to planned workouts and races, with their elevation and map; on the iPhone and the Mac. Takes up the courses part of MAC-108.
 
-- [ ] **IOS-156** (TrainingKit) The course: `Course`, a local-only `CourseStore` with deleted courses remembered, `courseID` on `PlannedActivity` and `Race`, `TrainingModel+Courses`. **Built 2026-12-12** on TrainingKit `feature/TRAIN-IOS-156-courses` (the record is `ZCourseRecord`, so it sorts after every shipped model; tests pass), not yet merged; the app's `StoreSet` still has to be given the course store (IOS-158).
+- [x] **IOS-156** (TrainingKit) The course: `Course`, a local-only `CourseStore` with deleted courses remembered, `courseID` on `PlannedActivity` and `Race`, `TrainingModel+Courses`. **Merged 2026-12-12** (TrainingKit#180; the record is `ZCourseRecord`, so it sorts after every shipped model). The app's `StoreSet` still has to be given the course store (IOS-158), and `MonthCalendarViewModel.copy(planID:to:)` should keep `courseID` (IOS-159).
 - [ ] **IOS-157** (App, shared) GPX to `Course`; the elevation profile, card and detail against distance; the course on a map.
 - [ ] **IOS-158** (App) iPhone: Athlete ▸ Courses, a Course row in the planned workout sheet and the race form, Elevation and map cards in the Planned Workout view.
 - [ ] **IOS-159** (App) Mac: Courses in the library panel (import, drop a `.gpx`), a Course row in the workout and race inspectors, elevation and map for a planned workout; MAC-108's "copy the route as the course" on a drag-copy.
