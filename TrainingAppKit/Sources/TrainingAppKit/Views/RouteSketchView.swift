@@ -22,8 +22,11 @@ struct RouteSketchView: View {
             for line in lines {
                 path.addLines(line)
             }
-            let round = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
-            context.stroke(path, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+            let round = StrokeStyle(lineWidth: AppAccent.lineWidth, lineCap: .round, lineJoin: .round)
+            // The same line and edge as on a map, quieter than the kit's.
+            context.stroke(
+                path, with: .color(.white),
+                style: StrokeStyle(lineWidth: AppAccent.lineWidth + 1.5, lineCap: .round, lineJoin: .round))
             context.stroke(path, with: .color(Self.line), style: round)
             if let first = lines.first?.first {
                 dot(at: first, color: Self.start, in: &context)
