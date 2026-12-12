@@ -164,12 +164,8 @@ struct PlannedWorkoutFormFields: View {
             } else {
                 Button("Find the Best Workout…", systemImage: "list.number") { suggestions = viewModel.makeSuggestions() }
                     .modifier(suggestionsSheet)
-                Picker("Template", selection: $viewModel.selectedTemplate) {
-                    Text("Select a template").tag(nil as WorkoutTemplate?)
-                    ForEach(viewModel.templates) { template in
-                        Text(template.name).tag(template as WorkoutTemplate?)
-                    }
-                }
+                // By sport, kind and folder, as in the library (MVP2-162).
+                TemplatePickerMenu(selection: $viewModel.selectedTemplate, templates: viewModel.templates)
                 TextField("Name", text: $viewModel.workoutName)
             }
             venueRow

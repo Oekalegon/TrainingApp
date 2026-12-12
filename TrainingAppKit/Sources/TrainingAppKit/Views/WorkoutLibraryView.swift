@@ -2,7 +2,8 @@ import SwiftUI
 import TrainingCore
 
 /// The Workout Library (MVP2-21, IOS-112, design doc §2.4), pushed from the More tab onto its stack: the workout templates the athlete can plan, grouped
-/// by sport. Each row shows the template's default title and how often it's planned; tapping it
+/// by sport and then by kind (MVP2-162): a kind pushes ``TemplateKindScreen``, with the athlete's folders and the templates in
+/// none, and a folder pushes ``TemplateFolderScreen``. Each template row shows the template's default title and how often it's planned; tapping it
 /// pushes ``WorkoutTemplateDetailView``, whose "Plan This Workout" button opens the planned-workout
 /// sheet with the template already picked. The "+" button opens the Structured Workout creator
 /// (MVP2-140) for a template of the athlete's own. MVP5's plan builder lives in Plans, next to it in More.
@@ -32,6 +33,12 @@ struct WorkoutLibraryView: View {
             // id, not by entry: the detail reads its entry live, so a plan saved from it updates the counts there too.
             .navigationDestination(for: TemplateRoute.self) { route in
                 WorkoutTemplateDetailView(viewModel: viewModel, templateID: route.id)
+            }
+            .navigationDestination(for: TemplateKindRoute.self) { route in
+                TemplateKindScreen(viewModel: viewModel, route: route)
+            }
+            .navigationDestination(for: TemplateFolderRoute.self) { route in
+                TemplateFolderScreen(viewModel: viewModel, route: route)
             }
             // The same detail, for a result, which can't link (see ``SearchView/Presentation/embedded(onSelectTemplate:)``).
             .navigationDestination(item: $openedTemplate) { route in
@@ -75,11 +82,9 @@ private struct LibraryOrResults: View {
     }
 }
 
-/// Every template, grouped by sport, each pushing ``WorkoutTemplateDetailView``.
+/// The kinds of each sport (MVP2-162), each pushing ``TemplateKindScreen``.
 private struct WorkoutLibraryList: View {
     let viewModel: WorkoutLibraryViewModel
-    /// The row a swipe asked to delete, until the athlete confirms.
-    @State private var pendingDelete: WorkoutLibraryViewModel.Entry?
 
     var body: some View {
         List {
@@ -89,16 +94,9 @@ private struct WorkoutLibraryList: View {
             }
             ForEach(viewModel.sections()) { section in
                 Section(section.sport.displayName) {
-                    ForEach(section.entries) { entry in
-                        NavigationLink(value: TemplateRoute(id: entry.id)) {
-                            WorkoutTemplateRow(entry: entry)
-                        }
-                        .swipeActions(edge: .trailing) {
-                            if entry.isCustom {
-                                Button("Delete", systemImage: "trash", role: .destructive) {
-                                    pendingDelete = entry
-                                }
-                            }
+                    ForEach(section.kinds) { kind in
+                        NavigationLink(value: TemplateKindRoute(sport: section.sport, kind: kind.kind)) {
+                            TemplateGroupRow(title: kind.kind.displayName, symbolName: kind.kind.symbolName, count: kind.count)
                         }
                     }
                 }
@@ -109,24 +107,6 @@ private struct WorkoutLibraryList: View {
         #endif
         // Each time the library appears: plans made on the week view since count too.
         .task { await viewModel.reload() }
-        .confirmationDialog(
-            "Delete this workout template?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible, presenting: pendingDelete
-        ) { entry in
-            Button("Delete Workout Template", role: .destructive) {
-                Task { await viewModel.deleteTemplate(id: entry.id) }
-            }
-        } message: { entry in
-            Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
-        }
-        .alert("Couldn't Delete Workout Template", isPresented: Binding(
-            get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } }
-        ), presenting: viewModel.actionError) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { message in
-            Text(message)
-        }
     }
 }
 

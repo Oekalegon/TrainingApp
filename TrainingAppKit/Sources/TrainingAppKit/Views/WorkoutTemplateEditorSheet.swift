@@ -12,6 +12,9 @@ struct WorkoutTemplateEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isShowingSaveError = false
     @State private var isConfirmingDiscard = false
+    /// Whether the athlete is naming a new folder for the Folder row (MVP2-162).
+    @State private var isNamingFolder = false
+    @State private var newFolderName = ""
     /// The step that is open for editing, if any: tapping a step expands it in place and collapses the
     /// one that was open.
     @State private var expandedStepID: UUID?
@@ -156,6 +159,39 @@ struct WorkoutTemplateEditorSheet: View {
             ForEach(WorkoutPurpose.allCases, id: \.self) { purpose in
                 Text(purpose.displayName).tag(purpose)
             }
+        }
+        folderRow
+    }
+
+    /// The folder inside the template's kind (MVP2-162): none, one of the folders there, or a new one.
+    private var folderRow: some View {
+        LabeledContent("Folder") {
+            Menu {
+                Button("No Folder") { viewModel.draft.folder = nil }
+                let names = viewModel.folderNames()
+                if !names.isEmpty { Divider() }
+                ForEach(names, id: \.self) { name in
+                    Button(name) { viewModel.draft.folder = name }
+                }
+                Divider()
+                Button("New Folder…") {
+                    newFolderName = ""
+                    isNamingFolder = true
+                }
+            } label: {
+                Text(viewModel.draft.folder ?? "None")
+            }
+            #if os(macOS)
+            .fixedSize()
+            #endif
+        }
+        .accessibilityHint("A folder inside \(viewModel.kind.displayName) in the library")
+        .alert("New Folder", isPresented: $isNamingFolder) {
+            TextField("Name", text: $newFolderName)
+            Button("OK") { viewModel.draft.folder = WorkoutTemplate.folderName(newFolderName) ?? viewModel.draft.folder }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A folder inside \(viewModel.kind.displayName).")
         }
     }
 

@@ -82,7 +82,10 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
 - If that workout has a route, the Mac asks whether to copy it too, as the new plan's course.
 - Workouts and plans in the calendar are selectable. An inspector panel beside the calendar shows everything about the selected
   one (decided 2026-12-04, instead of a popover on click; there is no window per workout either).
-- The workout library is a panel left of the calendar, from which a workout is dragged onto a day (decided 2026-12-04). The step
+- The workout library is a panel left of the calendar, from which a workout is dragged onto a day (decided 2026-12-04). Since
+  MVP2-162 its workouts are an outline, sport ▸ kind ▸ folder ▸ workout, with kinds and folders that open and shut with a
+  click and stay so; a workout dragged onto a folder is filed there, onto its kind taken out of its folder; its context menu
+  has Move to Folder. The workout chooser for a day is the same outline. The step
   builder opens as a sheet over the calendar, as on the iPhone (decided 2026-12-04; see "The step builder" below).
 - The inspector saves each change as it is made, with no Edit, Save or Cancel, and a dropped workout is planned at once; Delete
   is in the workout's context menu and on the Delete key; undo and redo cover all of it (decided 2026-12-04).

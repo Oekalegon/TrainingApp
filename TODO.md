@@ -14,7 +14,7 @@ Nothing right now.
 
 ## MVP2: Workout templates
 
-- [ ] **MVP2-162** (TrainingKit, App) A hierarchy for the workout templates (asked for 2026-12-05): group them in levels instead of one list per sport, in the libraries and template pickers on iPhone and Mac. The levels are still to be agreed.
+- [x] **MVP2-162** (TrainingKit, App) A hierarchy for the workout templates (asked for 2026-12-05): group them in levels instead of one list per sport, in the libraries and template pickers on iPhone and Mac. Built 2026-12-12: sport ▸ kind ▸ the athlete's folders (`WorkoutTemplate.folder`, `WorkoutKind`); the iPhone drills down, the Mac panel and chooser are an outline with drag onto a folder, the planned-workout sheet's picker has the same levels; built-in templates are filed per device. See `docs/design/template-hierarchy.md`.
 - [ ] **MVP2-163** (TrainingKit, App) Offer only sensible values for workout template parameters, on iPhone and Mac (asked for 2026-12-05): today they allow far too much detail (a long run of 12.32 km makes no sense; it is 12 or 13 km). The steps grow with the size of the value and depend on the kind of workout.
   - Long run distance: a slider in whole kilometres, plus buttons for 10, 15, 20, 25, 30 and 35 km.
   - Number of intervals: perhaps only buttons, for 4, 6, 8, 10, 15 and 20.

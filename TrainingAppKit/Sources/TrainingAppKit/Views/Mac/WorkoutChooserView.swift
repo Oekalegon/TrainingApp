@@ -40,7 +40,7 @@ struct WorkoutChooserView: View {
             if sections.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
-                LibraryList(sections: sections) { entry in
+                LibraryList(sections: sections, isSearching: !query.isEmpty) { entry in
                     Button {
                         Task { await viewModel.plan(templateID: entry.id, on: day) }
                     } label: {
