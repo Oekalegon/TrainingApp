@@ -10,6 +10,8 @@ struct ActivityDetailScreen: View {
     var onChange: () -> Void = {}
     /// The joined activity, once this one was joined with another: the screen then shows it (IOS-121).
     @State private var joined: Activity?
+    /// For "Save as Course" (IOS-164); made once the screen is shown.
+    @State private var courses: CoursesViewModel?
 
     var body: some View {
         let shown = joined ?? activity
@@ -35,8 +37,10 @@ struct ActivityDetailScreen: View {
             onLinkPlan: { changed(await viewModel.linkActivity(shown, toPlan: $0)) },
             onUnlinkPlan: { changed(await viewModel.unlinkActivity(shown)) },
             onEdit: { edit in changed(await viewModel.editActivity(shown, with: edit) != nil) },
-            loadOwnTags: { await viewModel.ownActivityTags() }
+            loadOwnTags: { await viewModel.ownActivityTags() },
+            courses: courses
         )
+        .task { if courses == nil { courses = CoursesViewModel(model: viewModel.model) } }
         // A new activity loads its own route, place and parts.
         .id(shown.id)
     }

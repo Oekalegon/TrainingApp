@@ -1421,6 +1421,12 @@ its map and Elevation cards as in the Planned Workout view, Rename in the toolba
 kept on the device only; sending them between iPhone and Mac is MAC-108, and the Mac's screens are IOS-159. See
 `courses.md`.
 
+A course from an activity's track (IOS-164, `CourseFromActivity`): "Save as Course" in an activity's ⋯ menu, when it has
+a route, adds one named as the activity is shown, with a note that it is in More ▸ Courses; the Courses list's "+" also
+has "New Course from Activity…" (`ActivityRoutePicker`), the last year's activities with a route, newest first, whose
+course opens once made. The course is a copy: the route's points (a joined activity's parts in order) with the activity's
+heights where they reach, the GPS heights elsewhere; stored as a recorded line, like a GPX file, not as drawn.
+
 ## New activities (IOS-146)
 
 When an activity comes in, its Edit screen opens by itself, titled "New Activity", with the date, distance and duration on top. With several waiting they come one at a time, oldest first, counted in the title, with Skip All. An activity is asked about once, saved or not; so once something is entered a swipe no longer closes the sheet, and Skip All asks first. The sheet waits while another sheet or alert is up. Only activities started after the app first looked, and in the last 7 days, are asked about, so a first import of a history asks nothing. What was asked is kept on the device; nothing is synced.

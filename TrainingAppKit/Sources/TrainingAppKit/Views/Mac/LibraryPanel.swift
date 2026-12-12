@@ -33,6 +33,8 @@ struct LibraryPanel: View {
     /// Leaves archived, cancelled and finished plans, and past races, out of the Plans side.
     @AppStorage("showsOnlyCurrentPlans") private var showsOnlyCurrent = false
     @State private var isPickingCourses = false
+    /// "New Course from Activity…" is open (IOS-164).
+    @State private var isPickingActivity = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -57,6 +59,13 @@ struct LibraryPanel: View {
             switch result {
             case .success(let urls): Task { await viewModel.importCourses(from: urls) }
             case .failure(let error): viewModel.courses.errorMessage = error.localizedDescription
+            }
+        }
+        // A course of a done workout's track (IOS-164), selected once it is made.
+        .sheet(isPresented: $isPickingActivity) {
+            ActivityRoutePicker(courses: viewModel.courses) { course in
+                viewModel.courses.savedCourse = nil
+                viewModel.select(courseID: course.id)
             }
         }
     }
@@ -95,12 +104,17 @@ struct LibraryPanel: View {
                     .imageScale(.large)
                     .help("Make a workout of your own (⇧⌘N)")
             case .courses:
-                Button("Add Course", systemImage: "plus") { isPickingCourses = true }
-                    .buttonStyle(.borderless)
-                    .labelStyle(.iconOnly)
-                    .imageScale(.large)
-                    .disabled(viewModel.courses.isImporting)
-                    .help("Add a course from a GPX file")
+                Menu("Add Course", systemImage: "plus") {
+                    Button("Add GPX Files…") { isPickingCourses = true }
+                    Button("New Course from Activity…") { isPickingActivity = true }
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .labelStyle(.iconOnly)
+                .imageScale(.large)
+                .fixedSize()
+                .disabled(viewModel.courses.isImporting)
+                .help("Add a course from a GPX file or a done workout")
             case .issues:
                 Text(viewModel.issueSummary)
                     .font(.callout)

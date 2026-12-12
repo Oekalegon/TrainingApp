@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 struct CoursesView: View {
     @State var viewModel: CoursesViewModel
     @State private var isPicking = false
+    /// "New Course from Activity…" is open (IOS-164).
+    @State private var isPickingActivity = false
     @State private var selected: CourseSummary?
     @State private var renaming: CourseSummary?
     @State private var newName = ""
@@ -49,14 +51,26 @@ struct CoursesView: View {
                 } actions: {
                     Button("Add GPX File") { isPicking = true }
                         .disabled(viewModel.isImporting)
+                    Button("New Course from Activity") { isPickingActivity = true }
+                        .disabled(viewModel.isImporting)
                 }
             }
         }
         .navigationTitle(MoreRoute.courses.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Course", systemImage: "plus") { isPicking = true }
-                    .disabled(viewModel.isImporting)
+                Menu("Add Course", systemImage: "plus") {
+                    Button("Add GPX File…", systemImage: "doc") { isPicking = true }
+                    Button("New Course from Activity…", systemImage: "figure.run") { isPickingActivity = true }
+                }
+                .disabled(viewModel.isImporting)
+            }
+        }
+        // A course of an activity's track (IOS-164), opened once it is made.
+        .sheet(isPresented: $isPickingActivity) {
+            ActivityRoutePicker(courses: viewModel) { course in
+                viewModel.savedCourse = nil
+                selected = course.summary
             }
         }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: Self.gpxTypes) { result in
