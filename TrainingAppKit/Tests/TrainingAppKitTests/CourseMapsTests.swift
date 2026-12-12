@@ -134,4 +134,36 @@ struct CourseMapsTests {
         let found = try await MacStores.courseUses(in: store, asOf: today, calendar: Calendar(identifier: .gregorian))
         #expect(found == [course: day(2), other: day(20)])
     }
+
+    @Test("a course changed here checks the Mac at once; loading the courses, or those from the Mac, doesn't")
+    func changedHere() async throws {
+        let folder = try folder()
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        try await mac.saveCourse(course(column: 1))
+        let checks = Mutex(0)
+        var connector = MemoryConnector(
+            receiver: LinkReceiver(inbox: LinkInbox(directory: folder.appending(path: "inbox")), store: mac, courses: mac))
+        connector.beforeConnecting = { checks.withLock { $0 += 1 } }
+        let model = MacUploadViewModel(
+            secrets: MemorySecrets(), connector: connector,
+            sender: LinkSender(store: phone, profile: { nil }, asOf: today, courses: phone),
+            defaults: UserDefaults(suiteName: "link-\(UUID().uuidString)")!)
+        #expect(await model.pair(code: LinkPairingCode.generate().formatted))
+        #expect(model.coursesRevision == 1)
+        let afterPairing = checks.withLock { $0 }
+
+        // The first list seen, then the one with the course from the Mac: loads, not changes.
+        await model.coursesChanged([], asOf: today)
+        await model.coursesChanged(try await phone.courseSummaries(), asOf: today)
+        #expect(checks.withLock { $0 } == afterPairing)
+
+        let added = course(column: 2)
+        try await phone.saveCourse(added)
+        await model.coursesChanged(try await phone.courseSummaries(), canCheck: false, asOf: today)
+        #expect(checks.withLock { $0 } == afterPairing)
+        try await phone.deleteCourse(id: added.id, at: day(1))
+        await model.coursesChanged(try await phone.courseSummaries(), asOf: today)
+        #expect(checks.withLock { $0 } == afterPairing + 1)
+        #expect(try await mac.courseDeletions().map(\.id) == [added.id])
+    }
 }

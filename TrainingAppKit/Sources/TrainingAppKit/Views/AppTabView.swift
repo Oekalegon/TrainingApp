@@ -240,8 +240,9 @@ public struct AppTabView: View {
             if let mapLibrary { macUpload?.maps?.show(in: mapLibrary) }
         }
         // A course was added, changed or deleted here (IOS-160): the Mac gets it at once, and builds its map first.
-        .onChange(of: viewModel.model.courses) { _, _ in
-            if scenePhase == .active { Task { await macUpload?.check() } }
+        .onChange(of: viewModel.model.courses, initial: true) { _, courses in
+            let canCheck = scenePhase == .active
+            Task { await macUpload?.coursesChanged(courses, canCheck: canCheck) }
         }
         // Courses came from the Mac, or were deleted there (MAC-108): the lists and the plans' cards read them.
         .onChange(of: macUpload?.coursesRevision) { _, _ in

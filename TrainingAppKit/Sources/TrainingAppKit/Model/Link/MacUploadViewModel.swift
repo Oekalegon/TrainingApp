@@ -61,6 +61,9 @@ public final class MacUploadViewModel {
     public private(set) var mapsRevision = 0
     /// Goes up when the comparison with the Mac added, changed or deleted courses here (MAC-108), so the app reloads them.
     public private(set) var coursesRevision = 0
+    /// The courses as last seen here, by id and last change; `nil` before the first sighting and after courses came
+    /// from the Mac, so that loading them isn't taken for a change made here (IOS-160).
+    private var seenCourses: [UUID: Date]?
     public var uploadsWithoutAsking: Bool {
         didSet { defaults.set(uploadsWithoutAsking, forKey: Self.automaticKey) }
     }
@@ -316,11 +319,31 @@ public final class MacUploadViewModel {
             }
         }
         guard let sent else { return }
-        if sent.coursesChangedHere > 0 { coursesRevision += 1 }
+        if sent.coursesChangedHere > 0 { coursesFromMac() }
         status = .upToDate(today)
         question = nil
         await offerMaps(asOf: today)
         await runRequested(asOf: today)
+    }
+
+    /// The app's courses as they are now (IOS-160). A course added, changed or deleted here goes to the Mac at once, which
+    /// then builds its map first; the first list seen, and the first after courses came from the Mac, is only noted. An
+    /// empty list before any is seen is the model before its first load, so the list that load brings is the first one:
+    /// the very first course of all goes at the next check instead.
+    ///
+    /// - Parameter canCheck: Whether the app is on screen, where the Mac may be looked for.
+    public func coursesChanged(_ courses: [CourseSummary], canCheck: Bool = true, asOf today: Date = .now) async {
+        let now = Dictionary(courses.map { ($0.id, $0.modifiedAt) }, uniquingKeysWith: { first, _ in first })
+        let previous = seenCourses
+        guard previous != nil || !now.isEmpty else { return }
+        seenCourses = now
+        guard canCheck, let previous, previous != now else { return }
+        await check(asOf: today)
+    }
+
+    private func coursesFromMac() {
+        coursesRevision += 1
+        seenCourses = nil
     }
 
     /// What was asked for while another exchange ran: the maps, then another look.
@@ -335,7 +358,7 @@ public final class MacUploadViewModel {
     }
 
     private func offer(_ pending: LinkSender.Pending, asOf today: Date) async {
-        if pending.coursesChangedHere > 0 { coursesRevision += 1 }
+        if pending.coursesChangedHere > 0 { coursesFromMac() }
         macBlocks = pending.mapBlocks
         missingMaps()
         if pending.isEmpty {

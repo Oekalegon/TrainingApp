@@ -59,7 +59,8 @@ Each part is its own pull request.
    **As built (2026-12-12):** on the iPhone every check with the Mac notes the blocks of all courses, those that just came
    from the Mac included (`WantedMapBlocks.note(courses:read:)`, a course read again only when it changed), so they are
    asked for first and fetched within the quiet limit; a course is somewhere the athlete means to run, attached or not.
-   A course added, renamed or deleted here starts a check at once (`AppTabView`, on `model.courses`), and so does a course
+   A course added, renamed or deleted here starts a check at once (`MacUploadViewModel.coursesChanged`, from
+   `AppTabView`; the list the first load brings, and the one after courses came from the Mac, are only noted), and so does a course
    map that is opened (a plan's or race's card, the course screen) whose blocks weren't on the list yet
    (`ActivityRouteSource.courseMap`, `noteTiles`). On the Mac, `MacMapsModel` builds in this order: the blocks asked for
    (the iPhone's, or of a course or workout opened on the Mac); then the courses' blocks, of the soonest planned workout
