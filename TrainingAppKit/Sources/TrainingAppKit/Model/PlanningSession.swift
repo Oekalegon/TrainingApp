@@ -149,9 +149,11 @@ public final class PlanningSession {
         #endif
     }
 
+    #if os(macOS)
     private func show(heights progress: HeightsProgress?) {
         heightsProgress = progress
     }
+    #endif
 
     /// Fills in the heights of the courses that lack them and can have them (IOS-163): after new grids, and after
     /// courses came from the iPhone.
