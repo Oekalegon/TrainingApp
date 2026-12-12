@@ -66,6 +66,14 @@ public final class PlannedWorkoutSheetViewModel {
     /// The parameters edit mode offers, in the template's order — empty when ``canEditParameters`` is
     /// `false`.
     public var editableParameters: [WorkoutTemplateParameter] { editedTemplate?.parameters ?? [] }
+    /// The kind of the template being planned or edited, which decides the steps of its sliders (MVP2-163).
+    public var parameterKind: WorkoutKind? { (selectedTemplate ?? editedTemplate)?.kind }
+
+    /// The values a parameter's slider offers (MVP2-163, MVP5-166): the grid for the template's kind, the range's ends and the
+    /// default.
+    public func sliderValues(of parameter: WorkoutTemplateParameter) -> [Double] {
+        parameter.sliderValues(kind: parameterKind)
+    }
     /// `true` when any parameter now differs from what the edited workout was built with.
     private var parametersChanged: Bool { editedTemplate != nil && parameterValues != originalParameterValues }
     /// `true` when the venue now differs from what the edited workout was built with; only a workout
@@ -400,14 +408,14 @@ public final class PlannedWorkoutSheetViewModel {
     /// dictionary write wouldn't trigger the guardrail simulation.
     ///
     /// A value inside the parameter's range is moved onto its nearest notch
-    /// (``WorkoutTemplateParameter/snapped(_:)``), whoever sends it: the slider already steps, but a rest
+    /// (``WorkoutTemplateParameter/snapped(_:kind:)``), whoever sends it: the slider already steps, but a rest
     /// of 94.3 seconds would still reach the workout from any other control. A value outside the range
     /// (which no slider can produce, for example a plan made elsewhere with a longer run than the
     /// template's range) is kept as given rather than silently clamped.
     public func setParameterValue(_ value: Double, forKey key: String) {
         let parameter = (selectedTemplate ?? editedTemplate)?.parameters.first { $0.key == key }
         if let parameter, parameter.sliderRange.contains(value) {
-            parameterValues[key] = parameter.snapped(value)
+            parameterValues[key] = parameter.snapped(value, kind: parameterKind)
         } else {
             parameterValues[key] = value
         }
@@ -437,7 +445,7 @@ public final class PlannedWorkoutSheetViewModel {
         // athlete's own 10 minutes in a 7.5 to 20 minute range), so the label and the thumb agree.
         // Editing an existing plan keeps the values it was made with.
         parameterValues = Dictionary(
-            uniqueKeysWithValues: selectedTemplate.parameters.map { ($0.key, $0.snapped($0.defaultValue)) }
+            uniqueKeysWithValues: selectedTemplate.parameters.map { ($0.key, $0.snapped($0.defaultValue, kind: selectedTemplate.kind)) }
         )
         venue = selectedTemplate.defaultVenue(for: model.athlete)
         nameIsCustomized = false

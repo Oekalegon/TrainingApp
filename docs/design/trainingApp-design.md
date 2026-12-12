@@ -1029,6 +1029,10 @@ browsing. MVP 5's plan builder will live in this tab too.
   values (the same step lines as the planned-workout detail screen), the estimated load at the
   default values, and "In Your Plan": how many plans use the template and
   the next one due that isn't done yet.
+- **Sensible values** (MVP2-163, MVP5-166, see `parameter-steps.md`): a parameter's slider in the planned-workout
+  sheet, on the iPhone and the Mac, moves along TrainingKit's `ParameterGrid` for the template's kind (durations by
+  5 s to 10 min as they grow, a long run's distance by 1 km), plus the range's ends and the default. The template
+  editor snaps a typed default or range end to the same grid.
 - **Plan This Workout** opens the "Create Planned Workout" sheet (§2.1) with the template already
   picked and today as the date. It uses the Watch setting at that moment (MVP2-118) and runs the
   Watch sync after saving, like the micro-cycle view's sheet.

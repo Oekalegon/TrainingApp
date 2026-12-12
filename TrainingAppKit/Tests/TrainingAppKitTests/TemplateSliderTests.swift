@@ -3,66 +3,63 @@ import Testing
 import TrainingCore
 @testable import TrainingAppKit
 
-/// The planned-workout sheet's sliders on every built-in template (MVP2-106): each has a step, the
-/// default and both ends of the range sit on its notches, so the thumb starts where the template says
-/// and a value can't land between two figures the athlete would type.
-@Suite("Template parameter sliders (MVP2-106)")
+/// The planned-workout sheet's sliders (MVP2-106, MVP2-163, MVP5-166): each offers TrainingKit's grid for the template's kind
+/// inside its range, plus the range's ends and the default, so the thumb starts where the template says and a value lands on
+/// something the athlete would plan.
+@Suite("Template parameter sliders (MVP2-163)")
 struct TemplateSliderTests {
-    @Test("every built-in parameter's default and range ends are on a notch of its slider")
-    func builtInParametersAreOnTheirNotches() {
-        var problems: [String] = []
+    private func parameter(_ unit: ParameterUnit, _ range: ClosedRange<Double>, default value: Double? = nil) -> WorkoutTemplateParameter {
+        WorkoutTemplateParameter(key: "p", name: "P", unit: unit, defaultValue: value ?? range.lowerBound, range: range)
+    }
+
+    @Test("every built-in parameter offers its default and both ends, ascending and without repeats")
+    func builtIns() {
         for template in BuiltInWorkoutTemplates.all {
             for parameter in template.parameters {
+                let values = parameter.sliderValues(kind: template.kind)
                 let range = parameter.sliderRange
-                let step = parameter.sliderStep
-                func onNotch(_ value: Double) -> Bool {
-                    let notches = (value - range.lowerBound) / step
-                    return abs(notches - notches.rounded()) < 1e-9
-                }
-                if !range.contains(parameter.defaultValue) {
-                    problems.append("\(template.name) / \(parameter.key): default \(parameter.defaultValue) outside \(range)")
-                }
-                if !onNotch(parameter.defaultValue) {
-                    problems.append("\(template.name) / \(parameter.key): default \(parameter.defaultValue) off the \(step) grid from \(range.lowerBound)")
-                }
-                if !onNotch(range.upperBound) {
-                    problems.append("\(template.name) / \(parameter.key): upper bound \(range.upperBound) off the \(step) grid from \(range.lowerBound)")
-                }
-                if range.upperBound - range.lowerBound < step {
-                    problems.append("\(template.name) / \(parameter.key): range \(range) narrower than its step \(step)")
-                }
+                #expect(values.first == range.lowerBound, "\(template.name) / \(parameter.key)")
+                #expect(values.last == range.upperBound, "\(template.name) / \(parameter.key)")
+                #expect(values.contains(parameter.defaultValue), "\(template.name) / \(parameter.key)")
+                #expect(zip(values, values.dropFirst()).allSatisfy { $0 < $1 }, "\(template.name) / \(parameter.key)")
+                #expect(values.count >= 2, "\(template.name) / \(parameter.key)")
             }
         }
-        #expect(BuiltInWorkoutTemplates.all.flatMap(\.parameters).count > 20)
-        #expect(problems.isEmpty, "\(problems.joined(separator: "\n"))")
     }
 
-    @Test("steps follow the unit and the length of the range")
-    func steps() {
-        func parameter(_ unit: ParameterUnit, _ range: ClosedRange<Double>) -> WorkoutTemplateParameter {
-            WorkoutTemplateParameter(key: "p", name: "P", unit: unit, defaultValue: range.lowerBound, range: range)
-        }
-        #expect(parameter(.minutes, 30...120).sliderStep == 5)
-        #expect(parameter(.minutes, 180...300).sliderStep == 5)
-        #expect(parameter(.minutes, 180...900).sliderStep == 15)
-        #expect(parameter(.minutes, 600...2400).sliderStep == 60)
-        #expect(parameter(.meters, 200...800).sliderStep == 50)
-        #expect(parameter(.meters, 2_000...30_000).sliderStep == 100)
-        #expect(parameter(.count, 3...12).sliderStep == 1)
+    @Test("a long run moves by kilometres, never 12.32 km; other kinds keep the grid")
+    func longRun() throws {
+        let distance = parameter(.meters, 10_000...35_000, default: 20_000)
+        #expect(distance.sliderValues(kind: .long).prefix(4) == [10_000, 11_000, 12_000, 13_000])
+        #expect(distance.snapped(12_320, kind: .long) == 12_000)
+        #expect(distance.snapped(12_600, kind: .long) == 13_000)
+        #expect(distance.sliderValues(kind: .interval) == [10_000, 15_000, 20_000, 25_000, 30_000, 35_000])
+
+        let longRun = try #require(BuiltInWorkoutTemplates.all.first { $0.kind == .long && $0.parameters.contains { $0.unit == .meters } })
+        let builtIn = try #require(longRun.parameters.first { $0.unit == .meters })
+        let values = builtIn.sliderValues(kind: longRun.kind)
+        #expect(zip(values, values.dropFirst()).allSatisfy { $1 - $0 <= 1_000 + 1e-9 })
     }
 
-    @Test("a value is moved to the nearest notch, counted from the lower bound, and kept in the range")
-    func snapping() {
-        let rest = WorkoutTemplateParameter(key: "rest", name: "Rest", unit: .minutes, defaultValue: 90, range: 60...180)
-        #expect(rest.snapped(94.3) == 95)
-        #expect(rest.snapped(92.4) == 90)
-        #expect(rest.snapped(10) == 60)
-        #expect(rest.snapped(500) == 180)
-        // Counted from the lower bound, so a range that doesn't start on a multiple of the step keeps its own notches.
-        let offset = WorkoutTemplateParameter(key: "d", name: "D", unit: .meters, defaultValue: 225, range: 225...825)
-        #expect(offset.snapped(262) == 275)
-        let reps = WorkoutTemplateParameter(key: "reps", name: "Reps", unit: .count, defaultValue: 6, range: 4...10)
-        #expect(reps.snapped(7.6) == 8)
+    @Test("durations grow in steps: 5 min under 100 min, then 10 min")
+    func durations() {
+        let easy = parameter(.minutes, 30 * 60...120 * 60, default: 45 * 60)
+        let values = easy.sliderValues(kind: .easy)
+        #expect(values.prefix(4) == [1_800, 2_100, 2_400, 2_700])
+        #expect(values.suffix(3) == [6_000, 6_600, 7_200])
+        #expect(easy.snapped(44 * 60, kind: .easy) == 45 * 60)
+    }
+
+    @Test("a range off the grid keeps its ends and its default; values are snapped inside the range")
+    func offGrid() {
+        let custom = parameter(.minutes, 450...1_200, default: 480)
+        #expect(custom.sliderValues(kind: nil) == [450, 480, 540, 600, 900, 1_200])
+        #expect(custom.snapped(10, kind: nil) == 450)
+        #expect(custom.snapped(5_000, kind: nil) == 1_200)
+        let sprint = parameter(.minutes, 6...20, default: 8)
+        #expect(sprint.sliderValues(kind: .hills) == [6, 8, 10, 15, 20])
+        let reps = parameter(.count, 4...10, default: 6)
+        #expect(reps.snapped(7.6, kind: .interval) == 8)
     }
 
     @Test("a parameter with no range gets half to double its default, and at least a band of one")
@@ -73,69 +70,21 @@ struct TemplateSliderTests {
         #expect(zero.sliderRange == 0...1)
     }
 
-    // MARK: The athlete's own templates
-
-    private func custom(_ unit: ParameterUnit, _ range: ClosedRange<Double>, default value: Double) -> WorkoutTemplateParameter {
-        WorkoutTemplateParameter(key: "p", name: "P", unit: unit, defaultValue: value, range: range)
+    @Test("the editor snaps a typed default or range end to the grid of the template's kind, in its own unit")
+    func editorSnaps() {
+        #expect(WorkoutTemplateDraft.Parameter.snapped(12_320, unit: .meters, kind: .long) == 12_000)
+        #expect(WorkoutTemplateDraft.Parameter.snapped(12_320, unit: .meters, kind: .tempo) == 10_000)
+        #expect(WorkoutTemplateDraft.Parameter.snapped(43, unit: .minutes, kind: .easy) == 45)
+        #expect(WorkoutTemplateDraft.Parameter.snapped(7.6, unit: .count, kind: .interval) == 8)
+        #expect(WorkoutTemplateDraft.Parameter.snapped(0, unit: .minutes, kind: .easy) == 0)
     }
 
-    /// Whether `value` is a notch of the parameter's slider, counted from its lower bound.
-    private func onNotch(_ value: Double, _ parameter: WorkoutTemplateParameter) -> Bool {
-        let notches = (value - parameter.sliderRange.lowerBound) / parameter.sliderStep
-        return abs(notches - notches.rounded()) < 1e-9
-    }
-
-    @Test("a custom duration range that isn't on whole minutes can still reach its maximum")
-    func oddMinuteRange() {
-        // 7.5 to 20 minutes with a 10 minute default: a whole-minute step from 7:30 would stop at 19:30.
-        let parameter = custom(.minutes, 450...1200, default: 600)
-
-        #expect(onNotch(parameter.sliderRange.upperBound, parameter))
-        #expect(onNotch(parameter.defaultValue, parameter))
-        #expect(parameter.sliderStep <= 60)
-        #expect(parameter.snapped(1200) == 1200)
-    }
-
-    @Test("a range in miles, held in metres, reaches its maximum and starts within half a notch of its default")
-    func imperialDistanceRange() {
-        let mile = 1609.344
-        let parameter = custom(.meters, 3 * mile...13 * mile, default: 8 * mile)
-
-        #expect(onNotch(parameter.sliderRange.upperBound, parameter))
-        #expect(parameter.sliderStep <= 100)
-        #expect(abs(parameter.snapped(parameter.defaultValue) - parameter.defaultValue) <= parameter.sliderStep / 2 + 1e-9)
-        #expect(parameter.snapped(13 * mile) == 13 * mile)
-    }
-
-    @Test("a step never exceeds the one its range length allows, and finer ones are used only when needed")
-    func stepStaysCoarseWhenItCan() {
-        #expect(custom(.minutes, 30...120, default: 60).sliderStep == 5)
-        #expect(custom(.minutes, 600...2400, default: 1200).sliderStep == 60)
-        // A default two seconds off the 5 s grid needs the 1 s step; one on it keeps 5 s.
-        #expect(custom(.minutes, 60...300, default: 132).sliderStep == 1)
-        #expect(custom(.minutes, 60...300, default: 120).sliderStep == 5)
-    }
-
-    @Test("a fractional count range is divided so its maximum is a notch")
-    func fractionalCountRange() {
-        let parameter = custom(.count, 2.5...10, default: 5)
-        #expect(onNotch(10, parameter))
-        #expect(parameter.sliderStep > 0)
-    }
-
-    @Test("a new plan's sliders start on a notch, and an edited plan keeps what it was made with")
+    @Test("a new plan's sliders start on an offered value, and an edited plan keeps what it was made with")
     @MainActor
-    func seedingSnapsOnlyNewPlans() throws {
-        let parameter = WorkoutTemplateParameter(
-            key: "duration", name: "Duration", unit: .minutes, defaultValue: 600, range: 450...1200
-        )
-        // No step puts both ends of this range in miles' metres on a notch, so the default ends up off one.
-        let mile = 1609.344
-        let off = WorkoutTemplateParameter(
-            key: "rest", name: "Rest", unit: .meters, defaultValue: 8 * mile, range: 3 * mile...13 * mile
-        )
+    func seeding() throws {
+        let duration = WorkoutTemplateParameter(key: "duration", name: "Duration", unit: .minutes, defaultValue: 600, range: 450...1200)
         let template = WorkoutTemplate(
-            name: "Mine", sport: .running, parameters: [parameter, off],
+            name: "Mine", sport: .running, parameters: [duration],
             blocks: [TemplateBlock(steps: [TemplateStep(kind: .work, goal: .time(.parameter("duration")))])]
         )
         let store = InMemoryStore()
@@ -147,15 +96,11 @@ struct TemplateSliderTests {
             athlete: .fixture(restingHeartRateBPM: 50, maxHeartRateBPM: 190)
         )
         let viewModel = PlannedWorkoutSheetViewModel(model: model, templates: [template], scheduler: nil)
-
         viewModel.selectedTemplate = template
 
-        for parameter in template.parameters {
-            let seeded = try #require(viewModel.parameterValues[parameter.key])
-            #expect(seeded == parameter.snapped(parameter.defaultValue))
-        }
-        // The default 12874.752 m is not on a notch; the new plan starts on the nearest one.
-        #expect(viewModel.parameterValues["rest"] != off.defaultValue)
-        #expect(abs((viewModel.parameterValues["rest"] ?? 0) - off.defaultValue) <= off.sliderStep / 2 + 1e-9)
+        #expect(viewModel.parameterValues["duration"] == 600)
+        #expect(viewModel.sliderValues(of: duration) == [450, 480, 540, 600, 900, 1_200])
+        viewModel.setParameterValue(700, forKey: "duration")
+        #expect(viewModel.parameterValues["duration"] == 600)
     }
 }

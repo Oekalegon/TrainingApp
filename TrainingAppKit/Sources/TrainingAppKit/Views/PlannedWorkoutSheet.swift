@@ -188,7 +188,7 @@ struct PlannedWorkoutFormFields: View {
             Section("Parameters") {
                 ForEach(viewModel.editableParameters) { parameter in
                     ParameterRow(
-                        parameter: parameter,
+                        parameter: parameter, values: viewModel.sliderValues(of: parameter),
                         value: Binding(
                             get: { viewModel.parameterValues[parameter.key] ?? parameter.defaultValue },
                             set: { viewModel.setParameterValue($0, forKey: parameter.key) }
@@ -227,7 +227,7 @@ struct PlannedWorkoutFormFields: View {
                 Section("Parameters") {
                     ForEach(selectedTemplate.parameters) { parameter in
                         ParameterRow(
-                            parameter: parameter,
+                            parameter: parameter, values: viewModel.sliderValues(of: parameter),
                             value: Binding(
                                 get: { viewModel.parameterValues[parameter.key] ?? parameter.defaultValue },
                                 set: { viewModel.setParameterValue($0, forKey: parameter.key) }
@@ -312,13 +312,31 @@ private struct SuggestionsSheet: ViewModifier {
     }
 }
 
-/// One template parameter's label plus a slider bound to its current value, ranged/formatted per
-/// `ParameterUnit`.
+/// One template parameter's label plus a slider bound to its current value, formatted per `ParameterUnit`. The slider
+/// moves from one of `values` to the next (MVP2-163): the steps grow with the value, so it runs over their positions.
 private struct ParameterRow: View {
     let parameter: WorkoutTemplateParameter
+    /// The values offered, ascending (``PlannedWorkoutSheetViewModel/sliderValues(of:)``).
+    let values: [Double]
     @Binding var value: Double
     @Environment(\.planFieldsCommit) private var commit
     @State private var isDragging = false
+
+    /// The position of the value among `values` (the nearest one, for a value between two), and writing a position writes its
+    /// value.
+    private var position: Binding<Double> {
+        Binding(
+            get: {
+                let index = values.indices.min { abs(values[$0] - value) < abs(values[$1] - value) } ?? 0
+                return Double(index)
+            },
+            set: { position in
+                guard !values.isEmpty else { return }
+                let index = min(max(Int(position.rounded()), 0), values.count - 1)
+                if values[index] != value { value = values[index] }
+            }
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -328,7 +346,7 @@ private struct ParameterRow: View {
                 Text(parameter.formatted(value))
                     .foregroundStyle(.secondary)
             }
-            Slider(value: $value, in: parameter.sliderRange, step: parameter.sliderStep) { editing in
+            Slider(value: position, in: 0...Double(max(values.count - 1, 1)), step: 1) { editing in
                 isDragging = editing
                 if !editing { commit?() }
             }
