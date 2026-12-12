@@ -221,7 +221,8 @@ during an upload. If the Mac lacks something, a sheet asks **Upload** or
   so both apps must be updated together). Each check and upload compares the iPhone's courses and deletions with the Mac's
   (`CourseSync`): what is newer on one side, or missing on the other, is sent there; a deletion goes across; when both
   changed a course, the later change wins, and a course changed after the other side deleted it comes back. A course keeps
-  the time of its last change, so the next comparison finds them alike. This runs without asking, as courses are small and
+  the time of its last change, so the next comparison finds them alike. "Later" is by each device's own clock, which are
+  set by the network and agree to well within the time between two edits by hand. This runs without asking, as courses are small and
   the athlete's own; the iPhone reloads when courses arrived, the Mac's calendar when they reached it. Never through iCloud.
   Asking on a drag-copy of a done workout whether to copy its route as the new plan's course is part of IOS-164, a course
   from an activity's track.

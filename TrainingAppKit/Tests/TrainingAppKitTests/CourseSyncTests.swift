@@ -149,4 +149,38 @@ struct CourseSyncTests {
         await model.check(asOf: today)
         #expect(model.coursesRevision == 1)
     }
+
+    @Test("an upload compares the courses too, before the workouts go")
+    func upload() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        try await phone.saveCourse(course("Phone Loop", modified: at(1)))
+        try await mac.saveCourse(course("Mac Loop", modified: at(2)))
+        let receiver = LinkReceiver(inbox: inbox(), store: mac, courses: mac)
+        let (phoneEnd, macEnd) = MemoryLinkChannel.pair()
+        let served = Task { try await receiver.serve(macEnd) }
+        let sent = try await sender(phone).upload(phoneEnd)
+        _ = try await served.value
+        #expect(sent.coursesChangedHere == 1)
+        #expect(Set(try await mac.courseSummaries().map(\.name)) == ["Phone Loop", "Mac Loop"])
+        #expect(Set(try await phone.courseSummaries().map(\.name)) == ["Phone Loop", "Mac Loop"])
+    }
+
+    @Test("the Mac lets go of a selected course that the iPhone deleted")
+    func macSelection() async throws {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store, cycleStore: store, raceStore: store,
+            athleteStore: store, trainingPlanStore: store, courseStore: store
+        )
+        let model = TrainingModel(stores: stores, athlete: .fixture(timeZoneIdentifier: "UTC"))
+        let gone = course("Gone", modified: at(1))
+        try await store.saveCourse(gone)
+        let calendar = MonthCalendarViewModel(model: model, today: today)
+        await calendar.load(asOf: today)
+        calendar.select(courseID: gone.id)
+        #expect(calendar.selectedCourse != nil)
+        try await store.deleteCourse(id: gone.id, at: at(2))
+        await calendar.load(asOf: today)
+        #expect(calendar.selectedCourseID == nil)
+    }
 }
