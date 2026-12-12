@@ -124,8 +124,8 @@ public final class PlanningSession {
         let wanted = summary.wantedBlocks.compactMap { TileID(zoom: MapBlockNeeds.blockZoom, x: $0.x, y: $0.y) }
         maps?.request(Set(wanted))
         if summary.routes > 0 || !wanted.isEmpty { updateMaps() }
-        // Asking for maps changes nothing the calendar shows.
-        guard summary.changedSomething else { return }
+        // Asking for maps changes nothing the calendar shows; courses do (MAC-108).
+        guard summary.changesWhatIsShown else { return }
         guard case .ready(let viewModel) = state else { return }
         guard summary.profileChanged, let model = try? await makeModel() else {
             await viewModel.load(asOf: today)

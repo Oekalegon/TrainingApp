@@ -14,11 +14,15 @@ struct LinkReceiver: Sendable {
         var profileChanged = false
         /// Routes stored (MAC-108).
         var routes = 0
+        /// Courses stored or deleted here (MAC-108). They change no workout, so not ``changedSomething``.
+        var courses = 0
         /// Map blocks sent to the iPhone (MVP4-106). They change nothing here.
         var sentMapBlocks = 0
         /// Map blocks the iPhone asked to have built first (MVP4-107). They change no data.
         var wantedBlocks: Set<MapBlockPlace> = []
         var changedSomething: Bool { received > 0 || removed > 0 || profileChanged || routes > 0 }
+        /// Whether the calendar shows something new: what changed, or the courses.
+        var changesWhatIsShown: Bool { changedSomething || courses > 0 }
     }
 
     let inbox: LinkInbox
@@ -27,6 +31,8 @@ struct LinkReceiver: Sendable {
     var routes: (any RouteStore)? = nil
     /// The folder of the Mac's block set (MVP4-106); `nil` offers no maps.
     var mapBlocksFolder: URL? = nil
+    /// Where courses go (MAC-108), local-only; `nil` keeps none.
+    var courses: (any CourseStore)? = nil
 
     /// The most blocks one message asks for; far more than years of training in new places need.
     static let mostWantedBlocks = 2_000
@@ -39,7 +45,7 @@ struct LinkReceiver: Sendable {
         guard case .hello(let version) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
         try await channel.send(.manifest(
             version: LinkMessage.version, activities: try await manifest(), profile: await inbox.profile(),
-            routes: try await routeManifest()
+            routes: try await routeManifest(), courses: try await courseManifest()
         ))
         guard version == LinkMessage.version else { throw LinkError.versionMismatch }
         var summary = Summary()
@@ -61,6 +67,24 @@ struct LinkReceiver: Sendable {
                     for route in received { try await routes.saveRoute(route) }
                     summary.routes += received.count
                 }
+            case .courses(let received):
+                if let courses {
+                    for course in received { try await courses.saveCourse(course) }
+                    summary.courses += received.count
+                }
+            case .deleteCourses(let deletions):
+                if let courses {
+                    for deletion in deletions { try await courses.deleteCourse(id: deletion.id, at: deletion.deletedAt) }
+                    summary.courses += deletions.count
+                }
+            // Answered with the courses, not with `done`.
+            case .sendCourses(let ids):
+                var found: [Course] = []
+                for id in ids.prefix(CourseSync.batchSize) {
+                    if let course = try await courses?.course(id: id) { found.append(course) }
+                }
+                try await channel.send(.courseList(found))
+                continue
             case .profile(let profile):
                 try await inbox.save(profile)
                 summary.profileChanged = true
@@ -79,7 +103,7 @@ struct LinkReceiver: Sendable {
             case .finish:
                 try await channel.send(.done)
                 return
-            case .hello, .manifest, .mapBlocks, .mapBlock, .done:
+            case .hello, .manifest, .mapBlocks, .mapBlock, .courseList, .done:
                 throw LinkError.unexpectedMessage
             }
             await progress(summary)
@@ -121,6 +145,12 @@ struct LinkReceiver: Sendable {
             left -= Int64(part.count)
         }
         return true
+    }
+
+    /// The courses here and their deletions; `nil` without a course store.
+    private func courseManifest() async throws -> CourseSync.Manifest? {
+        guard let courses else { return nil }
+        return try await CourseSync.Manifest.of(courses)
     }
 
     /// The received workouts that have a route here.

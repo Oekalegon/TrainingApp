@@ -59,6 +59,8 @@ public final class MacUploadViewModel {
     public private(set) var availableMaps: MapDownload?
     /// Goes up when blocks have arrived, so the map can open them.
     public private(set) var mapsRevision = 0
+    /// Goes up when the comparison with the Mac added, changed or deleted courses here (MAC-108), so the app reloads them.
+    public private(set) var coursesRevision = 0
     public var uploadsWithoutAsking: Bool {
         didSet { defaults.set(uploadsWithoutAsking, forKey: Self.automaticKey) }
     }
@@ -313,7 +315,8 @@ public final class MacUploadViewModel {
                 }
             }
         }
-        guard sent != nil else { return }
+        guard let sent else { return }
+        if sent.coursesChangedHere > 0 { coursesRevision += 1 }
         status = .upToDate(today)
         question = nil
         await offerMaps(asOf: today)
@@ -332,6 +335,7 @@ public final class MacUploadViewModel {
     }
 
     private func offer(_ pending: LinkSender.Pending, asOf today: Date) async {
+        if pending.coursesChangedHere > 0 { coursesRevision += 1 }
         macBlocks = pending.mapBlocks
         missingMaps()
         if pending.isEmpty {

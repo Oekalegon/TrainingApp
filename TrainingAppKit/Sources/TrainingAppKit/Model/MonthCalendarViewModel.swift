@@ -265,6 +265,8 @@ public final class MonthCalendarViewModel {
                 let history = try await linkedHistory(before: range)
                 uploaded = history.uploaded
                 try await reloadRacesAndGoals()
+                // A course deleted on the iPhone (MAC-108) leaves no inspector behind.
+                if let id = selectedCourseID, !courses.courses.contains(where: { $0.id == id }) { selectedCourseID = nil }
                 errorMessage = nil
                 await reloadSeason()
                 graph = await makeGraph(in: range, history: history, asOf: today)

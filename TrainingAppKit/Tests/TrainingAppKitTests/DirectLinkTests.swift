@@ -231,11 +231,11 @@ struct DirectLinkTests {
     func olderMac() async throws {
         // What a version 1 Mac sends: the manifest without its `routes`.
         var json = try #require(try JSONSerialization.jsonObject(
-            with: JSONEncoder().encode(LinkMessage.manifest(version: 1, activities: [:], profile: nil, routes: []))
+            with: JSONEncoder().encode(LinkMessage.manifest(version: 1, activities: [:], profile: nil, routes: [], courses: nil))
         ) as? [String: [String: Any]])
         json["manifest"]?["routes"] = nil
         let old = try JSONSerialization.data(withJSONObject: json)
-        guard case .manifest(let version, _, _, let routes) = try JSONDecoder().decode(LinkMessage.self, from: old) else {
+        guard case .manifest(let version, _, _, let routes, _) = try JSONDecoder().decode(LinkMessage.self, from: old) else {
             Issue.record("not a manifest")
             return
         }

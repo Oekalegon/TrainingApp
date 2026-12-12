@@ -217,7 +217,13 @@ during an upload. If the Mac lacks something, a sheet asks **Upload** or
 - The Mac's answer lists the workouts it has a route for. The iPhone sends the routes the Mac lacks after the workouts, four to a
   message, newest first. Routes of workouts already on the Mac go without asking; the sheet only asks about workouts.
 - A removed workout's route leaves the Mac with it. Routes are not counted in the upload's progress.
-- Courses for planned workouts and races are IOS-159 (below); sending them to the iPhone is still to do (MAC-108's last part).
+- Courses for planned workouts and races are IOS-159 (below); they go between the two over the link (MAC-108, link version 5,
+  so both apps must be updated together). Each check and upload compares the iPhone's courses and deletions with the Mac's
+  (`CourseSync`): what is newer on one side, or missing on the other, is sent there; a deletion goes across; when both
+  changed a course, the later change wins, and a course changed after the other side deleted it comes back. A course keeps
+  the time of its last change, so the next comparison finds them alike. "Later" is by each device's own clock, which are
+  set by the network and agree to well within the time between two edits by hand. This runs without asking, as courses are small and
+  the athlete's own; the iPhone reloads when courses arrived, the Mac's calendar when they reached it. Never through iCloud.
   Asking on a drag-copy of a done workout whether to copy its route as the new plan's course is part of IOS-164, a course
   from an activity's track.
 

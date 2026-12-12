@@ -30,7 +30,8 @@ final class MacStores {
         let store = try await store()
         return MacLinkViewModel(
             secrets: KeychainLinkSecrets(account: "mac"),
-            receiver: LinkReceiver(inbox: inbox, store: store, routes: store, mapBlocksFolder: Self.mapBlocksFolder),
+            receiver: LinkReceiver(
+                inbox: inbox, store: store, routes: store, mapBlocksFolder: Self.mapBlocksFolder, courses: store),
             onChange: { summary in
                 // The workouts went in behind the model's back: its saved fitness figures are stale.
                 if summary.changedSomething { try? await store.markDirty(from: .distantPast) }
