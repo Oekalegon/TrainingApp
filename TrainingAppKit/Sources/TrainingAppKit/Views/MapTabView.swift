@@ -82,6 +82,7 @@ struct MapTabView: View {
                 ZStack {
                     // The athlete's maps as one with the world overview under them; the overview alone while there is no map.
                     MapView(source: source, style: mapType.style(isNight: isNight), center: $center, zoom: $zoom, bearing: $bearing)
+                        .appMapTerrain()
                         // The map view reads its source and style once: another set of maps or another look is a new view.
                         .id((maps?.key ?? "") + mapType.resolved(isNight: isNight).rawValue)
                         .accessibilityLabel("Map")

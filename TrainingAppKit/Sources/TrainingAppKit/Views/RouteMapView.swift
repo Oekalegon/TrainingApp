@@ -150,6 +150,7 @@ private struct RouteMapReadyView: View {
 
     var body: some View {
         MapView(source: ready.source, style: style, center: $center, zoom: $zoom, bearing: .constant(0), overlays: [mapType.resolved(isNight: isNight) == .dark ? ready.darkOverlay : ready.overlay])
+            .appMapTerrain()
             // A view of another size puts the route elsewhere.
             .onChange(of: [ready.center.latitude, ready.center.longitude, ready.zoom]) {
                 center = ready.center

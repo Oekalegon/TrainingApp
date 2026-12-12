@@ -356,6 +356,8 @@ a session and asks above that.
 - The iPhone's check also asks for the list of grids (`listHeights`); after the blocks are dealt with, the grids of the
   blocks it has that it lacks, or that were made again, are fetched without asking (`sendHeights`), as blocks are, but
   being small, they aren't asked about.
+- The same grids shade the land and draw contour lines on every map (IOS-165, `hill-shading.md`); the View menu has Hill
+  Shading and Contour Lines, each on until turned off. Grids made after a batch draw the maps again.
 
 ## Built
 
