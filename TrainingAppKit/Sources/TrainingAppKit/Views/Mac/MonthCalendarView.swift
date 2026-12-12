@@ -18,6 +18,8 @@ struct MonthCalendarView: View {
     var link: MacLinkViewModel?
     /// The map blocks being built (MVP4-106), for the status bar.
     var maps: MacMapsModel?
+    /// How far the heights of the blocks are being made (IOS-165); `nil` while none are.
+    var heights: HeightsProgress?
     @State private var showsLink = false
     @AppStorage("showsFitnessGraph") private var showsGraph = true
     @AppStorage("showsWorkoutInspector") private var showsInspector = true
@@ -263,7 +265,8 @@ struct MonthCalendarView: View {
             CalendarStatusBar(
                 isDownloading: showsDownload, receiving: link?.receiving, sentMapBlocks: link?.sentMapBlocks ?? 0,
                 errorMessage: viewModel.statusError,
-                maps: maps?.status ?? .idle
+                maps: maps?.status ?? .idle,
+                heights: heights
             )
         }
     }

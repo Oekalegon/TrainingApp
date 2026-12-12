@@ -62,6 +62,23 @@ struct MacHeightsModelTests {
         #expect(await model.update(built: [first, second]) == 0, "nothing left to make")
     }
 
+    @Test("A run says how far it is before each block, and ends with nothing to show (IOS-165)")
+    func progress() async throws {
+        let model = MacHeightsModel(files: try files(), source: Source())
+        let seen = Mutex<[HeightsProgress?]>([])
+        await model.update(built: [tile(52.1, 5.1), tile(52.1, 5.9)], progress: { step in seen.withLock { $0.append(step) } })
+        #expect(seen.withLock { $0 } == [HeightsProgress(made: 0, total: 2), HeightsProgress(made: 1, total: 2), nil])
+        #expect(HeightsProgress(made: 1, total: 2).text == "Making heights for hill shading… 1 of 2 blocks")
+        #expect(HeightsProgress(made: 0, total: 1).text == "Making heights for hill shading… 0 of 1 block")
+        #expect(HeightsProgress(made: 1, total: 4).fraction == 0.25)
+
+        // A paused run shows nothing but its end.
+        let paused = MacHeightsModel(files: try files(), source: Source(), conditions: Paused())
+        let pausedSeen = Mutex<[HeightsProgress?]>([])
+        await paused.update(built: [tile(52.1, 5.1)], progress: { step in pausedSeen.withLock { $0.append(step) } })
+        #expect(pausedSeen.withLock { $0 } == [nil])
+    }
+
     @Test("A block over sea has heights of 0, and one that fails doesn't stop the others")
     func seaAndFailure() async throws {
         let files = try files()

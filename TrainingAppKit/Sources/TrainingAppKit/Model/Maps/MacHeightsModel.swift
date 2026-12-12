@@ -91,9 +91,14 @@ actor MacHeightsModel {
     /// - Parameters:
     ///   - built: The blocks that are built, those wanted first first.
     ///   - made: Called after each grid that was made, so the courses there get their heights.
+    ///   - progress: Called before each grid with how far the run is, and with `nil` when the run ends, paused or not
+    ///     (IOS-165, for the status bar). A call while a run is going on leaves it to that run.
     /// - Returns: The number of grids made.
     @discardableResult
-    func update(built: [TileID], made: (@Sendable () async -> Void)? = nil) async -> Int {
+    func update(
+        built: [TileID], made: (@Sendable () async -> Void)? = nil,
+        progress: (@Sendable (HeightsProgress?) async -> Void)? = nil
+    ) async -> Int {
         guard !isUpdating else {
             isUpdateRequested = true
             return 0
@@ -103,14 +108,24 @@ actor MacHeightsModel {
             isUpdating = false
             rasters = []
         }
+        let count = await run(built: built, made: made, progress: progress)
+        await progress?(nil)
+        return count
+    }
+
+    private func run(
+        built: [TileID], made: (@Sendable () async -> Void)?, progress: (@Sendable (HeightsProgress?) async -> Void)?
+    ) async -> Int {
         var count = 0
         var failed = Set<TileID>()
         repeat {
             isUpdateRequested = false
-            for tile in missing(among: built) where !failed.contains(tile) {
+            let tiles = missing(among: built).filter { !failed.contains($0) }
+            for (index, tile) in tiles.enumerated() {
                 if Task.isCancelled { return count }
                 // The next run, after the pause of the blocks, goes on.
                 if await conditions?.pauseReason() != nil { return count }
+                await progress?(HeightsProgress(made: index, total: tiles.count))
                 do {
                     try await make(tile)
                     count += 1

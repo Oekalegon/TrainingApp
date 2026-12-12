@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The bar below the calendar that says what is going on: a download from iCloud, an upload from the
-/// iPhone, the map blocks being built (MVP4-106), and what last went wrong.
+/// iPhone, the map blocks being built (MVP4-106), their heights being made (IOS-165), and what last went wrong.
 ///
 /// Always there, and always as high: a notice that came and went would resize the calendar each time.
 struct CalendarStatusBar: View {
@@ -13,6 +13,8 @@ struct CalendarStatusBar: View {
     let errorMessage: String?
     /// The map blocks being built (MVP4-106).
     var maps = MacMapsModel.Status.idle
+    /// The heights of the blocks being made (IOS-165); `nil` while none are.
+    var heights: HeightsProgress?
 
     private static let height: CGFloat = 28
     private static let downloadText = "Downloading from iCloud… The first time can take many minutes."
@@ -32,6 +34,9 @@ struct CalendarStatusBar: View {
             }
             if case .building(let batch, let progress) = maps {
                 MapBuildingView(batch: batch, progress: progress)
+            }
+            if let heights {
+                HeightsProgressView(progress: heights)
             }
             if case .paused(let message) = maps {
                 Label(message, systemImage: "pause.circle")
@@ -97,6 +102,25 @@ struct MapBuildingView: View {
         }
         .accessibilityElement(children: .combine)
         .help("Maps of the places you train, for the iPhone.")
+    }
+}
+/// The heights of the blocks being made (IOS-165), in the status bar: a bar that fills as the blocks get their grids.
+struct HeightsProgressView: View {
+    let progress: HeightsProgress
+    private static let barWidth: CGFloat = 120
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView(value: progress.fraction)
+                .progressViewStyle(.linear)
+                .controlSize(.small)
+                .frame(width: Self.barWidth)
+                // The text says how far it is already.
+                .accessibilityHidden(true)
+            Text(progress.text)
+        }
+        .accessibilityElement(children: .combine)
+        .help("Heights of the land from the Copernicus DEM, for the hill shading and contour lines of the maps.")
     }
 }
 #endif
