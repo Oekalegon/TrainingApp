@@ -32,6 +32,8 @@ let package = Package(
                 .product(name: "MapUI", package: "GeoMapKit"),
                 .product(name: "Tracks", package: "GeoMapKit"),
                 .product(name: "TrackOverlays", package: "GeoMapKit"),
+                // The way along paths between two points of a course being drawn (IOS-162).
+                .product(name: "TrackMatching", package: "GeoMapKit"),
                 // The Mac builds the map blocks for the places the athlete trains (MVP4-106); the iPhone only reads them.
                 .product(name: "MapBuilder", package: "GeoMapKit", condition: .when(platforms: [.macOS])),
                 .product(name: "Regions", package: "GeoMapKit", condition: .when(platforms: [.macOS]))

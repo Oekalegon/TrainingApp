@@ -2,13 +2,19 @@ import GeoCore
 import MapLibrary
 import MapUI
 import SwiftUI
+import TrainingCore
 
 /// The Map tab (MVP4-101): all the athlete's maps as one (MVP4-104) across the whole screen, under the status bar and the tab bar,
 /// with the athlete's position highlighted and a button that centres on it. The world overview shows wherever no map
 /// was added (MVP4-103). Maps come from the Mac (MVP4-106); the phone doesn't build
-/// or add them (MVP4-105, IOS-113).
+/// or add them (MVP4-105, IOS-113). New Course draws a course where the map is looking (IOS-162).
 struct MapTabView: View {
     let library: MapLibrary
+    /// Where a drawn course is saved.
+    let model: TrainingModel
+    @State private var courses: CoursesViewModel?
+    /// A course is being drawn (IOS-162).
+    @State private var isDrawing = false
     @State private var location = LocationModel()
     @State private var maps: OpenedMaps?
     /// The map looks at the athlete or their maps once, when the tab first opens; a map added later doesn't move it.
@@ -39,6 +45,17 @@ struct MapTabView: View {
         } message: {
             Text("Allow Training to use your location in Settings to see where you are on the map.")
         }
+        .courseDrawing(isPresented: $isDrawing) {
+            if let courses {
+                CourseDrawingView(library: library, courses: courses, start: (center, zoom)) { course in
+                    isDrawing = false
+                    // Where it went: the note the Map tab shows once the drawing is gone.
+                    if let course { courses.savedCourse = course.summary }
+                }
+            }
+        }
+        .modifier(CourseFromActivityAlerts(courses: courses, showsErrors: false))
+        .task { if courses == nil { courses = CoursesViewModel(model: model) } }
         .task(id: library.allMapsKey) { open() }
         .onAppear { location.start() }
         .onDisappear { location.stop() }
@@ -81,8 +98,26 @@ struct MapTabView: View {
         .background(.background)
     }
 
-    /// The button over the map, in the safe area so the status bar and the tab bar don't cover it.
+    /// The buttons over the map, in the safe area so the status bar and the tab bar don't cover them.
     private var controls: some View {
+        VStack(spacing: 12) {
+            locationButton
+            Button { isDrawing = true } label: {
+                Image(systemName: CourseDrawingPlan.systemImage).frame(width: 24, height: 24)
+            }
+            .accessibilityLabel("New Course")
+            .accessibilityHint("Draws a course on the map, where it is looking.")
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .controlSize(.large)
+            .disabled(courses == nil)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
+
+    private var locationButton: some View {
         Button { centreOnMe() } label: {
             Image(systemName: location.denied ? "location.slash" : (location.isFollowing && location.coordinate != nil ? "location.fill" : "location"))
                 .frame(width: 24, height: 24)
@@ -91,9 +126,6 @@ struct MapTabView: View {
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
     }
 
     private func centreOnMe() {

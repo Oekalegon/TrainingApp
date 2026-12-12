@@ -1,6 +1,6 @@
 # Courses (IOS-156 to IOS-164)
 
-**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (#313, merged 2026-12-12; link version 5, see `mac-app.md`); IOS-160 (#314, merged 2026-12-12; part 6); IOS-164 (part 10, built 2026-12-12). Takes up the part of MAC-108 still to do (courses for planned
+**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (#313, merged 2026-12-12; link version 5, see `mac-app.md`); IOS-160 (#314, merged 2026-12-12; part 6); IOS-161 (GeoMapKit#161, merged 2026-12-12; part 7); IOS-164 (part 10, #315, merged 2026-12-12); IOS-162 (part 8, built 2026-12-12). Takes up the part of MAC-108 still to do (courses for planned
 workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
 WATCH-150 (the Watch's course map and elevation graphs) build on this later.
 
@@ -75,6 +75,15 @@ Each part is its own pull request.
    the map. Drag a point to move it, delete a point, undo and redo; distance and climb shown while drawing. Save asks for a
    name and puts the course in the list. An imported course can be edited the same way. Following paths needs the area's
    map blocks; without them straight lines can still be drawn on the world overview.
+
+   **As built (2026-12-12):** `CourseDrawing` holds the points put down and the legs between them (along the paths,
+   straight, or as the edited course had it), one undo step per change; changes wait for each other's routing, so quick
+   taps keep their order. `CoursePathFinder` reads the `LineNetwork` of the maps round the two points (a margin as wide as
+   their distance, at least 1 km, read twice as wide and kept for the next legs) and asks `PathRouter`; it doesn't route
+   legs over 25 km. **Changed from the plan:** a point is moved with two taps (select, then tap where it goes), not dragged,
+   since GeoMapKit has no drag of a point yet (its question 72); the climb shows a dash until every point has a height,
+   which drawn points get with IOS-163. An imported course keeps its source (`.gpx`) when changed; only a new one is
+   `.drawn`. The Map tab's button starts where the map looks; the Courses list and the Mac's panel fit all the maps.
 9. **IOS-163: heights.** The Mac downloads the elevation model for each map block it builds and sends it with the block;
    both apps fill in the heights of a course that has none.
 10. **IOS-164 (iPhone and Mac): a course from an activity's track.** "Save as Course" on an activity with a route (its

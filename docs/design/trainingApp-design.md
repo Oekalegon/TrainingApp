@@ -1427,6 +1427,20 @@ has "New Course from Activity…" (`ActivityRoutePicker`), the last year's activ
 course opens once made. The course is a copy: the route's points (a joined activity's parts in order) with the activity's
 heights where they reach, the GPS heights elsewhere; stored as a recorded line, like a GPX file, not as drawn.
 
+Drawing a course (IOS-162, `CourseDrawing`, `CourseDrawingView`): New Course on the Map tab (under the location button,
+starting where the map looks), "Draw New Course…" in the Courses list's "+" (and "Draw a Course" when it is empty), and
+Edit Course in a course's toolbar open the drawing across the whole screen. A tap adds a point at the end, joined to the
+last along the paths of the athlete's maps (`CoursePathFinder`, GeoMapKit's `PathRouter`; the point is put on the path),
+or straight with Follow Paths off, or where no path is found (no map, the world overview, over 25 km apart). A tap on a
+point selects it (larger, orange); the next tap elsewhere moves it there and the legs on both sides are found again, a
+tap on it again lets it go, and Delete Point removes it. Dragging a point isn't in GeoMapKit yet, so moving takes two
+taps. Undo and redo step through every change; the bar shows the distance and the climb (a dash while some points have
+no height: a drawn point has none until IOS-163). Save asks for a name; a new course is saved as drawn and opens (from
+the Map tab a note says it is in More ▸ Courses), a changed one keeps its id and source. An imported course is opened
+with a point at its ends, where it turns more than 15 m and at least every 500 m, and keeps its own line wherever no point
+moved. The line is a live overlay, so it follows every change and every pan without the map drawing a new picture.
+Cancel asks before throwing changes away.
+
 ## New activities (IOS-146)
 
 When an activity comes in, its Edit screen opens by itself, titled "New Activity", with the date, distance and duration on top. With several waiting they come one at a time, oldest first, counted in the title, with Skip All. An activity is asked about once, saved or not; so once something is entered a swipe no longer closes the sheet, and Skip All asks first. The sheet waits while another sheet or alert is up. Only activities started after the app first looked, and in the last 7 days, are asked about, so a first import of a history asks nothing. What was asked is kept on the device; nothing is synced.
