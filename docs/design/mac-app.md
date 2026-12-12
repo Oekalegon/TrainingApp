@@ -217,7 +217,17 @@ during an upload. If the Mac lacks something, a sheet asks **Upload** or
 - The Mac's answer lists the workouts it has a route for. The iPhone sends the routes the Mac lacks after the workouts, four to a
   message, newest first. Routes of workouts already on the Mac go without asking; the sheet only asks about workouts.
 - A removed workout's route leaves the Mac with it. Routes are not counted in the upload's progress.
-- Not yet: courses for planned workouts, and asking on a drag-copy whether to copy the course.
+- Courses for planned workouts and races are IOS-159 (below); sending them to the iPhone is still to do (MAC-108's last part).
+  Asking on a drag-copy of a done workout whether to copy its route as the new plan's course is part of IOS-164, a course
+  from an activity's track.
+
+**Courses** (IOS-159, see `courses.md`): the library panel has a fourth side, Courses, with the courses by name and length,
+a search field, and a "+" that adds one or more GPX files; GPX files dropped on that side are added too, and the last one
+added is selected. A click shows a course in the inspector (`CourseInspectorView`): its name, saved on Return or leaving the
+field, its map and Elevation cards, which open larger in a sheet, and Delete, which asks first (also from the row's menu and
+the Delete key) and takes the course off its plans and races. The race inspector has the Course row, and the inspector of a
+plan not yet done shows its course (its own, else its race day's) below the steps; the plan's Course row comes with the
+iPhone's form (IOS-158). A plan copied with Option keeps its course. Courses aren't undone with Command-Z.
 
 **On the Mac:** an iPhone button above the calendar shows the code or the pairing; a bar shows an upload coming in. A new profile
 gives the calendar a new model, with the athlete's zones, week start and time zone.
@@ -326,7 +336,7 @@ a session and asks above that.
 - `MonthCalendarView` and `MonthCalendarViewModel`: whole weeks from the athlete's first weekday; planned, missed, "done, not
   yet uploaded" and completed workouts; races by name; weekly totals of what is planned and done (missed ones count in neither,
   a week with a plan not uploaded says "Incomplete"); workouts dragged to today or later, keeping their time of day (moved, or copied
-  with Option held; done plans are always copied, without their link and without a course until MAC-108); a
+  with Option held; done plans are always copied, without their link; a copy keeps the plan's course, IOS-159); a
   click selects a workout, and the inspector (`WorkoutInspectorView`, toolbar button or Option-Command-I) shows all its
   details: for a plan its day, expected figures, load and steps; for a completed workout its figures, load, heart-rate and
   pace charts, time in zones, and the planned steps with what was done in each. A click beside the workouts or Escape

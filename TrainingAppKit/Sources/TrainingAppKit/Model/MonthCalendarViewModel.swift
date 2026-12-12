@@ -197,6 +197,12 @@ public final class MonthCalendarViewModel {
     /// The training plan or cycle selected for the inspector; never together with another selection.
     var selectedPlanID: UUID?
     var selectedCycleID: UUID?
+    /// The course selected in the Courses side for the inspector (IOS-159); never together with another selection.
+    var selectedCourseID: UUID?
+    /// The course whose deletion awaits confirmation.
+    var courseToDelete: CourseSummary?
+    /// The courses, added from GPX files, renamed and deleted (IOS-159), as on the iPhone.
+    let courses: CoursesViewModel
     /// The editor of the cycle shown in the inspector.
     var cycleEdit: CycleEdit?
     /// The training plan whose deletion awaits confirmation.
@@ -222,6 +228,7 @@ public final class MonthCalendarViewModel {
         self.libraryEstimate = estimate
         self.library = WorkoutLibraryViewModel(model: model, estimator: { estimate.estimator }, scheduler: { nil })
         self.seasonPlans = PlansViewModel(model: model, estimator: { estimate.estimator })
+        self.courses = CoursesViewModel(model: model)
         let calendar = MicroCycleViewModel.calendar(for: model.athlete)
         self.month = Self.monthStart(containing: today, calendar: calendar)
         // A plan activated, archived, copied or deleted changes what the calendar holds.
@@ -423,10 +430,23 @@ public final class MonthCalendarViewModel {
         selectedGoalID = nil
         selectedPlanID = nil
         selectedCycleID = nil
+        selectedCourseID = nil
         newItemID = nil
         planningDay = nil
         selectedDays = []
         dayAnchor = nil
+    }
+
+    /// Whether something only the library panel shows is selected: a library workout, a goal, a training plan or a
+    /// course. Put away with the panel.
+    var hasLibrarySelection: Bool {
+        selectedTemplateID != nil || selectedGoalID != nil || selectedPlanID != nil || selectedCourseID != nil
+    }
+
+    /// Whether a race, goal, training plan, cycle or course is selected, whose inspector may want the keyboard.
+    var hasRecordSelection: Bool {
+        selectedRaceID != nil || selectedGoalID != nil || selectedPlanID != nil || selectedCycleID != nil
+            || selectedCourseID != nil
     }
 
     /// Whether `entry` is the selected one. A selected plan stays selected when its workout arrives and
@@ -498,7 +518,7 @@ public final class MonthCalendarViewModel {
     }
 
     /// Plans the workout of the plan with `id` again on `day`, at the same time of day: a new plan in the
-    /// active training plan, with the same workout and load target, linked to nothing. Its micro-cycle
+    /// active training plan, with the same workout, load target and course, linked to nothing. Its micro-cycle
     /// follows from its date.
     ///
     /// - Returns: Whether the plan was added.
@@ -510,7 +530,9 @@ public final class MonthCalendarViewModel {
             let copy = PlannedActivity(
                 workoutID: source.workoutID,
                 date: Self.date(on: day, atTimeOf: source.date, calendar: calendar),
-                expectedLoadOverride: source.expectedLoadOverride
+                expectedLoadOverride: source.expectedLoadOverride,
+                // The same route: a course belongs to the plan, not to the day (IOS-159).
+                courseID: source.courseID
             )
             try await model.add(copy, asOf: today)
             return PlanChange(name: "Copy Workout", planID: copy.id, before: nil, after: try await snapshot(planID: copy.id))

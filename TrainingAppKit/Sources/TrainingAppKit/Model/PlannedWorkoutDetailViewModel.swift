@@ -11,7 +11,7 @@ import TrainingCore
 @Observable
 @MainActor
 public final class PlannedWorkoutDetailViewModel {
-    private let model: TrainingModel
+    let model: TrainingModel
     private let planID: UUID
     /// The plan as it was when the sheet opened — what ``plan`` falls back to once it's been deleted
     /// (so the alert/summary don't go blank in the instant before the sheet dismisses).
@@ -88,15 +88,6 @@ public final class PlannedWorkoutDetailViewModel {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return model.courseID(for: plan, calendar: calendar)
-    }
-
-    /// The view model of the course with id `courseID`, for its map and Elevation cards.
-    ///
-    /// - Parameter makeMap: Makes the course's map from the athlete's maps; `nil` for none.
-    func courseViewModel(
-        for courseID: UUID, makeMap: (@MainActor (Course) -> RouteMapViewModel?)?
-    ) -> CourseViewModel {
-        CourseViewModel(courseID: courseID, model: model, makeMap: makeMap)
     }
 
     /// Sport, name, load, duration and distance — the same numbers the workouts list's

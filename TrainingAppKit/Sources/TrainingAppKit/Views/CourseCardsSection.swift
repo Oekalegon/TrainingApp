@@ -2,9 +2,11 @@ import SwiftUI
 import TrainingCore
 
 /// Where a course's cards lead (IOS-158): the full map or the elevation detail.
-enum CourseCardDestination: Hashable {
+enum CourseCardDestination: Hashable, Identifiable {
     case map
     case elevation
+
+    var id: Self { self }
 }
 
 /// A course's map and Elevation cards (IOS-158), as `Form` sections: in a course's own screen and in the Planned
@@ -12,7 +14,8 @@ enum CourseCardDestination: Hashable {
 /// doesn't have, or without heights, says so where the cards would be.
 ///
 /// The screens they open are pushed by ``SwiftUICore/View/courseCardDestinations(_:viewModel:system:)`` on the
-/// screen's `Form`, not here: a `navigationDestination` inside a `Form` (a lazy container) can be ignored.
+/// screen's `Form`, not here: a `navigationDestination` inside a `Form` (a lazy container) can be ignored. On the Mac,
+/// whose inspector pushes nothing, they open as sheets (IOS-159).
 struct CourseCardsSection: View {
     let viewModel: CourseViewModel
     /// The screen to push, set by a tap on a card.
@@ -66,22 +69,62 @@ struct CourseCardsSection: View {
 }
 
 extension View {
-    /// Pushes the screen a course card leads to (IOS-158), for ``CourseCardsSection``; put on the screen's `Form`.
+    /// Pushes the screen a course card leads to (IOS-158), for ``CourseCardsSection``; put on the screen's `Form`. On
+    /// the Mac it opens as a sheet with a Done button (IOS-159).
     func courseCardDestinations(
         _ destination: Binding<CourseCardDestination?>, viewModel: CourseViewModel?, system: DistanceSystem = .deviceDefault
     ) -> some View {
+        #if os(macOS)
+        sheet(item: destination) { target in
+            CourseCardSheet(target: target, viewModel: viewModel, system: system)
+        }
+        #else
         navigationDestination(item: destination) { target in
-            switch target {
-            case .map:
-                if let map = viewModel?.map { CourseMapScreen(map: map, name: viewModel?.name ?? "") }
-            case .elevation:
-                if let elevation = viewModel?.elevation {
-                    CourseElevationDetailScreen(elevation: elevation, routeMap: viewModel?.map, system: system)
-                }
+            CourseCardScreen(target: target, viewModel: viewModel, system: system)
+        }
+        #endif
+    }
+}
+
+/// The screen a course card leads to: the full map or the elevation detail.
+private struct CourseCardScreen: View {
+    let target: CourseCardDestination
+    let viewModel: CourseViewModel?
+    let system: DistanceSystem
+
+    var body: some View {
+        switch target {
+        case .map:
+            if let map = viewModel?.map { CourseMapScreen(map: map, name: viewModel?.name ?? "") }
+        case .elevation:
+            if let elevation = viewModel?.elevation {
+                CourseElevationDetailScreen(elevation: elevation, routeMap: viewModel?.map, system: system)
             }
         }
     }
 }
+
+#if os(macOS)
+/// A course card's screen as a sheet on the Mac (IOS-159), large enough to read, with Done.
+private struct CourseCardSheet: View {
+    let target: CourseCardDestination
+    let viewModel: CourseViewModel?
+    let system: DistanceSystem
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            CourseCardScreen(target: target, viewModel: viewModel, system: system)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
+        .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
+    }
+}
+#endif
 
 /// A course on the full map (IOS-158), to pan and zoom, with the names of places.
 struct CourseMapScreen: View {

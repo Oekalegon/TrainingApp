@@ -34,6 +34,8 @@ struct RaceDraft: RecordDraft {
     var effort: Int
     /// Empty to have the load estimated.
     var loadText: String
+    /// The race's course (IOS-159); the race-day planned workout shows it when it has none of its own.
+    var courseID: UUID?
 
     let calendar: Calendar
     let distanceSystem: DistanceSystem
@@ -42,6 +44,7 @@ struct RaceDraft: RecordDraft {
         self.calendar = calendar
         self.distanceSystem = distanceSystem
         name = race.name
+        courseID = race.courseID
         date = race.date
         priority = race.priority
         let preset = RaceDistancePreset.matching(meters: race.distanceMeters)
@@ -99,6 +102,7 @@ struct RaceDraft: RecordDraft {
         }
 
         race.priority = priority
+        race.courseID = courseID
 
         if distancePreset != original.distancePreset || customDistanceText != original.customDistanceText {
             if let meters = distancePreset.meters {

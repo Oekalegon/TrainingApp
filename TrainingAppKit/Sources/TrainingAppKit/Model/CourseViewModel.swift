@@ -39,9 +39,10 @@ public final class CourseViewModel {
         self.makeMap = makeMap
     }
 
-    /// The course's name as listed, while the course itself is read; "Course" for one this device doesn't have.
+    /// The course's name as listed, so a rename shows at once wherever the course is (IOS-159); the name read while it
+    /// isn't listed; "Course" for one this device doesn't have.
     public var name: String {
-        course?.name ?? model.courses.first { $0.id == courseID }?.name ?? TrainingModel.untitledCourseName
+        model.courses.first { $0.id == courseID }?.name ?? course?.name ?? TrainingModel.untitledCourseName
     }
 
     /// Reads the course and works out its elevation and map. A course renamed meanwhile is read again.
@@ -64,6 +65,20 @@ public final class CourseViewModel {
         } catch {
             state = .failed("Couldn't read the course: \(error.localizedDescription)")
         }
+    }
+
+    /// The view model to show the course with `courseID`, read again: `current` when it is of that course, else a new
+    /// one; `nil` without a course. For a screen whose course can change (a plan's course chosen in its editor).
+    ///
+    /// - Parameter makeMap: Makes a new one's map; `nil` for none.
+    static func loaded(
+        _ current: CourseViewModel?, courseID: UUID?, model: TrainingModel,
+        makeMap: (@MainActor (Course) -> RouteMapViewModel?)?
+    ) async -> CourseViewModel? {
+        guard let courseID else { return nil }
+        let viewModel = current?.courseID == courseID ? current : CourseViewModel(courseID: courseID, model: model, makeMap: makeMap)
+        await viewModel?.load()
+        return viewModel
     }
 
     /// Why there is no elevation for a loaded course, for the place where its card would be.

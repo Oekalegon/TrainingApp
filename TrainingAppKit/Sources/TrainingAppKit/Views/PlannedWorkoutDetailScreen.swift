@@ -193,13 +193,8 @@ struct PlannedWorkoutDetailScreen: View {
 
     /// Reads the plan's course, or drops the one shown when the plan has none any more.
     private func loadCourse() async {
-        guard let courseID = viewModel.courseID else {
-            course = nil
-            return
-        }
-        if course?.courseID != courseID {
-            course = viewModel.courseViewModel(for: courseID, makeMap: ActivityRouteSource.courseMapMaker(routeSource))
-        }
-        await course?.load()
+        course = await CourseViewModel.loaded(
+            course, courseID: viewModel.courseID, model: viewModel.model,
+            makeMap: ActivityRouteSource.courseMapMaker(routeSource))
     }
 }

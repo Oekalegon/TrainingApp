@@ -15,11 +15,16 @@ struct WorkoutInspectorView: View {
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
     @State private var isShowingRouteMap = false
+    /// The course of a plan not yet done (IOS-159): its own, else its race day's; `nil` without one.
+    @State private var course: CourseViewModel?
+    @State private var courseDestination: CourseCardDestination?
 
     var body: some View {
         Group {
             if let edit = viewModel.edit(for: entry) {
-                PlanEditorView(viewModel: viewModel, entry: entry, edit: edit, details: details)
+                PlanEditorView(
+                    viewModel: viewModel, entry: entry, edit: edit, details: details, course: shownCourse,
+                    courseDestination: $courseDestination)
                     // A new form for a new editor: nothing of the old one's stays.
                     .id(ObjectIdentifier(edit))
             } else {
@@ -41,11 +46,35 @@ struct WorkoutInspectorView: View {
             let map = await routeSource.map(activityID: id, parts: parts)
             if !Task.isCancelled { routeMap = map }
         }
+        // Read again when the plan's course changes, or after a reload (a rename on the Courses side).
+        .task(id: CourseKey(courseID: planCourseID, revision: viewModel.revision)) {
+            course = await CourseViewModel.loaded(
+                course, courseID: planCourseID, model: viewModel.model,
+                makeMap: ActivityRouteSource.courseMapMaker(routeSource))
+        }
+        .courseCardDestinations($courseDestination, viewModel: shownCourse)
         .sheet(isPresented: $isShowingRouteMap) {
             if let routeMap {
                 MacRouteMapSheet(title: entry.title, map: routeMap)
             }
         }
+    }
+
+    /// The course of the plan shown, when it is not yet done; none for a completed workout, which has its route.
+    private var planCourseID: UUID? {
+        guard entry.status != .completed, let planID = entry.planID else { return nil }
+        return viewModel.courseID(ofPlanID: planID)
+    }
+
+    /// The course shown: the one read for the plan's course now, not one left from before a change.
+    private var shownCourse: CourseViewModel? {
+        guard let course, course.courseID == planCourseID else { return nil }
+        return course
+    }
+
+    private struct CourseKey: Equatable {
+        let courseID: UUID?
+        let revision: Int
     }
 
     /// The completed workout shown, whose route is put on a map. Reading the route puts the blocks its map lacks
@@ -136,6 +165,9 @@ struct WorkoutInspectorView: View {
             Text("This plan's workout is no longer in the library.")
         } else {
             section("Steps") { WorkoutStepCardList(blocks: planned.steps) }
+        }
+        if let course = shownCourse {
+            CourseCardsSection(viewModel: course, destination: $courseDestination)
         }
     }
 
@@ -253,6 +285,9 @@ private struct PlanEditorView: View {
     let entry: MonthCalendarViewModel.Entry
     let edit: MonthCalendarViewModel.PlanEdit
     let details: MonthCalendarViewModel.EntryDetails?
+    /// The plan's course with its cards (IOS-159), read by the inspector.
+    let course: CourseViewModel?
+    @Binding var courseDestination: CourseCardDestination?
 
     private var editor: PlannedWorkoutSheetViewModel { edit.editor }
 
@@ -268,6 +303,9 @@ private struct PlanEditorView: View {
                 .environment(\.planFieldsCommit, save)
             if case .planned(let planned) = details?.content, !planned.steps.isEmpty {
                 Section("Steps") { WorkoutStepCardList(blocks: planned.steps) }
+            }
+            if let course {
+                CourseCardsSection(viewModel: course, destination: $courseDestination)
             }
         }
         .formStyle(.grouped)

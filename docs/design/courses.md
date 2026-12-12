@@ -1,6 +1,6 @@
 # Courses (IOS-156 to IOS-164)
 
-**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (the iPhone). Takes up the part of MAC-108 still to do (courses for planned
+**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (the Mac, see `mac-app.md`). Takes up the part of MAC-108 still to do (courses for planned
 workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
 WATCH-150 (the Watch's course map and elevation graphs) build on this later.
 
@@ -42,8 +42,9 @@ Each part is its own pull request.
 3. **IOS-158 (iPhone):** More ▸ Courses (add from Files, rename, delete); a Course row in the planned workout sheet and
    the race form (pick from the list or import); the Elevation and map cards in the Planned Workout view.
 4. **IOS-159 (Mac):** Courses in the library panel (import, or drop a `.gpx` file on it; rename, delete); a Course row in
-   the workout and race inspectors; elevation and map in the inspector of a planned workout. MAC-108's "ask on a drag-copy
-   whether to copy the route as the new plan's course" goes here too.
+   the workout and race inspectors; elevation and map in the inspector of a planned workout. A copied plan keeps its
+   course. MAC-108's "ask on a drag-copy whether to copy the route as the new plan's course" moved to IOS-164, as it makes
+   a course of an activity's track.
 5. **MAC-108 (TrainingAppKit link): sync.** Link version 5, so both apps must be updated together. Each check of the Mac
    compares the course lists both ways (id and last change, and the deleted ones); what one side lacks or has older is sent;
    a delete goes across; when both changed a course, the later change wins.
@@ -68,7 +69,8 @@ Each part is its own pull request.
 10. **IOS-164 (iPhone and Mac): a course from an activity's track.** "Save as Course" on an activity with a route (its
     detail screen on the iPhone, its inspector and context menu on the Mac): the route's points with the activity's heights,
     named after the activity, put in the Courses list; and "New Course from Activity…" in the Courses list, to pick one.
-    The course is a copy, so editing it later leaves the activity alone. Needs the route on the device (on the iPhone from
+    The course is a copy, so editing it later leaves the activity alone. On the Mac a drag-copy of a done workout asks
+    whether its route becomes the new plan's course (MAC-108's question, moved here from IOS-159). Needs the route on the device (on the iPhone from
     Health, on the Mac from what the iPhone sent).
 
 ## Open
