@@ -248,6 +248,13 @@ public struct AppTabView: View {
         .onChange(of: macUpload?.coursesRevision) { _, _ in
             Task { await viewModel.load() }
         }
+        // Height grids came from the Mac (IOS-163), or are here from before: courses without heights get them.
+        .onChange(of: macUpload?.heightsRevision, initial: true) { _, _ in
+            Task {
+                await HeightLookup.app.reload()
+                await CourseHeights.fillAll(in: viewModel.model, lookup: .app)
+            }
+        }
         .modifier(MacUploadPresentation(viewModel: macUpload))
         .modifier(NewActivityPresentation(viewModel: viewModel))
         .environment(\.activityRouteSource, activityRouteSource)

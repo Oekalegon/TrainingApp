@@ -36,6 +36,12 @@ public final class PlanningSession {
     private(set) var maps: MacMapsModel?
     /// The maps of workout routes, for the inspector (MVP4-107, part b); `nil` along with ``maps``.
     private(set) var routeSource: ActivityRouteSource?
+    #if os(macOS)
+    /// The heights of the built blocks (IOS-163); `nil` along with ``maps``.
+    private var heights: MacHeightsModel?
+    #endif
+    /// Reads the heights for courses (IOS-163); made again when new grids were made.
+    private let heightLookup = HeightLookup.app
     private let makeModel: @MainActor () async throws -> TrainingModel
     private let makeLink: MakeLink?
     private let makeMaps: (@MainActor () async throws -> MacMapsModel)?
@@ -108,8 +114,36 @@ public final class PlanningSession {
                     return try await viewModel.model.route(activityID: id)
                 }
             }
+            #if os(macOS)
+            if maps != nil, makeLink != nil {
+                heights = MacStores.heights()
+                maps?.afterBuilt = { [weak self] in self?.updateHeights() }
+            }
+            #endif
             updateMaps()
+            updateHeights()
         }
+    }
+
+    /// Makes the heights of the built blocks that have none (IOS-163), then fills in the heights of the courses that
+    /// lack them, in the background.
+    private func updateHeights() {
+        #if os(macOS)
+        guard let maps, let heights else { return }
+        Task {
+            let built = await maps.builtTilesForHeights()
+            let made = await heights.update(built: built)
+            if made > 0 { await heightLookup.reload() }
+            await fillCourseHeights()
+        }
+        #endif
+    }
+
+    /// Fills in the heights of the courses that lack them and can have them (IOS-163): after new grids, and after
+    /// courses came from the iPhone.
+    private func fillCourseHeights() async {
+        guard case .ready(let viewModel) = state else { return }
+        await CourseHeights.fillAll(in: viewModel.model, lookup: heightLookup)
     }
 
     /// Builds the map blocks the routes need and that are missing (MVP4-106), in the background.
@@ -125,6 +159,7 @@ public final class PlanningSession {
         maps?.request(Set(wanted))
         // Courses that arrived have their maps built before the workouts' (IOS-160).
         if summary.routes > 0 || summary.courses > 0 || !wanted.isEmpty { updateMaps() }
+        if summary.courses > 0 { Task { await fillCourseHeights() } }
         // Asking for maps changes nothing the calendar shows; courses do (MAC-108).
         guard summary.changesWhatIsShown else { return }
         guard case .ready(let viewModel) = state else { return }

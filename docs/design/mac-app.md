@@ -342,6 +342,21 @@ a session and asks above that.
   change of network ends the pause; otherwise it looks again after 15 minutes. The download ahead isn't started during a
   pause. It can't be turned off.
 
+**Heights** (IOS-163; link version 6, so both apps must be updated together; see `courses.md` part 9):
+
+- After each batch of blocks, and when the app opens, every built block without heights gets a height grid
+  (`MacHeightsModel`): the Copernicus DEM GLO-30's squares of a degree it touches are downloaded into Application
+  Support/Maps/Elevation (10 to 40 MB each, kept like the region files, as neighbouring blocks need them again; a square
+  that is all sea has none and is remembered in `sea.json`), and GeoMapKit's `HeightGrid` of the block is written to
+  Maps/Heights (about 1 to 2 MB, listed in `heights.json` with when it was made). The courses' blocks go first. It pauses
+  as the building of blocks does, and a block that fails is tried again at the next run.
+- Then every course with points that have no height, and whose points all lie on grids that are here, gets its heights
+  (`CourseHeights.fillAll`) and is saved, which sends it to the iPhone as any change; also after courses came from the
+  iPhone.
+- The iPhone's check also asks for the list of grids (`listHeights`); after the blocks are dealt with, the grids of the
+  blocks it has that it lacks, or that were made again, are fetched without asking (`sendHeights`), as blocks are, but
+  being small, they aren't asked about.
+
 ## Built
 
 2026-12-03, MAC-100 and MAC-101:

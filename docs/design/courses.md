@@ -1,6 +1,6 @@
 # Courses (IOS-156 to IOS-164)
 
-**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (#313, merged 2026-12-12; link version 5, see `mac-app.md`); IOS-160 (#314, merged 2026-12-12; part 6); IOS-161 (GeoMapKit#161, merged 2026-12-12; part 7); IOS-164 (part 10, #315, merged 2026-12-12); IOS-162 (part 8, built 2026-12-12). Takes up the part of MAC-108 still to do (courses for planned
+**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (#313, merged 2026-12-12; link version 5, see `mac-app.md`); IOS-160 (#314, merged 2026-12-12; part 6); IOS-161 (GeoMapKit#161, merged 2026-12-12; part 7); IOS-164 (part 10, #315, merged 2026-12-12); IOS-162 (part 8, #316, merged 2026-12-12); IOS-163 (part 9, built 2026-12-12). Takes up the part of MAC-108 still to do (courses for planned
 workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
 WATCH-150 (the Watch's course map and elevation graphs) build on this later.
 
@@ -88,6 +88,19 @@ Each part is its own pull request.
    so drawing needs sight; the bar's controls and the figures are labelled.
 9. **IOS-163: heights.** The Mac downloads the elevation model for each map block it builds and sends it with the block;
    both apps fill in the heights of a course that has none.
+
+   **As built (2026-12-12):** the model is the **Copernicus DEM GLO-30** (the athlete chose it over AWS Terrain Tiles,
+   which was recommended as less work), read by GeoMapKit's new `Elevation` target (its question 73, GeoMapKit#162): the
+   Mac downloads the squares of a degree a block touches and writes the block's `HeightGrid` (half metres at the model's
+   one arc-second, deflated, about 1 to 2 MB) to Maps/Heights; the iPhone fetches the grids of its blocks over the link
+   (version 6) without asking. Both apps fill in the points without a height of every course whose points all lie on
+   grids that are here (`CourseHeights`): when a GPX file is added, when a drawing is saved, after grids arrive, and on the
+   Mac after courses came from the iPhone; the change goes to the other device. A course is filled in whole or not at
+   all; points with heights of their own keep them (a changed GPX course may then step where its drawn part joins). The
+   drawing gives new points heights as they are put down (a straight leg one every 60 m), so the climb shows while
+   drawing where the grids are. The credit the licence asks for is in More ▸ Map Data and under a drawn course's
+   Elevation card. **Not done:** smoothing (the model is a surface model, so a path in a forest reads a few metres high),
+   a course's points that lie outside the blocks built (its blocks are built first, so this is brief).
 10. **IOS-164 (iPhone and Mac): a course from an activity's track.** "Save as Course" on an activity with a route (its
     detail screen on the iPhone, its inspector and context menu on the Mac): the route's points with the activity's heights,
     named after the activity, put in the Courses list; and "New Course from Activity…" in the Courses list, to pick one.

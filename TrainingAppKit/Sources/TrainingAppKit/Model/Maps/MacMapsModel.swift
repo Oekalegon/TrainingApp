@@ -57,6 +57,18 @@ final class MacMapsModel {
     private var isUpdateRequested = false
     /// Called after each batch that was built, so the map shows the new blocks (MVP4-107, part b).
     var onBuilt: (@MainActor () -> Void)?
+    /// Also called after each batch that was built: the heights of the new blocks are made (IOS-163).
+    var afterBuilt: (@MainActor () -> Void)?
+
+    /// The built blocks, those of the courses first (IOS-163): the order their heights are made in.
+    func builtTilesForHeights() async -> [TileID] {
+        guard let built = try? await builder.builtTiles() else { return [] }
+        let courses = Set(needsByCourse.values.flatMap(\.tiles))
+        return built.sorted { a, b in
+            let first = courses.contains(a), second = courses.contains(b)
+            return first != second ? first : (a.y, a.x) < (b.y, b.x)
+        }
+    }
 
     init(
         routes: any RouteStore, builder: any MapBlockBuilding, conditions: (any MapBuildConditions)? = nil,
@@ -256,6 +268,7 @@ final class MacMapsModel {
                 builtCount = try await builder.builtTiles().count
                 failuresInARow = 0
                 onBuilt?()
+                afterBuilt?()
             } catch is CancellationError {
                 status = .idle
                 return

@@ -65,6 +65,9 @@ final class CourseDrawing {
     private var queue: [@MainActor () async -> Void] = []
     /// `nil` where there is no map with paths: every leg is then straight. Set once the maps are open.
     var pathFinder: PathFinder?
+    /// The height of a place from the map blocks' height grids (IOS-163), for the climb while drawing; `nil`, or a
+    /// place without a grid, leaves a drawn point without a height.
+    var heights: (@Sendable (Coordinate) async -> Double?)?
     /// The course being edited; `nil` for a new one.
     let original: Course?
 
@@ -267,17 +270,53 @@ final class CourseDrawing {
             // The tapped place is moved onto the path; the start is where it was put, so a short piece joins it to the path.
             var line = [a]
             for coordinate in path where line.last != coordinate { line.append(coordinate) }
-            let points = line.map { CoursePoint(latitude: $0.latitude, longitude: $0.longitude) }
-            var leg = Leg(kind: .path, points: points)
-            leg.points[0].altitude = start.altitude
-            return (leg, Anchor(coordinate: last))
+            var points = line.map { CoursePoint(latitude: $0.latitude, longitude: $0.longitude) }
+            points[0].altitude = start.altitude
+            let end = Anchor(coordinate: last, altitude: await height(at: last))
+            return (Leg(kind: .path, points: await withHeights(points)), end)
         }
         let points = [
             CoursePoint(latitude: a.latitude, longitude: a.longitude, altitude: start.altitude),
             CoursePoint(latitude: b.latitude, longitude: b.longitude, altitude: end.altitude),
         ]
-        return (Leg(kind: .straight, points: points), end)
+        var found = end
+        if found.altitude == nil { found.altitude = await height(at: b) }
+        return (Leg(kind: .straight, points: await withHeights(points)), found)
     }
+
+    private func height(at coordinate: Coordinate) async -> Double? {
+        guard let heights else { return nil }
+        return await heights(coordinate)
+    }
+
+    /// The points with the heights the grids have where they had none. A straight leg gets points between its ends
+    /// as well, every ``straightHeightSpacing`` metres, so that its climb follows the ground and not only its ends.
+    private func withHeights(_ points: [CoursePoint]) async -> [CoursePoint] {
+        guard heights != nil else { return points }
+        var result: [CoursePoint] = []
+        for (index, point) in points.enumerated() {
+            if index > 0, points.count == 2 {
+                let from = Self.coordinate(points[0]), to = Self.coordinate(point)
+                let steps = Int(from.distance(to: to) / Self.straightHeightSpacing)
+                if steps > 0 {
+                    for step in 1...steps {
+                        let share = Double(step) / Double(steps + 1)
+                        let between = Coordinate(
+                            latitude: from.latitude + (to.latitude - from.latitude) * share,
+                            longitude: from.longitude + (to.longitude - from.longitude) * share)
+                        result.append(CoursePoint(latitude: between.latitude, longitude: between.longitude, altitude: await height(at: between)))
+                    }
+                }
+            }
+            var point = point
+            if point.altitude == nil { point.altitude = await height(at: Self.coordinate(point)) }
+            result.append(point)
+        }
+        return result
+    }
+
+    /// Metres between the points put on a straight leg for its heights: about two samples of the elevation model.
+    static let straightHeightSpacing = 60.0
 
     // MARK: - Editing a course, and saving
 

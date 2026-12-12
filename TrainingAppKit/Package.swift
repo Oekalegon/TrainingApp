@@ -34,6 +34,8 @@ let package = Package(
                 .product(name: "TrackOverlays", package: "GeoMapKit"),
                 // The way along paths between two points of a course being drawn (IOS-162).
                 .product(name: "TrackMatching", package: "GeoMapKit"),
+                // Heights for courses without them (IOS-163): the Copernicus DEM read on the Mac, a grid per map block.
+                .product(name: "Elevation", package: "GeoMapKit"),
                 // The Mac builds the map blocks for the places the athlete trains (MVP4-106); the iPhone only reads them.
                 .product(name: "MapBuilder", package: "GeoMapKit", condition: .when(platforms: [.macOS])),
                 .product(name: "Regions", package: "GeoMapKit", condition: .when(platforms: [.macOS]))

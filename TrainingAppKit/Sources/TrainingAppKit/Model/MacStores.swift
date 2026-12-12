@@ -31,7 +31,8 @@ final class MacStores {
         return MacLinkViewModel(
             secrets: KeychainLinkSecrets(account: "mac"),
             receiver: LinkReceiver(
-                inbox: inbox, store: store, routes: store, mapBlocksFolder: Self.mapBlocksFolder, courses: store),
+                inbox: inbox, store: store, routes: store, mapBlocksFolder: Self.mapBlocksFolder, courses: store,
+                heights: Self.heightFiles),
             onChange: { summary in
                 // The workouts went in behind the model's back: its saved fitness figures are stale.
                 if summary.changedSomething { try? await store.markDirty(from: .distantPast) }
@@ -44,6 +45,15 @@ final class MacStores {
     private static var mapBlocksFolder: URL? {
         #if os(macOS)
         GeofabrikMacBuilder.app().blocksFolder
+        #else
+        nil
+        #endif
+    }
+
+    /// The height grids the Mac made, for the iPhone to fetch (IOS-163); only the Mac makes any.
+    private static var heightFiles: HeightFiles? {
+        #if os(macOS)
+        .app
         #else
         nil
         #endif
@@ -82,6 +92,13 @@ final class MacStores {
             }
         }
         return model
+    }
+
+    /// The heights of the built blocks (IOS-163), paused as the maps are.
+    static func heights() -> MacHeightsModel {
+        MacHeightsModel(
+            files: .app, source: CopernicusElevationSource.app(),
+            conditions: SystemMapBuildConditions(folder: URL.applicationSupportDirectory))
     }
 
     /// The route maps of the workout inspector (MVP4-107, part b): the blocks the Mac built, shown through a map

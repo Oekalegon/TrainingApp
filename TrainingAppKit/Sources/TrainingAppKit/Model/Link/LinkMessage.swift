@@ -40,14 +40,23 @@ enum LinkMessage: Codable, Sendable {
     /// Mac: the block's file follows as raw messages of at most ``mapBlockChunkBytes``, `bytes` in all;
     /// `nil` when the Mac no longer has the block, and then nothing follows.
     case mapBlock(bytes: Int64?)
+    /// iPhone: which height grids has the Mac made (IOS-163, version 6)?
+    case listHeights
+    /// Mac: its height grids, one per block.
+    case heightList([HeightFile])
+    /// iPhone: send the height grid of the block at this column and row.
+    case sendHeights(x: Int, y: Int)
+    /// Mac: the grid's file follows as raw messages, as a block's does, `bytes` in all; `nil` when the Mac has no grid
+    /// there, and then nothing follows.
+    case heights(bytes: Int64?)
     /// iPhone: nothing more follows.
     case finish
     /// Mac: the last message has been stored.
     case done
 
     /// 2 since routes (MAC-108), 3 since map blocks (MVP4-106), 4 since asking for blocks (MVP4-107), 5 since courses
-    /// (MAC-108).
-    static let version = 5
+    /// (MAC-108), 6 since heights (IOS-163).
+    static let version = 6
     /// A block can be larger than one message may be, so its file goes in parts.
     static let mapBlockChunkBytes = 4 * 1024 * 1024
 }

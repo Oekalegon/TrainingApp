@@ -1441,6 +1441,12 @@ with a point at its ends, where it turns more than 15 m and at least every 500 m
 moved. The line is a live overlay, so it follows every change and every pan without the map drawing a new picture.
 Cancel asks before throwing changes away.
 
+Heights for courses without them (IOS-163, `CourseHeights`, `HeightFiles`): the Mac makes a height grid for every map
+block from the Copernicus DEM, and the iPhone fetches the grids of its blocks along with the maps, without asking. A course
+whose points have no height (drawn, or a GPX file without `<ele>`) gets them from the grids once they are here for all its
+points: when it is added or saved, and when grids arrive. While drawing, new points get their heights at once, so the
+bar shows the climb. More ▸ Map Data has the Copernicus credit, which also shows under a drawn course's Elevation card.
+
 ## New activities (IOS-146)
 
 When an activity comes in, its Edit screen opens by itself, titled "New Activity", with the date, distance and duration on top. With several waiting they come one at a time, oldest first, counted in the title, with Skip All. An activity is asked about once, saved or not; so once something is entered a swipe no longer closes the sheet, and Skip All asks first. The sheet waits while another sheet or alert is up. Only activities started after the app first looked, and in the last 7 days, are asked about, so a first import of a history asks nothing. What was asked is kept on the device; nothing is synced.
