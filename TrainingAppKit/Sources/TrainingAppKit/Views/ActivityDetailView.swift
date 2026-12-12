@@ -60,6 +60,7 @@ struct ActivityDetailView: View {
     @State private var isShowingPace = false
     /// Whether the elevation detail screen (IOS-130) is pushed.
     @State private var isShowingElevation = false
+    @State private var isShowingRunningDynamics = false
     /// The best effort marked on the pace chart (IOS-140).
     @State private var highlightedEffort: BestEffortDistance?
     /// The planned step highlighted from the table under the step bars.
@@ -79,6 +80,7 @@ struct ActivityDetailView: View {
     @State private var planLinkFailureMessage: String?
     /// Whether the Edit screen (IOS-119) is up.
     @State private var isEditing = false
+    @Environment(\.activityMapTypes) private var activityMapTypes
     /// Whether the "Delete Activity?" confirmation alert (MVP1-65) is presented — a destructive,
     /// irreversible-from-the-UI action, so it's never triggered directly from the menu.
     @State private var isShowingDeleteConfirmation = false
@@ -295,10 +297,12 @@ struct ActivityDetailView: View {
             // vertical ratio, each left out without readings; at the bottom of the screen.
             if !viewModel.runningMetrics.isEmpty {
                 Section {
-                    ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics)
+                    ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics) {
+                        isShowingRunningDynamics = true
+                    }
                 } header: {
-                    // No chevron: the card has no detail screen yet. A ride has only its cadence.
-                    Text(viewModel.runningMetrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
+                    // A ride has only its cadence.
+                    detailTitle(viewModel.runningMetrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
                 }
             }
         }
@@ -309,6 +313,7 @@ struct ActivityDetailView: View {
             ActivityEditSheet(
                 edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
                 loadOwnTags: loadOwnTags, shoes: viewModel.shoes, onSave: onEdit,
+                activityID: viewModel.activity.id, startedAtNight: viewModel.startedAtNight,
                 hasRoute: routeMap != nil,
                 loadMap: { await routeSource?.map(activityID: viewModel.activity.id, parts: components.map(\.id)) })
         }
@@ -321,6 +326,9 @@ struct ActivityDetailView: View {
                 ActivityElevationDetailScreen(
                     viewModel: viewModel, elevation: elevation, routeMap: routeMap, measure: paceMeasure)
             }
+        }
+        .navigationDestination(isPresented: $isShowingRunningDynamics) {
+            ActivityRunningDynamicsDetailScreen(viewModel: viewModel, metrics: viewModel.runningMetrics)
         }
         .navigationDestination(isPresented: $isShowingHeartRate) {
             ActivityHeartRateDetailScreen(viewModel: viewModel)
@@ -367,6 +375,8 @@ struct ActivityDetailView: View {
             Button("Delete", role: .destructive) {
                 Task {
                     await onDelete()
+                    // Its map type is of no use any more.
+                    activityMapTypes.set(.automatic, for: viewModel.activity.id)
                     dismiss()
                 }
             }
@@ -374,6 +384,10 @@ struct ActivityDetailView: View {
         } message: {
             Text("This can't be undone.")
         }
+        // Last, so that everything above sees it: the header's backdrop draws the route's map too, and a modifier placed before
+        // it would not reach it (IOS-149).
+        .environment(\.mapIsNight, viewModel.startedAtNight)
+        .environment(\.activityMapType, activityMapTypes.type(for: viewModel.activity.id))
     }
 
     /// Whether a section further down shows `planLinkFailureMessage`: the suggestion card, or a linked plan's rows.

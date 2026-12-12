@@ -22,7 +22,6 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: iOS/Sources
-    resources:
       - path: iOS/Resources/Assets.xcassets
     info:
       path: Generated/Info.plist
@@ -53,6 +52,8 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         SWIFT_VERSION: "6.2"
         TARGETED_DEVICE_FAMILY: "1"
+        # The orange accent colour (IOS-149): without this the asset catalog's AccentColor is not used and controls are blue.
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
       - package: TrainingAppKit
       - target: TrainingWatch

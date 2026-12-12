@@ -11,7 +11,7 @@ struct RouteSketchView: View {
     var bottomInset: Double = 0
     var marker: Coordinate? = nil
 
-    private static let line = Color(red: 0x2F / 255, green: 0x6F / 255, blue: 0xED / 255)
+    private static let line = AppAccent.color
     private static let start = Color(red: 0x2E / 255, green: 0xA4 / 255, blue: 0x4F / 255)
     private static let end = Color(red: 0xD7 / 255, green: 0x3A / 255, blue: 0x49 / 255)
 
@@ -22,8 +22,11 @@ struct RouteSketchView: View {
             for line in lines {
                 path.addLines(line)
             }
-            let round = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
-            context.stroke(path, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+            let round = StrokeStyle(lineWidth: AppAccent.lineWidth, lineCap: .round, lineJoin: .round)
+            // The same line and edge as on a map, quieter than the kit's.
+            context.stroke(
+                path, with: .color(.white),
+                style: StrokeStyle(lineWidth: AppAccent.lineWidth + 1.5, lineCap: .round, lineJoin: .round))
             context.stroke(path, with: .color(Self.line), style: round)
             if let first = lines.first?.first {
                 dot(at: first, color: Self.start, in: &context)

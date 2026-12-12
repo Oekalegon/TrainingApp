@@ -29,6 +29,22 @@ struct ActivityRouteSourceTests {
         #expect(noted.withLock { $0 } == [route.activityID])
     }
 
+    @Test("A route made up for the simulator is read, but its blocks are not noted")
+    func fallbackIsNotNoted() async throws {
+        let (library, _) = try MapTestSupport.library()
+        let made = ActivityRoute(activityID: UUID(), points: [
+            RoutePoint(latitude: 52.35, longitude: 4.86, altitude: nil, timestamp: .distantPast)
+        ])
+        let noted = Mutex<[UUID]>([])
+        let source = ActivityRouteSource(
+            library: library, supply: { .fixed }, route: { _ in nil },
+            note: { new in noted.withLock { $0.append(new.activityID) } }, fallback: { _ in made })
+
+        #expect(try await source.route(activityID: made.activityID) == made)
+        #expect(source.noting == nil)
+        #expect(noted.withLock { $0 }.isEmpty)
+    }
+
     @Test("Only a map that will be asked of the Mac is promised")
     func promise() throws {
         let (library, _) = try MapTestSupport.library()

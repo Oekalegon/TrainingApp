@@ -2,6 +2,7 @@ import FeatureStore
 import Foundation
 import GeoCore
 import MapLibrary
+import MapStyle
 import Observation
 import TrackOverlays
 import Tracks
@@ -21,6 +22,8 @@ public final class RouteMapViewModel {
         public let zoom: Double
         /// One overlay for the model's life, so the map keeps its drawn image when the view is built again.
         public let overlay: RouteOverlay
+        /// The same route with the dark edge, for the dark map (see ``AppAccent/routeStyle(onDark:)``).
+        public let darkOverlay: RouteOverlay
     }
 
     public enum State {
@@ -117,7 +120,8 @@ public final class RouteMapViewModel {
             let kept = moved.flatMap { $0.size == viewSize ? $0 : nil }
             state = .ready(Ready(
                 maps: maps, source: source, center: kept?.center ?? center, zoom: kept?.zoom ?? zoom,
-                overlay: previous?.overlay ?? RouteOverlay(route: route)))
+                overlay: previous?.overlay ?? RouteOverlay(route: route, style: AppAccent.routeStyle(onDark: false)),
+                darkOverlay: previous?.darkOverlay ?? RouteOverlay(route: route, style: AppAccent.routeStyle(onDark: true))))
         }
     }
 

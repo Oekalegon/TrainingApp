@@ -91,13 +91,23 @@ public struct AppTabView: View {
                 library: library, supply: { macUpload?.isPaired == true ? .askedOfMac : .fixed },
                 route: { try await model.route(activityID: $0) },
                 // A map that isn't here is asked of the Mac the next time the two connect (MVP4-107).
-                note: { await WantedMapBlocks.app.note($0) })
+                note: { await WantedMapBlocks.app.note($0) },
+                fallback: Self.sampleRoute(in: model))
         })
         _activityPlaceNames = State(initialValue: mapLibrary.map { _ in
             ActivityPlaceNames(lookup: ActivityPlaceNames.apple, file: ActivityPlaceNames.defaultFile)
         })
         self.workoutInspector = workoutInspector
         self.macUpload = macUpload
+    }
+
+    /// A made-up route for an outdoor activity without one, in the simulator only (IOS-149); `nil` everywhere else.
+    private static func sampleRoute(in model: TrainingModel) -> (@MainActor (UUID) -> ActivityRoute?)? {
+        #if DEBUG && targetEnvironment(simulator)
+        return { id in SampleRoute.fallback(for: model.activities.first { $0.id == id }, stored: nil) }
+        #else
+        return nil
+        #endif
     }
 
     /// Opens the More tab's Apple Watch synchronisation screen: the Watch permission banner's button, on the Dashboard

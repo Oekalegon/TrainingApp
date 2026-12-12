@@ -20,13 +20,23 @@ extension ActivityRunningMetric.Rating {
 
 /// The running dynamics card of the activity screen (IOS-132): for each metric the median, the range most of the run
 /// lay in (10th to 90th percentile) and how the median rates (Excellent to Low or High, at the right edge in green, orange or red), and the line over time with that range as a band and the median dashed. No
-/// maximum: it would be a sensor spike. The card doesn't react to dragging and has no detail screen yet.
+/// maximum: it would be a sensor spike. The card doesn't react to dragging; a tap on it pushes
+/// ``ActivityRunningDynamicsDetailScreen`` (through `onSelect`), which has the pace and grade tables.
 struct ActivityRunningDynamicsCard: View {
     let viewModel: ActivityDetailViewModel
     let metrics: [ActivityRunningMetric]
     var system: DistanceSystem = .deviceDefault
+    var onSelect: () -> Void = {}
 
     var body: some View {
+        Button(action: onSelect) { summary }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows each metric in large, with its median by pace and by grade")
+    }
+
+    private var summary: some View {
+        // Its own height, never less: a row the list measured taller than it was drawn left a blank space above and
+        // below the card (IOS-120).
         VStack(alignment: .leading, spacing: 18) {
             ForEach(metrics) { metric in
                 VStack(alignment: .leading, spacing: 10) {
@@ -44,19 +54,29 @@ struct ActivityRunningDynamicsCard: View {
                                 valueColor: rating.color(good: metric.kind.color))
                         }
                     }
-                    chart(metric)
+                    ActivityRunningMetricChart(viewModel: viewModel, metric: metric, system: system)
                     if let note = metric.speedCheck?.note {
                         Text(note).font(.caption).foregroundStyle(.secondary)
                     }
-                    ActivityPaceBandsTable(metric: metric, system: system)
-                    ActivityGradeBandsTable(metric: metric, system: system)
                 }
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
         .padding(.vertical, 4)
     }
+}
 
-    private func chart(_ metric: ActivityRunningMetric) -> some View {
+/// A running metric's chart over time: the line, its 10th to 90th percentile band and the median dashed. Small on the
+/// card, large with an axis on the detail screen.
+struct ActivityRunningMetricChart: View {
+    let viewModel: ActivityDetailViewModel
+    let metric: ActivityRunningMetric
+    var system: DistanceSystem = .deviceDefault
+    var height: CGFloat = 90
+    var showsValueAxis = false
+
+    var body: some View {
         Chart {
             ActivityStepMarks(steps: viewModel.chartData.steps, showsBands: false)
             RectangleMark(
@@ -74,8 +94,8 @@ struct ActivityRunningDynamicsCard: View {
         .chartXAxis { activityTimeAxis(duration: metric.duration, distance: viewModel.distanceTrack, system: system) }
         .activityTimeAxisLine()
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
-        .chartYAxis(.hidden)
-        .activityChartSizing(height: 90)
+        .chartYAxis { if showsValueAxis { AxisMarks(position: .leading) } }
+        .activityChartSizing(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(metric.kind.title) over time")
         .accessibilityValue(metric.spokenSummary(in: system) + viewModel.spokenDistance(in: system))
@@ -116,7 +136,7 @@ struct ActivityRunningMetricLineMarks: ChartContent {
     }
 }
 
-/// A running metric's median within each band of pace, under its chart (IOS-152): ground contact time, oscillation and
+/// A running metric's median within each band of pace, on the detail screen (IOS-152): ground contact time, oscillation and
 /// step length change with speed, so only readings at a similar pace compare. Nothing when the run had one pace.
 struct ActivityPaceBandsTable: View {
     let metric: ActivityRunningMetric
@@ -156,6 +176,7 @@ struct ActivityPaceBandsTable: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -168,7 +189,7 @@ struct ActivityPaceBandsTable: View {
     }
 }
 
-/// A running metric's median within each grade zone, under the pace bands (IOS-152): the flat is the fair comparison,
+/// A running metric's median within each grade zone, under the pace bands on the detail screen (IOS-152): the flat is the fair comparison,
 /// since a climb lengthens the contact time and shortens the step. Nothing unless two zones had a minute of running.
 struct ActivityGradeBandsTable: View {
     let metric: ActivityRunningMetric
@@ -208,6 +229,7 @@ struct ActivityGradeBandsTable: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

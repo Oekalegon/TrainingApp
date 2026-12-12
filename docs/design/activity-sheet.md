@@ -73,6 +73,17 @@ A card without data is left out.
 - **No labels on the pictures (IOS-149).** The still map in the header, the small map of the edit sheet and the one on the
   elevation screen are pictures, so they write no names of places, roads or water. Only the map that is panned and
   zoomed (the header's full-screen map, the Map tab) has labels (`RouteMapView`'s `showsLabels`).
+- **The map type (IOS-149).** The edit sheet has a **Map Type** row under its map, when the
+  activity has one. It opens its own sheet (`MapTypeSheet`): the route drawn small in each look (Standard, Dark, Winter), side by
+  side, the chosen one with an orange border and a check mark, and an **Automatic** switch below. It is **per activity**: it changes the maps of that activity (its header, the edit sheet, the elevation screen
+  and the full-screen map) and no other, and is saved on this device (`ActivityMapTypes`, in the defaults, keyed by the activity;
+  not synced, since it is how the athlete likes to see one activity and not health data). **Automatic** is the default: dark when the
+  sun had set where the activity took place when it started (`Daylight.isNight`, between sunset and sunrise by the sun's height at
+  the route's middle; by the clock, 19:00 to 7:00, without a route) and standard otherwise. The Map tab and the map previews are
+  not of an activity: they are automatic, by the clock. The GPX route screen and the Mac's workout preview have no activity either, and draw the standard map. The saved choice
+  is forgotten when the activity is deleted.
+- **The orange (IOS-149).** The app's accent colour is orange (`AccentColor`, `AppAccent.hex`) and so is the line of a route on a map
+  and in the sketch, with the green start and red end kept.
 - **The map never downloads or asks to download when the sheet opens.** If the map blocks for the route aren't on the
   phone, the route line is drawn on a plain dark background. A download can only be offered from the map's own full screen.
 - **Without a route** (treadmill, pool swim, strength, indoor ride, calendar import): a shorter header in the sport's
@@ -220,12 +231,12 @@ the run has readings of (left out otherwise; the card itself without any):
   without cadence the speed decides; a walk or a hike is not judged by its pace). Readings count
   for how long they lasted, not one each (`ActivityRunningMetric.percentile`). The line still shows every reading.
 - **The chart** of each metric: the line in its colour with a gradient, the range as a band and the median dashed, with a
-  line where each recorded step began. The y axis is hidden, as on the elevation card; the figures give the scale.
-- **By pace (IOS-152):** under the chart of ground contact time, vertical oscillation and step length, a table of the
+  line where each recorded step began. The y axis is hidden on the card, as on the elevation card, and shown on the detail screen.
+- **By pace (IOS-152):** on the detail screen, under the chart of ground contact time, vertical oscillation and step length, a table of the
   median within each band of pace, fastest first: bands 30 s/km wide (45 s/mi), a minute of readings at least, only
   the running moments, and nothing when fewer than two bands qualify. Each band has its own rating, from the same
   ranges as the headline, so a slow band can rate worse than the run did. Cadence and the vertical ratio have no table.
-- **By grade (IOS-152):** below it, the same median within each grade zone of IOS-130 (the steepest climb first), a
+- **By grade (IOS-152):** on the detail screen below it, the same median within each grade zone of IOS-130 (the steepest climb first), a
   minute of readings at least, and only with two zones or more: on a climb the contact time is longer and the step
   shorter, so the flat is the fair comparison. The zone bounds are IOS-130's until IOS-153 decides them.
 - **Speed check (IOS-152):** a speed is the cadence times the step length, so when the median of that over the measured
@@ -234,7 +245,7 @@ the run has readings of (left out otherwise; the card itself without any):
 - **Which activities:** cadence for running, walking and hiking, and for a ride the pedals' revolutions a minute (rpm) as
   its only metric, with no rating and under the title "Cadence" (IOS-152); the details grid has no cadence or running dynamics, they live on this card; the other four where the Watch recorded them (runs only,
   Series 6 and later).
-- **No detail screen yet.**
+- **The detail screen (IOS-132):** a tap on the card (its header has a chevron) pushes `ActivityRunningDynamicsDetailScreen`: a section for each metric with the figures large, the chart taller with a value axis, the speed check line, and the pace and grade tables, which the card does not have. The charts do not yet move together under a finger.
 - **Of Height (IOS-154):** the step length card's third column is the median step as a share of the athlete's height
   ("61 %"), where the other metrics show a rating, and only when a height is set (Personal Information). Step length
   has no rating: what suits a runner depends on height and pace, and there is no source of ranges yet.

@@ -7,6 +7,12 @@ extension EnvironmentValues {
     /// The source of route maps: set on the iPhone's tabs and the Mac's planning window; `nil` where there are no maps
     /// (previews, tests), and the screen then shows none.
     @Entry var activityRouteSource: ActivityRouteSource?
+    /// Whether the activity the maps below show started at night, for the automatic map type (IOS-149).
+    @Entry var mapIsNight = false
+    /// The map type chosen for the activity the maps below show (IOS-149).
+    @Entry var activityMapType = MapType.automatic
+    /// Where the athlete's map type choices are kept.
+    @Entry var activityMapTypes = ActivityMapTypes.shared
     /// Where the activity screen finds the name of the place an activity started (IOS-118): set on the iPhone's tabs;
     /// `nil` elsewhere, and the screen then names no place.
     @Entry var activityPlaceNames: ActivityPlaceNames?
@@ -303,7 +309,7 @@ struct ActivityHeaderBackdrop: ViewModifier {
 
 /// The short credit on a route's map, which leaves after a few seconds. The OpenStreetMap Foundation's attribution
 /// guidelines allow that when the credit stays findable in the app, which it does under More ▸ Map Data.
-private struct MapCredit: View {
+struct MapCredit: View {
     @State private var isShown = true
 
     var body: some View {
