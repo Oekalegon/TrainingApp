@@ -167,7 +167,8 @@ them too. A race entered as a race, with no linked planned workout, sets no tag.
   under the title, "Overlap" in a larger font, not a menu item. It disappears once resolved, or when its Dismiss button dismisses
   it for good: card badges, the More count and the review list leave it out too. Dismissals are stored with the
   activities, on the device. Other pairs of the same activity still show.
-- After a join the screen stays and shows the joined activity, with a card where the overlap card was: its parts and Undo.
+- After a join the screen stays and shows the joined activity, with a card after the planned workout card that lists its
+  parts. Undo Join is in the Edit sheet, and the card says so.
 - Linking to a planned workout is in the ⋯ menu. An activity without a plan gets a card in the planned workout's place
   when an unmatched plan of that day has its sport: the one whose duration and distance are closest, with a button that
   links it.

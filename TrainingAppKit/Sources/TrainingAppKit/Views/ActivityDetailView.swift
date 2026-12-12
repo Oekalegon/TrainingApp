@@ -2,9 +2,9 @@ import SwiftUI
 import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
-/// header without a route; the name with the sport, place and date; the overlap card or the joined card (IOS-121);
-/// the details grid; then the planned workout, elevation, heart rate and pace cards. Edit, the plan link and Delete are in the ⋯
-/// menu (IOS-119).
+/// header without a route; the name with the sport, place and date; the overlap card (IOS-121); the details grid;
+/// then the planned workout card, the joined card, and the elevation, heart rate and pace cards. Edit (with Undo Join), the
+/// plan link and Delete are in the ⋯ menu (IOS-119).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
@@ -23,8 +23,8 @@ struct ActivityDetailView: View {
     /// ``OverlapRecommendation/join`` pair (MVP1-80). The screen stays and shows the joined activity (IOS-121).
     /// Returns whether the join happened; a message is shown when it didn't.
     let onJoin: (Activity) async -> Bool
-    /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80). The screen closes when it
-    /// returns `true`, and otherwise stays open with a message.
+    /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80), from the Edit screen. The sheet and
+    /// the screen close when it returns `true`; otherwise the sheet stays open with a message.
     let onUnjoin: () async -> Bool
     /// Runs `MicroCycleViewModel.dismissOverlap(_:with:)` (IOS-121); `false` when it couldn't be stored.
     let onDismissOverlap: (Activity) async -> Bool
@@ -118,7 +118,7 @@ struct ActivityDetailView: View {
                         onJoin: {
                             overlapFailureMessage = nil
                             Task {
-                                // The screen stays, now showing the joined activity with its Undo (IOS-121).
+                                // The screen stays, now showing the joined activity (IOS-121).
                                 if !(await onJoin(overlapContext.otherActivity)) {
                                     overlapFailureMessage = "These activities couldn't be joined."
                                 }
@@ -135,21 +135,6 @@ struct ActivityDetailView: View {
                     )
                 }
                 .listRowBackground(Color.yellow)
-            }
-
-            if !components.isEmpty {
-                Section {
-                    ActivityJoinedCard(components: components, timeZone: viewModel.timeZone) {
-                        overlapFailureMessage = nil
-                        Task {
-                            if await onUnjoin() {
-                                dismiss()
-                            } else {
-                                overlapFailureMessage = "This activity couldn't be unjoined."
-                            }
-                        }
-                    }
-                }
             }
 
             if let overlapFailureMessage {
@@ -236,6 +221,12 @@ struct ActivityDetailView: View {
                     detailTitle("Planned Workout")
                 }
             }
+            // The parts a joined activity was made from, after the planned workout card; undoing the join is in Edit.
+            if !components.isEmpty {
+                Section {
+                    ActivityJoinedCard(components: components, timeZone: viewModel.timeZone)
+                }
+            }
             // The elevation card (IOS-130), left out without elevation samples.
             if let elevation = viewModel.elevation {
                 Section {
@@ -315,6 +306,15 @@ struct ActivityDetailView: View {
                 loadOwnTags: loadOwnTags, shoes: viewModel.shoes, onSave: onEdit,
                 activityID: viewModel.activity.id, startedAtNight: viewModel.startedAtNight,
                 hasRoute: routeMap != nil,
+                joinedPartCount: components.count,
+                onUndoJoin: {
+                    if await onUnjoin() {
+                        isEditing = false
+                        dismiss()
+                        return true
+                    }
+                    return false
+                },
                 loadMap: { await routeSource?.map(activityID: viewModel.activity.id, parts: components.map(\.id)) })
         }
         .navigationTitle(isTitleInBar ? viewModel.title : "")
@@ -451,8 +451,10 @@ struct ActivityDetailView: View {
             }
         }
         if context.linkedPlan != nil, !isUnderCard {
-            Button("Unlink from Planned Workout", role: .destructive) {
+            Button(role: .destructive) {
                 changePlanLink { await onUnlinkPlan() }
+            } label: {
+                Label("Unlink from Planned Workout", systemImage: "link").font(.subheadline)
             }
         }
         if let planLinkFailureMessage {

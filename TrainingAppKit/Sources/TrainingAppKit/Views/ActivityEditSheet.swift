@@ -2,7 +2,8 @@ import SwiftUI
 import TrainingCore
 
 /// The Edit screen of an activity (IOS-119), opened from its ⋯ menu, and by itself for a new
-/// activity (IOS-146): title, sport, venue, shoes, relative effort, tags and notes.
+/// activity (IOS-146): title, sport, venue, shoes, relative effort, tags and notes. A joined activity can be split into its
+/// parts again here (IOS-121).
 struct ActivityEditSheet: View {
     @State var edit: ActivityEdit
     /// What the activity is called without a name of its own, shown in the empty title field.
@@ -21,6 +22,12 @@ struct ActivityEditSheet: View {
     var startedAtNight = false
     /// Whether a map is coming, to keep its room while ``loadMap`` reads it.
     var hasRoute = false
+    /// How many parts the activity was joined from; 0 for an ordinary one.
+    var joinedPartCount = 0
+    /// Splits a joined activity into its parts again; `false` keeps the sheet open with a message.
+    var onUndoJoin: (() async -> Bool)?
+    @State private var isConfirmingUndoJoin = false
+    @State private var isShowingUndoJoinError = false
     /// The map of the activity's route, to help remember it; `nil` without a route or maps. A model of its own:
     /// the activity screen behind draws its map at another size.
     var loadMap: () async -> RouteMapViewModel? = { nil }
@@ -140,6 +147,22 @@ struct ActivityEditSheet: View {
                     TextField("Notes", text: $edit.notes, axis: .vertical)
                         .lineLimit(4...)
                 }
+                if joinedPartCount > 0, let onUndoJoin {
+                    Section {
+                        Button("Undo Join", role: .destructive) { isConfirmingUndoJoin = true }
+                            .disabled(isSaving)
+                            .confirmationDialog(
+                                "Split into \(joinedPartCount) parts?", isPresented: $isConfirmingUndoJoin,
+                                titleVisibility: .visible
+                            ) {
+                                Button("Undo Join", role: .destructive) { undoJoin(onUndoJoin) }
+                            } message: {
+                                if hasInput { Text("What you changed here isn't saved.") }
+                            }
+                    } footer: {
+                        Text("Splits the activity into the \(joinedPartCount) parts it was joined from.")
+                    }
+                }
             }
             .navigationTitle(new?.title ?? "Edit Activity")
             #if os(iOS)
@@ -176,8 +199,22 @@ struct ActivityEditSheet: View {
             .sheet(isPresented: $isChoosingMapType) {
                 MapTypeSheet(activityID: activityID, startedAtNight: startedAtNight, loadMap: loadMap)
             }
+            .alert("Couldn't Undo the Join", isPresented: $isShowingUndoJoinError) {
+                Button("OK", role: .cancel) {}
+            }
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
+            }
+        }
+    }
+
+    /// Holds off Save, Cancel, a swipe and a second tap while the activity is split: the sheet has to stay to report a failure.
+    private func undoJoin(_ onUndoJoin: @escaping () async -> Bool) {
+        isSaving = true
+        Task {
+            if !(await onUndoJoin()) {
+                isSaving = false
+                isShowingUndoJoinError = true
             }
         }
     }
