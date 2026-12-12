@@ -231,12 +231,12 @@ the run has readings of (left out otherwise; the card itself without any):
   without cadence the speed decides; a walk or a hike is not judged by its pace). Readings count
   for how long they lasted, not one each (`ActivityRunningMetric.percentile`). The line still shows every reading.
 - **The chart** of each metric: the line in its colour with a gradient, the range as a band and the median dashed, with a
-  line where each recorded step began. The y axis is hidden, as on the elevation card; the figures give the scale.
-- **By pace (IOS-152):** under the chart of ground contact time, vertical oscillation and step length, a table of the
+  line where each recorded step began. The y axis is hidden on the card, as on the elevation card, and shown on the detail screen.
+- **By pace (IOS-152):** on the detail screen, under the chart of ground contact time, vertical oscillation and step length, a table of the
   median within each band of pace, fastest first: bands 30 s/km wide (45 s/mi), a minute of readings at least, only
   the running moments, and nothing when fewer than two bands qualify. Each band has its own rating, from the same
   ranges as the headline, so a slow band can rate worse than the run did. Cadence and the vertical ratio have no table.
-- **By grade (IOS-152):** below it, the same median within each grade zone of IOS-130 (the steepest climb first), a
+- **By grade (IOS-152):** on the detail screen below it, the same median within each grade zone of IOS-130 (the steepest climb first), a
   minute of readings at least, and only with two zones or more: on a climb the contact time is longer and the step
   shorter, so the flat is the fair comparison. The zone bounds are IOS-130's until IOS-153 decides them.
 - **Speed check (IOS-152):** a speed is the cadence times the step length, so when the median of that over the measured
@@ -245,7 +245,7 @@ the run has readings of (left out otherwise; the card itself without any):
 - **Which activities:** cadence for running, walking and hiking, and for a ride the pedals' revolutions a minute (rpm) as
   its only metric, with no rating and under the title "Cadence" (IOS-152); the details grid has no cadence or running dynamics, they live on this card; the other four where the Watch recorded them (runs only,
   Series 6 and later).
-- **No detail screen yet.**
+- **The detail screen (IOS-132):** a tap on the card (its header has a chevron) pushes `ActivityRunningDynamicsDetailScreen`: a section for each metric with the figures large, the chart taller with a value axis, the speed check line, and the pace and grade tables, which the card does not have. The charts do not yet move together under a finger.
 - **Of Height (IOS-154):** the step length card's third column is the median step as a share of the athlete's height
   ("61 %"), where the other metrics show a rating, and only when a height is set (Personal Information). Step length
   has no rating: what suits a runner depends on height and pace, and there is no source of ranges yet.
