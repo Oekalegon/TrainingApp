@@ -8,7 +8,7 @@ struct ActivityDetailScreen: View {
     let activity: Activity
     /// Called after anything done here that changes what a list shows, such as an edit or a dismissed warning.
     var onChange: () -> Void = {}
-    /// The joined activity, once this one was joined with another: the screen then shows it, with its Undo (IOS-121).
+    /// The joined activity, once this one was joined with another: the screen then shows it (IOS-121).
     @State private var joined: Activity?
 
     var body: some View {

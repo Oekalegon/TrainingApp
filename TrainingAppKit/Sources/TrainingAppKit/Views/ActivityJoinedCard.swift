@@ -1,7 +1,8 @@
 import SwiftUI
 import TrainingCore
 
-/// On a joined activity's screen, where the overlap card is: the parts it was made from; Undo is in the Edit screen (IOS-121, MVP1-80).
+/// On a joined activity's screen, after the planned workout card: the parts it was made from. Undoing the join is in the Edit
+/// screen, which the card says (IOS-121, MVP1-80).
 struct ActivityJoinedCard: View {
     let components: [Activity]
     let timeZone: TimeZone

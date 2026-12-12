@@ -2,7 +2,8 @@ import SwiftUI
 import TrainingCore
 
 /// The Edit screen of an activity (IOS-119), opened from its ⋯ menu, and by itself for a new
-/// activity (IOS-146): title, sport, venue, shoes, relative effort, tags and notes.
+/// activity (IOS-146): title, sport, venue, shoes, relative effort, tags and notes. A joined activity can be split into its
+/// parts again here (IOS-121).
 struct ActivityEditSheet: View {
     @State var edit: ActivityEdit
     /// What the activity is called without a name of its own, shown in the empty title field.
@@ -154,9 +155,9 @@ struct ActivityEditSheet: View {
                                 "Split into \(joinedPartCount) parts?", isPresented: $isConfirmingUndoJoin,
                                 titleVisibility: .visible
                             ) {
-                                Button("Undo Join", role: .destructive) {
-                                    Task { if !(await onUndoJoin()) { isShowingUndoJoinError = true } }
-                                }
+                                Button("Undo Join", role: .destructive) { undoJoin(onUndoJoin) }
+                            } message: {
+                                if hasInput { Text("What you changed here isn't saved.") }
                             }
                     } footer: {
                         Text("Splits the activity into the \(joinedPartCount) parts it was joined from.")
@@ -203,6 +204,17 @@ struct ActivityEditSheet: View {
             }
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
+            }
+        }
+    }
+
+    /// Holds off Save, Cancel, a swipe and a second tap while the activity is split: the sheet has to stay to report a failure.
+    private func undoJoin(_ onUndoJoin: @escaping () async -> Bool) {
+        isSaving = true
+        Task {
+            if !(await onUndoJoin()) {
+                isSaving = false
+                isShowingUndoJoinError = true
             }
         }
     }

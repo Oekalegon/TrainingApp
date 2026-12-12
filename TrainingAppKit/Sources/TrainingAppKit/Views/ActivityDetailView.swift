@@ -2,9 +2,9 @@ import SwiftUI
 import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
-/// header without a route; the name with the sport, place and date; the overlap card or the joined card (IOS-121);
-/// the details grid; then the planned workout, elevation, heart rate and pace cards. Edit, the plan link and Delete are in the ⋯
-/// menu (IOS-119).
+/// header without a route; the name with the sport, place and date; the overlap card (IOS-121); the details grid;
+/// then the planned workout card, the joined card, and the elevation, heart rate and pace cards. Edit (with Undo Join), the
+/// plan link and Delete are in the ⋯ menu (IOS-119).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
     /// Runs `MicroCycleViewModel.resolveOverlap(deleting:)` for the given activity id (MVP1-63) —
@@ -23,8 +23,8 @@ struct ActivityDetailView: View {
     /// ``OverlapRecommendation/join`` pair (MVP1-80). The screen stays and shows the joined activity (IOS-121).
     /// Returns whether the join happened; a message is shown when it didn't.
     let onJoin: (Activity) async -> Bool
-    /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80). The screen closes when it
-    /// returns `true`, and otherwise stays open with a message.
+    /// Runs `MicroCycleViewModel.unjoinActivity(_:)` for this (joined) activity (MVP1-80), from the Edit screen. The sheet and
+    /// the screen close when it returns `true`; otherwise the sheet stays open with a message.
     let onUnjoin: () async -> Bool
     /// Runs `MicroCycleViewModel.dismissOverlap(_:with:)` (IOS-121); `false` when it couldn't be stored.
     let onDismissOverlap: (Activity) async -> Bool
@@ -308,7 +308,6 @@ struct ActivityDetailView: View {
                 hasRoute: routeMap != nil,
                 joinedPartCount: components.count,
                 onUndoJoin: {
-                    overlapFailureMessage = nil
                     if await onUnjoin() {
                         isEditing = false
                         dismiss()
