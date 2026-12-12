@@ -103,7 +103,8 @@ struct CourseFromActivityTests {
         let model = TrainingModel(stores: stores(store), athlete: .fixture(timeZoneIdentifier: "UTC"))
         try await store.upsert([steady])
         try await model.load(in: day(-30)...day(1), asOf: today)
-        let plan = PlannedActivity(workoutID: steady.id, date: day(-3))
+        // Planned the day before it was run.
+        let plan = PlannedActivity(workoutID: steady.id, date: day(-4))
         let planned = run(on: day(-3), linkedTo: plan.id)
         let named = run(on: day(-1), title: "Park Loop")
         let indoor = run(on: day(-2))
@@ -188,5 +189,25 @@ struct CourseFromActivityTests {
         #expect(viewModel.routeCourseQuestion == nil)
         #expect(await viewModel.copy(planID: withCourse.id, to: day(4), asOf: today))
         #expect(viewModel.routeCourseQuestion == nil)
+    }
+
+    @Test("a copy undone while the question is up gets no course, and none is made")
+    func undoneCopy() async throws {
+        let store = InMemoryStore()
+        let done = PlannedActivity(workoutID: steady.id, date: day(-2))
+        let activity = run(on: day(-2), linkedTo: done.id)
+        var linked = done
+        linked.completedActivityID = activity.id
+        try await store.upsert([linked])
+        try await store.upsert([activity])
+        try await store.saveRoute(route(of: activity))
+        let viewModel = try await calendar(with: store)
+        #expect(await viewModel.copy(planID: done.id, to: day(3), asOf: today))
+        let question = try #require(viewModel.routeCourseQuestion)
+
+        try await store.deletePlan(id: question.planID)
+
+        #expect(!(await viewModel.useRouteAsCourse(asOf: today)))
+        #expect(viewModel.courses.courses.isEmpty)
     }
 }

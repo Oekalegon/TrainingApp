@@ -106,7 +106,9 @@ extension MonthCalendarViewModel {
     func useRouteAsCourse(asOf today: Date = .now) async -> Bool {
         guard let question = routeCourseQuestion else { return false }
         routeCourseQuestion = nil
-        guard let activity = await activity(id: question.activityID) else { return false }
+        // The copy may have been undone while the question was up: then no course is made for it.
+        guard (try? await model.stores.planStore.plan(id: question.planID)) != nil,
+              let activity = await activity(id: question.activityID) else { return false }
         let course: Course
         do {
             course = try await CoursesViewModel.saveCourse(from: activity, named: question.title, into: model, asOf: today)

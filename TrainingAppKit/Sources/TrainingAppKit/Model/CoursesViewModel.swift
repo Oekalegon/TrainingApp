@@ -154,7 +154,6 @@ public final class CoursesViewModel {
             guard !withRoute.isEmpty else { return [] }
             let start = today.addingTimeInterval(-Double(Self.choiceDays) * 86_400)
             let activities = try await model.stores.activityStore.activities(in: start...today)
-            let plans = try await model.stores.planStore.plans(in: start...today.addingTimeInterval(86_400))
             let workoutNames = Dictionary(model.workouts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
             var choices: [RouteChoice] = []
             for activity in activities.sorted(by: { $0.start > $1.start }) {
@@ -163,10 +162,11 @@ public final class CoursesViewModel {
                     hasRoute = try await model.components(ofJoinedActivity: activity.id).contains { withRoute.contains($0.id) }
                 }
                 guard hasRoute else { continue }
-                let planName = activity.linkedPlanID
-                    .flatMap { id in plans.first { $0.id == id } }
-                    .flatMap { workoutNames[$0.workoutID] }
-                    .flatMap { $0.isEmpty ? nil : $0 }
+                // The linked plan by its id: it may lie on another day than the activity.
+                var planName: String?
+                if let planID = activity.linkedPlanID, let plan = try await model.stores.planStore.plan(id: planID) {
+                    planName = workoutNames[plan.workoutID].flatMap { $0.isEmpty ? nil : $0 }
+                }
                 choices.append(RouteChoice(activity: activity, title: activity.title ?? planName ?? activity.sport.displayName))
             }
             return choices
