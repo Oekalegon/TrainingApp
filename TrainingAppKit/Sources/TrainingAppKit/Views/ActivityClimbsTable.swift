@@ -9,6 +9,8 @@ struct ActivityClimbsTable: View {
     let system: DistanceSystem
     /// How the sport's pace or speed is written; `nil` for a sport with neither, which shows the time instead.
     let measure: ActivityPaceMeasure?
+    /// Whether the last column shows the pace, speed or time; a course, not yet run, has none (IOS-157).
+    var showsEffort = true
     /// The row highlighted on the chart above, counting through the climbs and then the descents.
     @Binding var highlighted: Int?
 
@@ -37,7 +39,7 @@ struct ActivityClimbsTable: View {
             Text("Distance")
             Text(height)
             Text("Grade")
-            Text(measure.map { $0.style == .pace ? "Pace" : "Speed" } ?? "Time")
+            if showsEffort { Text(measure.map { $0.style == .pace ? "Pace" : "Speed" } ?? "Time") }
         }
         .font(.caption).foregroundStyle(.secondary)
         ForEach(Array(items.enumerated()), id: \.offset) { index, climb in
@@ -56,7 +58,9 @@ struct ActivityClimbsTable: View {
                     ActivityFigure.textWithSmallUnit(length(climb)).foregroundStyle(WorkoutColors.distance)
                     ActivityFigure.textWithSmallUnit(heightText(climb)).foregroundStyle(WorkoutColors.elevation)
                     Text(grade(climb)).foregroundStyle(ActivityGradeZone(grade: climb.grade).color ?? .primary)
-                    ActivityFigure.textWithSmallUnit(effortText(climb)).foregroundStyle(measure == nil ? WorkoutColors.duration : .blue)
+                    if showsEffort {
+                        ActivityFigure.textWithSmallUnit(effortText(climb)).foregroundStyle(measure == nil ? WorkoutColors.duration : .blue)
+                    }
                 }
                 .accessibilityHidden(true)
             }
@@ -95,6 +99,7 @@ struct ActivityClimbsTable: View {
     }
 
     private func spoken(_ climb: ActivityClimb) -> String {
-        "at \(start(climb)), \(length(climb)) long, \(heightText(climb)) \(climb.isDescent ? "descended" : "gained"), \(grade(climb)), \(measure == nil ? "in" : "at") \(effortText(climb))"
+        let shape = "at \(start(climb)), \(length(climb)) long, \(heightText(climb)) \(climb.isDescent ? "descended" : "gained"), \(grade(climb))"
+        return showsEffort ? shape + ", \(measure == nil ? "in" : "at") \(effortText(climb))" : shape
     }
 }

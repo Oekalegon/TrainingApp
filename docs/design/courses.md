@@ -1,0 +1,72 @@
+# Courses (IOS-156 to IOS-163)
+
+**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (the shared views, see `trainingApp-design.md`). Takes up the part of MAC-108 still to do (courses for planned
+workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
+WATCH-150 (the Watch's course map and elevation graphs) build on this later.
+
+## Need
+
+The athlete has routes for coming runs and races as GPX files, or wants to plan one on the map. A route attached to a
+planned workout or a race lets the Planned Workout view show its elevation (the same Elevation card as a done workout) and
+its map. The map of the area must be on the device in time, so the course's area is fetched as soon as possible.
+Everything works on the iPhone and on the Mac.
+
+## Decisions
+
+- A **course** is a route for a run still to come: a name, a line of points (latitude, longitude, optional altitude), its
+  distance and where it came from (a GPX file or drawn on the map).
+- Courses are **reusable**: one course can be attached to several planned workouts and races. They live in a Courses list.
+  (Recommended in the plan and taken as agreed with the go-ahead; open to change.)
+- A planned workout and a race each have at most one course (`courseID`). The race-day planned workout shows the race's
+  course when it has none of its own.
+- Courses stay **out of iCloud** (as `mac-app.md` already decided): they are stored in the local-only store and go between
+  Mac and iPhone over the direct link. The `courseID` on a planned workout or race is part of the synced record, so a device
+  that hasn't got the course yet shows the workout without it until the next transfer.
+- On the iPhone the Courses list is at **Athlete ▸ Courses**. (Recommended; open to change.)
+- Heights for a course without them (a drawn course, a GPX file without `<ele>`) come from an **elevation model the Mac
+  downloads** with the map blocks (open data such as Copernicus GLO-30) and sends along with them, so both devices look heights
+  up offline and nothing about a course goes to a third party. (Recommended; open to change.)
+
+## Parts
+
+Each part is its own pull request.
+
+1. **IOS-156 (TrainingKit): the course.** `Course` and `CoursePoint` in TrainingCore; a `CourseStore` (save, fetch one,
+   list, delete) with a record of deleted courses so a delete reaches the other device; a SwiftData `CourseRecord` in the
+   local-only store, an in-memory store for tests, `StoreSet.courseStore`; an optional `courseID` on `PlannedActivity` and
+   `Race` (decoded leniently, so older records read as having none); `TrainingModel+Courses` to add, rename, replace the
+   points, delete (which clears the links), attach and detach.
+2. **IOS-157 (TrainingAppKit, shared):** GPX to `Course` (tracks first, then routes; segments joined; the name from the
+   file, else the file name); the elevation profile against **distance** as well as time (grade fills, climbs and
+   descents), with its card and detail screen; the course on a map (`RouteMapView`).
+3. **IOS-158 (iPhone):** Athlete ▸ Courses (add from Files, rename, delete); a Course row in the planned workout sheet and
+   the race form (pick from the list or import); the Elevation and map cards in the Planned Workout view.
+4. **IOS-159 (Mac):** Courses in the library panel (import, or drop a `.gpx` file on it; rename, delete); a Course row in
+   the workout and race inspectors; elevation and map in the inspector of a planned workout. MAC-108's "ask on a drag-copy
+   whether to copy the route as the new plan's course" goes here too.
+5. **MAC-108 (TrainingAppKit link): sync.** Link version 5, so both apps must be updated together. Each check of the Mac
+   compares the course lists both ways (id and last change, and the deleted ones); what one side lacks or has older is sent;
+   a delete goes across; when both changed a course, the later change wins.
+6. **IOS-160: maps for a course's area as soon as possible.** On the iPhone, adding or attaching a course puts the blocks it
+   needs (`MapBlockNeeds`' rule: within 10 km, holes filled) on the wanted list at once (`WantedMapBlocks`) and checks the
+   Mac straight away when it can reach it, instead of at the next opening; those blocks come first within the quiet 200 MB.
+   On the Mac, courses count in `MapBlockNeeds`, and the blocks of the soonest planned workouts and races go to the front of
+   the queue, ahead of the history; building starts when a course is added on the Mac or arrives from the iPhone. Until the
+   map is there the workout shows the course with "Map not downloaded yet". The phone can't build maps itself (MVP4-102,
+   MVP4-103), so without a paired Mac, or with the Mac closed, the map waits.
+7. **IOS-161 (GeoMapKit): what drawing needs.** A tap or click on `MapView` gives its coordinate (iOS and macOS); a live
+   overlay for a line that changes as it is edited (overlays are part of the cached image today); a public path router
+   built from the matcher's `NetworkRouter`, so the line between two points follows paths and roads over longer distances
+   than matching needs. Independent of parts 1 to 6.
+8. **IOS-162 (iPhone and Mac): drawing a course.** "New Course" in the Map tab and in the Mac's Courses panel. Each tap or
+   click adds a point and the line follows paths to it; a switch draws straight lines instead, for trails that aren't on
+   the map. Drag a point to move it, delete a point, undo and redo; distance and climb shown while drawing. Save asks for a
+   name and puts the course in the list. An imported course can be edited the same way. Following paths needs the area's
+   map blocks; without them straight lines can still be drawn on the world overview.
+9. **IOS-163: heights.** The Mac downloads the elevation model for each map block it builds and sends it with the block;
+   both apps fill in the heights of a course that has none.
+
+## Open
+
+- Whether a course can be exported as GPX (for other apps or the Watch).
+- The Watch: the course's map and elevation (WATCH-136, WATCH-150) once courses reach it.

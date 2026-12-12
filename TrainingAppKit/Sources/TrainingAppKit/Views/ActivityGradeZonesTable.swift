@@ -5,6 +5,8 @@ import TrainingCore
 struct ActivityGradeZonesTable: View {
     let zones: [ActivityGradeZoneTotal]
     let system: DistanceSystem
+    /// Whether the table has a time column; a course, not yet run, has none (IOS-157).
+    var showsTime = true
 
     var body: some View {
         // Its own height, never less, as the step table has it (IOS-120): a squeezed row would shrink its zone name.
@@ -17,7 +19,7 @@ struct ActivityGradeZonesTable: View {
                 Text("Zone").gridColumnAlignment(.leading)
                 Text("Grade")
                 Text("Distance")
-                Text("Time")
+                if showsTime { Text("Time") }
             }
             .font(.caption).foregroundStyle(.secondary)
             ForEach(zones) { total in
@@ -30,11 +32,13 @@ struct ActivityGradeZonesTable: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(total.zone.name), \(total.zone.rangeText)")
-                    .accessibilityValue("\(distance(total)), \(WorkoutBlockCard.durationText(total.seconds))")
+                    .accessibilityValue(showsTime ? "\(distance(total)), \(WorkoutBlockCard.durationText(total.seconds))" : distance(total))
                     Group {
                         Text(total.zone.rangeText).foregroundStyle(.secondary)
                         ActivityFigure.textWithSmallUnit(distance(total)).foregroundStyle(WorkoutColors.distance)
-                        Text(WorkoutBlockCard.durationText(total.seconds)).foregroundStyle(WorkoutColors.duration)
+                        if showsTime {
+                            Text(WorkoutBlockCard.durationText(total.seconds)).foregroundStyle(WorkoutColors.duration)
+                        }
                     }
                     .lineLimit(1)
                     .accessibilityHidden(true)

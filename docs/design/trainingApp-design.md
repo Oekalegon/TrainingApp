@@ -635,6 +635,15 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   filled by grade zone. Its detail screen adds a map marker that follows the chart, the time and distance per grade
   zone and the Watch's own totals. Left out without elevation samples. See `activity-sheet.md`. A tap on a row of
   the climbs, splits or planned-steps table highlights its stretch on that card's chart.
+- **A course's elevation and map** (IOS-157, shared by the iPhone and the Mac; see `courses.md`): `CourseElevation`
+  is the altitude of a `Course` against the **distance**, as there is no time yet: the same figures, climbs, descents
+  (their span in metres along the course) and grade zones as `ActivityElevation`, built from the same helpers, and
+  `nil` unless every point has a height. `CourseElevationCard` and `CourseElevationDetailScreen` show it like the
+  workout's card and screen, with a distance axis and without the pace and time columns; the screen's map marker
+  follows the finger by distance. `CourseMapCard` shows the course over the maps, or its line alone without a map, and
+  `RouteMapViewModel.courseMap(for:library:supply:)` makes its map (`CourseRouteLine`). `CourseGPXReader` makes a
+  course of a GPX file: the first track, its segments joined, else the first route; the name from the line, the file
+  or the file name. The planned workout, race and Courses screens that use them are IOS-158 and IOS-159.
 - No cadence chart yet.
 - **Overlap card** (MVP1-63, IOS-121, `ActivityOverlapCard`): a yellow card under the header, "Overlap" in a larger
   font, shown when `MicroCycleViewModel.overlapContext(for:)` finds this activity part of a pair — unlike the day-list

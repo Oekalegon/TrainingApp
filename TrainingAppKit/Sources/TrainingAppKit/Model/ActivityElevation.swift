@@ -152,8 +152,9 @@ public struct ActivityElevation: Equatable, Sendable {
             gap: max(gap, bucket * 2))
     }
 
-    /// The altitude against the distance, for one stretch between pauses.
-    private struct Stretch {
+    /// The altitude against the distance, for one stretch between pauses; a course is one stretch
+    /// (``CourseElevation``, IOS-157).
+    struct Stretch {
         var distances: [Double] = []
         var altitudes: [Double] = []
         /// Seconds since the activity began.
@@ -199,7 +200,7 @@ public struct ActivityElevation: Equatable, Sendable {
 
     /// The profiles to look for climbs and descents in: the stretches taken together, so a stop doesn't cut one in two. Where the altitude
     /// jumps over a pause, as between the pieces of a joined activity, they are looked at apart.
-    private static func profiles(of stretches: [Stretch]) -> [ActivityClimb.Profile] {
+    static func profiles(of stretches: [Stretch]) -> [ActivityClimb.Profile] {
         var profiles: [ActivityClimb.Profile] = []
         var clock: TimeInterval = 0
         for stretch in stretches where !stretch.distances.isEmpty {
@@ -219,7 +220,7 @@ public struct ActivityElevation: Equatable, Sendable {
     }
 
     /// What was run in each zone, each piece between two readings in the zone of the grade around its middle.
-    private static func zones(of stretches: [Stretch]) -> [ActivityGradeZoneTotal] {
+    static func zones(of stretches: [Stretch]) -> [ActivityGradeZoneTotal] {
         var meters: [ActivityGradeZone: Double] = [:]
         var seconds: [ActivityGradeZone: TimeInterval] = [:]
         for stretch in stretches {
@@ -237,7 +238,7 @@ public struct ActivityElevation: Equatable, Sendable {
     }
 
     /// The middle value, or the mean of the middle two; `nil` for none.
-    private static func median(_ values: [Double]) -> Double? {
+    static func median(_ values: [Double]) -> Double? {
         guard !values.isEmpty else { return nil }
         let sorted = values.sorted()
         let middle = sorted.count / 2
@@ -258,7 +259,11 @@ public struct ActivityElevation: Equatable, Sendable {
     /// The altitude axis, in metres or feet as `system` writes them: the readings with some room, rounded outwards
     /// to tens, and at least ``minimumSpan`` metres tall, so a flat run doesn't look hilly.
     func yDomain(in system: DistanceSystem) -> ClosedRange<Double> {
-        let values = points.map(\.meters)
+        Self.yDomain(of: points.map(\.meters), in: system)
+    }
+
+    /// The altitude axis for altitudes `values`, as ``yDomain(in:)`` describes; a course's chart uses it too.
+    static func yDomain(of values: [Double], in system: DistanceSystem) -> ClosedRange<Double> {
         var low = values.min() ?? 0
         var high = values.max() ?? 0
         let short = Self.minimumSpan - (high - low)
