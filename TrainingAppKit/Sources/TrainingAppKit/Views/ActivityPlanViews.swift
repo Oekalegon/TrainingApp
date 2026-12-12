@@ -109,7 +109,9 @@ struct ActivityPlanDetailScreen: View {
             }
             if let onUnlink {
                 Section {
-                    Button("Unlink from Planned Workout", role: .destructive, action: onUnlink)
+                    Button(role: .destructive, action: onUnlink) {
+                        Label("Unlink from Planned Workout", systemImage: "link").font(.subheadline)
+                    }
                 }
             }
         }

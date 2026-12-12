@@ -21,6 +21,12 @@ struct ActivityEditSheet: View {
     var startedAtNight = false
     /// Whether a map is coming, to keep its room while ``loadMap`` reads it.
     var hasRoute = false
+    /// How many parts the activity was joined from; 0 for an ordinary one.
+    var joinedPartCount = 0
+    /// Splits a joined activity into its parts again; `false` keeps the sheet open with a message.
+    var onUndoJoin: (() async -> Bool)?
+    @State private var isConfirmingUndoJoin = false
+    @State private var isShowingUndoJoinError = false
     /// The map of the activity's route, to help remember it; `nil` without a route or maps. A model of its own:
     /// the activity screen behind draws its map at another size.
     var loadMap: () async -> RouteMapViewModel? = { nil }
@@ -140,6 +146,22 @@ struct ActivityEditSheet: View {
                     TextField("Notes", text: $edit.notes, axis: .vertical)
                         .lineLimit(4...)
                 }
+                if joinedPartCount > 0, let onUndoJoin {
+                    Section {
+                        Button("Undo Join", role: .destructive) { isConfirmingUndoJoin = true }
+                            .disabled(isSaving)
+                            .confirmationDialog(
+                                "Split into \(joinedPartCount) parts?", isPresented: $isConfirmingUndoJoin,
+                                titleVisibility: .visible
+                            ) {
+                                Button("Undo Join", role: .destructive) {
+                                    Task { if !(await onUndoJoin()) { isShowingUndoJoinError = true } }
+                                }
+                            }
+                    } footer: {
+                        Text("Splits the activity into the \(joinedPartCount) parts it was joined from.")
+                    }
+                }
             }
             .navigationTitle(new?.title ?? "Edit Activity")
             #if os(iOS)
@@ -175,6 +197,9 @@ struct ActivityEditSheet: View {
             .interactiveDismissDisabled(isSaving || (new != nil && hasInput))
             .sheet(isPresented: $isChoosingMapType) {
                 MapTypeSheet(activityID: activityID, startedAtNight: startedAtNight, loadMap: loadMap)
+            }
+            .alert("Couldn't Undo the Join", isPresented: $isShowingUndoJoinError) {
+                Button("OK", role: .cancel) {}
             }
             .alert("Couldn't Save Changes", isPresented: $isShowingSaveError) {
                 Button("OK", role: .cancel) {}
