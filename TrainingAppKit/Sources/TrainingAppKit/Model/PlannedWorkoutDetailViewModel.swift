@@ -82,6 +82,23 @@ public final class PlannedWorkoutDetailViewModel {
     /// The athlete's timezone — the sheet formats ``plan``'s date with this.
     public var timeZone: TimeZone { model.athlete.timeZone }
 
+    /// The course the plan is run on (IOS-158): its own, else that of the most important race on its day; `nil`
+    /// without one. Reads the current ``plan``, so it follows a course chosen in the edit sheet.
+    public var courseID: UUID? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return model.courseID(for: plan, calendar: calendar)
+    }
+
+    /// The view model of the course with id `courseID`, for its map and Elevation cards.
+    ///
+    /// - Parameter makeMap: Makes the course's map from the athlete's maps; `nil` for none.
+    func courseViewModel(
+        for courseID: UUID, makeMap: (@MainActor (Course) -> RouteMapViewModel?)?
+    ) -> CourseViewModel {
+        CourseViewModel(courseID: courseID, model: model, makeMap: makeMap)
+    }
+
     /// Sport, name, load, duration and distance — the same numbers the workouts list's
     /// card shows.
     public var summary: MicroCycleViewModel.PlannedCardSummary {

@@ -27,6 +27,28 @@ public final class RaceSheetViewModel {
 
     /// Set when ``save()`` fails — a store failure. The sheet shows this as a blocking alert.
     public private(set) var saveError: String?
+    /// The race's course (IOS-158); the race-day planned workout shows it when it has none of its own.
+    public var courseID: UUID?
+    /// Whether a GPX file is being read for ``importCourse(from:asOf:)``.
+    public private(set) var isImportingCourse = false
+    /// The courses to choose from.
+    public var courses: [CourseSummary] { model.courses }
+
+    /// Why the last GPX file couldn't be added, for the Course row's alert.
+    public var courseImportError: String?
+
+    /// Reads the GPX file at `url`, adds its course to the Courses list and chooses it; ``courseImportError`` says why
+    /// not.
+    public func importCourse(from url: URL, asOf now: Date = .now) async {
+        guard !isImportingCourse else { return }
+        isImportingCourse = true
+        defer { isImportingCourse = false }
+        do {
+            courseID = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now).id
+        } catch {
+            courseImportError = CoursesViewModel.importErrorText(error)
+        }
+    }
     public private(set) var isSaving = false
     /// The race ``save()`` last stored, so a caller that opened this sheet for a new race (the Create Plan wizard) can select it.
     public private(set) var lastSavedRace: Race?
@@ -84,7 +106,8 @@ public final class RaceSheetViewModel {
         // race's `date` up as an exact dictionary key against `FitnessMetrics.day` (itself always
         // a start-of-day value), so an unnormalized `date` here would silently never match and
         // the guardrail would never fire (MVP2-18).
-        let race = Race(name: trimmedName, date: athleteCalendar.startOfDay(for: date), priority: priority, distanceMeters: distanceMeters)
+        let race = Race(name: trimmedName, date: athleteCalendar.startOfDay(for: date), priority: priority, distanceMeters: distanceMeters,
+            courseID: courseID)
         do {
             try await model.add(race)
             lastSavedRace = race

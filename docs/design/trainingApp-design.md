@@ -643,7 +643,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   follows the finger by distance. `CourseMapCard` shows the course over the maps, or its line alone without a map, and
   `RouteMapViewModel.courseMap(for:library:supply:)` makes its map (`CourseRouteLine`). `CourseGPXReader` makes a
   course of a GPX file: the first track, its segments joined, else the first route; the name from the line, the file
-  or the file name. The planned workout, race and Courses screens that use them are IOS-158 and IOS-159.
+  or the file name. The iPhone's screens that use them are IOS-158 (see "Courses" and the Planned Workout view); the Mac's are IOS-159.
 - No cadence chart yet.
 - **Overlap card** (MVP1-63, IOS-121, `ActivityOverlapCard`): a yellow card under the header, "Overlap" in a larger
   font, shown when `MicroCycleViewModel.overlapContext(for:)` finds this activity part of a pair — unlike the day-list
@@ -717,6 +717,16 @@ Each card shows the step's target and zone, and a repeat shows its resolved coun
 edit mode (date, load override, and — for a workout built from a template, which records its template id and parameter values — those parameters, e.g. an easy run's duration; changing one instantiates a new workout for this plan and removes the old one if no other plan uses it, so a workout shared with other plans is never altered; a workout without a recorded template keeps a read-only definition), and a
 Delete button at the bottom behind a confirmation alert removes only the plan
 (`TrainingModel.deletePlan`), never the library workout, and its WorkoutKit entry best-effort (§3.5).
+
+**The plan's course** (IOS-158): below the steps, a section named after the course with its map card (the full map on a
+tap) and an Elevation section with its card (the detail screen on a tap), or "This course has no heights" for one
+without. The course is the plan's own, else that of the most important race on its day
+(`PlannedWorkoutDetailViewModel.courseID`, from `TrainingModel.courseID(for:calendar:)`), read again when it changes;
+a course that isn't on this device says so. `CourseViewModel` reads the course once and works out its elevation and
+map. The edit sheet, and the add sheet for a new workout, have a **Course** row (`CoursePickerRow`): None, one of the
+courses, or "Add Course from GPX File…", which adds it to the list and chooses it; its own alert says why a file
+couldn't be added. A course changes no load, so changing only it schedules nothing. The race form has the same row,
+and a race's course is what its race-day workout shows when it has none of its own (the iPhone edits no race yet).
 
 The Name field of `PlannedWorkoutSheet` (MVP2-110) is a default title the athlete can always change. When creating, it starts as the template's generated title ("40min Easy Run", "23 km Long Run", "10x8sec Hill Sprints", from TrainingKit's `WorkoutTemplate.defaultTitle`; a steady run's time includes its warmup and cooldown) and follows the parameter controls until the athlete edits it by hand; picking another template starts over; a cleared field saves the generated title. When editing, the field starts as the saved name and follows parameter changes only if that name is still exactly the generated title. A new name saves as a new workout, like a parameter change, so a workout shared with other plans is never renamed under them; a cleared field keeps the saved name. Distances are written in km/m or miles/yards by the device's measurement system (`PlannedWorkoutSheetViewModel.distanceSystem`).
 
@@ -1399,6 +1409,16 @@ HealthKit or CloudKit involved.
 ## Shoes (IOS-145)
 
 More > Shoes lists the athlete's pairs, in use and retired, each with the distance run in it: what it started with plus its activities. A pair has a brand and model (completed while typing from a built-in list and the athlete's earlier ones, or any other), a version, an optional nickname, a starting distance and the kinds of workout it is the default for (road, track, trail, treadmill and indoor). A new run, walk or hike gets the default pair of its kind; the activity's Edit screen changes it, and its detail screen names it under Activity Details in light brown. The relative effort there is light purple, its number in a circle before its word. A worn pair can't be deleted, only retired. The Mac neither shows an activity's pair nor has a Shoes screen yet.
+
+## Courses (IOS-158)
+
+More > Courses, a row of its own directly under More (not in Training), lists the athlete's courses by name with their
+length (`CoursesView`, `CoursesViewModel`), "· Drawn" after one drawn on the map. The add button reads a GPX file
+(`CourseGPXReader`, see "A course's elevation and map"); a swipe renames or deletes one, a delete behind a confirmation
+that says it comes off the planned workouts and races that have it. A tap opens the course (`CourseDetailScreen`):
+its map and Elevation cards as in the Planned Workout view, Rename in the toolbar and Delete at the bottom. Courses are
+kept on the device only; sending them between iPhone and Mac is MAC-108, and the Mac's screens are IOS-159. See
+`courses.md`.
 
 ## New activities (IOS-146)
 

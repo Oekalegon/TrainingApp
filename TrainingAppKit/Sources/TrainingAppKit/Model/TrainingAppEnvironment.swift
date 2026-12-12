@@ -158,7 +158,7 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
             activityStore: store, planStore: store, workoutStore: store,
             cycleStore: store, raceStore: store, athleteStore: store, fitnessMetricsCacheStore: store,
             goalStore: store, templateStore: store, trainingPlanStore: store, routeStore: store,
-            shoeStore: store
+            shoeStore: store, courseStore: store
         )
         let stored = athlete == nil ? try await store.athleteProfile() : athlete
         return TrainingModel(stores: stores, athlete: stored ?? placeholderAthlete())

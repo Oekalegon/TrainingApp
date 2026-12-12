@@ -1,6 +1,6 @@
 # Courses (IOS-156 to IOS-163)
 
-**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`). Takes up the part of MAC-108 still to do (courses for planned
+**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (the iPhone). Takes up the part of MAC-108 still to do (courses for planned
 workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
 WATCH-150 (the Watch's course map and elevation graphs) build on this later.
 

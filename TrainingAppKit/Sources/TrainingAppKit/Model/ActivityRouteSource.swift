@@ -61,3 +61,17 @@ final class ActivityRouteSource {
         return fallback?(activityID)
     }
 }
+
+extension ActivityRouteSource {
+    /// The map of `course` (IOS-158), from the same maps and in the same way as a workout's route: a map the course
+    /// lacks is asked of the Mac by a paired iPhone and built on the Mac.
+    func courseMap(_ course: Course) -> RouteMapViewModel? {
+        RouteMapViewModel.courseMap(for: course, library: library, supply: supply())
+    }
+
+    /// What makes a course's map from `source`, for ``CourseViewModel``; `nil` without one (no maps on this device).
+    static func courseMapMaker(_ source: ActivityRouteSource?) -> (@MainActor (Course) -> RouteMapViewModel?)? {
+        guard let source else { return nil }
+        return { source.courseMap($0) }
+    }
+}

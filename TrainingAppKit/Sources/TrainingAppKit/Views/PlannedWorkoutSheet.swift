@@ -179,6 +179,15 @@ struct PlannedWorkoutFormFields: View {
             DatePicker("Date", selection: $viewModel.date, in: viewModel.minimumDate()..., displayedComponents: .date)
         }
 
+        // IOS-158: the route it is run on, for its elevation and map.
+        Section {
+            CoursePickerRow(
+                selection: $viewModel.courseID, courses: viewModel.courses, importError: $viewModel.courseImportError,
+                isImporting: viewModel.isImportingCourse,
+                onImport: { url in Task { await viewModel.importCourse(from: url); commit?() } },
+                onCommit: { commit?() })
+        }
+
         if viewModel.isEditing, !viewModel.editableParameters.isEmpty {
             Section("Parameters") {
                 ForEach(viewModel.editableParameters) { parameter in

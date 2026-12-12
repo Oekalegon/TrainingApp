@@ -17,6 +17,9 @@ struct PlannedWorkoutDetailScreen: View {
     @State private var editor: PlannedWorkoutSheetViewModel?
     @State private var isConfirmingDelete = false
     @State private var isShowingDeleteError = false
+    /// The plan's course with its elevation and map (IOS-158); made again when the plan's course changes.
+    @State private var course: CourseViewModel?
+    @Environment(\.activityRouteSource) private var routeSource
 
     /// Kept in `@State` (set once from the initializer) so the view model survives the pushing
     /// `MicroCycleView` re-evaluating its `.navigationDestination(item:)` content — a fresh one each time would drop
@@ -129,6 +132,10 @@ struct PlannedWorkoutDetailScreen: View {
                 WorkoutStepCardSection(blocks: steps)
             }
 
+            if let course, course.courseID == viewModel.courseID {
+                CourseCardsSection(viewModel: course)
+            }
+
             Section {
                 Button(role: .destructive) {
                     isConfirmingDelete = true
@@ -144,6 +151,8 @@ struct PlannedWorkoutDetailScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .navigationTitle("Planned Workout")
+        // The course as the plan has it now: read again after the edit sheet picks another.
+        .task(id: viewModel.courseID) { await loadCourse() }
         .toolbar {
     ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -178,5 +187,17 @@ struct PlannedWorkoutDetailScreen: View {
         } message: { message in
             Text(message)
         }
+    }
+
+    /// Reads the plan's course, or drops the one shown when the plan has none any more.
+    private func loadCourse() async {
+        guard let courseID = viewModel.courseID else {
+            course = nil
+            return
+        }
+        if course?.courseID != courseID {
+            course = viewModel.courseViewModel(for: courseID, makeMap: ActivityRouteSource.courseMapMaker(routeSource))
+        }
+        await course?.load()
     }
 }

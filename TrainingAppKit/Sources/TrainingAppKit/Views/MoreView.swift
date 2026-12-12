@@ -4,8 +4,8 @@ import TrainingCore
 import MapLibrary
 
 /// The More tab (MVP2-123, IOS-112, design doc §2.3 and `docs/design/ios-redesign.md`): the avatar and name, the
-/// live overlap warning, and a settings-style list in four groups, each row opening its own screen:
-/// Training (Plans, Workout Library, Shoes), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar),
+/// live overlap warning, and a settings-style list in five groups, each row opening its own screen:
+/// Training (Plans, Workout Library, Shoes), Courses on its own (IOS-158), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar),
 /// Integrations (Apple Health, Apple Watch, Mac) and, last, Map Data and Developer. The screens it opens edit the profile where
 /// the athlete knows better than Health (MVP2-132); this list itself only navigates.
 ///
@@ -92,6 +92,11 @@ struct MoreView: View {
                     MoreRouteRow(route: .shoes)
                 }
 
+                // Directly under More, not in Training (IOS-158): courses are places, not training.
+                Section {
+                    MoreRouteRow(route: .courses)
+                }
+
                 Section("General") {
                     MoreRouteRow(route: .personalInformation)
                     MoreRouteRow(route: .heartRateZones)
@@ -157,6 +162,8 @@ struct MoreView: View {
             WorkoutLibraryView(viewModel: libraryViewModel, searchViewModel: searchViewModel, microCycleViewModel: microCycleViewModel)
         case .shoes:
             ShoesView(viewModel: ShoesViewModel(model: microCycleViewModel.model))
+        case .courses:
+            CoursesView(viewModel: CoursesViewModel(model: microCycleViewModel.model))
         case .personalInformation:
             PersonalInformationView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .heartRateZones:
