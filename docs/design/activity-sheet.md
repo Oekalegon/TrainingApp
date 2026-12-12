@@ -83,7 +83,10 @@ A card without data is left out.
   not of an activity: they are automatic, by the clock. The GPX route screen and the Mac's workout preview have no activity either, and draw the standard map. The saved choice
   is forgotten when the activity is deleted.
 - **The orange (IOS-149).** The app's accent colour is orange (`AccentColor`, `AppAccent.hex`) and so is the line of a route on a map
-  and in the sketch, with the green start and red end kept.
+  and in the sketch, with the green start and red end kept. The line is 4 points wide with a thin solid edge: white on the light
+  maps and near-black on the dark map, so that it is not a bright ring there (`AppAccent.routeStyle(onDark:)`).
+- **No park borders on the pictures (IOS-149).** The pictures also leave out the borders of national parks, nature reserves and
+  other protected areas, which look like paths without a name; national and state borders stay. The zoomable map keeps all.
 - **The map never downloads or asks to download when the sheet opens.** If the map blocks for the route aren't on the
   phone, the route line is drawn on a plain dark background. A download can only be offered from the map's own full screen.
 - **Without a route** (treadmill, pool swim, strength, indoor ride, calendar import): a shorter header in the sport's
