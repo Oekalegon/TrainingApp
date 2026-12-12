@@ -130,6 +130,10 @@ extension MonthCalendarViewModel {
             askToDelete(trainingPlanID: id)
             return
         }
+        if let id = selectedCourseID {
+            askToDelete(courseID: id)
+            return
+        }
         guard let entry = selectedEntry(in: weeks(asOf: today)), canEdit(entry), let planID = entry.planID else { return }
         await delete(planID: planID, asOf: today)
     }

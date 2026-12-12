@@ -35,6 +35,8 @@ private struct RaceForm: View {
     let viewModel: MonthCalendarViewModel
     @Bindable var edit: MonthCalendarViewModel.RaceEdit
     @FocusState private var focus: Field?
+    @State private var courseImportError: String?
+    @State private var isImportingCourse = false
 
     private var unit: String { RaceGoalText.distanceUnit(edit.draft.distanceSystem) }
 
@@ -70,6 +72,14 @@ private struct RaceForm: View {
                 targetFields
                 TextField("Expected Load (TRIMP)", text: $edit.draft.loadText, prompt: Text("Estimated"))
                     .focused($focus, equals: .load)
+            }
+            // IOS-159: the race's route, which its race-day workout shows with its elevation and map.
+            Section {
+                CoursePickerRow(
+                    selection: $edit.draft.courseID, courses: viewModel.courses.courses, importError: $courseImportError,
+                    isImporting: isImportingCourse,
+                    onImport: { url in Task { await importCourse(from: url) } },
+                    onCommit: { save() })
             }
             if !edit.problems.isEmpty {
                 Section {
@@ -128,6 +138,19 @@ private struct RaceForm: View {
 
     private func save() {
         Task { await viewModel.save(edit) }
+    }
+
+    /// Adds the course of the GPX file and gives it to the race; the row's alert says why not.
+    private func importCourse(from url: URL) async {
+        guard !isImportingCourse else { return }
+        isImportingCourse = true
+        defer { isImportingCourse = false }
+        do {
+            edit.draft.courseID = try await CoursesViewModel.importCourse(from: url, into: viewModel.model, asOf: .now).id
+            save()
+        } catch {
+            courseImportError = CoursesViewModel.importErrorText(error)
+        }
     }
 }
 #endif

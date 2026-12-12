@@ -2,16 +2,17 @@
 import SwiftUI
 
 /// The sidebar left of the calendar: the races, goals, plans and phases (MAC-105, MAC-106), the workout
-/// library (MAC-104), or the errors and warnings in what is planned (MAC-109), chosen with the icons at its
-/// top.
+/// library (MAC-104), the courses (IOS-159), or the errors and warnings in what is planned (MAC-109), chosen with
+/// the icons at its top.
 struct LibraryPanel: View {
     enum Tab: String, CaseIterable {
-        case plans, workouts, issues
+        case plans, workouts, courses, issues
 
         var title: String {
             switch self {
             case .plans: "Plans"
             case .workouts: "Workouts"
+            case .courses: "Courses"
             case .issues: "Issues"
             }
         }
@@ -20,6 +21,7 @@ struct LibraryPanel: View {
             switch self {
             case .plans: "list.bullet.rectangle"
             case .workouts: "figure.run"
+            case .courses: MoreRoute.courses.systemImage
             case .issues: "exclamationmark.triangle"
             }
         }
@@ -30,6 +32,7 @@ struct LibraryPanel: View {
     @AppStorage("libraryPanelTab") private var tab = Tab.plans
     /// Leaves archived, cancelled and finished plans, and past races, out of the Plans side.
     @AppStorage("showsOnlyCurrentPlans") private var showsOnlyCurrent = false
+    @State private var isPickingCourses = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,6 +42,7 @@ struct LibraryPanel: View {
             switch tab {
             case .plans: PlansSidebar(viewModel: viewModel, showsOnlyCurrent: showsOnlyCurrent)
             case .workouts: WorkoutLibraryPanel(viewModel: viewModel, drag: $drag)
+            case .courses: CoursesSidebar(viewModel: viewModel)
             case .issues: PlanIssuesPanel(viewModel: viewModel)
             }
         }
@@ -47,6 +51,14 @@ struct LibraryPanel: View {
         // Here, whichever side is shown: the inspector reads the library too. Again after a reload of the
         // calendar, since how often a workout is planned may have changed.
         .task(id: viewModel.revision) { await viewModel.reloadLibrary() }
+        .fileImporter(
+            isPresented: $isPickingCourses, allowedContentTypes: CoursesView.gpxTypes, allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls): Task { await viewModel.importCourses(from: urls) }
+            case .failure(let error): viewModel.courses.errorMessage = error.localizedDescription
+            }
+        }
     }
 
     private var toolbar: some View {
@@ -82,6 +94,13 @@ struct LibraryPanel: View {
                     .labelStyle(.iconOnly)
                     .imageScale(.large)
                     .help("Make a workout of your own (⇧⌘N)")
+            case .courses:
+                Button("Add Course", systemImage: "plus") { isPickingCourses = true }
+                    .buttonStyle(.borderless)
+                    .labelStyle(.iconOnly)
+                    .imageScale(.large)
+                    .disabled(viewModel.courses.isImporting)
+                    .help("Add a course from a GPX file")
             case .issues:
                 Text(viewModel.issueSummary)
                     .font(.callout)

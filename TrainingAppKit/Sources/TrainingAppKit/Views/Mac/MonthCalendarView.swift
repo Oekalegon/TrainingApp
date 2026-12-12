@@ -68,7 +68,7 @@ struct MonthCalendarView: View {
         // A library that is put away keeps no selection nobody can see.
         .onChange(of: showsLibrary) {
             if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil
-                || viewModel.selectedPlanID != nil) { viewModel.deselect() }
+                || viewModel.selectedPlanID != nil || viewModel.selectedCourseID != nil) { viewModel.deselect() }
         }
         // Here, not in the sidebar, which can be put away: the days have icons for what is found (MAC-111).
         .task(id: viewModel.revision) { await viewModel.reloadIssues() }
@@ -77,7 +77,7 @@ struct MonthCalendarView: View {
             showsInspector = true
             // A race or goal just made has the cursor in its name instead.
             let isShownRecord = viewModel.selectedRaceID != nil || viewModel.selectedGoalID != nil
-                || viewModel.selectedPlanID != nil || viewModel.selectedCycleID != nil
+                || viewModel.selectedPlanID != nil || viewModel.selectedCycleID != nil || viewModel.selectedCourseID != nil
             // One picked in the sidebar's list leaves the keyboard there.
             let keepsFocus = viewModel.keepsSidebarFocus
             viewModel.keepsSidebarFocus = false
@@ -102,6 +102,26 @@ struct MonthCalendarView: View {
         } message: { entry in
             Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
         }
+        .confirmationDialog(
+            "Delete “\(viewModel.courseToDelete?.name ?? "")”?",
+            isPresented: Binding(
+                get: { viewModel.courseToDelete != nil }, set: { if !$0 { viewModel.courseToDelete = nil } }
+            ),
+            titleVisibility: .visible, presenting: viewModel.courseToDelete
+        ) { course in
+            Button("Delete Course", role: .destructive) { Task { await viewModel.deleteCourse(course) } }
+        } message: { _ in
+            Text("It's taken off the planned workouts and races that have it. This can't be undone.")
+        }
+        .alert(
+            "Courses",
+            isPresented: Binding(
+                get: { viewModel.courses.errorMessage != nil }, set: { if !$0 { viewModel.courses.errorMessage = nil } }
+            ),
+            presenting: viewModel.courses.errorMessage
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { Text($0) }
         .confirmationDialog(
             "Delete “\(viewModel.planToDelete?.plan.name ?? "")”?",
             isPresented: Binding(
@@ -197,6 +217,9 @@ struct MonthCalendarView: View {
         } else if let id = viewModel.selectedCycleID {
             CycleInspectorView(viewModel: viewModel, cycleID: id)
                 .id(id)
+        } else if let course = viewModel.selectedCourse {
+            CourseInspectorView(viewModel: viewModel, course: course)
+                .id(course.id)
         } else if let day = viewModel.planningDay {
             WorkoutChooserView(viewModel: viewModel, day: day)
         } else {

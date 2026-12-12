@@ -66,6 +66,20 @@ public final class CourseViewModel {
         }
     }
 
+    /// The view model to show the course with `courseID`, read again: `current` when it is of that course, else a new
+    /// one; `nil` without a course. For a screen whose course can change (a plan's course chosen in its editor).
+    ///
+    /// - Parameter makeMap: Makes a new one's map; `nil` for none.
+    static func loaded(
+        _ current: CourseViewModel?, courseID: UUID?, model: TrainingModel,
+        makeMap: (@MainActor (Course) -> RouteMapViewModel?)?
+    ) async -> CourseViewModel? {
+        guard let courseID else { return nil }
+        let viewModel = current?.courseID == courseID ? current : CourseViewModel(courseID: courseID, model: model, makeMap: makeMap)
+        await viewModel?.load()
+        return viewModel
+    }
+
     /// Why there is no elevation for a loaded course, for the place where its card would be.
     public var noElevationText: String? {
         guard state == .loaded, elevation == nil else { return nil }
