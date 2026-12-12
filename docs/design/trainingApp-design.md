@@ -1013,7 +1013,12 @@ No HealthKit write-back: nothing the athlete edits here is written to Health.
 ### 2.4 Workout library (MVP2-21)
 
 The "Library" tab (`WorkoutLibraryView`, driven by `WorkoutLibraryViewModel`) lists the workout
-templates the athlete can plan, grouped by sport in the order of `BuiltInWorkoutTemplates.all`.
+templates the athlete can plan, grouped by sport in the order of `BuiltInWorkoutTemplates.all`,
+then by kind (MVP2-162, see `template-hierarchy.md`): Easy & Recovery, Long Workouts, Tempo, Intervals, Hills, Tests,
+Races and Other, from the template's purpose and session type, each kind a row with its count. A kind drills down to a
+screen of its own (`TemplateKindScreen`) with the athlete's folders first, then the templates in none, by name; a folder
+does the same (`TemplateFolderScreen`). A template is filed from its row (Move to Folder) or the editor's Folder row; a
+folder is renamed from its row. The planned-workout sheet's Template row is a menu with the same levels.
 It lists templates, not `TrainingModel.workouts`: saving a planned workout instantiates a workout
 of its own (MVP2-15), so the stored workouts are per-plan copies rather than a library worth
 browsing. MVP 5's plan builder will live in this tab too.

@@ -137,6 +137,8 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
     /// The watch screen set to run the template's workouts with (WATCH-133). The template editor doesn't offer it
     /// (the screen set editor does, WATCH-134); it is kept so editing a template doesn't unlink it, and a copy of a template keeps it too.
     public var watchScreenSetID: String?
+    /// The athlete's folder for the template inside its kind (MVP2-162), or `nil` for none; the editor's Folder row.
+    public var folder: String?
     /// The tags activities done from the template get (IOS-148), or `nil` while the athlete hasn't chosen: then
     /// ``sessionType`` decides.
     public var tags: [ActivityTag]?
@@ -150,9 +152,10 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
         id: UUID = UUID(), name: String = "", titleName: String? = nil, titleNameAppliesTo: String? = nil,
         sport: Sport = .running, venue: Venue? = nil, purpose: WorkoutPurpose = .general,
         sessionType: SessionType? = nil, recoveryDays: RecoveryDays? = nil, watchScreenSetID: String? = nil,
-        parameters: [Parameter] = [], blocks: [Block] = [], tags: [ActivityTag]? = nil
+        parameters: [Parameter] = [], blocks: [Block] = [], tags: [ActivityTag]? = nil, folder: String? = nil
     ) {
         self.tags = tags
+        self.folder = folder
         self.titleNameAppliesTo = titleNameAppliesTo
         self.id = id
         self.name = name
@@ -319,7 +322,8 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
             titleNameAppliesTo: duplicating ? "\(template.name) Copy" : nil,
             sport: template.sport, venue: template.venue, purpose: template.purpose,
             sessionType: template.sessionType, recoveryDays: template.recoveryDays,
-            watchScreenSetID: template.watchScreenSetID, parameters: parameters, blocks: blocks, tags: template.tags
+            watchScreenSetID: template.watchScreenSetID, parameters: parameters, blocks: blocks, tags: template.tags,
+            folder: template.folder
         )
     }
 
@@ -469,7 +473,7 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
             id: id, name: trimmedName, titleName: keepsTitleName ? titleName : nil,
             sport: sport, venue: venue, parameters: templateParameters, blocks: templateBlocks,
             purpose: purpose, sessionType: sessionType, recoveryDays: recoveryDays, watchScreenSetID: watchScreenSetID,
-            tags: tags
+            tags: tags, folder: folder
         )
     }
 

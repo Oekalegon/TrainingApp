@@ -18,7 +18,7 @@ import TrainingCore
 @Observable
 @MainActor
 public final class WorkoutLibraryViewModel {
-    private let model: TrainingModel
+    let model: TrainingModel
     private let estimator: @MainActor () -> any PlannedLoadEstimator
     private let scheduler: @MainActor () -> (any PlannedWorkoutScheduling)?
     /// Called after a plan is saved from the tab, so the Watch sync can run again (MVP2-55).
@@ -47,6 +47,10 @@ public final class WorkoutLibraryViewModel {
     }
     /// Set when deleting a template fails; the library shows it as a blocking alert.
     public var actionError: String?
+    /// The folders of the built-in templates, which can't carry their own (MVP2-162).
+    @ObservationIgnored let builtInFolders: TemplateFolders
+    /// Goes up when a built-in template's folder changes, so the entries are worked out again.
+    var foldersVersion = 0
     /// How distances are written in default titles; defaults to the device's measurement system.
     public var distanceSystem: DistanceSystem = Locale.current.measurementSystem == .metric ? .metric : .imperial
 
@@ -72,16 +76,23 @@ public final class WorkoutLibraryViewModel {
         /// The day of the earliest plan from this template that's due today or later and not yet
         /// done; `nil` when there's none.
         public let nextPlannedDate: Date?
+        /// The athlete's folder for it inside its kind (MVP2-162): the template's own for a custom one, the app's for a built-in
+        /// one (``TemplateFolders``); `nil` for none.
+        public var folder: String? = nil
 
         public var id: UUID { template.id }
+        /// The kind of workout it makes, the level between sport and folder (MVP2-162).
+        public var kind: WorkoutKind { template.kind }
     }
 
-    /// The entries for one sport, in the order the templates are listed.
+    /// The entries for one sport, in the order the templates are listed, and the same by kind and folder (MVP2-162).
     public struct SportSection: Identifiable, Equatable, Sendable {
         /// The sport every entry in this section is for.
         public let sport: Sport
         /// The section's templates.
         public let entries: [Entry]
+        /// The section's templates by kind, in ``WorkoutKind``'s order; kinds without templates are left out.
+        public var kinds: [KindSection] { KindSection.kinds(of: entries, sport: sport) }
 
         public var id: Sport { sport }
     }
@@ -100,13 +111,16 @@ public final class WorkoutLibraryViewModel {
     ///   - scheduler: Asked for the planned-workout sheet's scheduler each time one opens (see
     ///     ``makePlanner(for:date:)``), so it follows the Watch setting: `MicroCycleViewModel` returns
     ///     `nil` while sending to the Watch is turned off (MVP2-118). Tests return `nil`.
+    ///   - builtInFolders: Where the folders of the built-in templates are kept; defaults to the app's.
     public init(
         model: TrainingModel,
         templates: [WorkoutTemplate] = BuiltInWorkoutTemplates.all,
         estimator: @escaping @MainActor () -> any PlannedLoadEstimator = { TRIMPPlanEstimator() },
-        scheduler: @escaping @MainActor () -> (any PlannedWorkoutScheduling)? = { PlannedWorkoutSchedulers.live }
+        scheduler: @escaping @MainActor () -> (any PlannedWorkoutScheduling)? = { PlannedWorkoutSchedulers.live },
+        builtInFolders: TemplateFolders = TemplateFolders()
     ) {
         self.model = model
+        self.builtInFolders = builtInFolders
         self.builtInTemplates = templates
         self.estimator = estimator
         self.scheduler = scheduler
@@ -195,6 +209,7 @@ public final class WorkoutLibraryViewModel {
         }
 
         let customIDs = Set(model.activeTemplates.map(\.id))
+        _ = foldersVersion
         return templates.map { template in
             let plans = plansByTemplate[template.id] ?? []
             let workout = try? template.instantiate()
@@ -210,7 +225,8 @@ public final class WorkoutLibraryViewModel {
                 nextPlannedDate: plans
                     .filter { $0.completedActivityID == nil && $0.date >= startOfToday }
                     .map(\.date)
-                    .min()
+                    .min(),
+                folder: customIDs.contains(template.id) ? template.folder : builtInFolders.folder(forTemplate: template.id)
             )
         }
     }

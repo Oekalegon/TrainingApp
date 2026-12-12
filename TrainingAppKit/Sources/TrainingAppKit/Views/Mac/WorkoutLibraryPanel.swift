@@ -8,6 +8,9 @@ struct WorkoutLibraryPanel: View {
     let viewModel: MonthCalendarViewModel
     @Binding var drag: CalendarDrag?
     @State private var query = ""
+    /// The workout a new folder is being named for.
+    @State fileprivate var newFolderFor: WorkoutLibraryViewModel.Entry?
+    @State private var newFolderName = ""
 
     var body: some View {
         // Computed once: each read works out every workout's entry.
@@ -25,9 +28,35 @@ struct WorkoutLibraryPanel: View {
                 ContentUnavailableView.search(text: query)
                     .frame(maxHeight: .infinity)
             } else {
-                LibraryList(sections: sections) { row($0) }
+                LibraryList(sections: sections, isSearching: !query.isEmpty, fileTemplate: file) { row($0) }
             }
         }
+        .alert("New Folder", isPresented: Binding(get: { newFolderFor != nil }, set: { if !$0 { newFolderFor = nil } })) {
+            TextField("Name", text: $newFolderName)
+            Button("Move") {
+                if let entry = newFolderFor {
+                    let name = newFolderName
+                    Task { await viewModel.library.setFolder(name, forTemplate: entry.id) }
+                }
+                newFolderName = ""
+            }
+            .disabled(newFolderName.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("Cancel", role: .cancel) { newFolderName = "" }
+        } message: {
+            if let entry = newFolderFor {
+                Text(entry.isCustom
+                    ? "A folder inside \(entry.kind.displayName)."
+                    : "A folder inside \(entry.kind.displayName). Built-in workouts are filed on this Mac only.")
+            }
+        }
+    }
+
+    /// Files a workout dragged onto a folder (or onto its kind, for none), when it is of that kind and sport (MVP2-162).
+    private func file(_ id: UUID, in folder: String?, of kind: WorkoutLibraryViewModel.KindSection) -> Bool {
+        guard let entry = viewModel.library.entry(templateID: id), entry.kind == kind.kind, entry.template.sport == kind.sport
+        else { return false }
+        Task { await viewModel.library.setFolder(folder, forTemplate: id) }
+        return true
     }
 
     private func row(_ entry: WorkoutLibraryViewModel.Entry) -> some View {
@@ -63,9 +92,29 @@ struct WorkoutLibraryPanel: View {
             Button("Edit…") { viewModel.editTemplate(id: entry.id) }
         }
         Button("Duplicate…") { viewModel.duplicateTemplate(id: entry.id) }
+        folderMenu(entry)
         if entry.isCustom {
             Divider()
             Button("Delete…", role: .destructive) { viewModel.askToDeleteTemplate(id: entry.id) }
+        }
+    }
+}
+
+extension WorkoutLibraryPanel {
+    /// Filing without a drag (MVP2-162): the folders of the workout's kind, no folder, or a new one.
+    @ViewBuilder fileprivate func folderMenu(_ entry: WorkoutLibraryViewModel.Entry) -> some View {
+        let library = viewModel.library
+        Menu("Move to Folder") {
+            Button("No Folder") { Task { await library.setFolder(nil, forTemplate: entry.id) } }
+                .disabled(entry.folder == nil)
+            let names = library.folderNames(sport: entry.template.sport, kind: entry.kind)
+            if !names.isEmpty { Divider() }
+            ForEach(names, id: \.self) { name in
+                Button(name) { Task { await library.setFolder(name, forTemplate: entry.id) } }
+                    .disabled(entry.folder == name)
+            }
+            Divider()
+            Button("New Folder…") { newFolderFor = entry }
         }
     }
 }

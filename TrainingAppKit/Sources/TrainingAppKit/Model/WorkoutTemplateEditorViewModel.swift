@@ -50,6 +50,23 @@ public final class WorkoutTemplateEditorViewModel: Identifiable {
         self.isNew = isNew
     }
 
+    /// The kind the draft would be listed under (MVP2-162), from its purpose and session type.
+    public var kind: WorkoutKind { WorkoutKind(purpose: draft.purpose, sessionType: draft.sessionType) }
+
+    /// The athlete's folders in the draft's sport and kind, by name, plus the draft's own when it is a new one: the Folder
+    /// row's choices. The athlete's own templates and the built-in ones filed on this device count.
+    public func folderNames(builtInFolders: TemplateFolders = TemplateFolders()) -> [String] {
+        let kind = kind
+        let own = model.activeTemplates
+            .filter { $0.id != draft.id && $0.sport == draft.sport && $0.kind == kind }
+            .compactMap(\.folder)
+        let builtIn = BuiltInWorkoutTemplates.all
+            .filter { $0.sport == draft.sport && $0.kind == kind }
+            .compactMap { builtInFolders.folder(forTemplate: $0.id) }
+        return Set(own + builtIn + [draft.folder].compactMap { $0 })
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     /// The navigation title.
     public var title: String { isNew ? "New Workout Template" : "Edit Workout Template" }
 
