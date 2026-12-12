@@ -252,6 +252,8 @@ public struct AppTabView: View {
         .onChange(of: macUpload?.heightsRevision, initial: true) { _, _ in
             Task {
                 await HeightLookup.app.reload()
+                // The maps draw the land again with the new grids (IOS-165).
+                MapTerrainState.shared.heightsChanged()
                 await CourseHeights.fillAll(in: viewModel.model, lookup: .app)
             }
         }

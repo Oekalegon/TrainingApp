@@ -35,6 +35,13 @@ struct MapTypeSheet: View {
                 } footer: {
                     Text("Automatic uses the dark map for an activity that started between sunset and sunrise, and the standard map otherwise.")
                 }
+                Section {
+                    MapTerrainToggles()
+                } header: {
+                    Text("All Maps")
+                } footer: {
+                    Text("The shape of the land, where the Mac has sent the heights of the map.")
+                }
             }
             .task { if map == nil { map = await loadMap() } }
             .navigationTitle("Map Type")

@@ -1447,6 +1447,11 @@ whose points have no height (drawn, or a GPX file without `<ele>`) gets them fro
 points: when it is added or saved, and when grids arrive. While drawing, new points get their heights at once, so the
 bar shows the climb. More ▸ Map Data has the Copernicus credit, which also shows under a drawn course's Elevation card.
 
+Hill shading and contour lines (IOS-165, `docs/design/hill-shading.md`): every map shades the land and draws contour lines
+from the same grids, where they are here, as GeoMapKit's style says (shade from zoom 9 to 17, lines from zoom 11, heights
+along every fifth line from zoom 14). Two switches, Hill Shading and Contour Lines, on until turned off, are in More ▸ Map
+Data and in the Map Type sheet under "All Maps"; they apply to every map on the device.
+
 ## New activities (IOS-146)
 
 When an activity comes in, its Edit screen opens by itself, titled "New Activity", with the date, distance and duration on top. With several waiting they come one at a time, oldest first, counted in the title, with Skip All. An activity is asked about once, saved or not; so once something is entered a swipe no longer closes the sheet, and Skip All asks first. The sheet waits while another sheet or alert is up. Only activities started after the app first looked, and in the last 7 days, are asked about, so a first import of a history asks nothing. What was asked is kept on the device; nothing is synced.

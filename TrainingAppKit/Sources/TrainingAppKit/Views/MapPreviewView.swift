@@ -25,6 +25,7 @@ struct MapPreviewView: View {
                         ContentUnavailableView("Map Not Available", systemImage: "exclamationmark.triangle", description: Text(failure.message))
                     } else if let source = WorldOverview.display(over: maps.source) {
                         MapView(source: source, style: mapType.style(isNight: isNight), center: $center, zoom: $zoom, bearing: .constant(0))
+                            .appMapTerrain()
                             .accessibilityLabel("Map")
                             .accessibilityHint("Pan and pinch to look around.")
                     }

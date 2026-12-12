@@ -11,6 +11,8 @@ struct TrainingMacApp: App {
         Window("Calendar", id: "calendar") {
             PlanningWindowView(session: session)
         }
+        // Hill Shading and Contour Lines in the View menu (IOS-165).
+        .commands { MapTerrainCommands() }
     }
 
     /// The app's own stores; in a debug build, `-sampleData` runs on made-up plans in memory instead,

@@ -115,6 +115,7 @@ struct CourseDrawingView: View {
                     .id((maps?.key ?? "") + MapType.automatic.resolved(isNight: isNight).rawValue)
                     .onMapTap { coordinate in drawing.tap(coordinate, in: viewport) }
                     .mapLiveOverlays([CourseDrawingOverlay(drawing: drawing)])
+                    .appMapTerrain()
                     .accessibilityLabel("Map")
                     .accessibilityHint("Tap to add a point to the course. Tap a point to move it with the next tap.")
             } else {

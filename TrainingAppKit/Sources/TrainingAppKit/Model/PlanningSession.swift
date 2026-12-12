@@ -133,7 +133,11 @@ public final class PlanningSession {
         Task {
             let built = await maps.builtTilesForHeights()
             let made = await heights.update(built: built)
-            if made > 0 { await heightLookup.reload() }
+            if made > 0 {
+                await heightLookup.reload()
+                // The maps draw the land again with the new grids (IOS-165).
+                MapTerrainState.shared.heightsChanged()
+            }
             await fillCourseHeights()
         }
         #endif
