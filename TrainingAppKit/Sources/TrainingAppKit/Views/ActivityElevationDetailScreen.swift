@@ -65,7 +65,7 @@ struct ActivityElevationDetailScreen: View {
                 } header: {
                     Text("Climbs and Descents")
                 } footer: {
-                    Text("Hardest first. Each is at least \(ActivityDetailViewModel.heightText(ActivityClimb.minimumLength, in: system)) long with \(ActivityDetailViewModel.heightText(ActivityClimb.minimumHeight, in: system)) of height, on average \(ActivityClimb.minimumGrade.formatted(.percent)) or steeper up, \(ActivityClimb.minimumDescentGrade.formatted(.percent)) or steeper down.")
+                    Text(ActivityClimb.tableFooter(in: system))
                 }
             }
             if !elevation.zones.isEmpty {

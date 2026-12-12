@@ -30,11 +30,10 @@ public struct CourseElevationDetailScreen: View {
 
     private var selectedPoint: CourseElevation.Point? { selectedDistance.flatMap { elevation.point(atDistance: $0) } }
 
-    /// Where the finger's distance is on the map. The map's route measures its length a little differently, so the
-    /// distance is taken as a share of the course.
+    /// Where the finger's distance is on the map.
     private var marker: Coordinate? {
-        guard let selectedDistance, let route = map?.route, elevation.distanceMeters > 0 else { return nil }
-        return route.coordinate(atDistance: selectedDistance / elevation.distanceMeters * route.length)
+        guard let selectedDistance, let route = map?.route else { return nil }
+        return CourseRouteLine.coordinate(atDistance: selectedDistance, ofCourseLength: elevation.distanceMeters, on: route)
     }
 
     public var body: some View {
@@ -62,7 +61,7 @@ public struct CourseElevationDetailScreen: View {
                 } header: {
                     Text("Climbs and Descents")
                 } footer: {
-                    Text("Hardest first. Each is at least \(ActivityDetailViewModel.heightText(ActivityClimb.minimumLength, in: system)) long with \(ActivityDetailViewModel.heightText(ActivityClimb.minimumHeight, in: system)) of height, on average \(ActivityClimb.minimumGrade.formatted(.percent)) or steeper up, \(ActivityClimb.minimumDescentGrade.formatted(.percent)) or steeper down.")
+                    Text(ActivityClimb.tableFooter(in: system))
                 }
             }
             if !elevation.zones.isEmpty {

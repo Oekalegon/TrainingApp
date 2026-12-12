@@ -99,9 +99,7 @@ struct ActivityClimbsTable: View {
     }
 
     private func spoken(_ climb: ActivityClimb) -> String {
-        guard showsEffort else {
-            return "at \(start(climb)), \(length(climb)) long, \(heightText(climb)) \(climb.isDescent ? "descended" : "gained"), \(grade(climb))"
-        }
-        return "at \(start(climb)), \(length(climb)) long, \(heightText(climb)) \(climb.isDescent ? "descended" : "gained"), \(grade(climb)), \(measure == nil ? "in" : "at") \(effortText(climb))"
+        let shape = "at \(start(climb)), \(length(climb)) long, \(heightText(climb)) \(climb.isDescent ? "descended" : "gained"), \(grade(climb))"
+        return showsEffort ? shape + ", \(measure == nil ? "in" : "at") \(effortText(climb))" : shape
     }
 }

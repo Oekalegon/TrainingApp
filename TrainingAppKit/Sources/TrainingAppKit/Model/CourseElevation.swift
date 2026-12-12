@@ -32,8 +32,15 @@ public struct CourseElevation: Equatable, Sendable {
     /// mean nothing here, so the table leaves out its time column.
     public let zones: [ActivityGradeZoneTotal]
 
+    /// The fill under the line, one piece for each stretch in a zone with a colour; worked out once, as the chart
+    /// draws it at every redraw.
+    let fills: [Fill]
+
     /// The elevation of `course`, or `nil` when it can't be drawn: fewer than two points, or a point without a height
     /// (a drawn course, or a GPX file without heights, until heights are looked up, IOS-163).
+    ///
+    /// It goes over every point of the course, tens of thousands for a long GPX track, so a screen works it out once
+    /// for a course (and again only when the course changes), never in `body`.
     public static func make(course: Course) -> CourseElevation? {
         guard course.hasElevation else { return nil }
         let valid = course.points.filter(\.hasValidCoordinate)
@@ -57,16 +64,18 @@ public struct CourseElevation: Equatable, Sendable {
         // One stretch, with the distance standing in for the time, so the climbs lie on the distance axis.
         let stretch = ActivityElevation.Stretch(distances: distances, altitudes: altitudes, elapsed: distances)
         let profiles = ActivityElevation.profiles(of: [stretch])
+        let points = buckets(distances: distances, altitudes: altitudes, length: length).map {
+            Point(distance: $0.distance, meters: $0.meters, grade: stretch.grade(around: $0.distance))
+        }
         return CourseElevation(
-            points: buckets(distances: distances, altitudes: altitudes, length: length).map {
-                Point(distance: $0.distance, meters: $0.meters, grade: stretch.grade(around: $0.distance))
-            },
+            points: points,
             distanceMeters: length,
             stats: stats,
             medianMeters: ActivityElevation.median(altitudes) ?? stats.minMeters,
             climbs: profiles.flatMap(ActivityClimb.climbs(in:)).sorted { $0.severity > $1.severity },
             descents: profiles.flatMap(ActivityClimb.descents(in:)).sorted { $0.severity > $1.severity },
-            zones: ActivityElevation.zones(of: [stretch]))
+            zones: ActivityElevation.zones(of: [stretch]),
+            fills: fills(of: points))
     }
 
     /// The points averaged in equal stretches of distance, at most ``ActivityChartData/maximumPoints``.
@@ -126,8 +135,8 @@ public struct CourseElevation: Equatable, Sendable {
         var points: [Point]
     }
 
-    /// The fill under the line, one piece for each stretch in a zone with a colour.
-    var fills: [Fill] {
+    /// The fill pieces of `points`: neighbouring readings in the same zone with a colour.
+    private static func fills(of points: [Point]) -> [Fill] {
         var fills: [Fill] = []
         for index in points.indices.dropFirst() {
             let (from, to) = (points[index - 1], points[index])
@@ -157,7 +166,6 @@ public struct CourseElevation: Equatable, Sendable {
 
     /// ", climb 2 highlighted", numbered as its row of the table; empty for no highlight.
     func spokenHighlight(ofClimb index: Int?) -> String {
-        guard let index, listedClimbs.indices.contains(index) else { return "" }
-        return index < climbs.count ? ", climb \(index + 1) highlighted" : ", downhill \(index - climbs.count + 1) highlighted"
+        ActivityClimb.spokenHighlight(ofRow: index, climbCount: climbs.count, descentCount: descents.count)
     }
 }

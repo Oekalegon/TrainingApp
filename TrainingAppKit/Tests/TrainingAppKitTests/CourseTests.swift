@@ -109,6 +109,18 @@ struct CourseTests {
         #expect(long.points.map(\.distance) == long.points.map(\.distance).sorted())
     }
 
+    @Test("a course down 10 % has a descent, no climb, and says which row is highlighted")
+    func descent() throws {
+        let elevation = try #require(CourseElevation.make(course: course(points: 51) { 100 - $0 * 0.1 }))
+        #expect(elevation.climbs.isEmpty)
+        let descent = try #require(elevation.descents.first)
+        #expect(descent.isDescent && abs(descent.heightMeters - 50) < 1)
+        #expect(abs(elevation.stats.lossMeters - 50) < 0.5 && elevation.stats.gainMeters == 0)
+        #expect(elevation.spokenHighlight(ofClimb: 0) == ", downhill 1 highlighted")
+        #expect(elevation.spokenHighlight(ofClimb: 1) == "")
+        #expect(elevation.spokenHighlight(ofClimb: nil) == "")
+    }
+
     @Test("no elevation without heights at every point, or without a line")
     func noElevation() {
         #expect(CourseElevation.make(course: course(points: 10) { $0 < 50 ? 10 : nil }) == nil)
@@ -127,5 +139,27 @@ struct CourseTests {
         #expect(route.name == "Test")
         #expect(abs(route.length - 20) < 0.5)
         #expect(CourseRouteLine.make(self.course(points: 1) { _ in nil }) == nil)
+    }
+
+    @Test("the marker is placed by its share of the course, and not outside it")
+    func markerPosition() throws {
+        let line = try #require(CourseRouteLine.make(course(points: 11) { _ in 0 }))
+        // The map line is about 100 m; a course length of 200 m puts 100 m halfway.
+        let half = try #require(CourseRouteLine.coordinate(atDistance: 100, ofCourseLength: 200, on: line))
+        let expected = line.coordinate(atDistance: line.length / 2)
+        #expect(abs(half.latitude - expected.latitude) < 1e-9)
+        #expect(CourseRouteLine.coordinate(atDistance: 250, ofCourseLength: 200, on: line) == nil)
+        #expect(CourseRouteLine.coordinate(atDistance: -1, ofCourseLength: 200, on: line) == nil)
+        #expect(CourseRouteLine.coordinate(atDistance: 0, ofCourseLength: 0, on: line) == nil)
+    }
+
+    @MainActor
+    @Test("a course's map keeps where its missing map comes from, and needs a line")
+    func courseMap() throws {
+        let (library, _) = try MapTestSupport.library()
+        let map = try #require(RouteMapViewModel.courseMap(for: course(points: 3) { _ in 0 }, library: library, supply: .askedOfMac))
+        #expect(map.supply == .askedOfMac)
+        #expect(map.route.points.count == 3)
+        #expect(RouteMapViewModel.courseMap(for: course(points: 1) { _ in 0 }, library: library, supply: .fixed) == nil)
     }
 }

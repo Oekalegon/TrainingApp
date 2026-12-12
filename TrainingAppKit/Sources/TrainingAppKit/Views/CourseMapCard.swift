@@ -42,7 +42,7 @@ public struct CourseMapCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
+        // The label stands for the button's contents; the button keeps its trait.
         .accessibilityLabel("Map of the course")
         .accessibilityValue(ActivityDistanceTrack.axisText(meters: distanceMeters, in: system))
         .accessibilityHint("Shows the course on the full map")
