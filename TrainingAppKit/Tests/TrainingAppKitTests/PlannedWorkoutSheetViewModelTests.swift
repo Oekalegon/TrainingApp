@@ -301,6 +301,33 @@ struct PlannedWorkoutSheetViewModelTests {
         #expect(viewModel.guardrailDiagnostic != nil)
     }
 
+    @Test("the longest-run rule compares the planned run with the runs done before it, read from the store (MVP5-140)")
+    func longestRunAgainstRecentRuns() async throws {
+        let (store, model) = await makeModel()
+        let plannedDate = day(400)
+        // Four weeks of 40-minute runs before the planned day, none of them loaded into the model.
+        let history = (1...20).map { offset in
+            Activity(
+                source: .manual, sport: .running, start: plannedDate.addingTimeInterval(Double(-offset) * 86400),
+                duration: 2400, perceivedExertion: 4
+            )
+        }
+        try await store.upsert(history)
+        let viewModel = PlannedWorkoutSheetViewModel(model: model, date: plannedDate, scheduler: nil)
+
+        viewModel.selectedTemplate = BuiltInWorkoutTemplates.longRun
+        viewModel.setParameterValue(30_000, forKey: "distance")
+        await viewModel.waitForGuardrailRecompute()
+
+        #expect(viewModel.guardrailFindings.contains { $0.rule == .longestRun })
+
+        // A run no longer than those before it is no jump: 30 minutes plus the easy run's warm-up and cool-down is 40.
+        viewModel.selectedTemplate = BuiltInWorkoutTemplates.easyRun
+        viewModel.setParameterValue(30 * 60, forKey: "duration")
+        await viewModel.waitForGuardrailRecompute()
+        #expect(!viewModel.guardrailFindings.contains { $0.rule == .longestRun })
+    }
+
     @Test("a big addition on top of an established training history still produces a guardrail finding despite date carrying a non-midnight time-of-day")
     func largeAdditionStillProducesFindingsDespiteTimeOfDay() async {
         let (store, model) = await makeModel()

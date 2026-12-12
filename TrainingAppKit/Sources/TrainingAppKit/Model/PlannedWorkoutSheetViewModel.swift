@@ -204,6 +204,11 @@ public final class PlannedWorkoutSheetViewModel {
     /// so "what would tomorrow's TSB/ratio be" is directly checkable rather than asked about. `nil`
     /// before the sheet's first recompute.
     public private(set) var guardrailDiagnostic: String?
+    /// The runs done before the projection starts, for the longest-run rule (MVP5-140), read from the store once for the
+    /// look-back before that day (``loadRecentRunsIfNeeded(from:before:)``); `nil` until read.
+    private var recentRuns: (range: Range<Date>, items: [ActivityListItem])?
+    /// The read of ``recentRuns`` in flight; ``waitForGuardrailRecompute()`` awaits it.
+    @ObservationIgnored private var recentRunsLoad: Task<Void, Never>?
     /// Set when ``save(asOf:)`` fails — a WorkoutKit mapping error (unsupported activity/goal/alert) or
     /// a store failure. The sheet shows this as a blocking alert, distinct from the non-blocking
     /// ``guardrailFindings``.
@@ -611,7 +616,19 @@ public final class PlannedWorkoutSheetViewModel {
             for: projectedDays, parameters: model.parameters, seed: seed
         )
 
-        let evaluation = PlanEvaluator().evaluate(projectedMetrics, races: relevantRaces, cycles: model.cycles)
+        // The runs the longest-run rule compares each run with (MVP5-140): those done in its look-back before the projection
+        // starts, and the planned ones not yet done, this one included. Done runs are read from the store once (the model
+        // only holds the week view's window); until then the rule sees only the planned ones.
+        let lookBack = PlanGuardrails().longestRunLookBackDays
+        let since = calendar.date(byAdding: .day, value: -lookBack, to: seriesStart) ?? seriesStart
+        loadRecentRunsIfNeeded(from: since, before: seriesStart)
+        let sessions = PlanRunSessions.runs(
+            done: recentRuns?.items ?? [], planned: (otherPlans + [plan]).filter { $0.completedActivityID == nil },
+            workouts: workoutsByID, since: since, before: seriesStart, athlete: model.athlete, calendar: calendar
+        )
+        let evaluation = PlanEvaluator().evaluate(
+            projectedMetrics, races: relevantRaces, cycles: model.cycles, sessions: sessions
+        )
         let displayedMetrics = projectedMetrics.filter { displayRange.contains($0.day) }
         guardrailFindings = evaluation.findings.filter { displayRange.contains($0.day) }
         guardrailDiagnostic = Self.diagnosticDescription(seeded: seed != nil, displayedMetrics: displayedMetrics)
@@ -647,9 +664,26 @@ public final class PlannedWorkoutSheetViewModel {
         return startOfDay...end
     }
 
-    /// No-op now that ``recomputeGuardrails()`` runs synchronously — kept so existing call sites
-    /// (tests, mainly) that await a recompute settling don't need to change.
-    public func waitForGuardrailRecompute() async {}
+    /// Waits for the read of the runs done before the projection (MVP5-140), after which the findings are worked out again;
+    /// the rest of ``recomputeGuardrails()`` runs synchronously.
+    public func waitForGuardrailRecompute() async {
+        await recentRunsLoad?.value
+    }
+
+    /// Reads the runs done from `since` to before `start` when those read so far don't cover that span, then works the
+    /// findings out again. A failed read leaves the longest-run rule with the planned runs alone.
+    private func loadRecentRunsIfNeeded(from since: Date, before start: Date) {
+        if let recentRuns, recentRuns.range.lowerBound <= since, recentRuns.range.upperBound >= start { return }
+        guard recentRunsLoad == nil, since < start else { return }
+        let store = model.stores.activityStore
+        recentRunsLoad = Task { [weak self] in
+            let items = (try? await store.activityListItems(in: since...start.addingTimeInterval(-1))) ?? []
+            guard let self else { return }
+            self.recentRuns = (since..<start, items)
+            self.recentRunsLoad = nil
+            self.recomputeGuardrails()
+        }
+    }
 
     /// Test seam for ``guardrailSummaries``' grouping logic in isolation, without needing a real
     /// projection to produce a specific set of findings. Internal (not `public`), reachable from
