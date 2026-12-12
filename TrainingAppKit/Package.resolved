@@ -1,5 +1,5 @@
 {
-  "originHash" : "080f1fb91fb7f8b722d4e87cd400bd6d20f5cf99f614af9260238f6d587b47c0",
+  "originHash" : "906d4e75911e730459527e5f9eed6e571ef6f45a574320eb32cd1c055b98e66f",
   "pins" : [
     {
       "identity" : "geomapkit",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/Oekalegon/GeoMapKit.git",
       "state" : {
         "branch" : "develop",
-        "revision" : "8e25ad2fd8435dc8750486d3b2e35f492a458e0d"
+        "revision" : "44d35205ed613086bbdf3794776aae1f5a972ba6"
       }
     },
     {

@@ -61,6 +61,8 @@ public final class MacUploadViewModel {
     public private(set) var mapsRevision = 0
     /// Goes up when the comparison with the Mac added, changed or deleted courses here (MAC-108), so the app reloads them.
     public private(set) var coursesRevision = 0
+    /// Goes up when height grids have arrived (IOS-163), so the courses that lack heights get them.
+    public private(set) var heightsRevision = 0
     /// The courses as last seen here, by id and last change; `nil` before the first sighting and after courses came
     /// from the Mac, so that loading them isn't taken for a change made here (IOS-160).
     private var seenCourses: [UUID: Date]?
@@ -103,6 +105,10 @@ public final class MacUploadViewModel {
     let maps: MacMapBlocks?
     /// The Mac's block set as the last check found it.
     private var macBlocks: StoreManifest?
+    /// Where the height grids are kept (IOS-163); `nil` fetches none.
+    let heights: HeightFiles?
+    /// The Mac's height grids as the last check found them.
+    private var macHeights: [HeightFile] = []
     /// Fetched without asking since the app was opened.
     private var quietMapBytes: Int64 = 0
     private var wereMapsDeclined = false
@@ -113,10 +119,12 @@ public final class MacUploadViewModel {
 
     init(
         secrets: any LinkSecretStoring, connector: any LinkConnecting, sender: LinkSender, maps: MacMapBlocks? = nil,
-        defaults: UserDefaults = .standard, quietMapLimit: Int64 = MacUploadViewModel.mapBytesWithoutAsking
+        heights: HeightFiles? = nil, defaults: UserDefaults = .standard,
+        quietMapLimit: Int64 = MacUploadViewModel.mapBytesWithoutAsking
     ) {
         self.quietMapLimit = quietMapLimit
         self.maps = maps
+        self.heights = heights
         self.secrets = secrets
         self.connector = connector
         self.sender = sender
@@ -244,6 +252,8 @@ public final class MacUploadViewModel {
     }
 
     private func offerMaps(asOf today: Date) async {
+        // The heights of the blocks here first: small, and not asked about (IOS-163).
+        await fetchHeights(asOf: today)
         // Already asked for: ``runRequested(asOf:)`` fetches them.
         guard !isDownloadRequested, let download = missingMaps() else { return }
         if fitsQuietly(download) {
@@ -302,9 +312,35 @@ public final class MacUploadViewModel {
         // What arrived before a broken connection counts too.
         if stored.value > 0 { mapsRevision += 1 }
         missingMaps()
+        // The heights of the blocks that just came.
+        if stored.value > 0 { await fetchHeights(asOf: today) }
         // With an upload still to be decided on, the Mac is not up to date.
         if fetched != nil { status = question == nil ? .upToDate(today) : .idle }
         return stored.value
+    }
+
+    /// The height grids of the blocks here that the Mac has and this iPhone hasn't (IOS-163).
+    func missingHeights() -> [HeightFile] {
+        guard let heights, let blocks = maps?.manifest()?.blocks else { return [] }
+        return heights.missing(from: macHeights, blocks: Set(blocks.map { MapBlockPlace(x: $0.x, y: $0.y) }))
+    }
+
+    /// Fetches the missing height grids without asking (IOS-163): one or two megabytes a block, against tens for the
+    /// block itself, which was asked about.
+    private func fetchHeights(asOf today: Date) async {
+        guard isPaired, let maps, let heights, let set = macBlocks else { return }
+        let missing = missingHeights()
+        guard !missing.isEmpty else { return }
+        let before = Set(heights.list())
+        _ = await work {
+            let key = try storedKey()
+            try await session(key: key) { channel in
+                try await current(asOf: today).fetch([], of: set, into: maps, on: channel, heights: missing, into: heights)
+            }
+        }
+        // What arrived before a broken connection counts too.
+        if Set(heights.list()) != before { heightsRevision += 1 }
+        if status == .searching || status == .idle { status = question == nil ? .upToDate(today) : .idle }
     }
 
     /// Sends the Mac everything it lacks. A question stays up while this runs, and when it fails.
@@ -360,6 +396,7 @@ public final class MacUploadViewModel {
     private func offer(_ pending: LinkSender.Pending, asOf today: Date) async {
         if pending.coursesChangedHere > 0 { coursesFromMac() }
         macBlocks = pending.mapBlocks
+        macHeights = pending.heights
         missingMaps()
         if pending.isEmpty {
             status = .upToDate(today)

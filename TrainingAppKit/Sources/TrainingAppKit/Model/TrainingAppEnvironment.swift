@@ -62,7 +62,7 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
             connector: AdvertisingLinkConnector(),
             sender: LinkSender(
                 store: store, profile: { try await store.athleteProfile() }, routes: store, wanted: .app, courses: store),
-            maps: .app
+            maps: .app, heights: .app
         )
         self.importer = importer
         self.healthStore = healthStore

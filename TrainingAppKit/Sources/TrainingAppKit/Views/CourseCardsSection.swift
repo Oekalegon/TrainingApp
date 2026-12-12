@@ -50,12 +50,17 @@ struct CourseCardsSection: View {
                             LabeledContent("Distance", value: ActivityDistanceTrack.axisText(meters: course.distanceMeters, in: system))
                         }
                     }
-                    Section("Elevation") {
+                    Section {
                         if let elevation = viewModel.elevation {
                             CourseElevationCard(elevation: elevation, system: system) { destination = .elevation }
                         } else if let text = viewModel.noElevationText {
                             Text(text).foregroundStyle(.secondary)
                         }
+                    } header: {
+                        Text("Elevation")
+                    } footer: {
+                        // A drawn course's heights are the elevation model's (IOS-163), whose licence asks for the credit.
+                        if course.source == .drawn, viewModel.elevation != nil { Text(CourseHeightsCredit.text) }
                     }
                 }
             }

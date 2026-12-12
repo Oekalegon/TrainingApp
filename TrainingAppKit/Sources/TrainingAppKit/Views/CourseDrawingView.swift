@@ -137,6 +137,8 @@ struct CourseDrawingView: View {
         let all = library.openAll()
         maps = all
         if let source = all.source { drawing.pathFinder = CoursePathFinder(source: source).finder }
+        // The climb while drawing, where the blocks' heights are here (IOS-163).
+        drawing.heights = { await HeightLookup.app.height(at: $0) }
         guard !hasLooked else { return }
         hasLooked = true
         if let start {

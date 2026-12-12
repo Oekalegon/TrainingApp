@@ -80,9 +80,13 @@ public final class CoursesViewModel {
     /// workout and race forms, so a course is read and named alike wherever it is added.
     ///
     /// - Throws: ``CourseGPXReader/ReadError``, or what saving throws.
-    static func importCourse(from url: URL, into model: TrainingModel, asOf now: Date) async throws -> Course {
+    ///
+    /// A file without heights gets them from the map blocks' height grids where they are here (IOS-163).
+    static func importCourse(
+        from url: URL, into model: TrainingModel, asOf now: Date, heights: HeightLookup? = .app
+    ) async throws -> Course {
         let course = try CourseGPXReader.course(contentsOf: url, now: now)
-        return try await model.save(course, asOf: now)
+        return try await model.save(await CourseHeights.completed(course, lookup: heights), asOf: now)
     }
 
     /// What is said when a GPX file couldn't be added.
@@ -95,15 +99,19 @@ public final class CoursesViewModel {
 
     /// Saves the course of `drawing`: a new drawn course, or the changed one with its new line and name. The course, or
     /// `nil` with ``errorMessage`` set.
+    /// Points still without a height get one from the height grids if they are here now (IOS-163).
     @discardableResult
-    func saveDrawing(_ drawing: CourseDrawing, named name: String, asOf now: Date = .now) async -> Course? {
+    func saveDrawing(
+        _ drawing: CourseDrawing, named name: String, asOf now: Date = .now, heights: HeightLookup? = .app
+    ) async -> Course? {
         guard !isImporting else { return nil }
-        guard let course = drawing.course(named: name, now: now) else {
+        guard let drawn = drawing.course(named: name, now: now) else {
             errorMessage = "A course needs at least two points."
             return nil
         }
         isImporting = true
         defer { isImporting = false }
+        let course = await CourseHeights.completed(drawn, lookup: heights)
         do {
             return try await model.save(course, asOf: now)
         } catch {

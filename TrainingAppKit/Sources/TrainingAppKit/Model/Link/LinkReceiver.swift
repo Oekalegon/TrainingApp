@@ -33,6 +33,8 @@ struct LinkReceiver: Sendable {
     var mapBlocksFolder: URL? = nil
     /// Where courses go (MAC-108), local-only; `nil` keeps none.
     var courses: (any CourseStore)? = nil
+    /// The height grids of the Mac's blocks (IOS-163); `nil` offers none.
+    var heights: HeightFiles? = nil
 
     /// The most blocks one message asks for; far more than years of training in new places need.
     static let mostWantedBlocks = 2_000
@@ -100,10 +102,16 @@ struct LinkReceiver: Sendable {
                     await progress(summary)
                 }
                 continue
+            case .listHeights:
+                try await channel.send(.heightList(heights?.list() ?? []))
+                continue
+            case .sendHeights(let x, let y):
+                try await sendHeights(x: x, y: y, on: channel)
+                continue
             case .finish:
                 try await channel.send(.done)
                 return
-            case .hello, .manifest, .mapBlocks, .mapBlock, .courseList, .done:
+            case .hello, .manifest, .mapBlocks, .mapBlock, .courseList, .heightList, .heights, .done:
                 throw LinkError.unexpectedMessage
             }
             await progress(summary)
@@ -145,6 +153,27 @@ struct LinkReceiver: Sendable {
             left -= Int64(part.count)
         }
         return true
+    }
+
+    /// Sends one block's height grid in parts (IOS-163), or `nil` when there is none.
+    private func sendHeights(x: Int, y: Int, on channel: any LinkChannel) async throws {
+        // The file is named from the numbers by the Mac itself, never from a name the iPhone sent.
+        guard let heights, let listed = heights.list().first(where: { $0.x == x && $0.y == y }),
+              let file = try? FileHandle(forReadingFrom: heights.url(x: x, y: y)),
+              (try? file.seekToEnd()) == UInt64(listed.bytes), (try? file.seek(toOffset: 0)) != nil
+        else {
+            try await channel.send(.heights(bytes: nil))
+            return
+        }
+        defer { try? file.close() }
+        try await channel.send(.heights(bytes: listed.bytes))
+        var left = listed.bytes
+        while left > 0 {
+            let count = Int(min(left, Int64(LinkMessage.mapBlockChunkBytes)))
+            guard let part = try file.read(upToCount: count), !part.isEmpty else { throw LinkError.connectionLost }
+            try await channel.send(part)
+            left -= Int64(part.count)
+        }
     }
 
     /// The courses here and their deletions; `nil` without a course store.

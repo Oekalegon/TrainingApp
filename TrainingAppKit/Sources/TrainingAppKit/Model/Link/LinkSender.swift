@@ -21,6 +21,8 @@ struct LinkSender: Sendable {
         /// Courses added, changed or deleted here by the comparison with the Mac (MAC-108), which runs with each check
         /// and upload without asking. Not something to upload, so it doesn't count in ``isEmpty``.
         var coursesChangedHere = 0
+        /// The height grids the Mac has made (IOS-163), as ``check(_:)`` found them. Not something to upload.
+        var heights: [HeightFile] = []
         var isEmpty: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && routeIDs.isEmpty }
         /// Whether only routes are to be sent: of workouts the athlete already sent, so not asked about.
         var isOnlyRoutes: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && !routeIDs.isEmpty }
@@ -60,6 +62,9 @@ struct LinkSender: Sendable {
         try await channel.send(.listMapBlocks)
         guard case .mapBlocks(let blocks) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
         pending.mapBlocks = blocks
+        try await channel.send(.listHeights)
+        guard case .heightList(let heights) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
+        pending.heights = heights
         try await finish(channel)
         return pending
     }
@@ -122,8 +127,10 @@ struct LinkSender: Sendable {
     ///   - set: The Mac's block set.
     ///   - progress: Called with the bytes received so far.
     ///   - added: Called after each stored block with its size.
+    ///   - heights: The height grids wanted (IOS-163), fetched after the blocks into `heightFiles`.
     func fetch(
         _ blocks: [StoreManifest.Block], of set: StoreManifest, into maps: MacMapBlocks, on channel: any LinkChannel,
+        heights: [HeightFile] = [], into heightFiles: HeightFiles? = nil,
         progress: @Sendable (Int64) async -> Void = { _ in }, added: @Sendable (Int64) async -> Void = { _ in }
     ) async throws {
         try await channel.send(.hello(version: LinkMessage.version))
@@ -162,7 +169,39 @@ struct LinkSender: Sendable {
                 await added(bytes)
             }
         }
+        if let heightFiles {
+            for file in heights {
+                try Task.checkCancellation()
+                try await channel.send(.sendHeights(x: file.x, y: file.y))
+                guard case .heights(let bytes) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
+                guard let bytes else { continue }
+                let incoming = try heightFiles.incomingFile()
+                defer { try? FileManager.default.removeItem(at: incoming) }
+                try await receive(bytes, into: incoming, on: channel) { part in
+                    received += part
+                    await progress(received)
+                }
+                // Made again since the list: the next check lists it again.
+                if bytes == file.bytes { try heightFiles.add(file, from: incoming) }
+            }
+        }
         try await finish(channel)
+    }
+
+    /// Writes the `bytes` that follow on `channel` into `file`.
+    private func receive(
+        _ bytes: Int64, into url: URL, on channel: any LinkChannel, received: (Int64) async -> Void
+    ) async throws {
+        let file = try FileHandle(forWritingTo: url)
+        defer { try? file.close() }
+        var left = bytes
+        while left > 0 {
+            let part = try await channel.receive()
+            guard !part.isEmpty, Int64(part.count) <= left else { throw LinkError.unexpectedMessage }
+            try file.write(contentsOf: part)
+            left -= Int64(part.count)
+            await received(Int64(part.count))
+        }
     }
 
     private func open(
