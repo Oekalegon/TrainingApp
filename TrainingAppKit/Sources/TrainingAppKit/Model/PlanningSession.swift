@@ -39,6 +39,8 @@ public final class PlanningSession {
     #if os(macOS)
     /// The heights of the built blocks (IOS-163); `nil` along with ``maps``.
     private var heights: MacHeightsModel?
+    /// How far the heights of the blocks are being made, for the status bar (IOS-165); `nil` while none are.
+    private(set) var heightsProgress: HeightsProgress?
     #endif
     /// Reads the heights for courses (IOS-163); made again when new grids were made.
     private let heightLookup = HeightLookup.app
@@ -134,7 +136,9 @@ public final class PlanningSession {
         guard let maps, let heights else { return }
         Task {
             let built = await maps.builtTilesForHeights()
-            let made = await heights.update(built: built)
+            let made = await heights.update(built: built, progress: { [weak self] progress in
+                await self?.show(heights: progress)
+            })
             if made > 0 {
                 await heightLookup.reload()
                 // The maps draw the land again with the new grids (IOS-165).
@@ -144,6 +148,12 @@ public final class PlanningSession {
         }
         #endif
     }
+
+    #if os(macOS)
+    private func show(heights progress: HeightsProgress?) {
+        heightsProgress = progress
+    }
+    #endif
 
     /// Fills in the heights of the courses that lack them and can have them (IOS-163): after new grids, and after
     /// courses came from the iPhone.
