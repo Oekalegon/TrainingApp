@@ -46,8 +46,14 @@ public final class CoursesViewModel {
         }
     }
 
-    /// Renames a course; `false`, with ``errorMessage`` set, when the store fails.
+    /// Whether `name` can be a course's new name: not blank, which the model would save as "Course".
+    static func isValidName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Renames a course; `false`, with ``errorMessage`` set, when the store fails. A blank name changes nothing.
     public func rename(_ course: CourseSummary, to name: String, asOf now: Date = .now) async -> Bool {
+        guard Self.isValidName(name) else { return false }
         do {
             try await model.renameCourse(id: course.id, to: name, asOf: now)
             return true

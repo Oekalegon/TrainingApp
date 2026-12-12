@@ -184,4 +184,27 @@ struct CourseScreensTests {
         let detail = PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil)
         #expect(detail.courseID == saved.id)
     }
+
+    @Test("a plan's own course wins over the race's on its day; a blank rename changes nothing")
+    func ownCourseFirst() async throws {
+        let (_, model) = try await makeModel()
+        let raceCourse = try await model.save(course())
+        let own = try await model.save(course())
+        let race = RaceSheetViewModel(model: model, date: day(10))
+        race.name = "10K"
+        race.distancePreset = .tenK
+        race.courseID = raceCourse.id
+        #expect(await race.save())
+        let sheet = PlannedWorkoutSheetViewModel(model: model, date: day(10), scheduler: nil)
+        sheet.selectedTemplate = BuiltInWorkoutTemplates.recoveryRun
+        sheet.courseID = own.id
+        #expect(await sheet.save(asOf: day(0)))
+        let plan = try #require(model.plans.first)
+        #expect(PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil).courseID == own.id)
+
+        let courses = CoursesViewModel(model: model)
+        let summary = try #require(model.courses.first { $0.id == own.id })
+        #expect(await courses.rename(summary, to: "  ") == false)
+        #expect(model.courses.first { $0.id == own.id }?.name == summary.name)
+    }
 }

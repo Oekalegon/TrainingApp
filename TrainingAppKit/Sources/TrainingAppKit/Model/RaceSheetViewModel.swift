@@ -39,14 +39,19 @@ public final class RaceSheetViewModel {
 
     /// Reads the GPX file at `url`, adds its course to the Courses list and chooses it; ``courseImportError`` says why
     /// not.
-    public func importCourse(from url: URL, asOf now: Date = .now) async {
-        guard !isImportingCourse else { return }
+    ///
+    /// - Returns: Whether a course was added and chosen.
+    @discardableResult
+    public func importCourse(from url: URL, asOf now: Date = .now) async -> Bool {
+        guard !isImportingCourse else { return false }
         isImportingCourse = true
         defer { isImportingCourse = false }
         do {
             courseID = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now).id
+            return true
         } catch {
             courseImportError = CoursesViewModel.importErrorText(error)
+            return false
         }
     }
     public private(set) var isSaving = false
@@ -58,8 +63,11 @@ public final class RaceSheetViewModel {
         distancePreset.meters ?? RaceDistancePreset.meters(fromCustomText: customDistanceText, system: distanceSystem)
     }
 
-    /// Whether ``save()`` has something to save: a non-blank name and a valid distance.
-    public var canSave: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && distanceMeters != nil }
+    /// Whether ``save()`` has something to save: a non-blank name and a valid distance. Never while a GPX file is read
+    /// for the Course row (IOS-158), whose course would be chosen after the save.
+    public var canSave: Bool {
+        !isImportingCourse && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && distanceMeters != nil
+    }
 
     /// Creates a race sheet view model.
     ///

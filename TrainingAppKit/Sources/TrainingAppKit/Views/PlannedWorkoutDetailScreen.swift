@@ -19,6 +19,7 @@ struct PlannedWorkoutDetailScreen: View {
     @State private var isShowingDeleteError = false
     /// The plan's course with its elevation and map (IOS-158); made again when the plan's course changes.
     @State private var course: CourseViewModel?
+    @State private var courseDestination: CourseCardDestination?
     @Environment(\.activityRouteSource) private var routeSource
 
     /// Kept in `@State` (set once from the initializer) so the view model survives the pushing
@@ -133,7 +134,7 @@ struct PlannedWorkoutDetailScreen: View {
             }
 
             if let course, course.courseID == viewModel.courseID {
-                CourseCardsSection(viewModel: course)
+                CourseCardsSection(viewModel: course, destination: $courseDestination)
             }
 
             Section {
@@ -151,6 +152,7 @@ struct PlannedWorkoutDetailScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .navigationTitle("Planned Workout")
+        .courseCardDestinations($courseDestination, viewModel: course)
         // The course as the plan has it now: read again after the edit sheet picks another.
         .task(id: viewModel.courseID) { await loadCourse() }
         .toolbar {

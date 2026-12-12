@@ -48,6 +48,7 @@ struct CoursesView: View {
                     Text("Add a GPX file of a route you're going to run, then give it to a planned workout or a race.")
                 } actions: {
                     Button("Add GPX File") { isPicking = true }
+                        .disabled(viewModel.isImporting)
                 }
             }
         }
@@ -72,6 +73,7 @@ struct CoursesView: View {
             Button("Rename") {
                 if let course = renaming { Task { await viewModel.rename(course, to: newName) } }
             }
+            .disabled(!CoursesViewModel.isValidName(newName))
             Button("Cancel", role: .cancel) {}
         }
         .alert(
@@ -104,6 +106,7 @@ struct CourseDetailScreen: View {
     @State private var isRenaming = false
     @State private var newName = ""
     @State private var isConfirmingDelete = false
+    @State private var destination: CourseCardDestination?
 
     init(courseID: UUID, coursesViewModel: CoursesViewModel) {
         self.courseID = courseID
@@ -114,13 +117,14 @@ struct CourseDetailScreen: View {
     var body: some View {
         Form {
             if let viewModel {
-                CourseCardsSection(viewModel: viewModel, showsName: false)
+                CourseCardsSection(viewModel: viewModel, destination: $destination, showsName: false)
             }
             Section {
                 Button("Delete Course", role: .destructive) { isConfirmingDelete = true }
                     .frame(maxWidth: .infinity)
             }
         }
+        .courseCardDestinations($destination, viewModel: viewModel)
         .navigationTitle(viewModel?.name ?? TrainingModel.untitledCourseName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -140,6 +144,7 @@ struct CourseDetailScreen: View {
         .alert("Rename Course", isPresented: $isRenaming) {
             TextField("Name", text: $newName)
             Button("Rename") { Task { await rename() } }
+                .disabled(!CoursesViewModel.isValidName(newName))
             Button("Cancel", role: .cancel) {}
         }
         .alert(deleteTitle, isPresented: $isConfirmingDelete) {

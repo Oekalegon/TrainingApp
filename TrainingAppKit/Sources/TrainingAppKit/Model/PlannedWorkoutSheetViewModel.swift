@@ -85,8 +85,9 @@ public final class PlannedWorkoutSheetViewModel {
 
     /// Whether ``save(asOf:)`` has something to save: an edit always does (date/load/parameters); a new plan
     /// needs a template picked first. The sheet's save button follows this — keying it off
-    /// ``selectedTemplate`` alone left edit mode, which has none, permanently disabled.
-    public var canSave: Bool { isEditing || selectedTemplate != nil }
+    /// ``selectedTemplate`` alone left edit mode, which has none, permanently disabled. Never while a GPX file is read
+    /// for the Course row (IOS-158), whose course would be chosen after the save.
+    public var canSave: Bool { !isImportingCourse && (isEditing || selectedTemplate != nil) }
 
     /// Whether an edit differs from what is saved, for a form that saves each change as it is made (MAC-104).
     var hasUnsavedChanges: Bool {
@@ -214,14 +215,19 @@ public final class PlannedWorkoutSheetViewModel {
 
     /// Reads the GPX file at `url`, adds its course to the Courses list and chooses it; ``courseImportError`` says why
     /// not.
-    public func importCourse(from url: URL, asOf now: Date = .now) async {
-        guard !isImportingCourse else { return }
+    ///
+    /// - Returns: Whether a course was added and chosen.
+    @discardableResult
+    public func importCourse(from url: URL, asOf now: Date = .now) async -> Bool {
+        guard !isImportingCourse else { return false }
         isImportingCourse = true
         defer { isImportingCourse = false }
         do {
             courseID = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now).id
+            return true
         } catch {
             courseImportError = CoursesViewModel.importErrorText(error)
+            return false
         }
     }
     /// The plan the last successful ``save(asOf:)`` of a new workout added, for a caller that goes on to

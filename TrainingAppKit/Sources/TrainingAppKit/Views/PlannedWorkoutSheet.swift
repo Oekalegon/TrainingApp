@@ -184,7 +184,7 @@ struct PlannedWorkoutFormFields: View {
             CoursePickerRow(
                 selection: $viewModel.courseID, courses: viewModel.courses, importError: $viewModel.courseImportError,
                 isImporting: viewModel.isImportingCourse,
-                onImport: { url in Task { await viewModel.importCourse(from: url); commit?() } },
+                onImport: { url in Task { if await viewModel.importCourse(from: url) { commit?() } } },
                 onCommit: { commit?() })
         }
 
