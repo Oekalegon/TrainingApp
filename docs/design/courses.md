@@ -1,6 +1,6 @@
 # Courses (IOS-156 to IOS-164)
 
-**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (link version 5, see `mac-app.md`). Takes up the part of MAC-108 still to do (courses for planned
+**Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (#311, merged 2026-12-12; the iPhone); IOS-159 (#312, merged 2026-12-12; the Mac, see `mac-app.md`); MAC-108's course sync (#313, merged 2026-12-12; link version 5, see `mac-app.md`); IOS-160 (part 6, built 2026-12-12). Takes up the part of MAC-108 still to do (courses for planned
 workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
 WATCH-150 (the Watch's course map and elevation graphs) build on this later.
 
@@ -55,6 +55,17 @@ Each part is its own pull request.
    the queue, ahead of the history; building starts when a course is added on the Mac or arrives from the iPhone. Until the
    map is there the workout shows the course with "Map not downloaded yet". The phone can't build maps itself (MVP4-102,
    MVP4-103), so without a paired Mac, or with the Mac closed, the map waits.
+
+   **As built (2026-12-12):** on the iPhone every check with the Mac notes the blocks of all courses, those that just came
+   from the Mac included (`WantedMapBlocks.note(courses:read:)`, a course read again only when it changed), so they are
+   asked for first and fetched within the quiet limit; a course is somewhere the athlete means to run, attached or not.
+   A course added, renamed or deleted here starts a check at once (`MacUploadViewModel.coursesChanged`, from
+   `AppTabView`; the list the first load brings, and the one after courses came from the Mac, are only noted), and so does a course
+   map that is opened (a plan's or race's card, the course screen) whose blocks weren't on the list yet
+   (`ActivityRouteSource.courseMap`, `noteTiles`). On the Mac, `MacMapsModel` builds in this order: the blocks asked for
+   (the iPhone's, or of a course or workout opened on the Mac); then the courses' blocks, of the soonest planned workout
+   or race first (`MacStores.courseUses`, from today on), then of the courses not planned, the last changed first; then the
+   history, newest first. Courses arriving from the iPhone start a build.
 7. **IOS-161 (GeoMapKit): what drawing needs.** A tap or click on `MapView` gives its coordinate (iOS and macOS); a live
    overlay for a line that changes as it is edited (overlays are part of the cached image today); a public path router
    built from the matcher's `NetworkRouter`, so the line between two points follows paths and roads over longer distances

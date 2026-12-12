@@ -49,11 +49,30 @@ final class MacStores {
         #endif
     }
 
+    /// When each course is first used from the day of `today` on (IOS-160): the soonest planned workout or race that
+    /// has it, so that its map is built in time.
+    static func courseUses(
+        in store: some PlanStore & RaceStore, asOf today: Date, calendar: Calendar = .current
+    ) async throws -> [UUID: Date] {
+        let coming = calendar.startOfDay(for: today)...Date.distantFuture
+        var uses: [UUID: Date] = [:]
+        for plan in try await store.plans(in: coming) {
+            if let id = plan.courseID { uses[id] = min(uses[id] ?? .distantFuture, plan.date) }
+        }
+        for race in try await store.races(in: coming) {
+            if let id = race.courseID { uses[id] = min(uses[id] ?? .distantFuture, race.date) }
+        }
+        return uses
+    }
+
     #if os(macOS)
     /// The map blocks for the routes the iPhone sent (MVP4-106). Only the Mac builds maps.
     func maps() async throws -> MacMapsModel {
         let conditions = SystemMapBuildConditions(folder: URL.applicationSupportDirectory)
-        let model = MacMapsModel(routes: try await store(), builder: GeofabrikMacBuilder.app(), conditions: conditions)
+        let store = try await store()
+        let model = MacMapsModel(
+            routes: store, builder: GeofabrikMacBuilder.app(), conditions: conditions, courses: store,
+            courseUses: { try await Self.courseUses(in: store, asOf: $0) })
         // A pause for the network ends when the connection changes (MVP4-107); the first report ends the wait for it
         // at launch.
         conditions.start { [weak model] in
@@ -78,7 +97,8 @@ final class MacStores {
         maps.onBuilt = { blocks.show(in: library) }
         return ActivityRouteSource(
             library: library, supply: { .builtHere }, route: route,
-            note: { [weak maps] route in await maps?.want(route) })
+            note: { [weak maps] route in await maps?.want(route) },
+            noteTiles: { [weak maps] tiles in await maps?.want(tiles: tiles) })
     }
     #endif
 }

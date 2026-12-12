@@ -20,6 +20,8 @@ actor WantedMapBlocks {
 
     private let file: URL
     private let maps: MacMapBlocks
+    /// The courses noted in this run, with their last change: blocks fetched since stay off the list.
+    private var notedCourses: [UUID: Date] = [:]
 
     init(file: URL, maps: MacMapBlocks) {
         self.file = file
@@ -28,10 +30,31 @@ actor WantedMapBlocks {
 
     /// Remembers the blocks the route needs that haven't come from the Mac.
     func note(_ route: ActivityRoute) {
-        let needed = MapBlockNeeds.tiles(for: [route]).map { MapBlockPlace(x: $0.x, y: $0.y) }
+        note(tiles: MapBlockNeeds.tiles(for: [route]))
+    }
+
+    /// Remembers the blocks that haven't come from the Mac: of a route, or of a course (IOS-160).
+    ///
+    /// - Returns: Whether a block was added to the list, so that the Mac is worth asking at once.
+    @discardableResult
+    func note(tiles: Set<TileID>) -> Bool {
+        let needed = tiles.map { MapBlockPlace(x: $0.x, y: $0.y) }
         let stored = stored()
         let missing = stored.union(needed).subtracting(fetched())
         if missing != stored { save(missing) }
+        return !missing.subtracting(stored).isEmpty
+    }
+
+    /// Remembers the blocks of every course (IOS-160): a course is somewhere the athlete means to run, so its map is
+    /// wanted before they get there. A course is read, with `read`, only when it changed since it was last noted.
+    func note(courses: [CourseSummary], read: @Sendable (UUID) async throws -> Course?) async throws {
+        var tiles = Set<TileID>()
+        for summary in courses where notedCourses[summary.id] != summary.modifiedAt {
+            guard let course = try await read(summary.id) else { continue }
+            tiles.formUnion(MapBlockNeeds.tiles(for: course))
+            notedCourses[summary.id] = summary.modifiedAt
+        }
+        if !tiles.isEmpty { note(tiles: tiles) }
     }
 
     /// The blocks still missing, in a fixed order.

@@ -262,8 +262,9 @@ a session and asks above that.
   filled up to 9 blocks; a larger enclosed area, inside a very long round tour, is left. Zoomed-out levels are still not
   built or sent.
 - `MacMapsModel`: when the app opens and when routes come in, it lists the blocks the stored routes need, compares them with
-  the block set's manifest and builds the missing ones, four at a time (GeoMapKit builds at most four blocks at once), those
-  of the newest workouts first (MVP4-107, part d). A filled hole goes with the newest of the blocks round it, so a gap next
+  the block set's manifest and builds the missing ones, four at a time (GeoMapKit builds at most four blocks at once): the
+  blocks asked for first, then those of the courses (IOS-160; the soonest planned workout or race first, then the courses
+  not planned), then those of the newest workouts (MVP4-107, part d). A filled hole goes with the newest of the blocks round it, so a gap next
   to a recent workout is filled along with it (MVP4-108). Each batch's blocks are built as soon as its region files are there (the next batch's download
   runs beside the build, see "Route maps on the Mac"), so the first maps are there long before the last, and the iPhone
   can fetch what is done. The list is made anew before each batch, so a workout that

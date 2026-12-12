@@ -7,8 +7,9 @@ import TrainingCore
 /// from the iPhone need, and builds the ones that are missing, by itself, while the app is open (decided 2026-12-07).
 /// The iPhone then fetches them over the direct link.
 ///
-/// It builds a few blocks at a time, those the iPhone asked for first (MVP4-107), then those of the newest workouts
-/// (MVP4-107, part d): each batch's blocks are built as soon as its region files are there, so maps appear while the
+/// It builds a few blocks at a time, those the iPhone asked for first (MVP4-107), then those of the courses (IOS-160):
+/// of the planned workouts and races soonest to come first, then of the courses not planned yet; then those of the
+/// newest workouts (MVP4-107, part d): each batch's blocks are built as soon as its region files are there, so maps appear while the
 /// rest are still to come, instead of all at the end of hours of downloading. The next batch's files download while a
 /// batch builds.
 @Observable
@@ -36,6 +37,13 @@ final class MacMapsModel {
     /// The blocks that are built.
     private(set) var builtCount = 0
     private let routes: any RouteStore
+    /// The courses whose maps are built before the workouts' (IOS-160); `nil` builds none.
+    private let courses: (any CourseStore)?
+    /// When each course is first used from the day given on: the date of the soonest planned workout or race that has
+    /// it. A course with none is built after the planned ones.
+    private let courseUses: (@Sendable (Date) async throws -> [UUID: Date])?
+    /// The blocks each course needs, with the change they were worked out for: a course is read once per change.
+    private var needsByCourse: [UUID: (tiles: Set<TileID>, modified: Date)] = [:]
     private let builder: any MapBlockBuilding
     private let conditions: (any MapBuildConditions)?
     /// Looks again after a pause.
@@ -50,8 +58,13 @@ final class MacMapsModel {
     /// Called after each batch that was built, so the map shows the new blocks (MVP4-107, part b).
     var onBuilt: (@MainActor () -> Void)?
 
-    init(routes: any RouteStore, builder: any MapBlockBuilding, conditions: (any MapBuildConditions)? = nil) {
+    init(
+        routes: any RouteStore, builder: any MapBlockBuilding, conditions: (any MapBuildConditions)? = nil,
+        courses: (any CourseStore)? = nil, courseUses: (@Sendable (Date) async throws -> [UUID: Date])? = nil
+    ) {
         self.routes = routes
+        self.courses = courses
+        self.courseUses = courseUses
         self.builder = builder
         self.conditions = conditions
     }
@@ -66,16 +79,26 @@ final class MacMapsModel {
     /// for them when none runs. Blocks that are built already are left out by ``missingTiles()``.
     func want(_ route: ActivityRoute) async {
         let tiles = await Task.detached { MapBlockNeeds.tiles(for: [route]) }.value
+        await want(tiles: tiles)
+    }
+
+    /// Puts `tiles` at the front of the line, and starts a build when none runs: the blocks of a course opened on the
+    /// Mac (IOS-160).
+    func want(tiles: Set<TileID>) async {
         guard !tiles.isEmpty else { return }
         request(tiles)
         await update()
     }
 
-    /// The blocks the stored routes need, and those asked for, that are neither built nor known to have no map data:
-    /// the asked-for ones first, then those of the newest routes. A hole between blocks (MVP4-108) goes with the newest
-    /// of the blocks round it, so a gap in the map of a recent workout is filled along with it, not after the whole
-    /// history. Reads only the routes it hasn't read before; a route that was removed stops counting.
-    func missingTiles() async throws -> [TileID] {
+    /// The blocks the stored routes and courses need, and those asked for, that are neither built nor known to have no
+    /// map data: the asked-for ones first; then the courses' (IOS-160), those of the soonest planned workout or race
+    /// first, then those of the courses not planned, the last changed first; then those of the newest routes. A hole
+    /// between blocks (MVP4-108) goes with the newest of the blocks round it, so a gap in the map of a recent workout is
+    /// filled along with it, not after the whole history. Reads only the routes and courses it hasn't read before; a
+    /// route or course that was removed stops counting.
+    ///
+    /// - Parameter today: From when on a planned workout or race counts as to come.
+    func missingTiles(asOf today: Date = .now) async throws -> [TileID] {
         let ids = try await routes.activityIDsWithRoute()
         needsByActivity = needsByActivity.filter { ids.contains($0.key) }
         for id in ids where needsByActivity[id] == nil {
@@ -96,13 +119,51 @@ final class MacMapsModel {
             needed.formUnion(hole)
         }
         needed.formUnion(requested)
+        let (planned, unplanned) = try await courseTiles(asOf: today)
+        needed.formUnion(planned.keys)
+        needed.formUnion(unplanned.keys)
         let built = try await builder.builtTiles()
         builtCount = built.count
-        return needed.subtracting(built).subtracting(try await builder.emptyTiles()).sorted {
-            if requested.contains($0) != requested.contains($1) { return requested.contains($0) }
-            let first = newest[$0] ?? .distantPast, second = newest[$1] ?? .distantPast
-            return first != second ? first > second : ($0.y, $0.x) < ($1.y, $1.x)
+        // The line: asked for, planned courses (soonest first), other courses (last changed first), routes (newest first).
+        func place(_ tile: TileID) -> (rank: Int, date: Date) {
+            if requested.contains(tile) { return (0, .distantPast) }
+            if let use = planned[tile] { return (1, use) }
+            if let changed = unplanned[tile] { return (2, changed) }
+            return (3, newest[tile] ?? .distantPast)
         }
+        return needed.subtracting(built).subtracting(try await builder.emptyTiles()).sorted {
+            let first = place($0), second = place($1)
+            if first.rank != second.rank { return first.rank < second.rank }
+            if first.date != second.date { return first.rank == 1 ? first.date < second.date : first.date > second.date }
+            return ($0.y, $0.x) < ($1.y, $1.x)
+        }
+    }
+
+    /// The blocks of the courses (IOS-160): of the planned ones with the date of their soonest use, of the others with
+    /// their last change. A block of both is a planned one.
+    private func courseTiles(asOf today: Date) async throws -> (planned: [TileID: Date], unplanned: [TileID: Date]) {
+        guard let courses else { return ([:], [:]) }
+        let summaries = try await courses.courseSummaries()
+        let ids = Set(summaries.map(\.id))
+        needsByCourse = needsByCourse.filter { ids.contains($0.key) }
+        for summary in summaries where needsByCourse[summary.id]?.modified != summary.modifiedAt {
+            guard let course = try await courses.course(id: summary.id) else { continue }
+            let tiles = await Task.detached { MapBlockNeeds.tiles(for: course) }.value
+            needsByCourse[summary.id] = (tiles, summary.modifiedAt)
+        }
+        let uses = try await courseUses?(today) ?? [:]
+        var planned: [TileID: Date] = [:], unplanned: [TileID: Date] = [:]
+        for (id, need) in needsByCourse {
+            for tile in need.tiles {
+                if let use = uses[id] {
+                    planned[tile] = min(planned[tile] ?? .distantFuture, use)
+                } else {
+                    unplanned[tile] = max(unplanned[tile] ?? .distantPast, need.modified)
+                }
+            }
+        }
+        for tile in planned.keys { unplanned[tile] = nil }
+        return (planned, unplanned)
     }
 
     /// Builds the missing blocks, batch by batch. Called when the app opens and when routes came in; the list is made

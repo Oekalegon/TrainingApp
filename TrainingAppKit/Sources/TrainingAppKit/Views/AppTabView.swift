@@ -92,6 +92,10 @@ public struct AppTabView: View {
                 route: { try await model.route(activityID: $0) },
                 // A map that isn't here is asked of the Mac the next time the two connect (MVP4-107).
                 note: { await WantedMapBlocks.app.note($0) },
+                // A course's map that isn't here is asked of the Mac at once (IOS-160).
+                noteTiles: { tiles in
+                    if await WantedMapBlocks.app.note(tiles: tiles) { await macUpload?.check() }
+                },
                 fallback: Self.sampleRoute(in: model))
         })
         _activityPlaceNames = State(initialValue: mapLibrary.map { _ in
@@ -234,6 +238,11 @@ public struct AppTabView: View {
         // Blocks fetched from the Mac join the one map (MVP4-106); also at launch, for what an earlier run fetched.
         .onChange(of: macUpload?.mapsRevision, initial: true) { _, _ in
             if let mapLibrary { macUpload?.maps?.show(in: mapLibrary) }
+        }
+        // A course was added, changed or deleted here (IOS-160): the Mac gets it at once, and builds its map first.
+        .onChange(of: viewModel.model.courses, initial: true) { _, courses in
+            let canCheck = scenePhase == .active
+            Task { await macUpload?.coursesChanged(courses, canCheck: canCheck) }
         }
         // Courses came from the Mac, or were deleted there (MAC-108): the lists and the plans' cards read them.
         .onChange(of: macUpload?.coursesRevision) { _, _ in
