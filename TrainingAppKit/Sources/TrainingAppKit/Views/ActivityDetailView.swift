@@ -306,9 +306,6 @@ struct ActivityDetailView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { moreMenu }
         }
-        // Before the sheet and the screens it opens, so their maps know it too.
-        .environment(\.mapIsNight, viewModel.startedAtNight)
-        .environment(\.activityMapType, activityMapTypes.type(for: viewModel.activity.id))
         .sheet(isPresented: $isEditing) {
             ActivityEditSheet(
                 edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
@@ -381,6 +378,10 @@ struct ActivityDetailView: View {
         } message: {
             Text("This can't be undone.")
         }
+        // Last, so that everything above sees it: the header's backdrop draws the route's map too, and a modifier placed before
+        // it would not reach it (IOS-149).
+        .environment(\.mapIsNight, viewModel.startedAtNight)
+        .environment(\.activityMapType, activityMapTypes.type(for: viewModel.activity.id))
     }
 
     /// Whether a section further down shows `planLinkFailureMessage`: the suggestion card, or a linked plan's rows.
