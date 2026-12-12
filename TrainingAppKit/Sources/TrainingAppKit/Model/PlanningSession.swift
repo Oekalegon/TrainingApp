@@ -115,9 +115,11 @@ public final class PlanningSession {
                 }
             }
             #if os(macOS)
-            if maps != nil, makeLink != nil {
-                heights = MacStores.heights()
-                maps?.afterBuilt = { [weak self] in self?.updateHeights() }
+            if let maps, makeLink != nil {
+                heights = MacStores.heights(conditions: maps.conditions)
+                maps.afterBuilt = { [weak self] in self?.updateHeights() }
+                // The heights at launch wait for the first network report: it starts them again.
+                maps.onConditionsChanged = { [weak self] in self?.updateHeights() }
             }
             #endif
             updateMaps()

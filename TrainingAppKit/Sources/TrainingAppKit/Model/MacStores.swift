@@ -86,19 +86,17 @@ final class MacStores {
         // A pause for the network ends when the connection changes (MVP4-107); the first report ends the wait for it
         // at launch.
         conditions.start { [weak model] in
-            Task { @MainActor in
-                guard let model, case .paused = model.status else { return }
-                await model.update()
-            }
+            Task { @MainActor in await model?.conditionsChanged() }
         }
         return model
     }
 
     /// The heights of the built blocks (IOS-163), paused as the maps are.
-    static func heights() -> MacHeightsModel {
-        MacHeightsModel(
-            files: .app, source: CopernicusElevationSource.app(),
-            conditions: SystemMapBuildConditions(folder: URL.applicationSupportDirectory))
+    ///
+    /// - Parameter conditions: The maps' own (``MacMapsModel/conditions``), which watch the network. Conditions of their
+    ///   own would never hear from the network and keep the heights waiting for good (IOS-165).
+    static func heights(conditions: (any MapBuildConditions)?) -> MacHeightsModel {
+        MacHeightsModel(files: .app, source: CopernicusElevationSource.app(), conditions: conditions)
     }
 
     /// The route maps of the workout inspector (MVP4-107, part b): the blocks the Mac built, shown through a map
