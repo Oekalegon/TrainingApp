@@ -1,3 +1,4 @@
+import FeatureStore
 import GeoCore
 import MapLibrary
 import MapRender
@@ -56,7 +57,12 @@ public struct RouteMapView: View {
     static func style(showsCredit: Bool, showsLabels: Bool, mapType: MapType, isNight: Bool) -> MapStyle {
         var style = mapType.style(isNight: isNight)
         if !showsCredit { style.attribution = .hidden }
-        if !showsLabels { style.labels = LabelSettings(maximumCount: 0) }
+        if !showsLabels {
+            style.labels = LabelSettings(maximumCount: 0)
+            // The borders of parks and reserves are lines without a name on them: they look like paths. A picture keeps the
+            // national and state borders only (IOS-149).
+            for borderOfProtectedArea in FeatureClass.protectedAreaBorders { style.classes[borderOfProtectedArea] = nil }
+        }
         return style
     }
 
@@ -168,6 +174,12 @@ private struct RouteMapReadyView: View {
     }
 
     private var style: MapStyle { RouteMapView.style(showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, isNight: isNight) }
+}
+
+extension FeatureClass {
+    /// The borders of national parks, nature reserves and other protected areas, on land and in the sea. National and state borders are
+    /// other classes (``countryBorder``, ``boundary``).
+    static let protectedAreaBorders: [FeatureClass] = [.parkBorder, .parkBorderSea]
 }
 
 /// The marker of a place on a route (IOS-130), on a map or on the line alone.
