@@ -35,6 +35,8 @@ struct LinkReceiver: Sendable {
     var courses: (any CourseStore)? = nil
     /// The height grids of the Mac's blocks (IOS-163); `nil` offers none.
     var heights: HeightFiles? = nil
+    /// Today, for which workouts the manifest describes in full.
+    var now: @Sendable () -> Date = { .now }
 
     /// The most blocks one message asks for; far more than years of training in new places need.
     static let mostWantedBlocks = 2_000
@@ -189,11 +191,31 @@ struct LinkReceiver: Sendable {
         return try await routes.activityIDsWithRoute().filter { received[$0] != nil }
     }
 
-    /// What was received and is still in the store.
-    private func manifest() async throws -> [UUID: ActivityDigest] {
+    /// What was received and is still in the store, described as it is stored here, not as it was sent.
+    ///
+    /// A copy that changed here since (a second copy of the app writing back an older one lost a title the athlete
+    /// gave on the iPhone) then differs from the iPhone's, and is sent again. Before, the digests the iPhone sent were
+    /// reported, and the iPhone took the Mac for up to date for good. What a list shows is described for every
+    /// workout; everything else for those the iPhone compares in full (``LinkSender/fullComparisonAge``), so that a
+    /// session doesn't read years of samples. Older ones keep the digest of what was sent.
+    func manifest() async throws -> [UUID: ActivityDigest] {
         let received = await inbox.received()
         guard !received.isEmpty else { return [:] }
-        let stored = Set(try await store.activityListItems(in: Date.distantPast...Date.distantFuture).map(\.id))
-        return received.filter { stored.contains($0.key) }
+        let items = try await store.activityListItems(in: Date.distantPast...Date.distantFuture)
+        let cutoff = now().addingTimeInterval(-LinkSender.fullComparisonAge)
+        var manifest: [UUID: ActivityDigest] = [:]
+        var recent: [UUID] = []
+        for item in items {
+            guard let sent = received[item.id] else { continue }
+            manifest[item.id] = ActivityDigest(summary: ActivityDigest.summary(of: item), content: sent.content)
+            if item.start >= cutoff { recent.append(item.id) }
+        }
+        for start in stride(from: 0, to: recent.count, by: LinkSender.batchSize) {
+            let ids = Array(recent[start..<min(start + LinkSender.batchSize, recent.count)])
+            for activity in try await store.activities(ids: ids).values {
+                manifest[activity.id] = ActivityDigest(activity)
+            }
+        }
+        return manifest
     }
 }

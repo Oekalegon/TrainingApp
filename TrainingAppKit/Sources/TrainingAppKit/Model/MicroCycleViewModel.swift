@@ -180,6 +180,15 @@ public final class MicroCycleViewModel {
     }
     /// `true` while a pull-to-refresh import is in flight.
     public private(set) var isRefreshing = false
+    /// Goes up each time the athlete changed a workout here: edited it (title, sport, effort and the rest) or linked or
+    /// unlinked its plan. The app then looks for the Mac, whose copy is now out of date (MAC-103): without this it
+    /// stayed so until the app was next opened or a workout imported.
+    public private(set) var activityChanges = 0
+
+    /// Notes a change the athlete made to a workout (``activityChanges``).
+    func noteActivityChanged() {
+        activityChanges += 1
+    }
     /// `true` while a full resync (the athlete screen's "Force Full Resync" action) is in flight.
     /// Kept separate from ``isRefreshing`` so the two actions' spinners never conflate — the
     /// athlete screen's own button state shouldn't flip just because a pull-to-refresh happens to
