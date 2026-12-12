@@ -437,6 +437,18 @@ public final class MonthCalendarViewModel {
         dayAnchor = nil
     }
 
+    /// Whether something only the library panel shows is selected: a library workout, a goal, a training plan or a
+    /// course. Put away with the panel.
+    var hasLibrarySelection: Bool {
+        selectedTemplateID != nil || selectedGoalID != nil || selectedPlanID != nil || selectedCourseID != nil
+    }
+
+    /// Whether a race, goal, training plan, cycle or course is selected, whose inspector may want the keyboard.
+    var hasRecordSelection: Bool {
+        selectedRaceID != nil || selectedGoalID != nil || selectedPlanID != nil || selectedCycleID != nil
+            || selectedCourseID != nil
+    }
+
     /// Whether `entry` is the selected one. A selected plan stays selected when its workout arrives and
     /// the entry becomes that of the completed workout.
     public func isSelected(_ entry: Entry) -> Bool {

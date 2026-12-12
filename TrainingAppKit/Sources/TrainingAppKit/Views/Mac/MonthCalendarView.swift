@@ -67,8 +67,7 @@ struct MonthCalendarView: View {
         .frame(minWidth: minWidth)
         // A library that is put away keeps no selection nobody can see.
         .onChange(of: showsLibrary) {
-            if !showsLibrary && (viewModel.selectedTemplateID != nil || viewModel.selectedGoalID != nil
-                || viewModel.selectedPlanID != nil || viewModel.selectedCourseID != nil) { viewModel.deselect() }
+            if !showsLibrary && viewModel.hasLibrarySelection { viewModel.deselect() }
         }
         // Here, not in the sidebar, which can be put away: the days have icons for what is found (MAC-111).
         .task(id: viewModel.revision) { await viewModel.reloadIssues() }
@@ -76,8 +75,7 @@ struct MonthCalendarView: View {
         .onChange(of: viewModel.inspectorRequests) {
             showsInspector = true
             // A race or goal just made has the cursor in its name instead.
-            let isShownRecord = viewModel.selectedRaceID != nil || viewModel.selectedGoalID != nil
-                || viewModel.selectedPlanID != nil || viewModel.selectedCycleID != nil || viewModel.selectedCourseID != nil
+            let isShownRecord = viewModel.hasRecordSelection
             // One picked in the sidebar's list leaves the keyboard there.
             let keepsFocus = viewModel.keepsSidebarFocus
             viewModel.keepsSidebarFocus = false
@@ -102,26 +100,7 @@ struct MonthCalendarView: View {
         } message: { entry in
             Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
         }
-        .confirmationDialog(
-            "Delete “\(viewModel.courseToDelete?.name ?? "")”?",
-            isPresented: Binding(
-                get: { viewModel.courseToDelete != nil }, set: { if !$0 { viewModel.courseToDelete = nil } }
-            ),
-            titleVisibility: .visible, presenting: viewModel.courseToDelete
-        ) { course in
-            Button("Delete Course", role: .destructive) { Task { await viewModel.deleteCourse(course) } }
-        } message: { _ in
-            Text("It's taken off the planned workouts and races that have it. This can't be undone.")
-        }
-        .alert(
-            "Courses",
-            isPresented: Binding(
-                get: { viewModel.courses.errorMessage != nil }, set: { if !$0 { viewModel.courses.errorMessage = nil } }
-            ),
-            presenting: viewModel.courses.errorMessage
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { Text($0) }
+        .modifier(CourseDialogs(viewModel: viewModel))
         .confirmationDialog(
             "Delete “\(viewModel.planToDelete?.plan.name ?? "")”?",
             isPresented: Binding(
@@ -794,6 +773,35 @@ extension MonthCalendarViewModel.Entry {
         if let intensity { parts.append(intensity.accessibilityDescription) }
         if let note = status.note { parts.append(note) }
         return parts.joined(separator: ", ")
+    }
+}
+/// The questions and messages of the Courses side (IOS-159): deleting a course, and why a GPX file couldn't be added.
+/// A modifier of its own, so that the calendar's body stays quick to type-check.
+private struct CourseDialogs: ViewModifier {
+    let viewModel: MonthCalendarViewModel
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                "Delete “\(viewModel.courseToDelete?.name ?? "")”?",
+                isPresented: Binding(
+                    get: { viewModel.courseToDelete != nil }, set: { if !$0 { viewModel.courseToDelete = nil } }
+                ),
+                titleVisibility: .visible, presenting: viewModel.courseToDelete
+            ) { course in
+                Button("Delete Course", role: .destructive) { Task { await viewModel.deleteCourse(course) } }
+            } message: { _ in
+                Text("It's taken off the planned workouts and races that have it. This can't be undone.")
+            }
+            .alert(
+                "Courses",
+                isPresented: Binding(
+                    get: { viewModel.courses.errorMessage != nil }, set: { if !$0 { viewModel.courses.errorMessage = nil } }
+                ),
+                presenting: viewModel.courses.errorMessage
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { Text($0) }
     }
 }
 #endif
