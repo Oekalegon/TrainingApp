@@ -91,6 +91,27 @@ public final class CoursesViewModel {
         return "Couldn't add the course: \(error.localizedDescription)"
     }
 
+    // MARK: - Drawn (IOS-162)
+
+    /// Saves the course of `drawing`: a new drawn course, or the changed one with its new line and name. The course, or
+    /// `nil` with ``errorMessage`` set.
+    @discardableResult
+    func saveDrawing(_ drawing: CourseDrawing, named name: String, asOf now: Date = .now) async -> Course? {
+        guard !isImporting else { return nil }
+        guard let course = drawing.course(named: name, now: now) else {
+            errorMessage = "A course needs at least two points."
+            return nil
+        }
+        isImporting = true
+        defer { isImporting = false }
+        do {
+            return try await model.save(course, asOf: now)
+        } catch {
+            errorMessage = "Couldn't save the course: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
     // MARK: - From an activity (IOS-164)
 
     /// Makes a course of `activity`'s track and adds it; the course, or `nil` with ``errorMessage`` set. Sets

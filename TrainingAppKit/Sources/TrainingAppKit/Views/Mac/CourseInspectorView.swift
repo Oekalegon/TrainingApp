@@ -3,7 +3,7 @@ import SwiftUI
 import TrainingCore
 
 /// The inspector on a course (IOS-159): its name, saved on Return or leaving the field, its map and Elevation cards,
-/// which open larger in a sheet, and Delete.
+/// which open larger in a sheet, Edit Course on the map (IOS-162), and Delete.
 struct CourseInspectorView: View {
     let viewModel: MonthCalendarViewModel
     let course: CourseSummary
@@ -12,6 +12,8 @@ struct CourseInspectorView: View {
     @State private var destination: CourseCardDestination?
     @State private var name = ""
     @FocusState private var isNameFocused: Bool
+    /// The course is being changed on the map (IOS-162).
+    @State private var isEditing = false
 
     var body: some View {
         Form {
@@ -24,6 +26,11 @@ struct CourseInspectorView: View {
             if let courseViewModel {
                 CourseCardsSection(viewModel: courseViewModel, destination: $destination, showsName: false)
             }
+            if routeSource != nil, courseViewModel?.course != nil {
+                Section {
+                    Button("Edit Course on Map…") { isEditing = true }
+                }
+            }
             Section {
                 Button("Delete Course…", role: .destructive) { viewModel.askToDelete(courseID: course.id) }
             } footer: {
@@ -32,6 +39,14 @@ struct CourseInspectorView: View {
         }
         .formStyle(.grouped)
         .courseCardDestinations($destination, viewModel: courseViewModel)
+        .courseDrawing(isPresented: $isEditing) {
+            if let routeSource, let edited = courseViewModel?.course {
+                CourseDrawingView(library: routeSource.library, courses: viewModel.courses, editing: edited) { _ in
+                    // The course's summary changes with it, which reads it again (the task below).
+                    isEditing = false
+                }
+            }
+        }
         // Again after a rename: the map and elevation stay, as the points haven't changed.
         .task(id: course) {
             courseViewModel = await CourseViewModel.loaded(

@@ -241,6 +241,11 @@ the last year's workouts with a route. A copy of a done workout without a course
 Later") asks "Use the route of … as the course?" when the workout has a route here: "Use Route as Course" makes the
 course and gives it to the copy, which Command-Z takes back (the course stays); "No Course" leaves the copy without.
 
+Drawing a course (IOS-162): the "+" of the Courses side has "Draw New Course…", and a course's inspector "Edit Course on
+Map…"; both open the drawing in a sheet, as on the iPhone (see `trainingApp-design.md`): a click adds a point along the
+paths, a click on a point selects it and the next click moves it, Delete removes it, Command-Z and Shift-Command-Z undo and
+redo. A saved new course is selected; Escape cancels.
+
 **On the Mac:** an iPhone button above the calendar shows the code or the pairing; a bar shows an upload coming in. A new profile
 gives the calendar a new model, with the athlete's zones, week start and time zone.
 

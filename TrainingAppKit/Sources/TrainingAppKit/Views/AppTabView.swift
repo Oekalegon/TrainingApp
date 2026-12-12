@@ -145,7 +145,7 @@ public struct AppTabView: View {
 
             if let mapLibrary {
                 Tab("Map", systemImage: "map", value: AppTab.map) {
-                    MapTabView(library: mapLibrary)
+                    MapTabView(library: mapLibrary, model: viewModel.model)
                 }
             }
 

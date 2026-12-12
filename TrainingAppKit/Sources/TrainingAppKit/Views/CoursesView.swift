@@ -2,13 +2,20 @@ import SwiftUI
 import TrainingCore
 import UniformTypeIdentifiers
 
-/// More ▸ Courses (IOS-158): the athlete's courses by name with their length. The add button reads a GPX file; a tap
-/// opens the course with its map and elevation; a swipe renames or deletes one.
+/// More ▸ Courses (IOS-158): the athlete's courses by name with their length. The add button reads a GPX file, makes a
+/// course of an activity (IOS-164) or draws one on the map (IOS-162); a tap opens the course with its map and elevation;
+/// a swipe renames or deletes one.
 struct CoursesView: View {
     @State var viewModel: CoursesViewModel
     @State private var isPicking = false
     /// "New Course from Activity…" is open (IOS-164).
     @State private var isPickingActivity = false
+    /// A new course is being drawn (IOS-162).
+    @State private var isDrawing = false
+    /// The course just drawn, opened once the drawing has closed.
+    @State private var drawnCourse: CourseSummary?
+    /// The maps to draw on; `nil` on a device without maps, which can't draw.
+    @Environment(\.activityRouteSource) private var routeSource
     @State private var selected: CourseSummary?
     @State private var renaming: CourseSummary?
     @State private var newName = ""
@@ -53,6 +60,10 @@ struct CoursesView: View {
                         .disabled(viewModel.isImporting)
                     Button("New Course from Activity") { isPickingActivity = true }
                         .disabled(viewModel.isImporting)
+                    if routeSource != nil {
+                        Button("Draw a Course") { isDrawing = true }
+                            .disabled(viewModel.isImporting)
+                    }
                 }
             }
         }
@@ -62,8 +73,23 @@ struct CoursesView: View {
                 Menu("Add Course", systemImage: "plus") {
                     Button("Add GPX File…", systemImage: "doc") { isPicking = true }
                     Button("New Course from Activity…", systemImage: "figure.run") { isPickingActivity = true }
+                    if routeSource != nil {
+                        Button("Draw New Course…", systemImage: CourseDrawingPlan.systemImage) { isDrawing = true }
+                    }
                 }
                 .disabled(viewModel.isImporting)
+            }
+        }
+        // A drawn course (IOS-162), opened once it is saved.
+        .courseDrawing(isPresented: $isDrawing, onDismiss: {
+            if let drawnCourse { selected = drawnCourse }
+            drawnCourse = nil
+        }) {
+            if let routeSource {
+                CourseDrawingView(library: routeSource.library, courses: viewModel) { course in
+                    drawnCourse = course?.summary
+                    isDrawing = false
+                }
             }
         }
         // A course of an activity's track (IOS-164), opened once it is made.
@@ -109,7 +135,7 @@ struct CoursesView: View {
     }
 }
 
-/// One course (IOS-158): its map and elevation, with rename and delete.
+/// One course (IOS-158): its map and elevation, with rename, Edit Course on the map (IOS-162) and delete.
 struct CourseDetailScreen: View {
     @State private var viewModel: CourseViewModel?
     let courseID: UUID
@@ -121,6 +147,8 @@ struct CourseDetailScreen: View {
     @State private var newName = ""
     @State private var isConfirmingDelete = false
     @State private var destination: CourseCardDestination?
+    /// The course is being changed on the map (IOS-162).
+    @State private var isEditing = false
 
     init(courseID: UUID, coursesViewModel: CoursesViewModel) {
         self.courseID = courseID
@@ -148,6 +176,19 @@ struct CourseDetailScreen: View {
                 Button("Rename", systemImage: "pencil") {
                     newName = viewModel?.name ?? ""
                     isRenaming = true
+                }
+            }
+            if routeSource != nil, viewModel?.course != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit Course", systemImage: CourseDrawingPlan.systemImage) { isEditing = true }
+                }
+            }
+        }
+        .courseDrawing(isPresented: $isEditing) {
+            if let routeSource, let course = viewModel?.course {
+                CourseDrawingView(library: routeSource.library, courses: coursesViewModel, editing: course) { saved in
+                    isEditing = false
+                    if saved != nil { Task { await viewModel?.load() } }
                 }
             }
         }
