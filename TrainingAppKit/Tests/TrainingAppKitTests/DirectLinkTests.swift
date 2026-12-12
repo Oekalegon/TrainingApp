@@ -223,6 +223,11 @@ struct DirectLinkTests {
         try await upload(sender, to: receiver)
         #expect(try await mac.activity(id: titled.id)?.title == "Long trail run in snow")
         #expect(try await check(sender, against: receiver).isEmpty)
+
+        // Best efforts the Mac worked out differently are no change: each store works them out from the samples.
+        var otherEfforts = try #require(try await mac.activity(id: titled.id))
+        otherEfforts.bestEfforts = [BestEffort(distanceMeters: 1000, startOffset: 0, duration: 1)]
+        #expect(ActivityDigest(otherEfforts) == ActivityDigest(titled))
     }
 
     @Test("Routes follow their workouts once, and leave the Mac with them (MAC-108)")

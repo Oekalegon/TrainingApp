@@ -200,7 +200,8 @@ Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it nee
 - The Mac's digests describe its own stored copies, not what was sent: what a list shows for every workout, and everything
   for those of the last 90 days. A copy that changed on the Mac (a second copy of the app wrote back an older one, losing a
   title given on the iPhone) is so sent again; before, the Mac reported what it had been sent and the iPhone took it for up
-  to date for good (MAC-103 fix).
+  to date for good (MAC-103 fix). Best efforts are left out of the digest: each store works them out from the samples, and
+  two builds that work them out differently would otherwise send every recent workout at every session.
 - Editing a workout on the iPhone, or linking or unlinking its plan, looks for the Mac at once, as an import does
   (`MicroCycleViewModel.activityChanges`).
 - The Mac stores workouts in the local-only store and marks its saved fitness figures stale. It keeps the profile and the record

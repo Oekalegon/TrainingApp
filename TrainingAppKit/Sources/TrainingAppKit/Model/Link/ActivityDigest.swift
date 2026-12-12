@@ -6,12 +6,17 @@ import TrainingCore
 struct ActivityDigest: Codable, Equatable, Sendable {
     /// Of what a list shows: sport, venue, start, duration, distance, linked plan.
     let summary: String
-    /// Of everything, samples and steps included.
+    /// Of everything, samples and steps included, but not the best efforts.
     let content: String
 
+    /// - Parameter activity: Hashed without its best efforts: each store works them out again from the samples when it
+    ///   writes the activity, and the Mac describes its own copies (MAC-103). A Mac and an iPhone whose builds work
+    ///   them out differently would otherwise disagree about every recent workout and send them all at every session.
     init(_ activity: Activity) {
         summary = Self.summary(of: ActivityListItem(activity))
-        content = Self.hash(Self.encoded(activity))
+        var hashed = activity
+        hashed.bestEfforts = nil
+        content = Self.hash(Self.encoded(hashed))
     }
 
     init(summary: String, content: String) {
