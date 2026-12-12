@@ -1,8 +1,8 @@
 import Foundation
 import TrainingCore
 
-/// How a template parameter is tuned on a slider (MVP2-106), shared by the planned-workout sheet and
-/// anything else that shows one, so the value always lands on something the athlete would type.
+/// How a template parameter is tuned on a slider (MVP2-106, MVP2-163), shared by the planned-workout sheet on the iPhone and
+/// the Mac, so the value always lands on something the athlete would plan: 40 or 45 minutes, 12 or 13 km, never 12.32 km.
 extension WorkoutTemplateParameter {
     /// The slider's bounds: the template's own range, else half to double the default, floored to a
     /// band at least 1 wide so a default of 0 doesn't give a degenerate `0...0` slider.
@@ -15,52 +15,32 @@ extension WorkoutTemplateParameter {
         return declaredRange
     }
 
-    /// How far one notch moves the value, so a rest can't land on 94.3 seconds or a repetition count on
-    /// 7.6, and so the range's upper end and the default can always be reached.
+    /// The values the slider offers, ascending, one notch each (MVP2-163, MVP5-166): TrainingKit's ``ParameterGrid`` for the
+    /// kind of workout inside ``sliderRange`` (durations by 5 s, 30 s, 1 min, 5 min and 10 min as they grow; distances by 50 m
+    /// to 5 km, a long run's by 1 km from 3 km), plus both ends of the range and the template's default, so nothing the
+    /// template says can't be reached (a range of 7.5 to 20 minutes offers 7:30, 10, 15 and 20 minutes; an 8-second sprint
+    /// keeps its 8 seconds).
     ///
-    /// A `.minutes` parameter holds seconds: the step is 5 seconds when the range ends within 5 minutes
-    /// (a sprint, a rest between repetitions), 15 up to 15 minutes and a whole minute beyond (an easy
-    /// run's duration). Distances move by 50 m up to a kilometre and by 100 m beyond; counts by one.
-    /// Those are the most the step may be. The athlete's own templates can have any bounds, though
-    /// (7.5 to 20 minutes, or 3 to 13 miles in metres), so the step is the coarsest of those, and then
-    /// of the finer ones (10 m, 5 s, 1 s, 1 m), that has the upper bound and the default on a notch,
-    /// counting from the lower bound as `Slider` does. When none does, the range is divided into as many
-    /// of the finest notches as fit, which keeps the upper end on a notch and the default within half
-    /// a notch of one.
-    var sliderStep: Double {
+    /// - Parameter kind: The kind of the template the parameter belongs to; `nil` for the grid without a kind.
+    func sliderValues(kind: WorkoutKind?) -> [Double] {
         let range = sliderRange
-        let width = range.upperBound - range.lowerBound
-        let candidates: [Double]
-        switch unit {
-        case .minutes:
-            let coarsest: Double = range.upperBound <= 5 * 60 ? 5 : range.upperBound <= 15 * 60 ? 15 : 60
-            candidates = [60, 15, 5, 1].filter { $0 <= coarsest }
-        case .meters:
-            let coarsest: Double = range.upperBound <= 1_000 ? 50 : 100
-            candidates = [100, 50, 10, 1].filter { $0 <= coarsest }
-        case .count:
-            candidates = [1]
+        let grid = ParameterGrid.values(in: range, unit: unit, kind: kind)
+        var values = grid + [range.lowerBound, range.upperBound]
+        if range.contains(defaultValue) { values.append(defaultValue) }
+        values.sort()
+        return values.reduce(into: []) { kept, value in
+            if let last = kept.last, abs(last - value) < 1e-9 { return }
+            kept.append(value)
         }
-        func isOnNotch(_ value: Double, step: Double) -> Bool {
-            let notches = (value - range.lowerBound) / step
-            return abs(notches - notches.rounded()) < 1e-9
-        }
-        if let step = candidates.first(where: { isOnNotch(range.upperBound, step: $0) && isOnNotch(defaultValue, step: $0) }) {
-            return step
-        }
-        let finest = candidates.last ?? 1
-        let notches = max(1, (width / finest).rounded())
-        return width / notches
     }
 
-    /// `value` moved onto the nearest notch of the slider, counted from the range's lower bound (as
-    /// `Slider` does) and kept inside the range.
+    /// `value` moved to the nearest of ``sliderValues(kind:)`` (the lower one on a tie), so kept inside the range.
     ///
-    /// - Parameter value: A value, e.g. a stored one from before the slider had steps.
-    func snapped(_ value: Double) -> Double {
-        let range = sliderRange
-        let step = sliderStep
-        let notches = ((min(max(value, range.lowerBound), range.upperBound) - range.lowerBound) / step).rounded()
-        return min(range.lowerBound + notches * step, range.upperBound)
+    /// - Parameters:
+    ///   - value: A value, e.g. a stored one from before the slider had these steps (a long run of 12.32 km).
+    ///   - kind: The kind of the template the parameter belongs to.
+    func snapped(_ value: Double, kind: WorkoutKind?) -> Double {
+        let values = sliderValues(kind: kind)
+        return values.reduce(values[0]) { abs($1 - value) < abs($0 - value) - 1e-9 ? $1 : $0 }
     }
 }

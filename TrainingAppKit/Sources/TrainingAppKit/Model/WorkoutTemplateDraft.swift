@@ -56,6 +56,14 @@ public struct WorkoutTemplateDraft: Equatable, Sendable {
         /// The highest value the slider offers, in the editor's unit.
         public var upperBound: Double
 
+        /// `value`, in the editor's unit, moved to the nearest step of TrainingKit's ``ParameterGrid`` for `kind` (MVP2-163):
+        /// the values the planned-workout sheet's slider offers. A value of 0 or less is left for the checks to report.
+        public static func snapped(_ value: Double, unit: ParameterUnit, kind: WorkoutKind) -> Double {
+            guard value > 0, value.isFinite else { return value }
+            let stored = WorkoutTemplateDraft.storedValue(value, unit: unit)
+            return WorkoutTemplateDraft.displayValue(ParameterGrid.snapped(stored, unit: unit, kind: kind), unit: unit)
+        }
+
         /// Creates a parameter.
         public init(
             id: UUID = UUID(), key: String, name: String, unit: ParameterUnit,

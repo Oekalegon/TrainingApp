@@ -740,12 +740,12 @@ struct PlannedWorkoutSheetViewModelTests {
         let (_, model) = await makeModel()
         let viewModel = PlannedWorkoutSheetViewModel(model: model, date: day(1), scheduler: nil)
         let duration = try #require(BuiltInWorkoutTemplates.easyRun.parameters.first { $0.key == "duration" })
-        let between = duration.sliderRange.lowerBound + duration.sliderStep / 3
+        let between = duration.sliderRange.lowerBound + 100
 
         viewModel.choose(try ranked(BuiltInWorkoutTemplates.easyRun, ["duration": between]))
 
         #expect(viewModel.parameterValues["duration"] == between)
-        #expect(duration.snapped(between) != between)
+        #expect(duration.snapped(between, kind: BuiltInWorkoutTemplates.easyRun.kind) != between)
     }
 
     @Test("picking a ranked workout when editing replaces the plan's workout in place and drops its load override")
@@ -1087,7 +1087,7 @@ struct PlannedWorkoutSheetParameterSnappingTests {
 
         viewModel.setParameterValue(rest.sliderRange.lowerBound + 2.4, forKey: "rest")
 
-        #expect(viewModel.parameterValues["rest"] == rest.snapped(rest.sliderRange.lowerBound + 2.4))
+        #expect(viewModel.parameterValues["rest"] == rest.snapped(rest.sliderRange.lowerBound + 2.4, kind: template.kind))
         #expect(viewModel.parameterValues["rest"] == rest.sliderRange.lowerBound)
     }
 

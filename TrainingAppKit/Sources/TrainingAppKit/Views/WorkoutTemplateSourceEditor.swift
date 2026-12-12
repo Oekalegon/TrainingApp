@@ -106,7 +106,7 @@ struct SourceEditor: View {
                         LabeledContent("Value") { NumberField(label: title, value: fixedValue, unit: unit) }
                     case .parameter(let id):
                         if let parameter = parameterBinding(id) {
-                            ParameterFields(parameter: parameter)
+                            ParameterFields(parameter: parameter, kind: viewModel.kind)
                         }
                     }
                 }
@@ -119,9 +119,12 @@ struct SourceEditor: View {
     }
 }
 
-/// A parameter's name, default value and range, in the unit it sets.
+/// A parameter's name, default value and range, in the unit it sets. The default and the range land on the steps the
+/// planned-workout sheet's slider offers for the template's kind as they are typed (MVP2-163), so 12.32 km becomes 12 km.
 struct ParameterFields: View {
     @Binding var parameter: WorkoutTemplateDraft.Parameter
+    /// The kind of the template, which decides the steps.
+    let kind: WorkoutKind
 
     var body: some View {
         VStack(spacing: 8) {
@@ -129,10 +132,14 @@ struct ParameterFields: View {
                 TextField("Name", text: $parameter.name)
                     .multilineTextAlignment(.trailing)
             }
-            LabeledContent("Default Value") { NumberField(label: "Default value", value: $parameter.defaultValue, unit: parameter.unit) }
-            LabeledContent("Minimum Value") { NumberField(label: "Minimum value", value: $parameter.lowerBound, unit: parameter.unit) }
-            LabeledContent("Maximum Value") { NumberField(label: "Maximum value", value: $parameter.upperBound, unit: parameter.unit) }
+            LabeledContent("Default Value") { NumberField(label: "Default value", value: $parameter.defaultValue, unit: parameter.unit, snap: snap) }
+            LabeledContent("Minimum Value") { NumberField(label: "Minimum value", value: $parameter.lowerBound, unit: parameter.unit, snap: snap) }
+            LabeledContent("Maximum Value") { NumberField(label: "Maximum value", value: $parameter.upperBound, unit: parameter.unit, snap: snap) }
         }
+    }
+
+    private func snap(_ value: Double) -> Double {
+        WorkoutTemplateDraft.Parameter.snapped(value, unit: parameter.unit, kind: kind)
     }
 }
 
@@ -142,6 +149,8 @@ struct NumberField: View {
     let label: String
     @Binding var value: Double
     let unit: ParameterUnit
+    /// Moves what was typed onto the allowed values (MVP2-163); `nil` keeps it as typed.
+    var snap: ((Double) -> Double)? = nil
 
     /// The field shows at most three decimals, and a text field can write what it shows back when it
     /// loses focus: 8 seconds (0.1333 minutes) would become 0.133 without the athlete typing anything,
@@ -151,7 +160,8 @@ struct NumberField: View {
         Binding {
             value
         } set: { newValue in
-            if abs(newValue - value) >= 0.0005 { value = newValue }
+            let snapped = snap?(newValue) ?? newValue
+            if abs(snapped - value) >= 0.0005 { value = snapped }
         }
     }
 
