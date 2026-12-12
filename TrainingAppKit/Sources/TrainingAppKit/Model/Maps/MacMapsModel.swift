@@ -45,7 +45,9 @@ final class MacMapsModel {
     /// The blocks each course needs, with the change they were worked out for: a course is read once per change.
     private var needsByCourse: [UUID: (tiles: Set<TileID>, modified: Date)] = [:]
     private let builder: any MapBlockBuilding
-    private let conditions: (any MapBuildConditions)?
+    /// Why a build waits. The heights wait for the same ones (IOS-165): they are given this, already watching the
+    /// network, so that they don't wait for a network report that never comes.
+    let conditions: (any MapBuildConditions)?
     /// Looks again after a pause.
     private var retry: Task<Void, Never>?
     /// The blocks each route needs and when it was run, by activity id: a route is read once, not at every update.
@@ -59,6 +61,15 @@ final class MacMapsModel {
     var onBuilt: (@MainActor () -> Void)?
     /// Also called after each batch that was built: the heights of the new blocks are made (IOS-163).
     var afterBuilt: (@MainActor () -> Void)?
+    /// Called when the network changes, the first report at launch included: the heights, which waited for it, go on.
+    var onConditionsChanged: (@MainActor () -> Void)?
+
+    /// The network changed (MVP4-107): a pause ends, and the heights are told (IOS-165).
+    func conditionsChanged() async {
+        onConditionsChanged?()
+        guard case .paused = status else { return }
+        await update()
+    }
 
     /// The built blocks, those of the courses first (IOS-163): the order their heights are made in.
     func builtTilesForHeights() async -> [TileID] {

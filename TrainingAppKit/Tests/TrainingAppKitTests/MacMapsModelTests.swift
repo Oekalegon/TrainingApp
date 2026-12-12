@@ -347,6 +347,33 @@ struct MacMapsModelTests {
         #expect(builder.requests.count == 2)
     }
 
+    @Test("A change of network ends a pause and tells the heights, which share the maps' conditions")
+    func networkChangeResumesAndTellsHeights() async throws {
+        let store = InMemoryStore()
+        for column in 0..<2 { try await store.saveRoute(route(column: column, day: column)) }
+        let builder = FakeBlockBuilder()
+        let conditions = FakeConditions()
+        conditions.reason.withLock { $0 = "metered" }
+        let model = MacMapsModel(routes: store, builder: builder, conditions: conditions)
+        var told = 0
+        model.onConditionsChanged = { told += 1 }
+        await model.update()
+        #expect(model.status == .paused("metered"))
+        // The heights are given these same conditions (IOS-165).
+        #expect(model.conditions as? FakeConditions === conditions)
+
+        conditions.reason.withLock { $0 = nil }
+        await model.conditionsChanged()
+
+        #expect(told == 1)
+        #expect(model.status == .idle)
+        #expect(builder.requests.count == 1)
+
+        await model.conditionsChanged()
+        #expect(told == 2)
+        #expect(builder.requests.count == 1)
+    }
+
     @Test("Nothing to build is no pause, whatever the conditions")
     func nothingToPause() async throws {
         let conditions = FakeConditions()

@@ -1453,7 +1453,7 @@ moved. The line is a live overlay, so it follows every change and every pan with
 Cancel asks before throwing changes away.
 
 Heights for courses without them (IOS-163, `CourseHeights`, `HeightFiles`): the Mac makes a height grid for every map
-block from the Copernicus DEM, and the iPhone fetches the grids of its blocks along with the maps, without asking. A course
+block from the Copernicus DEM (at launch, after each batch of blocks, and when the network changes; it waits as the block builds do, on the maps' own `SystemMapBuildConditions`, which watch the network: conditions of their own would never hear from it and keep the heights waiting for good, IOS-165 fix), and the iPhone fetches the grids of its blocks along with the maps, without asking. A course
 whose points have no height (drawn, or a GPX file without `<ele>`) gets them from the grids once they are here for all its
 points: when it is added or saved, and when grids arrive. While drawing, new points get their heights at once, so the
 bar shows the climb. More ▸ Map Data has the Copernicus credit, which also shows under a drawn course's Elevation card.
