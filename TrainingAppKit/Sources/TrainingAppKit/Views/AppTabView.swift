@@ -235,6 +235,10 @@ public struct AppTabView: View {
         .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
             if !isRefreshing, scenePhase == .active { Task { await macUpload?.check() } }
         }
+        // A workout was edited, or its plan linked or unlinked: the Mac's copy is out of date (MAC-103).
+        .onChange(of: viewModel.activityChanges) { _, _ in
+            if scenePhase == .active { Task { await macUpload?.check() } }
+        }
         // Blocks fetched from the Mac join the one map (MVP4-106); also at launch, for what an earlier run fetched.
         .onChange(of: macUpload?.mapsRevision, initial: true) { _, _ in
             if let mapLibrary { macUpload?.maps?.show(in: mapLibrary) }

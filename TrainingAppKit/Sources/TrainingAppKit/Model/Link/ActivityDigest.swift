@@ -14,6 +14,11 @@ struct ActivityDigest: Codable, Equatable, Sendable {
         content = Self.hash(Self.encoded(activity))
     }
 
+    init(summary: String, content: String) {
+        self.summary = summary
+        self.content = content
+    }
+
     static func summary(of item: ActivityListItem) -> String {
         hash(encoded(Summary(
             id: item.id, sport: item.sport, venue: item.venue, start: item.start, duration: item.duration,

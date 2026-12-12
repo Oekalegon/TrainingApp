@@ -199,6 +199,32 @@ struct DirectLinkTests {
         #expect(try await all(mac) == all(phone))
     }
 
+    @Test("A workout that changed on the Mac is sent again: the Mac describes its own copy, not what was sent")
+    func changedOnTheMac() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        var titled = activity(daysAgo: 1)
+        titled.title = "Long trail run in snow"
+        var old = activity(daysAgo: 400)
+        old.title = "Old run"
+        try await phone.upsert([titled, old])
+        let receiver = LinkReceiver(inbox: inbox(), store: mac, now: { [today] in today })
+        let sender = sender(phone)
+        try await upload(sender, to: receiver)
+        #expect(try await check(sender, against: receiver).isEmpty)
+
+        // Something on the Mac wrote back copies without the titles.
+        var untitled = titled, oldUntitled = old
+        untitled.title = nil
+        oldUntitled.title = nil
+        try await mac.upsert([untitled, oldUntitled])
+
+        // A recent one is compared in full; an old one only by what a list shows, as on the iPhone.
+        #expect(try await check(sender, against: receiver).activityIDs == [titled.id])
+        try await upload(sender, to: receiver)
+        #expect(try await mac.activity(id: titled.id)?.title == "Long trail run in snow")
+        #expect(try await check(sender, against: receiver).isEmpty)
+    }
+
     @Test("Routes follow their workouts once, and leave the Mac with them (MAC-108)")
     func routes() async throws {
         let phone = InMemoryStore(), mac = InMemoryStore()

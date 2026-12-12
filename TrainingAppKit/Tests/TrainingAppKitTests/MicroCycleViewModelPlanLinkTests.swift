@@ -394,6 +394,23 @@ struct MicroCycleViewModelPlanLinkTests {
         #expect(detail.activity.notes == "Easy")
     }
 
+    @Test("Editing a workout, and linking or unlinking its plan, tell the app to look for the Mac (MAC-103)")
+    func activityChangesCounted() async throws {
+        let (viewModel, plans, activity) = try await makeViewModel(planMinutes: [30], activityMinutes: 30)
+        let start = viewModel.activityChanges
+
+        var edit = ActivityEdit(activity)
+        edit.title = "Recovery jog"
+        #expect(await viewModel.editActivity(activity, with: edit, asOf: day(2)) != nil)
+        #expect(viewModel.activityChanges == start + 1)
+
+        let current = try #require(viewModel.activities(on: day(2)).first)
+        #expect(await viewModel.unlinkActivity(current, asOf: day(2)))
+        #expect(viewModel.activityChanges == start + 2)
+        #expect(await viewModel.linkActivity(current, toPlan: plans[0].id, asOf: day(2)))
+        #expect(viewModel.activityChanges == start + 3)
+    }
+
     @Test("tags are stored once the athlete changes them, and not by editing something else (IOS-120)")
     func editTags() async throws {
         let (viewModel, _, activity) = try await makeViewModel(planMinutes: [], activityMinutes: 30)
