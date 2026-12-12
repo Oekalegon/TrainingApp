@@ -2,8 +2,8 @@ import GeoCore
 import SwiftUI
 import Tracks
 
-/// A route's line on the background alone (IOS-118), drawn as ``RouteOverlay`` draws it on a map: blue with a light
-/// casing, a green start and a red end. The activity screen shows it where the route's map blocks aren't on the
+/// A route's line on the background alone (IOS-118), drawn as ``RouteOverlay`` draws it on a map: orange with a thin
+/// white edge, a green start and a red end. The activity screen shows it where the route's map blocks aren't on the
 /// phone; it never downloads them or asks to.
 struct RouteSketchView: View {
     let route: Route
