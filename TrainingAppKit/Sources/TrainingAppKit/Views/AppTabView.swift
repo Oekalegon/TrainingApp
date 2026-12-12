@@ -235,6 +235,10 @@ public struct AppTabView: View {
         .onChange(of: macUpload?.mapsRevision, initial: true) { _, _ in
             if let mapLibrary { macUpload?.maps?.show(in: mapLibrary) }
         }
+        // Courses came from the Mac, or were deleted there (MAC-108): the lists and the plans' cards read them.
+        .onChange(of: macUpload?.coursesRevision) { _, _ in
+            Task { await viewModel.load() }
+        }
         .modifier(MacUploadPresentation(viewModel: macUpload))
         .modifier(NewActivityPresentation(viewModel: viewModel))
         .environment(\.activityRouteSource, activityRouteSource)

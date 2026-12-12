@@ -18,6 +18,9 @@ struct LinkSender: Sendable {
         /// The map blocks the Mac has built (MVP4-106), as ``check(_:)`` found them. Not something to upload, so it
         /// doesn't count in ``isEmpty``.
         var mapBlocks: StoreManifest?
+        /// Courses added, changed or deleted here by the comparison with the Mac (MAC-108), which runs with each check
+        /// and upload without asking. Not something to upload, so it doesn't count in ``isEmpty``.
+        var coursesChangedHere = 0
         var isEmpty: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && routeIDs.isEmpty }
         /// Whether only routes are to be sent: of workouts the athlete already sent, so not asked about.
         var isOnlyRoutes: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && !routeIDs.isEmpty }
@@ -39,10 +42,14 @@ struct LinkSender: Sendable {
     var routes: (any RouteStore)? = nil
     /// The map blocks the iPhone has missed (MVP4-107); `nil` asks for none.
     var wanted: WantedMapBlocks? = nil
+    /// Where the courses are (MAC-108); `nil` compares none.
+    var courses: (any CourseStore)? = nil
 
     /// Asks the Mac what it has, tells it which map blocks were missed, and ends the session.
     func check(_ channel: any LinkChannel) async throws -> Pending {
-        var pending = try await open(channel).pending
+        let opened = try await open(channel)
+        var pending = opened.pending
+        pending.coursesChangedHere = try await syncCourses(with: opened.macCourses, on: channel)
         if let places = await wanted?.blocks(), !places.isEmpty {
             try await send(.wantMapBlocks(places), on: channel)
         }
@@ -61,7 +68,11 @@ struct LinkSender: Sendable {
     func upload(
         _ channel: any LinkChannel, progress: @Sendable (Int, Int) async -> Void = { _, _ in }
     ) async throws -> Pending {
-        let (pending, profile) = try await open(channel)
+        let opened = try await open(channel)
+        var pending = opened.pending
+        let profile = opened.profile
+        // Courses changed since the check that led here, or on the Mac meanwhile.
+        pending.coursesChangedHere = try await syncCourses(with: opened.macCourses, on: channel)
         // Removals first: a removed workout may share its source with one that is sent.
         if !pending.removedIDs.isEmpty {
             try await send(.remove(pending.removedIDs), on: channel)
@@ -112,7 +123,7 @@ struct LinkSender: Sendable {
         progress: @Sendable (Int64) async -> Void = { _ in }, added: @Sendable (Int64) async -> Void = { _ in }
     ) async throws {
         try await channel.send(.hello(version: LinkMessage.version))
-        guard case .manifest(let version, _, _, _) = try await channel.receiveMessage() else {
+        guard case .manifest(let version, _, _, _, _) = try await channel.receiveMessage() else {
             throw LinkError.unexpectedMessage
         }
         guard version == LinkMessage.version else { throw LinkError.versionMismatch }
@@ -150,16 +161,55 @@ struct LinkSender: Sendable {
         try await finish(channel)
     }
 
-    private func open(_ channel: any LinkChannel) async throws -> (pending: Pending, profile: AthleteProfile?) {
+    private func open(
+        _ channel: any LinkChannel
+    ) async throws -> (pending: Pending, profile: AthleteProfile?, macCourses: CourseSync.Manifest?) {
         try await channel.send(.hello(version: LinkMessage.version))
-        guard case .manifest(let version, let onMac, let macProfile, let macRoutes) = try await channel.receiveMessage() else {
+        guard case .manifest(let version, let onMac, let macProfile, let macRoutes, let macCourses) = try await channel.receiveMessage()
+        else {
             throw LinkError.unexpectedMessage
         }
         guard version == LinkMessage.version else { throw LinkError.versionMismatch }
         let profile = try await profile()
         var pending = try await pending(onMac: onMac, routesOnMac: macRoutes ?? [])
         pending.sendsProfile = profile != nil && profile != macProfile
-        return (pending, profile)
+        return (pending, profile, macCourses)
+    }
+
+    /// Brings the courses here and on the Mac together (MAC-108): sends what is newer here, fetches what is newer
+    /// there, and passes deletions on both ways; see ``CourseSync/plan(here:there:)``. A course keeps the time of its
+    /// last change, so the comparison next time finds the two alike.
+    ///
+    /// - Returns: How many courses were added, changed or deleted here.
+    func syncCourses(with onMac: CourseSync.Manifest?, on channel: any LinkChannel) async throws -> Int {
+        guard let courses, let onMac else { return 0 }
+        let plan = CourseSync.plan(here: try await CourseSync.Manifest.of(courses), there: onMac)
+        if !plan.deleteThere.isEmpty {
+            try await send(.deleteCourses(plan.deleteThere), on: channel)
+        }
+        for start in stride(from: 0, to: plan.send.count, by: CourseSync.batchSize) {
+            try Task.checkCancellation()
+            var batch: [Course] = []
+            for id in plan.send[start..<min(start + CourseSync.batchSize, plan.send.count)] {
+                if let course = try await courses.course(id: id) { batch.append(course) }
+            }
+            if !batch.isEmpty { try await send(.courses(batch), on: channel) }
+        }
+        var changed = 0
+        for deletion in plan.deleteHere {
+            try await courses.deleteCourse(id: deletion.id, at: deletion.deletedAt)
+            changed += 1
+        }
+        for start in stride(from: 0, to: plan.fetch.count, by: CourseSync.batchSize) {
+            try Task.checkCancellation()
+            try await channel.send(.sendCourses(Array(plan.fetch[start..<min(start + CourseSync.batchSize, plan.fetch.count)])))
+            guard case .courseList(let received) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
+            for course in received {
+                try await courses.saveCourse(course)
+                changed += 1
+            }
+        }
+        return changed
     }
 
     func pending(onMac: [UUID: ActivityDigest], routesOnMac: Set<UUID> = []) async throws -> Pending {

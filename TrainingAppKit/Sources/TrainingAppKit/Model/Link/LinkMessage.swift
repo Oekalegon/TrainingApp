@@ -7,15 +7,26 @@ import TrainingCore
 enum LinkMessage: Codable, Sendable {
     /// iPhone: opens a session.
     case hello(version: Int)
-    /// Mac: what it already has. `routes` are the workouts it has a route for (MAC-108); optional so that the
-    /// iPhone can still read the version of an older Mac and say the two don't match.
-    case manifest(version: Int, activities: [UUID: ActivityDigest], profile: AthleteProfile?, routes: Set<UUID>?)
+    /// Mac: what it already has. `routes` are the workouts it has a route for (MAC-108), `courses` its courses and their
+    /// deletions (MAC-108, version 5); optional so that the iPhone can still read the version of an older Mac and say the
+    /// two don't match.
+    case manifest(
+        version: Int, activities: [UUID: ActivityDigest], profile: AthleteProfile?, routes: Set<UUID>?,
+        courses: CourseSync.Manifest?)
     /// iPhone: completed workouts the Mac should store.
     case activities([LinkedActivity])
     /// iPhone: workouts that are gone from the iPhone.
     case remove([UUID])
     /// iPhone: routes of workouts the Mac has (MAC-108). Never through iCloud, like the workouts.
     case routes([ActivityRoute])
+    /// iPhone: courses newer here than on the Mac, or not on it (MAC-108). Never through iCloud.
+    case courses([Course])
+    /// iPhone: courses deleted here later than the Mac last changed them.
+    case deleteCourses([CourseDeletion])
+    /// iPhone: send these courses, newer on the Mac or not here.
+    case sendCourses([UUID])
+    /// Mac: the courses asked for that it has.
+    case courseList([Course])
     /// iPhone: build these map blocks before the others (MVP4-107).
     case wantMapBlocks([MapBlockPlace])
     /// iPhone: the athlete's profile.
@@ -34,8 +45,9 @@ enum LinkMessage: Codable, Sendable {
     /// Mac: the last message has been stored.
     case done
 
-    /// 2 since routes (MAC-108), 3 since map blocks (MVP4-106), 4 since asking for blocks (MVP4-107).
-    static let version = 4
+    /// 2 since routes (MAC-108), 3 since map blocks (MVP4-106), 4 since asking for blocks (MVP4-107), 5 since courses
+    /// (MAC-108).
+    static let version = 5
     /// A block can be larger than one message may be, so its file goes in parts.
     static let mapBlockChunkBytes = 4 * 1024 * 1024
 }

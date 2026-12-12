@@ -61,7 +61,7 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
             secrets: KeychainLinkSecrets(account: "phone"),
             connector: AdvertisingLinkConnector(),
             sender: LinkSender(
-                store: store, profile: { try await store.athleteProfile() }, routes: store, wanted: .app),
+                store: store, profile: { try await store.athleteProfile() }, routes: store, wanted: .app, courses: store),
             maps: .app
         )
         self.importer = importer
