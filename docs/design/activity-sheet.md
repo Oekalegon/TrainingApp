@@ -80,7 +80,8 @@ A card without data is left out.
   not synced, since it is how the athlete likes to see one activity and not health data). **Automatic** is the default: dark when the
   sun had set where the activity took place when it started (`Daylight.isNight`, between sunset and sunrise by the sun's height at
   the route's middle; by the clock, 19:00 to 7:00, without a route) and standard otherwise. The Map tab and the map previews are
-  not of an activity: they are automatic, by the clock.
+  not of an activity: they are automatic, by the clock. The GPX route screen and the Mac's workout preview have no activity either, and draw the standard map. The saved choice
+  is forgotten when the activity is deleted.
 - **The orange (IOS-149).** The app's accent colour is orange (`AccentColor`, `AppAccent.hex`) and so is the line of a route on a map
   and in the sketch, with the green start and red end kept.
 - **The map never downloads or asks to download when the sheet opens.** If the map blocks for the route aren't on the

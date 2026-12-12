@@ -25,6 +25,10 @@ public struct ActivityDetailViewModel {
     }
     /// The athlete's timezone — the view formats every date with this, not the device's default.
     public let timeZone: TimeZone
+    /// Whether it was dark when the activity started, by the sun where it took place: the weather's moon, and the automatic map
+    /// type's dark map (IOS-149). Worked out once: the activity and the time zone don't change while the screen is open, and the
+    /// views ask on every render.
+    let startedAtNight: Bool
     /// This activity's overlap issue, if any (MVP1-63) — see `MicroCycleViewModel.overlapContext(for:)`.
     /// The detail screen shows an "Overlap" section with resolution actions when non-`nil`.
     public let overlapContext: OverlapContext?
@@ -106,6 +110,7 @@ public struct ActivityDetailViewModel {
         self.activity = activity
         self.summary = calculator.summary(for: activity, athlete: athlete)
         self.timeZone = athlete.timeZone
+        self.startedAtNight = Daylight.isNight(at: activity.start, bounds: activity.geographicBounds, timeZone: athlete.timeZone)
         self.overlapContext = overlapContext
         self.planLinkContext = planLinkContext
         self.title = title ?? activity.sport.displayName

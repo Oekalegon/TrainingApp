@@ -15,6 +15,8 @@ struct MapTabView: View {
     @State private var hasOpened = false
     /// Not of an activity: automatic, so dark in the evening (IOS-149).
     private let mapType = MapType.automatic
+    /// Whether it is dark now; read when the view appears and when the app comes back, not on every render.
+    @State private var isNight = MapType.isNight(at: .now)
     @State private var center = Coordinate(latitude: 20, longitude: 0)
     @State private var zoom = 2.0
     @State private var bearing = 0.0
@@ -41,7 +43,7 @@ struct MapTabView: View {
         .onAppear { location.start() }
         .onDisappear { location.stop() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { location.start() } else { location.stop() }
+            if phase == .active { location.start(); isNight = MapType.isNight(at: .now) } else { location.stop() }
         }
         .onChange(of: location.coordinate) { _, found in
             guard centresOnFirstFix, let found else { return }
@@ -57,9 +59,9 @@ struct MapTabView: View {
             if let source = WorldOverview.display(over: maps?.source) {
                 ZStack {
                     // The athlete's maps as one with the world overview under them; the overview alone while there is no map.
-                    MapView(source: source, style: mapType.style(isNight: MapType.isNight(at: .now)), center: $center, zoom: $zoom, bearing: $bearing)
+                    MapView(source: source, style: mapType.style(isNight: isNight), center: $center, zoom: $zoom, bearing: $bearing)
                         // The map view reads its source and style once: another set of maps or another look is a new view.
-                        .id((maps?.key ?? "") + mapType.resolved(isNight: MapType.isNight(at: .now)).rawValue)
+                        .id((maps?.key ?? "") + mapType.resolved(isNight: isNight).rawValue)
                         .accessibilityLabel("Map")
                         .accessibilityHint("Pan and pinch to look around.")
                     if let coordinate = location.coordinate {

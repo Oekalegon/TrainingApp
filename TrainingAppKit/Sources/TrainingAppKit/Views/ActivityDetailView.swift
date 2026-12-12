@@ -372,6 +372,8 @@ struct ActivityDetailView: View {
             Button("Delete", role: .destructive) {
                 Task {
                     await onDelete()
+                    // Its map type is of no use any more.
+                    activityMapTypes.set(.automatic, for: viewModel.activity.id)
                     dismiss()
                 }
             }
