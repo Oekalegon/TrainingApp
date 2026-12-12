@@ -85,13 +85,15 @@ public final class PlannedWorkoutSheetViewModel {
 
     /// Whether ``save(asOf:)`` has something to save: an edit always does (date/load/parameters); a new plan
     /// needs a template picked first. The sheet's save button follows this — keying it off
-    /// ``selectedTemplate`` alone left edit mode, which has none, permanently disabled.
-    public var canSave: Bool { isEditing || selectedTemplate != nil }
+    /// ``selectedTemplate`` alone left edit mode, which has none, permanently disabled. Never while a GPX file is read
+    /// for the Course row (IOS-158), whose course would be chosen after the save.
+    public var canSave: Bool { !isImportingCourse && (isEditing || selectedTemplate != nil) }
 
     /// Whether an edit differs from what is saved, for a form that saves each change as it is made (MAC-104).
     var hasUnsavedChanges: Bool {
         guard let editingPlan else { return false }
         return workoutNeedsReplacing || date != editingPlan.date || loadOverride != editingPlan.expectedLoadOverride
+            || courseID != editingPlan.courseID
     }
 
     /// `true` when this view model edits an existing plan rather than creating one.
@@ -199,6 +201,35 @@ public final class PlannedWorkoutSheetViewModel {
     /// ``guardrailFindings``.
     public private(set) var saveError: String?
     public private(set) var isSaving = false
+
+    /// The plan's course (IOS-158): its own, never the one it shows from a race on its day. A course changes no load,
+    /// so saving only it schedules nothing.
+    public var courseID: UUID?
+    /// Whether a GPX file is being read for ``importCourse(from:asOf:)``.
+    public private(set) var isImportingCourse = false
+    /// The courses to choose from.
+    public var courses: [CourseSummary] { model.courses }
+
+    /// Why the last GPX file couldn't be added, for the Course row's alert.
+    public var courseImportError: String?
+
+    /// Reads the GPX file at `url`, adds its course to the Courses list and chooses it; ``courseImportError`` says why
+    /// not.
+    ///
+    /// - Returns: Whether a course was added and chosen.
+    @discardableResult
+    public func importCourse(from url: URL, asOf now: Date = .now) async -> Bool {
+        guard !isImportingCourse else { return false }
+        isImportingCourse = true
+        defer { isImportingCourse = false }
+        do {
+            courseID = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now).id
+            return true
+        } catch {
+            courseImportError = CoursesViewModel.importErrorText(error)
+            return false
+        }
+    }
     /// The plan the last successful ``save(asOf:)`` of a new workout added, for a caller that goes on to
     /// show it (MAC-104).
     @ObservationIgnored private(set) var savedPlanID: UUID?
@@ -295,6 +326,7 @@ public final class PlannedWorkoutSheetViewModel {
         self.estimator = estimator
         self.scheduler = scheduler
         self.editingPlan = plan
+        self.courseID = plan.courseID
         let workout = model.workouts.first { $0.id == plan.workoutID }
         self.editedWorkout = workout
         let template = workout?.templateID.flatMap { id in templates.first { $0.id == id } }
@@ -676,7 +708,7 @@ public final class PlannedWorkoutSheetViewModel {
         defer { isSaving = false }
         do {
             let workout = try instantiate(selectedTemplate, name: nameToSave(for: selectedTemplate))
-            let plan = PlannedActivity(workoutID: workout.id, date: date)
+            let plan = PlannedActivity(workoutID: workout.id, date: date, courseID: courseID)
             if let scheduler {
                 try scheduler.validate(workout)
                 if WatchSchedulePlanner.isInWindow(plan.date, asOf: now, calendar: athleteCalendar) {
@@ -717,6 +749,7 @@ public final class PlannedWorkoutSheetViewModel {
         var updated = original
         updated.date = date
         updated.expectedLoadOverride = loadOverride
+        updated.courseID = courseID
         let dayMoved = !calendar.isDate(original.date, inSameDayAs: date)
         let oldWorkout = editedWorkout
         // What is being saved, read before the first `await`: the form can change while saving.

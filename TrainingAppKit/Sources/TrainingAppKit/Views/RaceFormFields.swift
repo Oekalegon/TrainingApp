@@ -4,8 +4,7 @@ import TrainingCore
 /// The name/date/priority `Form` fields for adding a race (MVP2-17) — embedded by `AddEntrySheet`
 /// below its planned-workout/race type picker and by `AddRaceSheet`. The iPhone edits no existing race
 /// yet (`RaceSheetViewModel` only creates new ones); the Mac does, in its inspector (MAC-105).
-/// Just one `Section`, unlike `PlannedWorkoutFormFields`, since a race has no conditional sections
-/// of its own.
+/// Its fields, and a second `Section` for the course (IOS-158).
 struct RaceFormFields: View {
     @Bindable var viewModel: RaceSheetViewModel
 
@@ -35,6 +34,13 @@ struct RaceFormFields: View {
                     Text(priority.label).tag(priority)
                 }
             }
+        }
+        // IOS-158: the race's route, which the race-day workout shows with its elevation and map.
+        Section {
+            CoursePickerRow(
+                selection: $viewModel.courseID, courses: viewModel.courses, importError: $viewModel.courseImportError,
+                isImporting: viewModel.isImportingCourse,
+                onImport: { url in Task { await viewModel.importCourse(from: url) } })
         }
     }
 }

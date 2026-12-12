@@ -7,6 +7,7 @@ enum MoreRoute: Hashable {
     case plans
     case workoutLibrary
     case shoes
+    case courses
     case personalInformation
     case heartRateZones
     case paceZones
@@ -30,6 +31,7 @@ enum MoreRoute: Hashable {
         case .plans: "Plans"
         case .workoutLibrary: "Workout Library"
         case .shoes: "Shoes"
+        case .courses: "Courses"
         case .personalInformation: "Personal Information"
         case .heartRateZones: "Heart Rate Zones"
         case .paceZones: "Pace Zones"
@@ -51,6 +53,7 @@ enum MoreRoute: Hashable {
         case .plans: "list.bullet.rectangle"
         case .workoutLibrary: "books.vertical"
         case .shoes: "shoe.2"
+        case .courses: "point.topleft.down.to.point.bottomright.curvepath"
         case .personalInformation: "person.crop.circle"
         case .heartRateZones: "heart.fill"
         case .paceZones: "figure.run"

@@ -27,6 +27,33 @@ public final class RaceSheetViewModel {
 
     /// Set when ``save()`` fails — a store failure. The sheet shows this as a blocking alert.
     public private(set) var saveError: String?
+    /// The race's course (IOS-158); the race-day planned workout shows it when it has none of its own.
+    public var courseID: UUID?
+    /// Whether a GPX file is being read for ``importCourse(from:asOf:)``.
+    public private(set) var isImportingCourse = false
+    /// The courses to choose from.
+    public var courses: [CourseSummary] { model.courses }
+
+    /// Why the last GPX file couldn't be added, for the Course row's alert.
+    public var courseImportError: String?
+
+    /// Reads the GPX file at `url`, adds its course to the Courses list and chooses it; ``courseImportError`` says why
+    /// not.
+    ///
+    /// - Returns: Whether a course was added and chosen.
+    @discardableResult
+    public func importCourse(from url: URL, asOf now: Date = .now) async -> Bool {
+        guard !isImportingCourse else { return false }
+        isImportingCourse = true
+        defer { isImportingCourse = false }
+        do {
+            courseID = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now).id
+            return true
+        } catch {
+            courseImportError = CoursesViewModel.importErrorText(error)
+            return false
+        }
+    }
     public private(set) var isSaving = false
     /// The race ``save()`` last stored, so a caller that opened this sheet for a new race (the Create Plan wizard) can select it.
     public private(set) var lastSavedRace: Race?
@@ -36,8 +63,11 @@ public final class RaceSheetViewModel {
         distancePreset.meters ?? RaceDistancePreset.meters(fromCustomText: customDistanceText, system: distanceSystem)
     }
 
-    /// Whether ``save()`` has something to save: a non-blank name and a valid distance.
-    public var canSave: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && distanceMeters != nil }
+    /// Whether ``save()`` has something to save: a non-blank name and a valid distance. Never while a GPX file is read
+    /// for the Course row (IOS-158), whose course would be chosen after the save.
+    public var canSave: Bool {
+        !isImportingCourse && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && distanceMeters != nil
+    }
 
     /// Creates a race sheet view model.
     ///
@@ -84,7 +114,8 @@ public final class RaceSheetViewModel {
         // race's `date` up as an exact dictionary key against `FitnessMetrics.day` (itself always
         // a start-of-day value), so an unnormalized `date` here would silently never match and
         // the guardrail would never fire (MVP2-18).
-        let race = Race(name: trimmedName, date: athleteCalendar.startOfDay(for: date), priority: priority, distanceMeters: distanceMeters)
+        let race = Race(name: trimmedName, date: athleteCalendar.startOfDay(for: date), priority: priority, distanceMeters: distanceMeters,
+            courseID: courseID)
         do {
             try await model.add(race)
             lastSavedRace = race
