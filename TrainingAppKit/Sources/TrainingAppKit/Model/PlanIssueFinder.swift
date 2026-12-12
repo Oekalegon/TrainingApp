@@ -79,8 +79,11 @@ struct PlanIssueFinder {
             in: day(-Self.cachedDays - 7)...start.addingTimeInterval(-1)
         )
         let notUploaded = try await notUploaded(from: day(-Self.cachedDays), before: start, listed: Set(done.map(\.id)))
-        let sessions = runs(
-            done: done, planned: pending + notUploaded, workouts: workoutsByID, from: start, calendar: calendar
+        let lookBack = PlanGuardrails().longestRunLookBackDays
+        let sessions = PlanRunSessions.runs(
+            done: done, planned: pending + notUploaded, workouts: workoutsByID,
+            since: calendar.date(byAdding: .day, value: -lookBack, to: start) ?? start, before: start,
+            athlete: athlete, calendar: calendar
         )
         // No cycles: only the paradigm rules read them.
         let findings = PlanEvaluator().evaluate(metrics, races: races, sessions: sessions)
@@ -107,25 +110,5 @@ struct PlanIssueFinder {
         let cached = try await cache.cachedMetrics(in: from...start.addingTimeInterval(-1))
         let stale = try await cache.dirtyWatermark() ?? .distantFuture
         return cached.filter { $0.day < min(stale, start) }.sorted { $0.day < $1.day }
-    }
-
-    /// The runs done lately and those planned, for the longest-run rule, which reads only their day and
-    /// length. A planned run done but not uploaded counts as planned: leaving it out would make the next
-    /// long run look like a jump. The paradigm rules aren't run: a stored plan doesn't say which paradigm made it.
-    private func runs(
-        done: [ActivityListItem], planned: [PlannedActivity], workouts: [UUID: StructuredWorkout], from start: Date,
-        calendar: Calendar
-    ) -> [PlanSession] {
-        let lookBack = PlanGuardrails().longestRunLookBackDays
-        let since = calendar.date(byAdding: .day, value: -lookBack, to: start) ?? start
-        let recent = done
-            .filter { $0.sport == .running && $0.start >= since && $0.start < start }
-            .map { PlanSession(day: calendar.startOfDay(for: $0.start), seconds: $0.duration, intensity: .low, speed: .slow) }
-        let classifier = PlannedIntensityClassifier()
-        let coming = planned.compactMap { plan -> PlanSession? in
-            guard let workout = workouts[plan.workoutID], workout.sport == .running else { return nil }
-            return classifier.session(on: calendar.startOfDay(for: plan.date), for: workout, athlete: model.athlete)
-        }
-        return recent + coming
     }
 }
