@@ -22,7 +22,7 @@ Everything works on the iPhone and on the Mac.
 - Courses stay **out of iCloud** (as `mac-app.md` already decided): they are stored in the local-only store and go between
   Mac and iPhone over the direct link. The `courseID` on a planned workout or race is part of the synced record, so a device
   that hasn't got the course yet shows the workout without it until the next transfer.
-- On the iPhone the Courses list is at **More ▸ Training ▸ Courses**, below Workout Library. (Corrected 2026-12-12: the tab is More now, not Athlete.)
+- On the iPhone the Courses list is **directly under More** (More ▸ Courses), a row of its own below the Training section, not in it. (Decided 2026-12-12; the tab is More now, not Athlete.)
 - Heights for a course without them (a drawn course, a GPX file without `<ele>`) come from an **elevation model the Mac
   downloads** with the map blocks (open data such as Copernicus GLO-30) and sends along with them, so both devices look heights
   up offline and nothing about a course goes to a third party. (Recommended; open to change.)
@@ -39,7 +39,7 @@ Each part is its own pull request.
 2. **IOS-157 (TrainingAppKit, shared):** GPX to `Course` (tracks first, then routes; segments joined; the name from the
    file, else the file name); the elevation profile against **distance** as well as time (grade fills, climbs and
    descents), with its card and detail screen; the course on a map (`RouteMapView`).
-3. **IOS-158 (iPhone):** More ▸ Training ▸ Courses (add from Files, rename, delete); a Course row in the planned workout sheet and
+3. **IOS-158 (iPhone):** More ▸ Courses (add from Files, rename, delete); a Course row in the planned workout sheet and
    the race form (pick from the list or import); the Elevation and map cards in the Planned Workout view.
 4. **IOS-159 (Mac):** Courses in the library panel (import, or drop a `.gpx` file on it; rename, delete); a Course row in
    the workout and race inspectors; elevation and map in the inspector of a planned workout. MAC-108's "ask on a drag-copy
