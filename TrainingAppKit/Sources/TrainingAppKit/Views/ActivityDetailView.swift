@@ -60,6 +60,7 @@ struct ActivityDetailView: View {
     @State private var isShowingPace = false
     /// Whether the elevation detail screen (IOS-130) is pushed.
     @State private var isShowingElevation = false
+    @State private var isShowingRunningDynamics = false
     /// The best effort marked on the pace chart (IOS-140).
     @State private var highlightedEffort: BestEffortDistance?
     /// The planned step highlighted from the table under the step bars.
@@ -296,10 +297,12 @@ struct ActivityDetailView: View {
             // vertical ratio, each left out without readings; at the bottom of the screen.
             if !viewModel.runningMetrics.isEmpty {
                 Section {
-                    ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics)
+                    ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics) {
+                        isShowingRunningDynamics = true
+                    }
                 } header: {
-                    // No chevron: the card has no detail screen yet. A ride has only its cadence.
-                    Text(viewModel.runningMetrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
+                    // A ride has only its cadence.
+                    detailTitle(viewModel.runningMetrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
                 }
             }
         }
@@ -323,6 +326,9 @@ struct ActivityDetailView: View {
                 ActivityElevationDetailScreen(
                     viewModel: viewModel, elevation: elevation, routeMap: routeMap, measure: paceMeasure)
             }
+        }
+        .navigationDestination(isPresented: $isShowingRunningDynamics) {
+            ActivityRunningDynamicsDetailScreen(viewModel: viewModel, metrics: viewModel.runningMetrics)
         }
         .navigationDestination(isPresented: $isShowingHeartRate) {
             ActivityHeartRateDetailScreen(viewModel: viewModel)
