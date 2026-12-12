@@ -15,6 +15,8 @@ struct MapTabView: View {
     @State private var courses: CoursesViewModel?
     /// A course is being drawn (IOS-162).
     @State private var isDrawing = false
+    /// The course just drawn, noted once the drawing has closed.
+    @State private var drawnCourse: CourseSummary?
     @State private var location = LocationModel()
     @State private var maps: OpenedMaps?
     /// The map looks at the athlete or their maps once, when the tab first opens; a map added later doesn't move it.
@@ -45,12 +47,15 @@ struct MapTabView: View {
         } message: {
             Text("Allow Training to use your location in Settings to see where you are on the map.")
         }
-        .courseDrawing(isPresented: $isDrawing) {
+        .courseDrawing(isPresented: $isDrawing, onDismiss: {
+            // Where it went: the note the Map tab shows once the drawing is gone.
+            courses?.savedCourse = drawnCourse
+            drawnCourse = nil
+        }) {
             if let courses {
                 CourseDrawingView(library: library, courses: courses, start: (center, zoom)) { course in
+                    drawnCourse = course?.summary
                     isDrawing = false
-                    // Where it went: the note the Map tab shows once the drawing is gone.
-                    if let course { courses.savedCourse = course.summary }
                 }
             }
         }

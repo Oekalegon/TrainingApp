@@ -64,6 +64,17 @@ struct CourseDrawingTests {
         #expect(none.state.legs.map(\.kind) == [.straight])
     }
 
+    @Test("Follow Paths counts as it was at the tap, not when the queued change runs")
+    func followsAtTap() async {
+        let drawing = CourseDrawing(pathFinder: Self.corner)
+        drawing.add(place(0, 0))
+        drawing.add(place(1, 1))
+        drawing.followsPaths = false
+        drawing.add(place(2, 2))
+        await drawing.settled()
+        #expect(drawing.state.legs.map(\.kind) == [.path, .straight])
+    }
+
     @Test("one point is a line of one place, with no length; two make a course")
     func onePoint() async {
         let drawing = await drawn([place(0, 0)])

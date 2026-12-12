@@ -83,7 +83,9 @@ Each part is its own pull request.
    legs over 25 km. **Changed from the plan:** a point is moved with two taps (select, then tap where it goes), not dragged,
    since GeoMapKit has no drag of a point yet (its question 72); the climb shows a dash until every point has a height,
    which drawn points get with IOS-163. An imported course keeps its source (`.gpx`) when changed; only a new one is
-   `.drawn`. The Map tab's button starts where the map looks; the Courses list and the Mac's panel fit all the maps.
+   `.drawn`. The Map tab's button starts where the map looks; the Courses list and the Mac's panel fit all the maps. **Not
+   yet:** a VoiceOver user can't put a point on the map (GeoMapKit has no accessible way to pick a place, its question 72),
+   so drawing needs sight; the bar's controls and the figures are labelled.
 9. **IOS-163: heights.** The Mac downloads the elevation model for each map block it builds and sends it with the block;
    both apps fill in the heights of a course that has none.
 10. **IOS-164 (iPhone and Mac): a course from an activity's track.** "Save as Course" on an activity with a route (its

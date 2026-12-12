@@ -12,6 +12,8 @@ struct CoursesView: View {
     @State private var isPickingActivity = false
     /// A new course is being drawn (IOS-162).
     @State private var isDrawing = false
+    /// The course just drawn, opened once the drawing has closed.
+    @State private var drawnCourse: CourseSummary?
     /// The maps to draw on; `nil` on a device without maps, which can't draw.
     @Environment(\.activityRouteSource) private var routeSource
     @State private var selected: CourseSummary?
@@ -79,11 +81,14 @@ struct CoursesView: View {
             }
         }
         // A drawn course (IOS-162), opened once it is saved.
-        .courseDrawing(isPresented: $isDrawing) {
+        .courseDrawing(isPresented: $isDrawing, onDismiss: {
+            if let drawnCourse { selected = drawnCourse }
+            drawnCourse = nil
+        }) {
             if let routeSource {
                 CourseDrawingView(library: routeSource.library, courses: viewModel) { course in
+                    drawnCourse = course?.summary
                     isDrawing = false
-                    if let course { selected = course.summary }
                 }
             }
         }

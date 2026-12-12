@@ -126,10 +126,11 @@ final class CourseDrawing {
 
     /// Puts a point at the end of the line.
     func add(_ coordinate: Coordinate) {
+        let follows = followsPaths
         enqueue { [self] in
             var next = state
             if let last = next.anchors.last {
-                let (leg, end) = await leg(from: last, to: Anchor(coordinate: coordinate))
+                let (leg, end) = await leg(from: last, to: Anchor(coordinate: coordinate), follows: follows)
                 next.anchors.append(end)
                 next.legs.append(leg)
             } else {
@@ -141,17 +142,18 @@ final class CourseDrawing {
 
     /// Moves the point at `index` to `coordinate`; the legs on either side of it are found anew.
     func move(_ index: Int, to coordinate: Coordinate) {
+        let follows = followsPaths
         enqueue { [self] in
             guard state.anchors.indices.contains(index) else { return }
             var next = state
             var moved = Anchor(coordinate: coordinate)
             if index > 0 {
-                let (leg, end) = await leg(from: next.anchors[index - 1], to: moved)
+                let (leg, end) = await leg(from: next.anchors[index - 1], to: moved, follows: follows)
                 next.legs[index - 1] = leg
                 moved = end
             }
             if index < next.anchors.count - 1 {
-                let (leg, _) = await leg(from: moved, to: next.anchors[index + 1])
+                let (leg, _) = await leg(from: moved, to: next.anchors[index + 1], follows: follows)
                 next.legs[index] = leg
             }
             next.anchors[index] = moved
@@ -161,6 +163,7 @@ final class CourseDrawing {
 
     /// Takes the point at `index` out; its two neighbours are joined by a leg found anew.
     func delete(_ index: Int) {
+        let follows = followsPaths
         enqueue { [self] in
             guard state.anchors.indices.contains(index) else { return }
             var next = state
@@ -173,7 +176,7 @@ final class CourseDrawing {
                 next.anchors.removeLast()
                 next.legs.removeLast()
             } else {
-                let (leg, _) = await leg(from: next.anchors[index - 1], to: next.anchors[index + 1])
+                let (leg, _) = await leg(from: next.anchors[index - 1], to: next.anchors[index + 1], follows: follows)
                 next.anchors.remove(at: index)
                 next.legs.replaceSubrange((index - 1)...index, with: [leg])
             }
@@ -256,9 +259,11 @@ final class CourseDrawing {
     }
 
     /// The leg from `start` to `end`, and where `end` lies on it: on the path, when the leg follows one.
-    private func leg(from start: Anchor, to end: Anchor) async -> (Leg, Anchor) {
+    ///
+    /// - Parameter follows: Follow Paths as it was when the change was asked for, not when its turn in the queue came.
+    private func leg(from start: Anchor, to end: Anchor, follows: Bool) async -> (Leg, Anchor) {
         let a = start.coordinate, b = end.coordinate
-        if followsPaths, let pathFinder, let path = await pathFinder(a, b), path.count >= 2, let last = path.last {
+        if follows, let pathFinder, let path = await pathFinder(a, b), path.count >= 2, let last = path.last {
             // The tapped place is moved onto the path; the start is where it was put, so a short piece joins it to the path.
             var line = [a]
             for coordinate in path where line.last != coordinate { line.append(coordinate) }

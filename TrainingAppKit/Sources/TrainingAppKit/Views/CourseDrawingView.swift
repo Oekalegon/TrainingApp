@@ -33,6 +33,9 @@ struct CourseDrawingView: View {
     @State private var name = ""
     @State private var isConfirmingDiscard = false
     @State private var isSaving = false
+    /// Why the last save failed. Its own, not the courses' ``CoursesViewModel/errorMessage``: the screen under the
+    /// drawing has an alert on that one too, and two alerts can't show at once.
+    @State private var saveError: String?
     @State private var isNight = MapType.isNight(at: .now)
     private let system = DistanceSystem.deviceDefault
 
@@ -90,11 +93,11 @@ struct CourseDrawingView: View {
                 Button("Cancel", role: .cancel) {}
             }
             .alert("Couldn't Save", isPresented: Binding(
-                get: { courses.errorMessage != nil }, set: { if !$0 { courses.errorMessage = nil } }
+                get: { saveError != nil }, set: { if !$0 { saveError = nil } }
             )) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(courses.errorMessage ?? "")
+                Text(saveError ?? "")
             }
         }
         #if os(macOS)
@@ -153,7 +156,12 @@ struct CourseDrawingView: View {
             await drawing.settled()
             let saved = await courses.saveDrawing(drawing, named: chosen)
             isSaving = false
-            if let saved { onDone(saved) }
+            if let saved {
+                onDone(saved)
+            } else {
+                saveError = courses.errorMessage
+                courses.errorMessage = nil
+            }
         }
     }
 }
@@ -240,11 +248,16 @@ struct CourseDrawingOverlay: MapOverlay {
 extension View {
     /// Presents the course drawing (IOS-162): across the whole screen on the iPhone, where the map needs the room, and as
     /// a sheet on the Mac.
-    func courseDrawing<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
+    ///
+    /// - Parameter onDismiss: Runs once the drawing is gone: what follows a save (a note, opening the course) goes here,
+    ///   since SwiftUI can drop an alert or a push asked for while the drawing is still closing.
+    func courseDrawing<Content: View>(
+        isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
         #if os(iOS)
-        fullScreenCover(isPresented: isPresented, content: content)
+        fullScreenCover(isPresented: isPresented, onDismiss: onDismiss, content: content)
         #else
-        sheet(isPresented: isPresented, content: content)
+        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
         #endif
     }
 }
