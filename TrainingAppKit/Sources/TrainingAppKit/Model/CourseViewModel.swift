@@ -39,9 +39,10 @@ public final class CourseViewModel {
         self.makeMap = makeMap
     }
 
-    /// The course's name as listed, while the course itself is read; "Course" for one this device doesn't have.
+    /// The course's name as listed, so a rename shows at once wherever the course is (IOS-159); the name read while it
+    /// isn't listed; "Course" for one this device doesn't have.
     public var name: String {
-        course?.name ?? model.courses.first { $0.id == courseID }?.name ?? TrainingModel.untitledCourseName
+        model.courses.first { $0.id == courseID }?.name ?? course?.name ?? TrainingModel.untitledCourseName
     }
 
     /// Reads the course and works out its elevation and map. A course renamed meanwhile is read again.

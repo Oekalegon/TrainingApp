@@ -23,6 +23,11 @@ extension MonthCalendarViewModel {
     /// - Returns: How many were added.
     @discardableResult
     func importCourses(from urls: [URL], asOf today: Date = .now) async -> Int {
+        // One at a time: the files of a second drop would each be turned away while the first is read.
+        guard !courses.isImporting else {
+            courses.errorMessage = "Courses are still being added. Try again when they are."
+            return 0
+        }
         var added: Course?
         var count = 0
         for url in urls {

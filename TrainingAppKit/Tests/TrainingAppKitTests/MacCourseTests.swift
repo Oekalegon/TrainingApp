@@ -118,4 +118,14 @@ struct MacCourseTests {
         await viewModel.load(asOf: today)
         #expect(viewModel.courseID(ofPlanID: raceDay.id) == raceCourse.id)
     }
+
+    @Test("a renamed course is named anew where it is shown")
+    func renameShown() async throws {
+        let (_, viewModel) = try await makeViewModel()
+        let saved = try await viewModel.model.save(course("Loop"), asOf: today)
+        let shown = CourseViewModel(courseID: saved.id, model: viewModel.model)
+        await shown.load()
+        #expect(await viewModel.rename(courseID: saved.id, to: "Lake", asOf: today))
+        #expect(shown.name == "Lake")
+    }
 }
