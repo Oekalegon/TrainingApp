@@ -1408,11 +1408,11 @@ HealthKit or CloudKit involved.
 
 ## Shoes (IOS-145)
 
-More > Shoes lists the athlete's pairs, in use and retired, each with the distance run in it: what it started with plus its activities. A pair has a brand and model (completed while typing from a built-in list and the athlete's earlier ones, or any other), a version, an optional nickname, a starting distance and the kinds of workout it is the default for (road, track, trail, treadmill and indoor). A new run, walk or hike gets the default pair of its kind; the activity's Edit screen changes it, and its detail screen names it under Activity Details in light brown. The relative effort there is light purple, its number in a circle before its word. A worn pair can't be deleted, only retired. The Mac neither shows an activity's pair nor has a Shoes screen yet.
+More > Shoes (in the General section since IOS-158) lists the athlete's pairs, in use and retired, each with the distance run in it: what it started with plus its activities. A pair has a brand and model (completed while typing from a built-in list and the athlete's earlier ones, or any other), a version, an optional nickname, a starting distance and the kinds of workout it is the default for (road, track, trail, treadmill and indoor). A new run, walk or hike gets the default pair of its kind; the activity's Edit screen changes it, and its detail screen names it under Activity Details in light brown. The relative effort there is light purple, its number in a circle before its word. A worn pair can't be deleted, only retired. The Mac neither shows an activity's pair nor has a Shoes screen yet.
 
 ## Courses (IOS-158)
 
-More > Courses, a row of its own directly under More (not in Training), lists the athlete's courses by name with their
+More > Courses, in the Training section after Plans and Workout Library, lists the athlete's courses by name with their
 length (`CoursesView`, `CoursesViewModel`), "· Drawn" after one drawn on the map. The add button reads a GPX file
 (`CourseGPXReader`, see "A course's elevation and map"); a swipe renames or deletes one, a delete behind a confirmation
 that says it comes off the planned workouts and races that have it. A tap opens the course (`CourseDetailScreen`):

@@ -1,4 +1,4 @@
-# Courses (IOS-156 to IOS-163)
+# Courses (IOS-156 to IOS-164)
 
 **Status:** plan agreed 2026-12-12. Built: IOS-156 (TrainingKit#180, merged 2026-12-12); IOS-157 (#310, merged 2026-12-12; the shared views, see `trainingApp-design.md`); IOS-158 (the iPhone). Takes up the part of MAC-108 still to do (courses for planned
 workouts, sending them between Mac and iPhone) and the MVP4-101 item "a planned route or course on the map". WATCH-136 and
@@ -22,7 +22,7 @@ Everything works on the iPhone and on the Mac.
 - Courses stay **out of iCloud** (as `mac-app.md` already decided): they are stored in the local-only store and go between
   Mac and iPhone over the direct link. The `courseID` on a planned workout or race is part of the synced record, so a device
   that hasn't got the course yet shows the workout without it until the next transfer.
-- On the iPhone the Courses list is **directly under More** (More ▸ Courses), a row of its own below the Training section, not in it. (Decided 2026-12-12; the tab is More now, not Athlete.)
+- On the iPhone the Courses list is in More's **Training** section (More ▸ Courses), after Plans and Workout Library; Shoes moved to the General section. (Decided 2026-12-12; the tab is More now, not Athlete.)
 - Heights for a course without them (a drawn course, a GPX file without `<ele>`) come from an **elevation model the Mac
   downloads** with the map blocks (open data such as Copernicus GLO-30) and sends along with them, so both devices look heights
   up offline and nothing about a course goes to a third party. (Recommended; open to change.)
@@ -65,6 +65,11 @@ Each part is its own pull request.
    map blocks; without them straight lines can still be drawn on the world overview.
 9. **IOS-163: heights.** The Mac downloads the elevation model for each map block it builds and sends it with the block;
    both apps fill in the heights of a course that has none.
+10. **IOS-164 (iPhone and Mac): a course from an activity's track.** "Save as Course" on an activity with a route (its
+    detail screen on the iPhone, its inspector and context menu on the Mac): the route's points with the activity's heights,
+    named after the activity, put in the Courses list; and "New Course from Activity…" in the Courses list, to pick one.
+    The course is a copy, so editing it later leaves the activity alone. Needs the route on the device (on the iPhone from
+    Health, on the Mac from what the iPhone sent).
 
 ## Open
 
