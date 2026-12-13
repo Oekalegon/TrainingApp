@@ -89,7 +89,8 @@ holds Plans (MVP5-125), the Workout Library (§2.4, MVP2-21) and what the Athlet
 and the search results via `MicroCycleViewModel.workoutLibraryViewModel()` and `searchViewModel(library:)`),
 owned by `AppTabView` and constructed once for the app's lifetime, as are the Library and search
 tabs' view models. `AppTabView` holds the selected tab and the More tab's pushed screens
-(`[MoreRoute]`) only so the Watch permission banner (on the Dashboard and the micro-cycle view, IOS-116) can open the More tab's Apple
+(a `NavigationPath`, not `[MoreRoute]`: with a path of one type the Workout Library's kind ▸ folder ▸ template
+levels, routes of their own types, don't push) only so the Watch permission banner (on the Dashboard and the micro-cycle view, IOS-116) can open the More tab's Apple
 Watch ▸ Synchronisation screen directly (MVP2-117, MVP2-123); neither is remembered or restored
 across launches.
 

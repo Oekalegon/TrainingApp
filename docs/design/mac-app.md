@@ -374,7 +374,9 @@ a session and asks above that.
 2026-12-03, MAC-100 and MAC-101:
 
 - The `TrainingMac` target (`project.yml`, `macOS/`), sandboxed, with the iPhone app's bundle id and CloudKit container; CI builds
-  it without signing.
+  it without signing. It may read the files the athlete picks (`com.apple.security.files.user-selected.read-only`): without
+  it macOS stopped the app when the GPX picker of the Courses side opened (IOS-156 fix, found 2026-12-13); a dropped file
+  needs no entitlement.
 - `PlanningSession` opens the same two stores as the iPhone app (`TrainingAppEnvironment.openModel`), without HealthKit or the
   Watch. It never saves the athlete profile: it runs on a blank placeholder until the iPhone's profile arrives over the link.
 - Reloading after an iCloud import (`CloudImport`), on the Mac and the iPhone; the Mac also reloads when it comes to the front.
