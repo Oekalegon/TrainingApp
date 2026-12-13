@@ -13,9 +13,8 @@ struct PlannedZoneRowsTests {
 
     private func rows(_ blocks: [WorkoutBlock]) -> PlannedZoneRows? {
         let workout = StructuredWorkout(name: "Run", sport: .running, blocks: blocks)
-        return PlannedZoneRows(
-            steps: IntensityProfile.timedSteps(workout, athlete: athlete),
-            isForecast: PlannedIntensityClassifier().plannedTimeInZones(workout, athlete: athlete).isForecast)
+        return PlannedZoneRows(PlannedIntensityClassifier().expectedTimeInZones(
+            workout, athlete: athlete, paceHistory: .empty, before: .distantFuture))
     }
 
     @Test("every zone has a row, in order, with its time and share, passing through the zones between steps; no 'No Target' row when every step has one")
@@ -63,26 +62,16 @@ struct PlannedZoneRowsTests {
         #expect(zones.rows[1].fraction == 1)
     }
 
-    @Test("heart rate passes through every zone between two steps, slower down than up")
-    func passage() {
-        let up = PlannedZoneRows.passage(from: .recovery, to: .threshold, stepSeconds: 600)
-        #expect(up.map(\.zone) == [.recovery, .aerobic, .tempo])
-        #expect(up.map(\.seconds) == [10, 20, 20])
-        let down = PlannedZoneRows.passage(from: .threshold, to: .recovery, stepSeconds: 600)
-        #expect(down.map(\.zone) == [.threshold, .tempo, .aerobic])
-        #expect(down.map(\.seconds) == [20, 40, 40])
-        #expect(PlannedZoneRows.passage(from: .tempo, to: .tempo, stepSeconds: 600).isEmpty)
-    }
-
-    @Test("a short step keeps part of its time in its own zone")
-    func shortStep() throws {
-        let passage = PlannedZoneRows.passage(from: .recovery, to: .anaerobic, stepSeconds: 40)
-        let total = passage.reduce(0) { $0 + $1.seconds }
-        #expect(abs(total - 40 * PlannedZoneRows.largestPassageShare) < 1e-9)
-        let zones = try #require(rows([
-            WorkoutBlock(steps: [step(.work, minutes: 10, .heartRateZone(1)), WorkoutStep(kind: .work, goal: .time(40), target: .heartRateZone(5))]),
-        ]))
-        #expect(abs(zones.rows[4].seconds - 10) < 1e-9)
+    @Test("the footer says what the split is based on")
+    func basis() throws {
+        let fromSteps = try #require(rows([WorkoutBlock(steps: [step(.work, minutes: 30, .heartRateZone(2))])]))
+        #expect(fromSteps.activityCount == 0)
+        #expect(fromSteps.basis.hasPrefix("From the steps"))
+        #expect(fromSteps.basis.hasSuffix("With your zones as set today."))
+        let learned = try #require(PlannedZoneRows(PlannedTimeInZones(
+            zoneSeconds: [600, 300, 0, 0, 0], noTargetSeconds: 0, isForecast: true, activityCount: 4)))
+        #expect(learned.basis.hasPrefix("From your heart rate in 4 similar runs"))
+        #expect(learned.basis.hasSuffix("forecast from your paces."))
     }
 
     @Test("a step without a target breaks the passage: the next one counts in its zone from its start")

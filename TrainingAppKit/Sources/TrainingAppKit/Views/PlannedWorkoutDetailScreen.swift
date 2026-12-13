@@ -108,9 +108,7 @@ struct PlannedWorkoutDetailScreen: View {
                 } header: {
                     Text("Expected Time in Zones")
                 } footer: {
-                    Text(zones.isForecast
-                        ? "With your zones as set today, and the time your heart rate takes to rise and fall between steps. Steps ended by a distance or by you are forecast from your paces."
-                        : "With your zones as set today, and the time your heart rate takes to rise and fall between steps.")
+                    Text(zones.basis)
                 }
             }
 
