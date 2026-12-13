@@ -94,6 +94,61 @@ struct PlannedWorkoutDetailViewModelTests {
         #expect(!viewModel.isDistanceForecast)
     }
 
+    @Test("the Expected grid has duration, distance and load, marks forecasts, and adds the course's ascent (IOS-166)")
+    func expectedFiguresMarkForecastsAndAscent() async throws {
+        let model = try await makeModel()
+        let workout = intervalWorkout()
+        try await model.add(workout)
+        let plan = PlannedActivity(workoutID: workout.id, date: day(3))
+        try await model.add(plan)
+        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil)
+        let summary = viewModel.summary
+
+        let figures = viewModel.figures(summary: summary, ascentMeters: 123.4, distanceSystem: .metric)
+        #expect(figures.map(\.kind) == [.time, .distance, .load, .ascent])
+        // An open cool-down and distance recoveries: duration and distance are forecasts, so grey.
+        #expect(figures.first { $0.kind == .time }?.isEstimated == true)
+        #expect(figures.first { $0.kind == .distance }?.isEstimated == true)
+        #expect(figures.first { $0.kind == .ascent }?.value == "123 m")
+        #expect(figures.first { $0.kind == .ascent }?.isEstimated == false)
+
+        // No course, or a flat one: no ascent.
+        #expect(!viewModel.figures(summary: summary, ascentMeters: nil).contains { $0.kind == .ascent })
+        #expect(!viewModel.figures(summary: summary, ascentMeters: 0.4).contains { $0.kind == .ascent })
+        #expect(viewModel.footnote(summary)?.hasPrefix("Forecast from your") == true)
+    }
+
+    @Test("a workout defined by its own distance steps has no forecast mark on its distance")
+    func distanceWorkoutHasNoForecastMarks() async throws {
+        let model = try await makeModel()
+        let workout = StructuredWorkout(
+            name: "Reps", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .distance(400), target: .heartRateZone(4))], repetitions: 5)]
+        )
+        try await model.add(workout)
+        let plan = PlannedActivity(workoutID: workout.id, date: day(3))
+        try await model.add(plan)
+        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil)
+
+        let figures = viewModel.figures(summary: viewModel.summary, ascentMeters: nil, distanceSystem: .metric)
+        #expect(figures.first { $0.kind == .distance }?.value == WorkoutBlockCard.distanceText(2000, in: .metric))
+        #expect(figures.first { $0.kind == .distance }?.isEstimated == false)
+    }
+
+    @Test("the header gives the plan the tag a linked activity would get, and its day without a time")
+    func headerTagsAndDay() async throws {
+        let model = try await makeModel()
+        let workout = intervalWorkout()
+        try await model.add(workout)
+        let plan = PlannedActivity(workoutID: workout.id, date: day(3))
+        try await model.add(plan)
+        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil)
+
+        #expect(viewModel.tags == [ActivityTag(sessionType: workout.sessionType)])
+        #expect(!viewModel.dayText.contains(":"))
+        #expect(viewModel.headerSport(viewModel.summary) == viewModel.summary.sport.displayName(venue: viewModel.summary.venue))
+    }
+
     @Test("deletionMessage names the workout and the plan's day in the athlete's timezone")
     func deletionMessageNamesWorkoutAndDay() async throws {
         let model = try await makeModel()

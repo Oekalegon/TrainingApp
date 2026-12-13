@@ -1,6 +1,6 @@
 # The Planned Workout view (IOS-166 to IOS-169)
 
-**Status:** direction and choices agreed 2026-12-13; nothing built yet. Builds on the activity screen
+**Status:** direction and choices agreed 2026-12-13. Built: IOS-166 (2026-12-13, "As built" below). Builds on the activity screen
 (`activity-sheet.md`, IOS-117 to IOS-137) and on courses (`courses.md`, IOS-156 to IOS-165).
 
 ## Need
@@ -89,6 +89,23 @@ Asked for 2026-12-13, with questions still open (IOS-169 starts with them):
 - **Shown** as the weather line (the condition's symbol, temperature, humidity), and wind when the source has it, which
   matters more for a plan than afterwards. "Forecast" in small type under it.
 - Fetched when the screen opens, at most once an hour per workout; nothing shown when it fails or there is no network.
+
+## As built (IOS-166)
+
+- `PlannedWorkoutDetailScreen` is a `List` with `ActivityHeader` and `ActivityHeaderBackdrop`, as the activity screen. The
+  header waits until the course has been read, so the name doesn't jump from the sport's picture to the map. A course
+  without a map on this device (no maps), or one this device doesn't have, shows the sport's picture.
+- The place is looked up with `ActivityPlaceNames` under the course's id: a course starts at the same place whatever
+  plan it is attached to.
+- The map is dark by the clock (`MapType.isNight(at:)`, read when the screen opens), as the Map tab's.
+- The tags are the ones a linked activity would get (`TrainingModel.tags(chosen:linkedPlanID:…)`).
+- The grid is `ActivityDetailsGrid` with the title "Expected": Duration, Distance, Load, Ascent
+  (`PlannedWorkoutDetailViewModel.figures(summary:ascentMeters:)`), and the forecast basis and "Load is an estimate."
+  in its footnote. The grid now draws every estimated figure grey, so an activity's estimated load is grey too.
+- The Watch banner is an orange-tinted row ("Not on Apple Watch" and the reason) under the title.
+- The steps are still the full step cards until IOS-167. The Elevation card has the course's name in its footer; the
+  separate map card is gone, and a tap on the header opens `CourseMapScreen`.
+- The pushed map and elevation screens still draw the standard map, as before.
 
 ## Tickets
 

@@ -13,6 +13,8 @@ struct ActivityDetailsGrid: View {
     /// The pair of shoes the activity was done in (IOS-145), under the figures across the card: a name is too long
     /// for one of the grid's columns.
     var shoeName: String?
+    /// The section's title: the planned workout's grid is "Expected" (IOS-166).
+    var title: LocalizedStringKey = "Activity Details"
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -39,7 +41,8 @@ struct ActivityDetailsGrid: View {
                                 }
                             }
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(Self.color(figure.kind))
+                            // An estimate or forecast is grey, as the planned figures of the plan card are (IOS-166).
+                            .foregroundStyle(figure.isEstimated ? Color.secondary : Self.color(figure.kind))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -65,7 +68,7 @@ struct ActivityDetailsGrid: View {
             }
             .padding(.vertical, 6)
         } header: {
-            Text("Activity Details")
+            Text(title)
         } footer: {
             if let footnote {
                 Text(footnote)
