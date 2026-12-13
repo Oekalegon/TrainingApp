@@ -6,7 +6,7 @@ import TrainingCore
 /// it, or the sport's symbol on the workout's intensity colour without a course; the name with the place, sport, day and
 /// tags; a banner when the workout can't go on the Apple Watch (MVP2-122); the expected figures as the details grid,
 /// a forecast or estimate grey (MVP2-8); the Steps card, the intensity profile over a compact step table that pushes
-/// ``PlannedStepsDetailScreen`` (IOS-167); and the course's Elevation card. Edit and Delete are in the ⋯
+/// ``PlannedStepsDetailScreen`` (IOS-167); the course's Elevation card; and the expected time in zones (IOS-168). Edit and Delete are in the ⋯
 /// menu. It is pushed onto the tab's navigation stack, so the back button closes it, and a delete pops it.
 struct PlannedWorkoutDetailScreen: View {
     @State private var viewModel: PlannedWorkoutDetailViewModel
@@ -93,6 +93,19 @@ struct PlannedWorkoutDetailScreen: View {
 
             if let course = loadedCourse {
                 courseSection(course)
+            }
+
+            // The planned time in each zone (IOS-168), last, as on the design's list.
+            if let zones = viewModel.expectedZoneRows {
+                Section {
+                    PlannedZonesCard(zones: zones)
+                } header: {
+                    Text("Expected Time in Zones")
+                } footer: {
+                    Text(zones.isForecast
+                        ? "With your zones as set today. Steps ended by a distance or by you are forecast from your paces."
+                        : "With your zones as set today.")
+                }
             }
         }
         .environment(\.defaultMinListRowHeight, 1)

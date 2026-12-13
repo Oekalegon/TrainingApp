@@ -1,6 +1,6 @@
 # The Planned Workout view (IOS-166 to IOS-169)
 
-**Status:** direction and choices agreed 2026-12-13. Built: IOS-166 and IOS-167 (2026-12-13, "As built" below). Builds on the activity screen
+**Status:** direction and choices agreed 2026-12-13. Built: IOS-166, IOS-167 and IOS-168 (2026-12-13, "As built" below). Builds on the activity screen
 (`activity-sheet.md`, IOS-117 to IOS-137) and on courses (`courses.md`, IOS-156 to IOS-165).
 
 ## Need
@@ -120,6 +120,18 @@ Asked for 2026-12-13, with questions still open (IOS-169 starts with them):
   does (`PlannedStepTable`), so the highlight matches the bars. A step expected to take no time has no stretch and
   can't be highlighted.
 - Another sport than running has no profile: the card is the table alone, the rows have no level mark.
+
+## As built (IOS-168)
+
+- The zones come from TrainingKit (`PlannedIntensityClassifier.plannedTimeInZones`, TrainingKit#183), which reads each
+  step's target as the classifier does when it rates the workout (the mapping behind the cards and the profile): a
+  zone, a bpm range by its middle, a pace by the nearest zone of the pace model, an RPE by its scale. Unlike the
+  rating, a warm-up or cool-down isn't capped at zone 2. A power target can't be read yet (no power model), so a power
+  step counts as "No target", with the steps without one.
+- `PlannedZonesCard`, after the Elevation card: every zone in its colour, a bar as long as its share against the
+  largest, the time and the share; "No Target" last in grey. Times are grey when forecast, and for a zone without time.
+  The footer says the zones are today's, and when distance or open steps are forecast.
+- Left out when no step has a target.
 
 ## Tickets
 
