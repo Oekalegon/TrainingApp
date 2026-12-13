@@ -5,7 +5,7 @@ import AppKit
 
 /// The colours of a workout's figures on the redesign's cards (IOS-101): the same for an activity and a planned
 /// workout. The words and units beside them say what each is, so colour is never the only sign. The colours of the
-/// intensity profile are ``WorkoutIntensityLevel/color``.
+/// intensity profile are the heart-rate zones' (``TrainingCore/HeartRateZone/color``).
 enum WorkoutColors {
     #if os(macOS)
     // The Mac follows the system's appearance: darker shades on a light window, the iPhone's on a dark one.

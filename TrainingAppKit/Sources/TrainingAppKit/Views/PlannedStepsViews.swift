@@ -1,8 +1,8 @@
 import SwiftUI
 import TrainingCore
 
-/// A planned workout's intensity profile drawn in full (IOS-167): the bars of ``IntensityProfile`` in their level's
-/// colour, as tall as the level is hard, along the width as time. With a step highlighted, the rest fades, as the
+/// A planned workout's intensity profile drawn in full (IOS-167): the bars of ``IntensityProfile`` in their zone's
+/// colour, as tall as the zone is hard, along the width as time. With a step highlighted, the rest fades, as the
 /// activity's charts fade around a tapped step (IOS-126).
 ///
 /// Decorative for VoiceOver apart from its summary: the rows below say each step.
@@ -29,21 +29,21 @@ struct PlannedProfileStrip: View {
         .accessibilityLabel(profile.spokenSpread())
     }
 
-    /// The bars, one path per level so that touching bars of a level show no seam.
+    /// The bars, one path per zone so that touching bars of a zone show no seam.
     private func draw(in context: inout GraphicsContext, size: CGSize, opacity: Double) {
-        for level in WorkoutIntensityLevel.allCases {
+        for zone in HeartRateZone.allCases {
             var bars = Path()
-            let height = size.height * level.barHeight
-            for bar in profile.bars where bar.level == level {
+            let height = size.height * zone.barHeight
+            for bar in profile.bars where bar.zone == zone {
                 bars.addRect(CGRect(x: bar.start * size.width, y: size.height - height, width: bar.width * size.width, height: height))
             }
-            context.fill(bars, with: .color(level.color.opacity(opacity)))
+            context.fill(bars, with: .color(zone.color.opacity(opacity)))
         }
     }
 }
 
 /// The Steps card of the Planned Workout view (IOS-167): the intensity profile across the top and a compact table of
-/// the steps under it, a repeated step once with its count. A tap pushes ``PlannedStepsDetailScreen`` (through
+/// the steps under it, a repeated block's steps once under how many times they repeat. A tap pushes ``PlannedStepsDetailScreen`` (through
 /// `onSelect`).
 struct PlannedStepsCard: View {
     let table: PlannedStepTable
@@ -56,7 +56,7 @@ struct PlannedStepsCard: View {
                     PlannedProfileStrip(profile: profile).frame(height: 36)
                 }
                 // At the largest text sizes, the largest at which the columns fit, as the activity's tables (IOS-143).
-                ActivityTableSizing { PlannedStepsGrid(rows: table.compactRows) }.fixedSize(horizontal: false, vertical: true)
+                ActivityTableSizing { PlannedStepsGrid(groups: table.groups) }.fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, 6)
             .contentShape(Rectangle())
@@ -66,9 +66,13 @@ struct PlannedStepsCard: View {
     }
 }
 
-/// The compact table of the card: step (with its level's colour and repeat count), goal and target.
+/// The compact table of the card: step (with its zone's colour), goal and target; a repeated block's steps indented
+/// under a "Repeats × 5" header.
 private struct PlannedStepsGrid: View {
-    let rows: [PlannedStepTable.Row]
+    let groups: [PlannedStepTable.Group]
+
+    /// How far a repeated block's steps are indented under their header.
+    private static let repeatIndent: CGFloat = 14
 
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
@@ -79,38 +83,57 @@ private struct PlannedStepsGrid: View {
             }
             .font(.caption).foregroundStyle(.secondary)
             .accessibilityHidden(true)
-            ForEach(rows) { row in
-                Divider()
-                GridRow {
-                    HStack(spacing: 6) {
-                        PlannedStepLevelMark(level: row.level)
-                        Text(row.title).minimumScaleFactor(0.7)
-                        if let repeatText = row.repeatText {
-                            Text(repeatText).font(.caption).foregroundStyle(.secondary).fixedSize()
+            ForEach(groups) { group in
+                if let header = group.headerText {
+                    Divider()
+                    GridRow {
+                        // Not a Label: in a Grid cell its icon takes a column's worth of room before the text.
+                        HStack(spacing: 6) {
+                            Image(systemName: "repeat").imageScale(.small)
+                            Text(header)
                         }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                            .gridCellColumns(3)
                     }
-                    Text(row.goal).fixedSize().foregroundStyle(row.end.tint)
-                    PlannedStepTarget(row: row).font(.subheadline)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(group.spokenHeader ?? header)
+                    .accessibilityAddTraits(.isHeader)
                 }
-                .font(.subheadline).monospacedDigit().lineLimit(1)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(PlannedStepTable.spokenText(of: row))
+                ForEach(group.rows) { row in
+                    Divider().padding(.leading, group.isRepeated ? Self.repeatIndent : 0)
+                    stepRow(row, indented: group.isRepeated)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private func stepRow(_ row: PlannedStepTable.Row, indented: Bool) -> some View {
+        GridRow {
+            HStack(spacing: 6) {
+                PlannedStepZoneMark(zone: row.zone)
+                Text(row.title).minimumScaleFactor(0.7)
+            }
+            .padding(.leading, indented ? Self.repeatIndent : 0)
+            Text(row.goal).fixedSize().foregroundStyle(row.end.tint)
+            PlannedStepTarget(row: row).font(.subheadline)
+        }
+        .font(.subheadline).monospacedDigit().lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(PlannedStepTable.spokenText(of: row))
+    }
 }
 
-/// A step's level as a short bar in its colour, as tall as the level is hard, so it doesn't rest on colour alone. Room
-/// is kept when there is no level, so the names line up.
-private struct PlannedStepLevelMark: View {
-    let level: WorkoutIntensityLevel?
+/// A step's zone as a short bar in its colour, as tall as the zone is hard, so it doesn't rest on colour alone. Room
+/// is kept when there is no zone, so the names line up.
+private struct PlannedStepZoneMark: View {
+    let zone: HeartRateZone?
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.clear
-            if let level {
-                RoundedRectangle(cornerRadius: 1.5).fill(level.color).frame(height: 16 * level.barHeight)
+            if let zone {
+                RoundedRectangle(cornerRadius: 1.5).fill(zone.color).frame(height: 16 * zone.barHeight)
             }
         }
         .frame(width: 4, height: 16)
@@ -192,14 +215,14 @@ struct PlannedStepsDetailScreen: View {
     }
 }
 
-/// One unfolded step: its level, name and repeat, what ends it and its target.
+/// One unfolded step: its zone, name and repeat, what ends it and its target.
 private struct PlannedStepDetailRow: View {
     let row: PlannedStepTable.Row
     let isHighlighted: Bool
 
     var body: some View {
         HStack(spacing: 10) {
-            PlannedStepLevelMark(level: row.level)
+            PlannedStepZoneMark(zone: row.zone)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(row.title).font(.headline)

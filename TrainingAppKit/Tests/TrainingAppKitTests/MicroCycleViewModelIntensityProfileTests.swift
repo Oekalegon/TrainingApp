@@ -39,14 +39,14 @@ struct MicroCycleViewModelIntensityProfileTests {
         try await model.add(missed, asOf: day(2))
         await viewModel.load(asOf: day(2))
 
-        #expect(viewModel.plannedCardContent(for: upcoming, asOf: day(2)).profile?.bars.map(\.level) == [.low])
+        #expect(viewModel.plannedCardContent(for: upcoming, asOf: day(2)).profile?.bars.map(\.zone) == [.aerobic])
         #expect(viewModel.plannedCardContent(for: missed, asOf: day(2)).profile == nil)
 
         // Edited in place, so no count changes.
         run.blocks = workout(zone: 5).blocks
         try await store.upsert([run])
         await viewModel.load(asOf: day(2))
-        #expect(viewModel.plannedCardContent(for: upcoming, asOf: day(2)).profile?.bars.map(\.level) == [.high])
+        #expect(viewModel.plannedCardContent(for: upcoming, asOf: day(2)).profile?.bars.map(\.zone) == [.anaerobic])
     }
 
     @Test("a done card has its run's profile, which follows a change of the athlete's zones")
@@ -58,7 +58,7 @@ struct MicroCycleViewModelIntensityProfileTests {
         }
         let run = Activity(source: .healthKit(UUID()), sport: .running, start: start, duration: 1200, heartRate: samples)
 
-        #expect(viewModel.activityCardContent(for: run).profile?.bars.map(\.level) == [.low])
+        #expect(viewModel.activityCardContent(for: run).profile?.bars.map(\.zone) == [.aerobic])
 
         try await model.updateAthlete(asOf: day(2)) { athlete in
             var athlete = athlete
@@ -67,6 +67,6 @@ struct MicroCycleViewModelIntensityProfileTests {
             )]
             return athlete
         }
-        #expect(viewModel.activityCardContent(for: run).profile?.bars.map(\.level) == [.high])
+        #expect(viewModel.activityCardContent(for: run).profile?.bars.map(\.zone) == [.anaerobic])
     }
 }
