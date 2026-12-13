@@ -1,6 +1,6 @@
 # The Planned Workout view (IOS-166 to IOS-169)
 
-**Status:** direction and choices agreed 2026-12-13. Built: IOS-166 (2026-12-13, "As built" below). Builds on the activity screen
+**Status:** direction and choices agreed 2026-12-13. Built: IOS-166 and IOS-167 (2026-12-13, "As built" below). Builds on the activity screen
 (`activity-sheet.md`, IOS-117 to IOS-137) and on courses (`courses.md`, IOS-156 to IOS-165).
 
 ## Need
@@ -106,6 +106,20 @@ Asked for 2026-12-13, with questions still open (IOS-169 starts with them):
 - The steps are still the full step cards until IOS-167. The Elevation card has the course's name in its footer; the
   separate map card is gone, and a tap on the header opens `CourseMapScreen`.
 - The pushed map and elevation screens still draw the standard map, as before.
+
+## As built (IOS-167)
+
+- The Steps card replaces the full step cards: `PlannedProfileStrip` (the bars of `IntensityProfile` in full colour,
+  as tall as the level is hard) over a Step / Goal / Target grid. A repeated block's steps are a row each with "× 5"; a
+  short bar in the level's colour, as tall as the level, starts each row. The goal is coloured by what ends the step
+  (time yellow, distance blue, open green), as on the step cards. "Steps ›" in the header; a tap pushes the detail.
+- `PlannedStepsDetailScreen`: the profile pinned above the list (as the activity's charts in IOS-126), one row per
+  step with "2 of 5"; a tap highlights the step's stretch and fades the rest. The rows are read live from the view
+  model, so an edit shows.
+- A step's stretch comes from `IntensityProfile.plannedSteps`, which times and levels each unfolded step as the profile
+  does (`PlannedStepTable`), so the highlight matches the bars. A step expected to take no time has no stretch and
+  can't be highlighted.
+- Another sport than running has no profile: the card is the table alone, the rows have no level mark.
 
 ## Tickets
 

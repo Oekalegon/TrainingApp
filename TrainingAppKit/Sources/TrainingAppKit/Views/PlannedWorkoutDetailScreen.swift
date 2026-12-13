@@ -5,7 +5,8 @@ import TrainingCore
 /// design (IOS-166, `docs/design/planned-workout-view.md`): the course's map at the top, fading into the black below
 /// it, or the sport's symbol on the workout's intensity colour without a course; the name with the place, sport, day and
 /// tags; a banner when the workout can't go on the Apple Watch (MVP2-122); the expected figures as the details grid,
-/// a forecast or estimate grey (MVP2-8); the step cards; and the course's Elevation card. Edit and Delete are in the ⋯
+/// a forecast or estimate grey (MVP2-8); the Steps card, the intensity profile over a compact step table that pushes
+/// ``PlannedStepsDetailScreen`` (IOS-167); and the course's Elevation card. Edit and Delete are in the ⋯
 /// menu. It is pushed onto the tab's navigation stack, so the back button closes it, and a delete pops it.
 struct PlannedWorkoutDetailScreen: View {
     @State private var viewModel: PlannedWorkoutDetailViewModel
@@ -35,6 +36,8 @@ struct PlannedWorkoutDetailScreen: View {
     @State private var isHeaderScrolledAway = false
     /// The map isn't of an activity, so an automatic map is dark by the clock, as the Map tab's (IOS-149).
     @State private var isNight = MapType.isNight(at: .now)
+    /// Whether the Steps detail screen is pushed (IOS-167).
+    @State private var isShowingSteps = false
 
     /// Kept in `@State` (set once from the initializer) so the view model survives the pushing
     /// `MicroCycleView` re-evaluating its `.navigationDestination(item:)` content — a fresh one each time would drop
@@ -76,9 +79,16 @@ struct PlannedWorkoutDetailScreen: View {
                 figures: viewModel.figures(summary: summary, ascentMeters: loadedCourse?.elevation?.stats.gainMeters),
                 footnote: viewModel.footnote(summary), title: "Expected")
 
-            let steps = viewModel.stepCards
-            if !steps.isEmpty {
-                WorkoutStepCardSection(blocks: steps)
+            // The profile and a compact table (IOS-167); a tap pushes every step.
+            if let table = viewModel.stepTable() {
+                Section {
+                    PlannedStepsCard(table: table) { isShowingSteps = true }
+                } header: {
+                    HStack(spacing: 4) {
+                        Text("Steps")
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                    }
+                }
             }
 
             if let course = loadedCourse {
@@ -95,6 +105,7 @@ struct PlannedWorkoutDetailScreen: View {
             isScrolledAway: $isHeaderScrolledAway
         ))
         .courseCardDestinations($courseDestination, viewModel: course)
+        .navigationDestination(isPresented: $isShowingSteps) { PlannedStepsDetailScreen(viewModel: viewModel) }
         // The course as the plan has it now: read again after the edit sheet picks another.
         .task(id: viewModel.courseID) { await loadCourse() }
         .toolbar {

@@ -72,3 +72,13 @@ extension PlannedWorkoutDetailViewModel {
         return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
 }
+
+extension PlannedWorkoutDetailViewModel {
+    /// The workout's steps for the Steps card and its detail screen (IOS-167), with the intensity profile they are drawn
+    /// on; `nil` when the workout is gone or has no steps.
+    func stepTable(distanceSystem: DistanceSystem = .deviceDefault) -> PlannedStepTable? {
+        guard let workout else { return nil }
+        let table = PlannedStepTable(workout, athlete: model.athlete, distanceSystem: distanceSystem)
+        return table.rows.isEmpty ? nil : table
+    }
+}
