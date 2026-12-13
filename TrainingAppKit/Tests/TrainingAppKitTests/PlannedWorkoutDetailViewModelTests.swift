@@ -149,6 +149,23 @@ struct PlannedWorkoutDetailViewModelTests {
         #expect(viewModel.headerSport(viewModel.summary) == viewModel.summary.sport.displayName(venue: viewModel.summary.venue))
     }
 
+    @Test("the Steps card's table unfolds the workout's steps, and is missing without the workout (IOS-167)")
+    func stepTable() async throws {
+        let model = try await makeModel()
+        let workout = intervalWorkout()
+        try await model.add(workout)
+        let plan = PlannedActivity(workoutID: workout.id, date: day(3))
+        try await model.add(plan)
+        let table = try #require(PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil).stepTable(distanceSystem: .metric))
+        // Warm-up, 4 × (work, recovery), cool-down.
+        #expect(table.compactRows.count == 4)
+        #expect(table.rows.count == 10)
+        #expect(table.profile != nil)
+
+        let orphan = PlannedActivity(workoutID: UUID(), date: day(4))
+        #expect(PlannedWorkoutDetailViewModel(model: model, plan: orphan, scheduler: nil).stepTable() == nil)
+    }
+
     @Test("deletionMessage names the workout and the plan's day in the athlete's timezone")
     func deletionMessageNamesWorkoutAndDay() async throws {
         let model = try await makeModel()

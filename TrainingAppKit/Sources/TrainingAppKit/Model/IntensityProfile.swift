@@ -46,17 +46,8 @@ struct IntensityProfile: Equatable, Sendable {
     /// The card's expected duration can be forecast from the athlete's pace history, which TrainingKit doesn't give
     /// step by step: the width of a distance or open step can differ from its share of that duration.
     static func planned(_ workout: StructuredWorkout, athlete: AthleteProfile) -> IntensityProfile? {
-        guard workout.sport == .running else { return nil }
-        let estimator = WorkoutDurationEstimator()
-        var stretches: [(seconds: TimeInterval, level: WorkoutIntensityLevel)] = []
-        for block in workout.blocks {
-            let steps = block.steps.map { step in
-                (seconds: estimator.duration(for: step, athlete: athlete), level: level(of: step, athlete: athlete))
-            }
-            for _ in 0..<max(block.repetitions, 0) {
-                stretches += steps.filter { $0.seconds > 0 }
-            }
-        }
+        guard let steps = plannedSteps(workout, athlete: athlete) else { return nil }
+        let stretches = steps.filter { $0.seconds > 0 }
         let total = stretches.reduce(0) { $0 + $1.seconds }
         guard total > 0 else { return nil }
         var elapsed: TimeInterval = 0
@@ -64,6 +55,30 @@ struct IntensityProfile: Equatable, Sendable {
             defer { elapsed += stretch.seconds }
             return Bar(start: elapsed / total, width: stretch.seconds / total, level: stretch.level)
         })
+    }
+
+    /// One step of a planned run as the profile times it: how long it is expected to take and its level.
+    struct PlannedStep: Equatable, Sendable {
+        let seconds: TimeInterval
+        let level: WorkoutIntensityLevel
+    }
+
+    /// The steps of a planned run in the order they are run, repetitions unfolded (a block repeated 0 times has none),
+    /// each as ``planned(_:athlete:)`` times and levels it, so a step's place on the profile can be found (IOS-167).
+    /// A step expected to take no time is kept, with 0 seconds. `nil` for another sport.
+    static func plannedSteps(_ workout: StructuredWorkout, athlete: AthleteProfile) -> [PlannedStep]? {
+        guard workout.sport == .running else { return nil }
+        let estimator = WorkoutDurationEstimator()
+        var result: [PlannedStep] = []
+        for block in workout.blocks {
+            let steps = block.steps.map { step in
+                PlannedStep(seconds: estimator.duration(for: step, athlete: athlete), level: level(of: step, athlete: athlete))
+            }
+            for _ in 0..<max(block.repetitions, 0) {
+                result += steps
+            }
+        }
+        return result
     }
 
     /// The profile of a done run, from its heart rate and the zones in force when it started: zones 1 and 2 (and below)
