@@ -1,3 +1,4 @@
+import GeoCore
 import SwiftUI
 import TrainingCore
 
@@ -23,6 +24,10 @@ struct PlannedWorkoutDetailScreen: View {
     @State private var courseDestination: CourseCardDestination?
     @Environment(\.activityRouteSource) private var routeSource
     @Environment(\.activityPlaceNames) private var placeNames
+    @Environment(\.plannedForecasts) private var forecasts
+    /// The day's forecast under the title (IOS-169); `nil` without one.
+    @State private var forecast: DayForecast?
+    @State private var weatherAttribution: WeatherAttribution?
     /// The town at the course's start (IOS-166), as an activity names where it started.
     @State private var placeName: String?
     /// Whether `.task` has read the course: until then there is no header, so the name doesn't jump from the sport's
@@ -53,7 +58,8 @@ struct PlannedWorkoutDetailScreen: View {
             if let headerPicture = headerPicture(summary) {
                 ActivityHeader(
                     name: name, place: placeName, sport: viewModel.headerSport(summary),
-                    sportTint: viewModel.intensity?.tint, date: viewModel.dayText, tags: viewModel.tags, weather: nil,
+                    sportTint: viewModel.intensity?.tint, date: viewModel.dayText, tags: viewModel.tags,
+                    weather: forecast.map { ActivityWeatherLine(forecast: $0) },
                     picture: headerPicture, top: headerTop, nameHeight: $headerNameHeight
                 ) {
                     courseDestination = .map
@@ -107,6 +113,14 @@ struct PlannedWorkoutDetailScreen: View {
                         : "With your zones as set today.")
                 }
             }
+
+            // Apple asks for its mark and a link to the forecast's sources wherever its forecast is shown.
+            if forecast != nil, let weatherAttribution {
+                Section {
+                    WeatherAttributionView(attribution: weatherAttribution)
+                }
+                .listRowBackground(Color.clear)
+            }
         }
         .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(isHeaderScrolledAway && hasLookedForCourse ? name : "")
@@ -121,6 +135,11 @@ struct PlannedWorkoutDetailScreen: View {
         .navigationDestination(isPresented: $isShowingSteps) { PlannedStepsDetailScreen(viewModel: viewModel) }
         // The course as the plan has it now: read again after the edit sheet picks another.
         .task(id: viewModel.courseID) { await loadCourse() }
+        // The forecast, asked again when the plan moves to another day, course or venue. The place isn't in the key: finding
+        // it goes through every activity, too much for each render while the header scrolls.
+        .task(id: ForecastKey(planID: viewModel.plan.id, day: viewModel.forecastDay, courseID: viewModel.courseID, venue: viewModel.summary.venue)) {
+            await loadForecast()
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) { moreMenu }
         }
@@ -214,6 +233,39 @@ struct PlannedWorkoutDetailScreen: View {
                 }
             }
         }
+    }
+
+    /// What the forecast depends on: a change asks for it again.
+    private struct ForecastKey: Equatable {
+        let planID: UUID
+        let day: DateInterval
+        let courseID: UUID?
+        let venue: Venue?
+    }
+
+    /// Asks for the plan's forecast at its place (IOS-169): the start of its course, of the last planned workout with a
+    /// course, or of the last outdoor activity. Nothing is shown when there is no place, or no forecast.
+    private func loadForecast() async {
+        guard let forecasts, let place = viewModel.forecastPlace() else {
+            forecast = nil
+            return
+        }
+        let start: Coordinate?
+        switch place {
+        case .course(let id):
+            start = (try? await viewModel.model.course(id: id))?.points.first.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        case .activity(let id):
+            start = (try? await routeSource?.route(activityID: id))?.points.first.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        }
+        guard let start, !Task.isCancelled else {
+            forecast = nil
+            return
+        }
+        let day = viewModel.forecastDay
+        let found = await forecasts.forecast(planID: viewModel.plan.id, at: start, day: day)
+        guard !Task.isCancelled else { return }
+        forecast = found
+        if found != nil { weatherAttribution = await forecasts.attribution() }
     }
 
     /// Reads the plan's course, or drops the one shown when the plan has none any more, and names the town at its start.

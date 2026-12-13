@@ -1,6 +1,6 @@
 # The Planned Workout view (IOS-166 to IOS-169)
 
-**Status:** direction and choices agreed 2026-12-13. Built: IOS-166, IOS-167 and IOS-168 (2026-12-13, "As built" below). Builds on the activity screen
+**Status:** direction and choices agreed 2026-12-13. Built: IOS-166 to IOS-169 (2026-12-13, "As built" below). Builds on the activity screen
 (`activity-sheet.md`, IOS-117 to IOS-137) and on courses (`courses.md`, IOS-156 to IOS-165).
 
 ## Need
@@ -135,6 +135,22 @@ Asked for 2026-12-13; the questions were settled the same day:
   largest, the time and the share; "No Target" last in grey. Times are grey when forecast, and for a zone without time.
   The footer says the zones are today's, and when distance or open steps are forecast.
 - Left out when no step has a target.
+
+## As built (IOS-169)
+
+- `ForecastPlace.place(for:…)` decides where: the plan's course (a race's on its day), or else the start of the last
+  outdoor activity with a route or the last planned workout with a course, whichever was later. None for a workout set
+  indoors, a day before today or ten days or more ahead. It reads the activities and plans the model has loaded.
+- `WeatherKitForecaster` asks WeatherKit for the day, with the place rounded to 0.01° (about 1 km). The day's high and
+  low; the condition, humidity and wind of its daytime part (7 to 19), when most runs are. `PlannedForecasts` keeps a
+  plan's forecast for an hour for the same place and day; a failure isn't kept, and shows nothing.
+- Under the title, the weather line's forecast form, on one line (asked for 2026-12-13), in smaller type where it
+  doesn't fit: the condition with "9° / 3°" (high / low), the humidity, and the wind in Beaufort ("4 Bft", asked for
+  2026-12-13) with an arrow the way it blows; "Forecast" under it. VoiceOver reads the force's name and the compass
+  point it comes from.
+- The "Apple Weather" mark and a "Data Sources" link last on the screen, which Apple asks for with its forecasts.
+- The WeatherKit entitlement is on the iPhone and Mac apps; the capability must be on the app's identifier in the
+  developer portal. Only the iPhone shows forecasts so far.
 
 ## Tickets
 

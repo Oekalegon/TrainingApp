@@ -16,6 +16,8 @@ extension EnvironmentValues {
     /// Where the activity screen finds the name of the place an activity started (IOS-118): set on the iPhone's tabs;
     /// `nil` elsewhere, and the screen then names no place.
     @Entry var activityPlaceNames: ActivityPlaceNames?
+    /// The planned workouts' weather forecasts (IOS-169); `nil` where there are none, as in previews and on the Mac.
+    @Entry var plannedForecasts: PlannedForecasts?
 }
 
 /// What the top of the activity screen shows (IOS-118): the route's map (MVP4-109), or for an activity without a route
