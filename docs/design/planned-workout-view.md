@@ -167,6 +167,19 @@ Asked for 2026-12-13, after seeing the view on the phone.
   about 20 s a zone going up and 40 s coming down, at most three quarters of the step. A step without a target breaks
   the chain. The footer says so.
 
+## As built (IOS-176)
+
+Asked for 2026-12-13: the passages of IOS-173 alone don't match how the athlete runs (a recovery run spends time in
+zone 2, the heart rate sometimes goes higher). Decided 2026-12-13: both of the history's sources.
+
+- The zones come from TrainingKit's `PlannedIntensityClassifier.expectedTimeInZones` (TrainingKit#184), with the
+  pace history and the plan's day as cutoff, as the duration forecast. Each step's split starts from the plan with the
+  passages between zones, blended with the zone mix of the similar runs the duration forecast matches; then with where
+  earlier steps of the same kind and zone actually spent their time, and of those the ones after the same zone. The
+  more evidence, the more it counts. The passage model moved from the app (`PlannedZoneRows.passage`) to TrainingKit.
+- The footer says the basis: "From your heart rate in 13 similar runs and the steps." or, without history, "From the
+  steps, with the time your heart rate takes to rise and fall between them".
+
 ## Tickets
 
 | Ticket | Part | What |

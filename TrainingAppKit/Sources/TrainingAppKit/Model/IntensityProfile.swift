@@ -67,10 +67,9 @@ struct IntensityProfile: Equatable, Sendable {
     /// One step of a planned run as the profile times it: how long it is expected to take and its zone.
     struct PlannedStep: Equatable, Sendable {
         let seconds: TimeInterval
+        /// The zone of the step's target; without a target the classifier can read (none, power, phase intensity),
+        /// the one assumed for the step's role: zone 3 for work, zone 1 for the rest.
         let zone: HeartRateZone
-        /// Whether the zone is the step's target's; without a target the classifier can read (none, power, phase
-        /// intensity), it is the one assumed for the step's role: zone 3 for work, zone 1 for the rest.
-        let hasTarget: Bool
     }
 
     /// The steps of a planned run in the order they are run, repetitions unfolded (a block repeated 0 times has none),
@@ -78,20 +77,13 @@ struct IntensityProfile: Equatable, Sendable {
     /// A step expected to take no time is kept, with 0 seconds. `nil` for another sport.
     static func plannedSteps(_ workout: StructuredWorkout, athlete: AthleteProfile) -> [PlannedStep]? {
         guard workout.sport == .running else { return nil }
-        return timedSteps(workout, athlete: athlete)
-    }
-
-    /// ``plannedSteps(_:athlete:)`` for a workout of any sport, for the expected time in zones (IOS-173), which a ride
-    /// has too.
-    static func timedSteps(_ workout: StructuredWorkout, athlete: AthleteProfile) -> [PlannedStep] {
         let estimator = WorkoutDurationEstimator()
         var result: [PlannedStep] = []
         for block in workout.blocks {
             let steps = block.steps.map { step in
-                let zone = zone(of: step, athlete: athlete)
-                return PlannedStep(
-                    seconds: estimator.duration(for: step, athlete: athlete), zone: zone ?? defaultZone(for: step.kind),
-                    hasTarget: zone != nil)
+                PlannedStep(
+                    seconds: estimator.duration(for: step, athlete: athlete),
+                    zone: zone(of: step, athlete: athlete) ?? defaultZone(for: step.kind))
             }
             for _ in 0..<max(block.repetitions, 0) {
                 result += steps
