@@ -297,6 +297,15 @@ Design and decisions (agreed 2026-12-12): `docs/design/courses.md`. Routes for c
 - [x] **IOS-164** (App) A course from an activity's track, iPhone and Mac: "Save as Course" on an activity with a route (iPhone detail screen; Mac inspector and context menu) and "New Course from Activity…" in the Courses list; on the Mac, a drag-copy of a done workout asks whether its route becomes the new plan's course (from MAC-108 via IOS-159); the route's points with the activity's heights, named after the activity, a copy the activity doesn't follow. Added 2026-12-12. **Built 2026-12-12** on `feature/IOS-164-course-from-activity`: `CourseFromActivity` (route points, the activity's heights, joined parts in order), "Save as Course" (iPhone ⋯ menu; Mac card menu and inspector), "New Course from Activity…" (`ActivityRoutePicker`, iPhone and Mac), the Mac's copy question (`routeCourseQuestion`, `useRouteAsCourse`). **Merged 2026-12-12** (#315).
 - [x] **IOS-165** (GeoMapKit, App) Hill shading and contour lines from the elevation model: the map blocks' height grids (IOS-163) shade the map on the iPhone and the Mac. Asked for 2026-12-12; needs IOS-163 merged first. Design agreed 2026-12-12 in `docs/design/hill-shading.md`: every map, strong, a setting each for hill shading and contour lines, contour lines in this ticket too. **Built 2026-12-12** on `feature/IOS-165-hill-shading` with GeoMapKit's terrain (its question 74, GeoMapKit#163): `MapHeights`, `MapTerrainState`, `appMapTerrain()` on every map, the switches in More ▸ Map Data, the Map Type sheet and the Mac's View menu.
 
+### The Planned Workout view (IOS-166 to IOS-169)
+
+Design and decisions (agreed 2026-12-13): `docs/design/planned-workout-view.md`. The planned workout gets the activity screen's design: the course's map at the top (or the sport on its intensity colour), title, an Expected details grid, compact cards, a ⋯ menu.
+
+- [ ] **IOS-166** (App) The new Planned Workout screen: the course map (fading into black; a tap opens the full map) or the sport picture at the top, title with place, sport and day, tags, the Watch banner, the Expected details grid with the course's climb, the course's Elevation card in the activity's style, the ⋯ menu with Edit… and Delete
+- [ ] **IOS-167** (App) The Steps card (intensity profile and a compact step table) and its detail screen: a row per step, the profile in view, a tapped step highlighted
+- [ ] **IOS-168** (App) Expected time in heart-rate zones from the steps (pace and power steps through the intensity profile's mapping; steps without a target as "No target")
+- [ ] **IOS-169** (App) The weather forecast line for outdoor workouts within about ten days: decide the source (WeatherKit recommended, the course start rounded) and the place without a course (none recommended), then fetch and show it
+
 ## FIT: Garmin/COROS import
 
 - [ ] **FIT-1** FIT/TCX activity import
