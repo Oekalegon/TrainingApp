@@ -1,0 +1,100 @@
+# The Planned Workout view (IOS-166 to IOS-169)
+
+**Status:** direction and choices agreed 2026-12-13; nothing built yet. Builds on the activity screen
+(`activity-sheet.md`, IOS-117 to IOS-137) and on courses (`courses.md`, IOS-156 to IOS-165).
+
+## Need
+
+`PlannedWorkoutDetailScreen` is still a grouped `Form`: a row with the sport's symbol, name and date, an "Apple Watch"
+warning, an "Expected" section, the full step cards, the course's map and Elevation sections (IOS-158), and a red Delete
+button at the bottom, with a pencil to edit. The activity screen next to it now has a picture at the top that fades into
+black, a details grid and compact cards that open their detail screens. The planned workout should look like it: the
+same design, with less to show, since nothing has been recorded yet. With a course, the map and the elevation profile
+are the point of the screen.
+
+## Scope
+
+- The iPhone. The views are built in TrainingAppKit and reuse the activity screen's parts (`ActivityHeader`,
+  `ActivityHeaderBackdrop`, `ActivityDetailsGrid`, `ActivityFigure`, the card headers), so the Mac can take them up with
+  IOS-135. The Mac's inspector is not changed here.
+- Pushed as now (IOS-117), on black, with the cards dark grey.
+- The edit sheet (`PlannedWorkoutSheet`) is not changed.
+
+## Layout
+
+From top to bottom, each part left out when it has nothing to show:
+
+1. **The picture.** With a course: the course's map, fading into the black below it as an activity's route does
+   (`ActivityHeaderPicture.route`, the course line in the route's orange with the green start and red end). A tap opens
+   the course's full map (`CourseMapScreen`). The race-day workout shows the race's course when it has none of its own
+   (`courses.md`). Without a course: the sport's symbol on the workout's intensity colour (decided 2026-12-13), as an
+   activity without a route. The intensity comes from the steps, as the workout's card has it (IOS-101).
+   The map follows the same rules as the activity's header: a picture without labels or park borders, never downloads
+   from here, and the line on a plain background when the blocks aren't on the phone ("Map not downloaded yet", IOS-160).
+   The map type is automatic by the clock, as for other maps that aren't of an activity.
+2. **The title**, with the place above it (the town at the course's start, as for an activity; none without a course),
+   the sport and venue under it in the intensity colour, and the day (a plan has a day, no time).
+   **Tags** as chips: the tag the plan would give a linked activity (Long Run, Race, Recovery, Workout; IOS-120).
+3. **The weather forecast line** (IOS-169), where the activity has its weather line. See below.
+4. **The Apple Watch banner**, only when the workout can't go on the Watch (MVP2-122): the reason, in an orange card
+   like the overlap banner, under the title.
+5. **The details grid**, under "Expected": duration, distance and load first, then climb. A forecast or estimate is
+   grey, as the planned figures on the activity's planned workout card are, with the basis ("From your paces of …") in
+   the grid's footnote where the activity has its load footnote. **Climb** is the course's ascent, in elevation brown
+   (decided 2026-12-13); without a course or heights it is left out.
+6. **Steps** (IOS-167; decided 2026-12-13): a card with the intensity profile across the top and a compact table of the
+   steps under it (step, duration or distance, target), repeats as one row with their count. A tap on the card pushes its
+   detail screen: one row per step, repeats unfolded, with the profile staying in view while the rows scroll and a tapped
+   step highlighted on it, as the activity's planned workout detail does (IOS-126).
+7. **Elevation**: the course's profile against distance (`CourseElevationCard`, IOS-157) with its climbs and
+   descents, in the activity's card style; a tap pushes `CourseElevationDetailScreen`. A drawn course keeps the heights'
+   credit under it (IOS-163). The separate map card goes, since the map is the picture at the top.
+8. **Expected time in zones** (IOS-168; decided 2026-12-13): the planned time in each heart-rate zone, in the zone
+   colours of the heart rate card, as a bar per zone with its time and share, like the activity's zones table.
+
+A course this phone doesn't have says so in a line where the Elevation card would be ("This course isn’t on this
+device."), and the top falls back to the sport's picture.
+
+## The ⋯ menu
+
+Decided 2026-12-13: the actions move into a ⋯ menu, as on the activity screen (IOS-119), replacing the pencil and the
+red button at the bottom.
+
+- **Edit…** opens `PlannedWorkoutSheet` as the pencil does now.
+- **Delete**, behind the same confirmation; it pops the screen.
+
+Later actions (move to another day, send to the Watch now, attach a course) can join it.
+
+## Expected time in zones
+
+- A step with a heart-rate target counts in its zone. A step with a pace or power target counts in the zone the
+  intensity profile gives it (the mapping the cards already use, IOS-106). A step with neither (an open warm-up, a
+  rest) counts under "No target", shown last in grey.
+- The time of a distance step is its forecast from the athlete's paces, as the Expected duration is, so the card is
+  marked as a forecast when any step is.
+- The zones are today's, since the workout is still to come.
+- Left out when no step has a target.
+
+## The weather forecast
+
+Asked for 2026-12-13, with questions still open (IOS-169 starts with them):
+
+- **Source.** WeatherKit is the obvious one (Apple's, on the device's own framework), but it sends a location to Apple.
+  The app has so far kept everything about the athlete's routes off third parties (courses, `courses.md`). Recommended:
+  WeatherKit, sending only the course start rounded to about 1 km.
+- **Where**, without a course: the place of the athlete's last outdoor activity, or no forecast. Recommended: no
+  forecast without a course, to need no location permission.
+- **When**: only for outdoor workouts (the weather line's rule, IOS-137) within the forecast's range (about ten days).
+  The day's forecast, with its high and low, since a plan has no time.
+- **Shown** as the weather line (the condition's symbol, temperature, humidity), and wind when the source has it, which
+  matters more for a plan than afterwards. "Forecast" in small type under it.
+- Fetched when the screen opens, at most once an hour per workout; nothing shown when it fails or there is no network.
+
+## Tickets
+
+| Ticket | Part | What |
+| --- | --- | --- |
+| IOS-166 | App | The new Planned Workout screen: the course map or sport picture at the top, title, tags, the Watch banner, the Expected details grid with climb, the Elevation card in the activity's style, the ⋯ menu with Edit… and Delete |
+| IOS-167 | App | The Steps card (intensity profile and step table) and its detail screen with a row per step and a highlighted step |
+| IOS-168 | App | Expected time in heart-rate zones, from the steps |
+| IOS-169 | App | The weather forecast line: decide source and place, then fetch and show it |
