@@ -34,7 +34,9 @@ public struct AppTabView: View {
     @State private var selectedTab = AppTab.dashboard
     /// The More tab's pushed screens (MVP2-123), kept here so the Watch permission banner can open
     /// the Apple Watch synchronisation screen directly.
-    @State private var morePath: [MoreRoute] = []
+    /// A `NavigationPath`, not `[MoreRoute]`: with a path of one type, the screens pushed with values of other types (the
+    /// Workout Library's kind ▸ folder ▸ template) are kept off it, and only the first of those levels pushes.
+    @State private var morePath = NavigationPath()
     /// The tab bar's search field (MVP2-21).
     @State private var searchText = ""
     @Environment(\.scenePhase) private var scenePhase
@@ -117,7 +119,7 @@ public struct AppTabView: View {
     /// Opens the More tab's Apple Watch synchronisation screen: the Watch permission banner's button, on the Dashboard
     /// and the week screen (IOS-116).
     private func showWatchSettings() {
-        morePath = MoreRoute.watchSettings
+        morePath = NavigationPath(MoreRoute.watchSettings)
         selectedTab = .more
     }
 

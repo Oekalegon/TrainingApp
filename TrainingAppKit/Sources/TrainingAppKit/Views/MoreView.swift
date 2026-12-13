@@ -22,7 +22,7 @@ struct MoreView: View {
     /// The week view model the screens' edits go through (MVP2-132).
     let microCycleViewModel: MicroCycleViewModel
     /// The screens currently pushed, owned by `AppTabView`.
-    @Binding var path: [MoreRoute]
+    @Binding var path: NavigationPath
     let isResyncing: Bool
     let onResync: () -> Void
     let isDeduplicating: Bool
