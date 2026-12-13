@@ -1467,3 +1467,29 @@ Data and in the Map Type sheet under "All Maps"; they apply to every map on the 
 ## New activities (IOS-146)
 
 When an activity comes in, its Edit screen opens by itself, titled "New Activity", with the date, distance and duration on top. With several waiting they come one at a time, oldest first, counted in the title, with Skip All. An activity is asked about once, saved or not; so once something is entered a swipe no longer closes the sheet, and Skip All asks first. The sheet waits while another sheet or alert is up. Only activities started after the app first looked, and in the last 7 days, are asked about, so a first import of a history asks nothing. What was asked is kept on the device; nothing is synced.
+
+## New-workout notification (IOS-174)
+
+When a workout arrives while the app is in the background (HealthKit's background delivery, MVP2-121: from the Watch,
+Health or another app writing to Health), the phone shows a notification: the workout's name as its title (the
+athlete's own, else its plan's workout, else the sport), the sport under it when the name isn't the sport, and
+"42:10 · 8.2 km · Load 65" (duration, distance and TRIMP as the workout cards show them; a missing distance or load is
+left out). A tap opens the app on the Dashboard with the activity pushed (IOS-117); the New Activity sheet (IOS-146)
+then comes up as usual. One notification per workout.
+
+Which workouts notify (`NewWorkoutNotifier`, decided 2026-12-13):
+
+- Only those imported while the app is in the background or was launched there; one imported while the app is open
+  is already on screen. Every check, also one in the foreground (when the app becomes active and after an import in
+  the app), records the recent activities as seen, so they don't notify later.
+- Only those started in the last 24 hours and after the notifier first ran, so neither the first import of a history,
+  nor a backfill, nor an old workout that turns up late notifies.
+- Not calendar placeholders, nor a join of activities already seen.
+- What was seen is kept in `UserDefaults` on the device for two days; nothing is synced.
+
+Permission is asked once Health is connected and the introduction is over (the first time the app is active after
+that), never on the very first launch, and again only by turning the switch on while never asked. More ▸ General ▸
+Notifications has a "New Workouts" switch, on by default; with notifications off for the app in Settings it says so
+and links there. `UNUserNotificationCenter` is behind `WorkoutNotificationPosting`, so tests never touch it; the app
+delegate makes `WorkoutNotificationDelegate` the center's delegate at launch, and a tap passes the activity id through
+`WorkoutNotificationRouter` to the tabs.

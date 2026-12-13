@@ -18,6 +18,8 @@ enum MoreRoute: Hashable {
     case watchAlerts
     case watchScreens
     case calendar
+    /// The new-workout notification's switch (IOS-174).
+    case notifications
     case mapData
     case developer
 
@@ -42,6 +44,7 @@ enum MoreRoute: Hashable {
         case .watchAlerts: "Alerts During a Run"
         case .watchScreens: "Run Screens"
         case .calendar: "Calendar"
+        case .notifications: "Notifications"
         case .mapData: "Map Data"
         case .developer: "Developer"
         }
@@ -64,6 +67,7 @@ enum MoreRoute: Hashable {
         case .watchAlerts: "speaker.wave.2"
         case .watchScreens: "rectangle.stack"
         case .calendar: "calendar"
+        case .notifications: "bell.badge"
         case .mapData: "map"
         case .developer: "wrench.and.screwdriver"
         }
