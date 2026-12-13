@@ -197,26 +197,26 @@ As built (IOS-105, `WorkoutCard` and `WorkoutCardModel`):
   workout's overlap warning and a planned one's Apple Watch status.
 
 Runs show an **intensity profile** as the card's background, since there isn't room for a separate one (decided
-2026-12-05): bars along the bottom edge over the full width, width as time, height and color as intensity (low green,
-moderate yellow, high red). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without
+2026-12-05): bars along the bottom edge over the full width, width as time, height and color as intensity (the heart-rate
+zone, in the zone's colour from blue to red; low green, moderate yellow and high red until IOS-173). A planned workout's comes from its steps, an activity's from its heart-rate zones. Without
 that data, and for strength, the card has no profile. (This is our reading of the colored pattern in the sketch.)
 
 As built (IOS-106, `IntensityProfile` and `IntensityProfileView`):
 
-- The tallest bar (high) is 60% of the card's height, moderate two thirds of that and low 40% of it. A solid strip
+- The tallest bar (zone 5) is 60% of the card's height; zones 4 to 1 are 80%, 60%, 45% and 30% of that (IOS-173). A solid strip
   along the bottom edge shows the colours in full; above it the bars are mixed half towards grey, at 15% opacity for
   done runs and 9% for planned ones, to leave the figures their contrast (decided 2026-12-06). Increase Contrast
-  changes nothing in the profile. With Differentiate Without Color on, the strip is 4, 6.7 and 10 pt high for low,
-  moderate and high instead of 5 pt for all.
-- Zones 1 and 2 (and below) are low, 3 moderate, 4 and 5 high.
+  changes nothing in the profile. With Differentiate Without Color on, the strip is 3 to 10 pt high from zone 1 to
+  zone 5 instead of 5 pt for all.
+- Each bar is in one of the five zones (IOS-173; until then zones 1 and 2 were low, 3 moderate, 4 and 5 high).
 - A planned run's steps are as wide as they are expected to take at the pace model's paces, repetitions written out;
   where the card's duration is forecast from the pace history, a distance or open step's width can differ from it. Targets are read as for the
-  badge's intensity, but a warm-up or cool-down with a hard target shows as hard; a step without a target is moderate
-  if it is work and low otherwise.
-- A done run's time is cut into 60 equal stretches, each at the level of its average heart rate under the zones in
-  force when it started; a pause leaves a gap.
+  expected time in zones (a heart-rate zone or range, a pace, an RPE), so a warm-up or cool-down with a hard target
+  shows as hard; a step without a target is in zone 3 if it is work and zone 1 otherwise.
+- A done run's time is cut into 60 equal stretches, each in the zone of its average heart rate under the zones in
+  force when it started (below zone 1 counts as zone 1); a pause leaves a gap.
 - Only runs have a profile. A missed workout has none, as it shows no intensity.
-- VoiceOver hears the spread, e.g. "Intensity profile: 70% low, 30% high".
+- VoiceOver hears the spread, e.g. "Intensity profile: 70% zone 1, 30% zone 4".
 
 ## The week screen
 

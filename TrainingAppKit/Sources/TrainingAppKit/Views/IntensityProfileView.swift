@@ -1,4 +1,5 @@
 import SwiftUI
+import TrainingCore
 
 /// The bars of a run's ``IntensityProfile`` as the background of its card (IOS-106): along the bottom edge over the
 /// full width, width as time, height and colour as intensity. The bars are faint and greyed, so the figures over them
@@ -15,24 +16,24 @@ struct IntensityProfileView: View {
     /// The tallest bar's height as a part of the card's.
     static let heightFraction = 0.6
 
-    /// The height of a level's strip: the same for every level, unless colour mustn't be the only sign. Even the
-    /// tallest stays within the card's padding, under the figures.
-    static func stripHeight(of level: WorkoutIntensityLevel, differentiateWithoutColor: Bool) -> CGFloat {
-        differentiateWithoutColor ? 10 * level.barHeight : 5
+    /// The height of a zone's strip: the same for every zone, unless colour mustn't be the only sign. Even the tallest
+    /// stays within the card's padding, under the figures.
+    static func stripHeight(of zone: HeartRateZone, differentiateWithoutColor: Bool) -> CGFloat {
+        differentiateWithoutColor ? 10 * zone.barHeight : 5
     }
     /// How far a bar's colour is mixed towards grey above the strip.
     private static let greying = 0.5
 
     var body: some View {
         Canvas { context, size in
-            let opacity = isPlanned ? WorkoutIntensityLevel.plannedOpacity : WorkoutIntensityLevel.doneOpacity
-            // One path per level, so that bars of a level that touch show no seam.
-            for level in WorkoutIntensityLevel.allCases {
+            let opacity = isPlanned ? HeartRateZone.plannedProfileOpacity : HeartRateZone.doneProfileOpacity
+            // One path per zone, so that bars of a zone that touch show no seam.
+            for zone in HeartRateZone.allCases {
                 var bars = Path()
                 var strip = Path()
-                let stripHeight = Self.stripHeight(of: level, differentiateWithoutColor: differentiateWithoutColor)
-                let height = size.height * Self.heightFraction * level.barHeight
-                for bar in profile.bars where bar.level == level {
+                let stripHeight = Self.stripHeight(of: zone, differentiateWithoutColor: differentiateWithoutColor)
+                let height = size.height * Self.heightFraction * zone.barHeight
+                for bar in profile.bars where bar.zone == zone {
                     let rect = CGRect(
                         x: bar.start * size.width, y: size.height - height,
                         width: bar.width * size.width, height: height
@@ -42,8 +43,8 @@ struct IntensityProfileView: View {
                         x: rect.minX, y: size.height - stripHeight, width: rect.width, height: stripHeight
                     ))
                 }
-                context.fill(bars, with: .color(level.color.mix(with: .gray, by: Self.greying).opacity(opacity)))
-                context.fill(strip, with: .color(level.color))
+                context.fill(bars, with: .color(zone.color.mix(with: .gray, by: Self.greying).opacity(opacity)))
+                context.fill(strip, with: .color(zone.color))
             }
         }
         .allowsHitTesting(false)

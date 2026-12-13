@@ -218,17 +218,17 @@ struct WorkoutCardModelTests {
 
     @Test("a run's profile goes on its card and its spread to VoiceOver")
     func profile() {
-        let profile = IntensityProfile(bars: [.init(start: 0, width: 1, level: .low)])
+        let profile = IntensityProfile(bars: [.init(start: 0, width: 1, zone: .recovery)])
         var doneContent = content()
         doneContent.profile = profile
         let doneCard = done(doneContent)
         #expect(doneCard.profile == profile)
-        #expect(doneCard.accessibilityValue == "Intensity profile: 100% low")
+        #expect(doneCard.accessibilityValue == "Intensity profile: 100% zone 1")
         var plannedRun = plannedContent()
         plannedRun.profile = profile
         let plannedCard = WorkoutCardModel.planned(plannedRun, locale: locale)
         #expect(plannedCard.profile == profile)
-        #expect(plannedCard.accessibilityValue == "Intensity profile: 100% low")
+        #expect(plannedCard.accessibilityValue == "Intensity profile: 100% zone 1")
         #expect(done(content()).profile == nil)
     }
 }

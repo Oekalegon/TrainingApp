@@ -21,12 +21,17 @@ struct PlannedStepTableTests {
         ])
     }
 
-    @Test("the card lists a repeated step once with its count; the detail unfolds the repetitions")
+    @Test("the card lists a repeated block's steps once under its count; the detail unfolds the repetitions")
     func compactAndUnfolded() {
         let table = PlannedStepTable(intervals(), athlete: athlete, distanceSystem: .metric)
 
         #expect(table.compactRows.map(\.title) == ["Warm-up", "Work", "Recovery", "Cool-down"])
-        #expect(table.compactRows.map(\.repeatText) == [nil, "× 2", "× 2", nil])
+        #expect(table.compactRows.allSatisfy { $0.repeatText == nil })
+        #expect(table.compactRows.map(\.id) == Array(0..<4))
+        #expect(table.groups.map(\.repetitions) == [1, 2, 1])
+        #expect(table.groups.map { $0.rows.map(\.title) } == [["Warm-up"], ["Work", "Recovery"], ["Cool-down"]])
+        #expect(table.groups.map(\.headerText) == [nil, "Repeats × 2", nil])
+        #expect(table.groups[1].spokenHeader == "Repeats 2 times")
         #expect(table.compactRows.map(\.goal) == ["10:00", "5:00", "2:30", "5:00"])
         #expect(table.compactRows.allSatisfy { $0.span == nil })
 
@@ -48,18 +53,19 @@ struct PlannedStepTableTests {
         for (previous, next) in zip(spans, spans.dropFirst()) {
             #expect(abs(previous.upperBound - next.lowerBound) < 1e-9)
         }
-        // The levels the profile draws: a work step is high, its repeat too; the compact row takes it.
-        #expect(table.rows.map(\.level) == [.low, .high, .low, .high, .low, .low])
-        #expect(table.compactRows[1].level == .high)
+        // The zones the profile draws: a work step is in its target's zone, its repeat too; the compact row takes it.
+        // The cool-down without a target is in zone 1, as an easy step is assumed to be.
+        #expect(table.rows.map(\.zone) == [.recovery, .threshold, .recovery, .threshold, .recovery, .recovery])
+        #expect(table.compactRows[1].zone == .threshold)
         #expect(table.profile != nil)
     }
 
-    @Test("another sport has the rows without a profile, levels or spans")
+    @Test("another sport has the rows without a profile, zones or spans")
     func otherSport() {
         let table = PlannedStepTable(intervals(sport: .cycling), athlete: athlete, distanceSystem: .metric)
         #expect(table.profile == nil)
         #expect(table.rows.count == 6)
-        #expect(table.rows.allSatisfy { $0.span == nil && $0.level == nil })
+        #expect(table.rows.allSatisfy { $0.span == nil && $0.zone == nil })
         #expect(table.compactRows.count == 4)
     }
 
@@ -80,7 +86,7 @@ struct PlannedStepTableTests {
     func spokenText() {
         let table = PlannedStepTable(intervals(), athlete: athlete, distanceSystem: .metric)
         let work = table.compactRows[1]
-        #expect(PlannedStepTable.spokenText(of: work) == "Work, 2 times, 5:00, \(work.target ?? "")")
+        #expect(PlannedStepTable.spokenText(of: work) == "Work, 5:00, \(work.target ?? "")")
         #expect(PlannedStepTable.spokenText(of: table.rows[3]).hasPrefix("Work, 2 of 2, 5:00"))
         #expect(PlannedStepTable.spokenText(of: table.rows.last!) == "Cool-down, 5:00")
     }

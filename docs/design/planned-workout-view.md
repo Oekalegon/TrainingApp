@@ -43,7 +43,7 @@ From top to bottom, each part left out when it has nothing to show:
    the grid's footnote where the activity has its load footnote. **Climb** is the course's ascent, in elevation brown
    (decided 2026-12-13); without a course or heights it is left out.
 6. **Steps** (IOS-167; decided 2026-12-13): a card with the intensity profile across the top and a compact table of the
-   steps under it (step, duration or distance, target), repeats as one row with their count. A tap on the card pushes its
+   steps under it (step, duration or distance, target), a repeated block's steps once under "Repeats × 5" (IOS-173). A tap on the card pushes its
    detail screen: one row per step, repeats unfolded, with the profile staying in view while the rows scroll and a tapped
    step highlighted on it, as the activity's planned workout detail does (IOS-126).
 7. **Elevation**: the course's profile against distance (`CourseElevationCard`, IOS-157) with its climbs and
@@ -151,6 +151,21 @@ Asked for 2026-12-13; the questions were settled the same day:
 - The "Apple Weather" mark and a "Data Sources" link last on the screen, which Apple asks for with its forecasts.
 - The WeatherKit entitlement is on the iPhone and Mac apps; the capability must be on the app's identifier in the
   developer portal. Only the iPhone shows forecasts so far.
+
+## As built (IOS-173)
+
+Asked for 2026-12-13, after seeing the view on the phone.
+
+- The intensity profile (the Steps card, its detail and the week's cards, planned and done) is drawn in the five
+  heart-rate zones' own colours, blue to red as everywhere else, instead of three levels: a zone-1 warm-up is blue,
+  zone 2 green, zone 4 orange, zone 5 red. Each step's zone is its target's as `plannedTimeInZones` reads it, so an RPE
+  or a pace has the zone of its effort; a step without a readable target has the zone assumed for its role (zone 3
+  for work, zone 1 otherwise). A done run's bars are in the zone of their average heart rate.
+- The Steps card groups a repeated block: a "Repeats × 9" header, the block's steps indented under it once each.
+- Expected time in zones lets heart rate pass through the zones in between from one step to the next
+  (`PlannedZoneRows.passage`): half a zone's passage still in the zone before, a whole one in each zone between,
+  about 20 s a zone going up and 40 s coming down, at most three quarters of the step. A step without a target breaks
+  the chain. The footer says so.
 
 ## Tickets
 

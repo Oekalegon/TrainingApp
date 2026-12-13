@@ -231,8 +231,8 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   Load is in the text colour; a missed workout's are all grey. The name is in bold body size; the figures are bold and a step smaller, so the name is larger than
   them (IOS-101). The form card (IOS-104) uses the same style.
 - **Intensity profile** (IOS-106). A run's card has bars along its bottom edge, behind the figures, over the full
-  width: width as time, height and colour as intensity (`WorkoutIntensityLevel`: low green, moderate yellow, high
-  red, each taller than the one below). A planned run's come from its steps, a done one's from its heart rate; other
+  width: width as time, height and colour as intensity (the heart-rate zone, in the zone's colour from blue to red,
+  each taller than the one below; three levels until IOS-173). A planned run's come from its steps, a done one's from its heart rate; other
   sports, runs without the data and missed workouts have none. A solid strip along the bottom edge shows the colours; the bars above it are greyed and faint, fainter when
   planned. With Differentiate Without Color on, the strip is also taller the harder it is. See
   [`ios-redesign.md`](ios-redesign.md) for the rules (`IntensityProfile`). Cached per activity and plan, like the
