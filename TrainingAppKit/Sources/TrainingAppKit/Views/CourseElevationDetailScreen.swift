@@ -61,7 +61,7 @@ public struct CourseElevationDetailScreen: View {
                 } header: {
                     Text("Climbs and Descents")
                 } footer: {
-                    Text(ActivityClimb.tableFooter(in: system))
+                    Text(ActivityClimb.tableFooter(in: system)).wrapsInListFooter()
                 }
             }
             if !elevation.zones.isEmpty {
@@ -70,7 +70,7 @@ public struct CourseElevationDetailScreen: View {
                 }
             }
         }
-        .navigationTitle("Elevation")
+        .detailScreenTitle("Elevation")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

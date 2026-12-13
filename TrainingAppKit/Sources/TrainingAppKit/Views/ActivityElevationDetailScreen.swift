@@ -65,7 +65,7 @@ struct ActivityElevationDetailScreen: View {
                 } header: {
                     Text("Climbs and Descents")
                 } footer: {
-                    Text(ActivityClimb.tableFooter(in: system))
+                    Text(ActivityClimb.tableFooter(in: system)).wrapsInListFooter()
                 }
             }
             if !elevation.zones.isEmpty {
@@ -77,7 +77,7 @@ struct ActivityElevationDetailScreen: View {
                 watchSection(recorded)
             }
         }
-        .navigationTitle("Elevation")
+        .detailScreenTitle("Elevation")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -150,7 +150,7 @@ struct ActivityElevationDetailScreen: View {
         } header: {
             Text("Recorded by the Watch")
         } footer: {
-            Text("The figures above come from the route. The Watch measures its own with its barometer, which can be off when clothing covers it.")
+            Text("The figures above come from the route. The Watch measures its own with its barometer, which can be off when clothing covers it.").wrapsInListFooter()
         }
     }
 }

@@ -42,7 +42,7 @@ struct ActivityRunningDynamicsDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(metrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
+        .detailScreenTitle(metrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

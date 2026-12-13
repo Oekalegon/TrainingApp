@@ -49,6 +49,21 @@ struct ActivityElevationCard: View {
     }
 
     private var chart: some View {
+        ActivityElevationChart(
+            viewModel: viewModel, elevation: elevation, system: system, highlightedClimb: highlightedClimb)
+    }
+}
+
+/// The altitude over time with the climb and descent marked: the elevation card's chart, and the profile pinned above the
+/// Mac's workout info panel (MAC-112).
+struct ActivityElevationChart: View {
+    let viewModel: ActivityDetailViewModel
+    let elevation: ActivityElevation
+    var system: DistanceSystem = .deviceDefault
+    var highlightedClimb: Int?
+    var height: CGFloat = 90
+
+    var body: some View {
         Chart {
             ActivityStretchMarks(span: elevation.span(ofClimb: highlightedClimb))
             ActivityStepMarks(steps: viewModel.chartData.steps, showsBands: false)
@@ -60,7 +75,7 @@ struct ActivityElevationCard: View {
         .activityTimeAxisLine()
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis(.hidden)
-        .activityChartSizing(height: 90)
+        .activityChartSizing(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Elevation over time")
         .accessibilityValue(

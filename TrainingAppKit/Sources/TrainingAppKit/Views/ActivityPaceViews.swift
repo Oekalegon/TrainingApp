@@ -190,7 +190,7 @@ struct ActivityPaceDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(title)
+        .detailScreenTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

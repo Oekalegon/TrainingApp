@@ -104,7 +104,7 @@ struct MonthCalendarCardTests {
             Issue.record("not a planned workout")
             return
         }
-        #expect(entry.load == planned.load)
+        #expect(entry.load == planned.detail.summary.load)
         // Refined by the completed plan, so not the plain estimate.
         let plain = TRIMPPlanEstimator().estimatedLoad(for: steady, athlete: athlete).value
         #expect(entry.load != plain)

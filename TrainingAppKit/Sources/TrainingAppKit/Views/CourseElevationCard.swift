@@ -57,6 +57,19 @@ public struct CourseElevationCard: View {
     }
 
     private var chart: some View {
+        CourseElevationChart(elevation: elevation, system: system, highlightedClimb: highlightedClimb)
+    }
+}
+
+/// The course's altitude against the distance: the Elevation card's chart, and the profile pinned above the Mac's
+/// workout info panel (MAC-112).
+struct CourseElevationChart: View {
+    let elevation: CourseElevation
+    var system: DistanceSystem = .deviceDefault
+    var highlightedClimb: Int?
+    var height: CGFloat = 90
+
+    var body: some View {
         Chart {
             ActivityStretchMarks(span: elevation.span(ofClimb: highlightedClimb))
             CourseElevationLineMarks(elevation: elevation, system: system)
@@ -65,7 +78,7 @@ public struct CourseElevationCard: View {
         .chartYScale(domain: elevation.yDomain(in: system))
         .courseDistanceAxis(system: system)
         .chartYAxis(.hidden)
-        .activityChartSizing(height: 90)
+        .activityChartSizing(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Elevation over the course")
         .accessibilityValue(elevation.spokenSummary(in: system) + elevation.spokenHighlight(ofClimb: highlightedClimb))

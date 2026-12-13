@@ -215,7 +215,7 @@ struct ActivityHeartRateDetailScreen: View {
                 timeInZoneSection
             }
         }
-        .navigationTitle("Heart Rate")
+        .detailScreenTitle("Heart Rate")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

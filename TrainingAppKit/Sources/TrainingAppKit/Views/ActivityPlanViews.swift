@@ -116,7 +116,7 @@ struct ActivityPlanDetailScreen: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { pinnedCharts }
-        .navigationTitle("Planned Workout")
+        .detailScreenTitle("Planned Workout")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

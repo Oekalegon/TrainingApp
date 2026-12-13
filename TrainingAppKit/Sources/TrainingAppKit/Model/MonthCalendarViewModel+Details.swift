@@ -17,12 +17,10 @@ extension MonthCalendarViewModel {
 
         /// A plan without its completed workout here: still to do, missed, or done and not uploaded.
         struct Planned {
-            /// The expected load, `nil` when the plan's workout is gone and it has no load of its own.
-            let load: Double?
-            let isLoadEstimated: Bool
-            /// Empty when the plan's workout is no longer in the library.
-            let steps: [WorkoutBlockCard]
-            let isWorkoutMissing: Bool
+            /// The iPhone's Planned Workout view model (IOS-166), for the info panel's tabs (MAC-112). Nothing here
+            /// touches the Watch, so it has no scheduler.
+            let detail: PlannedWorkoutDetailViewModel
+            @MainActor var isWorkoutMissing: Bool { detail.workout == nil }
         }
 
         enum Content {
@@ -50,22 +48,28 @@ extension MonthCalendarViewModel {
         if entry.status == .completed {
             guard let activity = model.activities.first(where: { $0.id == entry.id }) else { return nil }
             let steps = MicroCycleViewModel.linkedSteps(of: activity, workout: workout)
+            // The plan's steps against what was done, for the Steps tab (MAC-112); the Mac doesn't change the link.
+            let planLink = plan.map { plan in
+                PlanLinkContext(
+                    linkedPlan: PlanLinkContext.PlanOption(
+                        id: plan.id, title: workout?.name ?? entry.title, extent: nil, isExtentEstimated: false),
+                    linkedPlanSteps: steps.blocks, linkedPlanStepsAreRecorded: steps.areRecorded,
+                    linkedPlanAfter: steps.after, isAmbiguous: false, candidates: [])
+            }
             return EntryDetails(date: activity.start, content: .completed(EntryDetails.Completed(
                 activity: ActivityDetailViewModel(
-                    activity: activity, athlete: model.athlete, planWorkout: workout, title: entry.title
+                    activity: activity, athlete: model.athlete, planLinkContext: planLink, planWorkout: workout,
+                    title: entry.title, intensity: intensity(of: activity), tags: model.tags(for: activity),
+                    shoes: model.shoes
                 ),
                 plannedName: workout?.name, steps: steps.blocks, stepsAreRecorded: steps.areRecorded, after: steps.after
             )))
         }
 
         guard let plan else { return nil }
-        let summary = MicroCycleViewModel.PlannedCardSummary.make(
-            plan: plan, workout: workout, athlete: model.athlete,
-            calculator: StatisticsCalculator(estimator: await model.refinedEstimator())
-        )
-        return EntryDetails(date: plan.date, content: .planned(EntryDetails.Planned(
-            load: summary.load, isLoadEstimated: summary.isLoadEstimated,
-            steps: workout.map { WorkoutBlockCard.cards(for: $0.blocks) } ?? [], isWorkoutMissing: workout == nil
-        )))
+        let detail = PlannedWorkoutDetailViewModel(
+            model: model, plan: plan, statisticsCalculator: StatisticsCalculator(estimator: await model.refinedEstimator()),
+            scheduler: nil)
+        return EntryDetails(date: plan.date, content: .planned(EntryDetails.Planned(detail: detail)))
     }
 }

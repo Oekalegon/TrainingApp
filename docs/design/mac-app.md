@@ -331,6 +331,22 @@ a session and asks above that.
 - The Mac still builds the whole history by itself (decided 2026-12-08). Asking from the Mac, by opening a workout there,
   waits until the Mac shows a workout's map.
 
+**Built 2026-12-13, the workout info panel** (MAC-112, choices made 2026-12-13): the inspector on a workout is the iPhone's
+activity view (IOS-117 to IOS-141) or Planned Workout view (IOS-166 to IOS-169), one icon tab per section, in a segmented row
+like the sidebar's, with the tab's name under it and as its tooltip:
+
+- **Above the tabs, on every tab:** the map (180 points, still; a click opens it to pan and zoom) and the elevation profile
+  (a click shows the Elevation tab): a done workout's route, or a plan's course. They stay put; only the tab scrolls.
+- **A done workout:** Summary (name, sport in the intensity's colour, date, tags, weather, the details grid, notes, the plan
+  it completes, Save as Course), Heart Rate, Pace or Speed, Splits, Elevation, Steps (the plan against what was done),
+  Running Dynamics or Cadence; each tab is there only when the workout has something for it. View-only, as before.
+- **A plan:** Summary (name, sport, day, tags, the Expected grid, then the sheet's fields, each change saved as before),
+  Steps, Elevation (with a course) and Expected Time in Zones. A plan done and not uploaded shows no fields.
+- The tab chosen stays chosen from one workout to the next (`workoutInfoTab`), and falls back to Summary where the workout
+  has no such tab. The tabs are the iPhone's detail screens themselves; in the panel they leave the window's title alone
+  (`isInWorkoutInfoPanel`), and a Mac list's footers get room for a few lines (`wrapsInListFooter`).
+- No weather forecast for plans on the Mac yet: WeatherKit isn't set up there (`plannedForecasts` is `nil`).
+
 **Built 2026-12-09, route maps on the Mac** (MVP4-107, part b, and the rest of MVP4-107):
 
 - The workout inspector shows a completed workout's route on a map at the top (220 points high, still, so it doesn't take the
@@ -389,7 +405,7 @@ a session and asks above that.
   pace charts, time in zones, and the planned steps with what was done in each. A click beside the workouts or Escape
   deselects. A selected plan stays selected when its completed workout arrives (MAC-104).
 - The inspector shows a plan not yet done, or missed, as the fields of the iPhone's sheet (name, venue, date, parameters,
-  load, replacing the workout, guardrail warnings) above its steps. Each change is saved when it is finished: a slider let
+  load, replacing the workout, guardrail warnings) on its Summary tab (MAC-112, below). Each change is saved when it is finished: a slider let
   go, a date or venue picked, Return or leaving the name or load field. A plan changed elsewhere in the meantime is not
   overwritten, and the fields then show what is stored. **Delete** is in the workout's context menu and on the Delete key,
   and keeps the workout in the library. Nothing is sent to the Watch from the Mac (MAC-104).

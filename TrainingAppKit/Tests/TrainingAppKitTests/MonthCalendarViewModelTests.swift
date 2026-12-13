@@ -219,9 +219,9 @@ struct MonthCalendarViewModelTests {
         let details = try #require(await viewModel.details(of: entry))
 
         guard case .planned(let planned) = details.content else { Issue.record("not a plan"); return }
-        #expect(planned.load == 70)
-        #expect(!planned.isLoadEstimated)
-        #expect(!planned.steps.isEmpty)
+        #expect(planned.detail.summary.load == 70)
+        #expect(!planned.detail.summary.isLoadEstimated)
+        #expect(!planned.detail.stepCards.isEmpty)
         #expect(!planned.isWorkoutMissing)
         #expect(viewModel.calendar.isDate(details.date, inSameDayAs: day(1)))
     }
@@ -236,14 +236,14 @@ struct MonthCalendarViewModelTests {
         let doneEntry = try #require(all.first { $0.id == done.id })
         let doneDetails = try #require(await viewModel.details(of: doneEntry))
         guard case .planned(let uploadedLater) = doneDetails.content else { Issue.record("not a plan"); return }
-        #expect(!uploadedLater.steps.isEmpty)
+        #expect(!uploadedLater.detail.stepCards.isEmpty)
 
         let orphanEntry = try #require(all.first { $0.id == orphan.id })
         let orphanDetails = try #require(await viewModel.details(of: orphanEntry))
         guard case .planned(let missing) = orphanDetails.content else { Issue.record("not a plan"); return }
         #expect(missing.isWorkoutMissing)
-        #expect(missing.steps.isEmpty)
-        #expect(missing.load == nil)
+        #expect(missing.detail.stepCards.isEmpty)
+        #expect(missing.detail.summary.load == nil)
     }
 
     @Test("A completed workout's figures are written the same for the sheet and the inspector")
@@ -272,6 +272,8 @@ struct MonthCalendarViewModelTests {
             #expect(completed.plannedName == (entry.id == activity.id ? "Steady" : nil))
             #expect(completed.steps.isEmpty == (entry.id != activity.id))
             #expect(!completed.stepsAreRecorded)
+            // The info panel's Steps tab (MAC-112): the plan against what was done.
+            #expect((completed.activity.planComparison != nil) == (entry.id == activity.id))
         }
         #expect(entries(viewModel).count == 2)
     }
