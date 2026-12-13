@@ -1,16 +1,16 @@
 import SwiftUI
 import TrainingCore
 
-/// The screen pushed when a planned activity's card is tapped (MVP2-38; a sheet until IOS-117): a read-only summary of the
-/// workout — name, sport and venue, date, why it can't go on the Apple Watch if it can't (MVP2-122), expected
-/// duration/distance/load (estimates with a "Forecast"/"Estimate" caption, MVP2-8),
-/// the step cards — with a pencil that opens ``PlannedWorkoutSheet`` in
-/// edit mode and a Delete button at the bottom behind a confirmation alert. It is pushed onto the tab's
-/// navigation stack, so the back button closes it, and a delete pops it.
+/// The screen pushed when a planned activity's card is tapped (MVP2-38; a sheet until IOS-117), in the activity screen's
+/// design (IOS-166, `docs/design/planned-workout-view.md`): the course's map at the top, fading into the black below
+/// it, or the sport's symbol on the workout's intensity colour without a course; the name with the place, sport, day and
+/// tags; a banner when the workout can't go on the Apple Watch (MVP2-122); the expected figures as the details grid,
+/// a forecast or estimate grey (MVP2-8); the step cards; and the course's Elevation card. Edit and Delete are in the ⋯
+/// menu. It is pushed onto the tab's navigation stack, so the back button closes it, and a delete pops it.
 struct PlannedWorkoutDetailScreen: View {
     @State private var viewModel: PlannedWorkoutDetailViewModel
     @Environment(\.dismiss) private var dismiss
-    /// The edit sheet's view model, created once when the pencil is tapped and kept here for as long as
+    /// The edit sheet's view model, created once when Edit is chosen and kept here for as long as
     /// the edit sheet is up. Building it inside the `.sheet` content closure instead would make a
     /// fresh one — with the plan's original parameter values — every time this view's body
     /// re-evaluates, so a slider would jump back right after being dragged.
@@ -21,6 +21,20 @@ struct PlannedWorkoutDetailScreen: View {
     @State private var course: CourseViewModel?
     @State private var courseDestination: CourseCardDestination?
     @Environment(\.activityRouteSource) private var routeSource
+    @Environment(\.activityPlaceNames) private var placeNames
+    /// The town at the course's start (IOS-166), as an activity names where it started.
+    @State private var placeName: String?
+    /// Whether `.task` has read the course: until then there is no header, so the name doesn't jump from the sport's
+    /// picture to the map.
+    @State private var hasLookedForCourse = false
+    /// The height of the name and the lines under it, which ``ActivityHeader`` measures.
+    @State private var headerNameHeight = 90.0
+    /// The height of the bars over the header's picture, which ``ActivityHeaderBackdrop`` measures.
+    @State private var headerTop = 0.0
+    /// Whether the name over the header has scrolled away, so the title bar takes it over.
+    @State private var isHeaderScrolledAway = false
+    /// The map isn't of an activity, so an automatic map is dark by the clock, as the Map tab's (IOS-149).
+    @State private var isNight = MapType.isNight(at: .now)
 
     /// Kept in `@State` (set once from the initializer) so the view model survives the pushing
     /// `MicroCycleView` re-evaluating its `.navigationDestination(item:)` content — a fresh one each time would drop
@@ -29,141 +43,62 @@ struct PlannedWorkoutDetailScreen: View {
         _viewModel = State(initialValue: viewModel)
     }
 
-    private static let loadFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
-    private static let measurementFormat = Measurement<UnitLength>.FormatStyle.measurement(width: .abbreviated)
-
-    private var dateText: String {
-        var format = Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day().year()
-        format.timeZone = viewModel.timeZone
-        return viewModel.plan.date.formatted(format)
-    }
-
     var body: some View {
-        Form {
-            let summary = viewModel.summary
-            Section {
-                HStack(spacing: 12) {
-                    Image(systemName: summary.sport.symbolName(venue: summary.venue))
-                        .font(.title2)
-                        .frame(width: 32)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(summary.name ?? "Planned workout")
-                            .font(.headline)
-                        Text(summary.sport.displayName(venue: summary.venue))
-                            .font(.subheadline)
-                        Text(dateText)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+        let summary = viewModel.summary
+        let name = summary.name ?? "Planned Workout"
+        List {
+            if let headerPicture = headerPicture(summary) {
+                ActivityHeader(
+                    name: name, place: placeName, sport: viewModel.headerSport(summary),
+                    sportTint: viewModel.intensity?.tint, date: viewModel.dayText, tags: viewModel.tags, weather: nil,
+                    picture: headerPicture, top: headerTop, nameHeight: $headerNameHeight
+                ) {
+                    courseDestination = .map
                 }
             }
 
-            // MVP2-122: the reason the plan's card shows, spelled out where there's room.
+            // MVP2-122: the reason the plan's card shows, spelled out where there's room, as a banner under the title.
             if let reason = viewModel.watchIncompatibility {
-                Section("Apple Watch") {
+                Section {
                     Label {
-                        Text(reason)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Not on Apple Watch").font(.headline)
+                            Text(reason).font(.subheadline)
+                        }
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                        Image(systemName: "applewatch.slash").foregroundStyle(.orange)
                     }
                 }
+                .listRowBackground(Color.orange.opacity(0.22))
             }
 
-            // From the summary read above: each read of either runs the forecast.
-            let expected = viewModel.expected(from: summary)
-            Section {
-                if let duration = expected?.duration {
-                    LabeledContent("Duration") {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            let text = Duration.seconds(duration).formatted(.time(pattern: .hourMinuteSecond))
-                            Text(text)
-                            // Distance and open steps take as long as the athlete's pace makes
-                            // them — a forecast, so it says so.
-                            if expected?.isDurationForecast == true {
-                                Text("Forecast")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                if let meters = expected?.distanceMeters {
-                    LabeledContent("Distance") {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            let text = Measurement(value: meters, unit: UnitLength.meters).formatted(Self.measurementFormat)
-                            Text(text)
-                            // A duration-based workout has no distance of its own — this is a
-                            // forecast from the athlete's paces, so it says so.
-                            if expected?.isDistanceForecast == true {
-                                Text("Forecast")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                if let load = summary.load {
-                    LabeledContent("Load") {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            HStack(spacing: 4) {
-                                Image(systemName: TrainingMetricKind.load.icon)
-                                let text = "\(load.formatted(Self.loadFormat)) TRIMP"
-                                Text(text)
-                            }
-                            // The estimator's figure, not one the athlete set (MVP2-8).
-                            if summary.isLoadEstimated {
-                                Text("Estimate")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            } header: {
-                Text("Expected")
-            } footer: {
-                if let basis = expected?.basis {
-                    Text(basis)
-                }
-            }
+            ActivityDetailsGrid(
+                figures: viewModel.figures(summary: summary, ascentMeters: loadedCourse?.elevation?.stats.gainMeters),
+                footnote: viewModel.footnote(summary), title: "Expected")
 
             let steps = viewModel.stepCards
             if !steps.isEmpty {
                 WorkoutStepCardSection(blocks: steps)
             }
 
-            if let course, course.courseID == viewModel.courseID {
-                CourseCardsSection(viewModel: course, destination: $courseDestination)
-            }
-
-            Section {
-                Button(role: .destructive) {
-                    isConfirmingDelete = true
-                } label: {
-                    Text("Delete Planned Workout")
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(viewModel.isDeleting)
+            if let course = loadedCourse {
+                courseSection(course)
             }
         }
         .environment(\.defaultMinListRowHeight, 1)
+        .navigationTitle(isHeaderScrolledAway && hasLookedForCourse ? name : "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .navigationTitle("Planned Workout")
+        .modifier(ActivityHeaderBackdrop(
+            picture: headerPicture(summary), nameHeight: headerNameHeight, top: $headerTop,
+            isScrolledAway: $isHeaderScrolledAway
+        ))
         .courseCardDestinations($courseDestination, viewModel: course)
         // The course as the plan has it now: read again after the edit sheet picks another.
         .task(id: viewModel.courseID) { await loadCourse() }
         .toolbar {
-    ToolbarItem(placement: .primaryAction) {
-                Button {
-                    editor = viewModel.makeEditor()
-                } label: {
-                    Image(systemName: "pencil")
-                }
-                .accessibilityLabel("Edit")
-            }
+            ToolbarItem(placement: .primaryAction) { moreMenu }
         }
         .sheet(isPresented: Binding(get: { editor != nil }, set: { if !$0 { editor = nil } })) {
             if let editor {
@@ -189,12 +124,87 @@ struct PlannedWorkoutDetailScreen: View {
         } message: { message in
             Text(message)
         }
+        // Last, so that the header's backdrop, which draws the map, sees it (IOS-149).
+        .environment(\.mapIsNight, isNight)
     }
 
-    /// Reads the plan's course, or drops the one shown when the plan has none any more.
+    /// The ⋯ menu (IOS-166), as the activity screen's (IOS-119): Edit and Delete.
+    private var moreMenu: some View {
+        Menu("More", systemImage: "ellipsis") {
+            Button("Edit…", systemImage: "pencil") { editor = viewModel.makeEditor() }
+            Divider()
+            Button("Delete Planned Workout", systemImage: "trash", role: .destructive) {
+                isConfirmingDelete = true
+            }
+            .disabled(viewModel.isDeleting)
+        }
+    }
+
+    /// The course, once read and still the plan's.
+    private var loadedCourse: CourseViewModel? {
+        guard let course, course.courseID == viewModel.courseID else { return nil }
+        return course
+    }
+
+    /// The course's map, or the sport's symbol on the intensity's colour without one (or without its map on this device);
+    /// `nil` until `.task` has read the course.
+    private func headerPicture(_ summary: MicroCycleViewModel.PlannedCardSummary) -> ActivityHeaderPicture? {
+        guard hasLookedForCourse else { return nil }
+        if let map = loadedCourse?.map { return .route(map) }
+        return .sport(symbolName: summary.sport.symbolName(venue: summary.venue), tint: viewModel.intensity?.tint)
+    }
+
+    /// The course's Elevation card, or why it can't be shown. The map is the picture at the top.
+    @ViewBuilder
+    private func courseSection(_ course: CourseViewModel) -> some View {
+        switch course.state {
+        case .loading:
+            EmptyView()
+        case .missing:
+            Section("Course") {
+                Text("This course isn’t on this device.").foregroundStyle(.secondary)
+            }
+        case .failed(let text):
+            Section("Course") { Text(text).foregroundStyle(.secondary) }
+        case .loaded:
+            Section {
+                if let elevation = course.elevation {
+                    CourseElevationCard(elevation: elevation) { courseDestination = .elevation }
+                } else if let text = course.noElevationText {
+                    Text(text).foregroundStyle(.secondary)
+                }
+            } header: {
+                if course.elevation != nil {
+                    HStack(spacing: 4) {
+                        Text("Elevation")
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                    }
+                } else {
+                    Text("Elevation")
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Course: \(course.name)")
+                    // A drawn course's heights are the elevation model's (IOS-163), whose licence asks for the credit.
+                    if course.course?.source == .drawn, course.elevation != nil { Text(CourseHeightsCredit.text) }
+                }
+            }
+        }
+    }
+
+    /// Reads the plan's course, or drops the one shown when the plan has none any more, and names the town at its start.
     private func loadCourse() async {
         course = await CourseViewModel.loaded(
             course, courseID: viewModel.courseID, model: viewModel.model,
             makeMap: ActivityRouteSource.courseMapMaker(routeSource))
+        hasLookedForCourse = true
+        placeName = nil
+        // Kept under the course's id: one course is run from the same place whatever plan it is attached to.
+        if let course = loadedCourse, let placeNames, let start = course.map?.route.points.first?.coordinate {
+            placeName = placeNames.cachedName(activityID: course.courseID)
+            if placeName == nil {
+                placeName = await placeNames.name(activityID: course.courseID, start: start)
+            }
+        }
     }
 }
