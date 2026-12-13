@@ -11,11 +11,17 @@ struct ActivityWeatherLine: Equatable {
         let label: String
         /// The figure as VoiceOver reads it, with the condition the symbol stands for.
         let accessibilityLabel: String
+        /// How far the symbol is turned clockwise, in degrees: the wind's arrow points where the wind blows.
+        var symbolRotation: Double? = nil
     }
 
     /// The temperature, or the condition's name when there is no temperature.
     let weather: Figure?
     let humidity: Figure?
+    /// The wind: only in a forecast (IOS-169), as Apple Health records none.
+    var wind: Figure? = nil
+    /// Under the figures in small type: "Forecast" for a planned workout's (IOS-169), `nil` for an activity's.
+    var caption: String? = nil
 
     init?(_ weather: Weather?, isNight: Bool = false, locale: Locale = .autoupdatingCurrent) {
         guard let weather, !weather.isEmpty else { return nil }
@@ -38,6 +44,61 @@ struct ActivityWeatherLine: Equatable {
             let value = $0.formatted(.percent.precision(.fractionLength(0)).locale(locale))
             return Figure(symbolName: "humidity.fill", value: value, label: "Humidity", accessibilityLabel: "Humidity: \(value)")
         }
+    }
+
+    /// A planned workout's forecast (IOS-169): the condition with the day's high and low, the humidity and the wind, and
+    /// "Forecast" under them.
+    init(forecast: DayForecast, locale: Locale = .autoupdatingCurrent) {
+        func temperature(_ celsius: Double, _ width: Measurement<UnitTemperature>.FormatStyle.UnitWidth) -> String {
+            Measurement(value: celsius, unit: UnitTemperature.celsius).formatted(.measurement(
+                width: width, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0))
+            ).locale(locale))
+        }
+        let condition = forecast.condition.map { Self.describe($0, isNight: false) }
+        // Degrees alone ("9° / 3°"), in the locale's weather unit, so that the three figures fit side by side.
+        let unit = UnitTemperature(forLocale: locale, usage: .weather)
+        func degrees(_ celsius: Double) -> String {
+            let value = Measurement(value: celsius, unit: UnitTemperature.celsius).converted(to: unit).value
+            return value.formatted(.number.precision(.fractionLength(0)).locale(locale)) + "°"
+        }
+        let range = "\(degrees(forecast.highCelsius)) / \(degrees(forecast.lowCelsius))"
+        weather = Figure(
+            symbolName: condition?.symbolName ?? "thermometer.medium", value: range, label: "High / Low",
+            accessibilityLabel: "Forecast: " + [condition?.name, "high \(temperature(forecast.highCelsius, .wide))",
+                                                "low \(temperature(forecast.lowCelsius, .wide))"].compactMap(\.self).joined(separator: ", "))
+        humidity = forecast.humidity.map {
+            let value = $0.formatted(.percent.precision(.fractionLength(0)).locale(locale))
+            return Figure(symbolName: "humidity.fill", value: value, label: "Humidity", accessibilityLabel: "Humidity: \(value)")
+        }
+        // In Beaufort (asked for 2026-12-13), as Dutch forecasts give it, with an arrow the way the wind blows.
+        wind = forecast.windKilometersPerHour.map { speed in
+            let force = Self.beaufort(kilometersPerHour: speed)
+            let from = forecast.windDirectionDegrees.map(Self.compassPoint)
+            return Figure(
+                symbolName: forecast.windDirectionDegrees == nil ? "wind" : "location.north.fill", value: "\(force.number) Bft",
+                label: "Wind",
+                accessibilityLabel: "Wind: force \(force.number), \(force.name)" + (from.map { ", from the \($0.long)" } ?? ""),
+                symbolRotation: forecast.windDirectionDegrees.map { ($0 + 180).truncatingRemainder(dividingBy: 360) })
+        }
+        caption = "Forecast"
+    }
+
+    /// The wind's force on the Beaufort scale, from 0 (calm) to 12 (hurricane), with its name. The upper bounds of
+    /// forces 0 to 11, in kilometres an hour.
+    static func beaufort(kilometersPerHour speed: Double) -> (number: Int, name: String) {
+        let upperBounds: [Double] = [2, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]
+        let names = ["calm", "light air", "light breeze", "gentle breeze", "moderate breeze", "fresh breeze", "strong breeze",
+                     "near gale", "gale", "strong gale", "storm", "violent storm", "hurricane"]
+        let number = upperBounds.firstIndex { speed < $0 } ?? 12
+        return (number, names[number])
+    }
+
+    /// The compass point the wind comes from, of eight, for VoiceOver.
+    static func compassPoint(_ degrees: Double) -> (short: String, long: String) {
+        let points = [("N", "north"), ("NE", "northeast"), ("E", "east"), ("SE", "southeast"),
+                      ("S", "south"), ("SW", "southwest"), ("W", "west"), ("NW", "northwest")]
+        let index = Int(((degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) / 45).rounded()) % 8
+        return points[index]
     }
 
     /// Whether the weather says anything about the activity: only outdoors. Without a venue, running, cycling, walking

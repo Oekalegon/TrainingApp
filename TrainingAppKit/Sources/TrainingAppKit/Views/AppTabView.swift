@@ -52,6 +52,8 @@ public struct AppTabView: View {
     /// The place each activity started, under its name on the activity screen (IOS-118); with the routes, since it is
     /// found from the route's start. Made once, so lookups in flight and the names found are shared.
     @State private var activityPlaceNames: ActivityPlaceNames?
+    /// The planned workouts' forecasts (IOS-169), from WeatherKit. Made once, so a forecast is kept for its hour.
+    @State private var plannedForecasts: PlannedForecasts? = Self.makeForecasts()
     private let macUpload: MacUploadViewModel?
     private let workoutInspector: (any WorkoutInspecting)?
 
@@ -267,6 +269,16 @@ public struct AppTabView: View {
         .modifier(NewActivityPresentation(viewModel: viewModel))
         .environment(\.activityRouteSource, activityRouteSource)
         .environment(\.activityPlaceNames, activityPlaceNames)
+        .environment(\.plannedForecasts, plannedForecasts)
+    }
+
+    /// WeatherKit's forecasts where the framework is; none elsewhere.
+    private static func makeForecasts() -> PlannedForecasts? {
+        #if canImport(WeatherKit) && os(iOS)
+        PlannedForecasts(source: WeatherKitForecaster())
+        #else
+        nil
+        #endif
     }
 }
 
