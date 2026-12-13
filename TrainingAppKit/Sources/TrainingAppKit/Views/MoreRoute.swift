@@ -1,8 +1,8 @@
 import Foundation
 
-/// A screen the More tab can push (MVP2-123, IOS-112, design doc §2.3). The tab's `NavigationStack` keeps
-/// its path as `[MoreRoute]`, so `AppTabView` can open a screen from elsewhere, as the week view's
-/// Watch permission banner does.
+/// A screen the More tab can push (MVP2-123, IOS-112, design doc §2.3). The tab's `NavigationStack` path is owned by
+/// `AppTabView`, so it can open a screen from elsewhere, as the week view's Watch permission banner does. It is a
+/// `NavigationPath`, as the screens pushed hold routes of other types too (the Workout Library's levels).
 enum MoreRoute: Hashable {
     case plans
     case workoutLibrary
