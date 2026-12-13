@@ -1,6 +1,11 @@
 import Foundation
 import GeoCore
+import OSLog
 import TrainingCore
+
+/// Where the planned workouts' forecasts log why one isn't shown (IOS-177): no place, no start, or what WeatherKit said.
+/// In Xcode's console, or Console.app with the device attached, under the "Forecast" category.
+let forecastLogger = Logger(subsystem: "TrainingApp", category: "Forecast")
 
 /// The app's weather conditions (those Apple Health records), named apart from WeatherKit's, which share the name.
 typealias RecordedWeatherCondition = WeatherCondition
@@ -63,10 +68,16 @@ enum ForecastPlace: Equatable, Sendable {
         for plan: PlannedActivity, venue: Venue?, courseID: UUID?, plans: [PlannedActivity], activities: [Activity],
         now: Date, calendar: Calendar
     ) -> ForecastPlace? {
-        if venue?.isIndoor == true { return nil }
+        if venue?.isIndoor == true {
+            forecastLogger.info("No forecast for plan \(plan.id, privacy: .public): set indoors")
+            return nil
+        }
         let today = calendar.startOfDay(for: now)
         let day = calendar.startOfDay(for: plan.date)
-        guard day >= today, let last = calendar.date(byAdding: .day, value: daysAhead, to: today), day < last else { return nil }
+        guard day >= today, let last = calendar.date(byAdding: .day, value: daysAhead, to: today), day < last else {
+            forecastLogger.info("No forecast for plan \(plan.id, privacy: .public): its day isn't today or within \(daysAhead) days")
+            return nil
+        }
         if let courseID { return .course(courseID) }
 
         let lastActivity = activities
@@ -83,6 +94,7 @@ enum ForecastPlace: Equatable, Sendable {
         case let (nil, plan?):
             return .course(plan.courseID!)
         case (nil, nil):
+            forecastLogger.info("No forecast for plan \(plan.id, privacy: .public): no course, no earlier outdoor activity with a route, no earlier plan with a course")
             return nil
         }
     }
@@ -124,10 +136,19 @@ final class PlannedForecasts {
         if let entry = entries[planID], entry.place == place, entry.day == day, now.timeIntervalSince(entry.fetchedAt) < Self.lifetime {
             return entry.forecast
         }
-        guard let forecast = try? await source.dayForecast(at: place, day: day) else {
-            // A failure isn't kept, so the screen asks again next time it opens.
+        // A failure isn't kept, so the screen asks again next time it opens.
+        let forecast: DayForecast?
+        do {
+            forecast = try await source.dayForecast(at: place, day: day)
+        } catch {
+            forecastLogger.error("Forecast for plan \(planID, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             return nil
         }
+        guard let forecast else {
+            forecastLogger.info("The weather service has no forecast for plan \(planID, privacy: .public)'s day")
+            return nil
+        }
+        forecastLogger.debug("Forecast for plan \(planID, privacy: .public) fetched")
         entries[planID] = Entry(place: place, day: day, fetchedAt: now, forecast: forecast)
         return forecast
     }
@@ -135,7 +156,11 @@ final class PlannedForecasts {
     /// The attribution, asked once.
     func attribution() async -> WeatherAttribution? {
         if let cachedAttribution { return cachedAttribution }
-        cachedAttribution = try? await source.attribution()
+        do {
+            cachedAttribution = try await source.attribution()
+        } catch {
+            forecastLogger.error("Weather attribution failed: \(String(describing: error), privacy: .public)")
+        }
         return cachedAttribution
     }
 }
