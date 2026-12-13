@@ -46,7 +46,12 @@ struct IntensityProfile: Equatable, Sendable {
     /// The card's expected duration can be forecast from the athlete's pace history, which TrainingKit doesn't give
     /// step by step: the width of a distance or open step can differ from its share of that duration.
     static func planned(_ workout: StructuredWorkout, athlete: AthleteProfile) -> IntensityProfile? {
-        guard let steps = plannedSteps(workout, athlete: athlete) else { return nil }
+        plannedSteps(workout, athlete: athlete).flatMap(planned(from:))
+    }
+
+    /// The profile of a planned run from its steps as ``plannedSteps(_:athlete:)`` gives them; `nil` when they take no
+    /// time. For a caller that has the steps already, so they are timed and levelled once (IOS-167).
+    static func planned(from steps: [PlannedStep]) -> IntensityProfile? {
         let stretches = steps.filter { $0.seconds > 0 }
         let total = stretches.reduce(0) { $0 + $1.seconds }
         guard total > 0 else { return nil }

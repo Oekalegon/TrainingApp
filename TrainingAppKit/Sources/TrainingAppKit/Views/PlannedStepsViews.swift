@@ -55,7 +55,8 @@ struct PlannedStepsCard: View {
                 if let profile = table.profile {
                     PlannedProfileStrip(profile: profile).frame(height: 36)
                 }
-                PlannedStepsGrid(rows: table.compactRows)
+                // At the largest text sizes, the largest at which the columns fit, as the activity's tables (IOS-143).
+                ActivityTableSizing { PlannedStepsGrid(rows: table.compactRows) }.fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, 6)
             .contentShape(Rectangle())
@@ -172,6 +173,8 @@ struct PlannedStepsDetailScreen: View {
                     .background(.regularMaterial)
             }
         }
+        // An edit that changes the steps leaves no other step lit under the old one's number.
+        .onChange(of: table?.rows) { highlighted = nil }
         .navigationTitle("Steps")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

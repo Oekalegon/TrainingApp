@@ -44,7 +44,8 @@ struct PlannedStepTable: Equatable, Sendable {
     init(_ workout: StructuredWorkout, athlete: AthleteProfile, distanceSystem: DistanceSystem = .deviceDefault) {
         let cards = WorkoutBlockCard.cards(for: workout.blocks, distanceSystem: distanceSystem)
         let timed = IntensityProfile.plannedSteps(workout, athlete: athlete)
-        profile = IntensityProfile.planned(workout, athlete: athlete)
+        // From the same steps, so the spans match the bars and the steps are timed once.
+        profile = timed.flatMap(IntensityProfile.planned(from:))
         let total = timed?.reduce(0) { $0 + $1.seconds } ?? 0
 
         // A step's level is the same in every repetition: the first one's.
