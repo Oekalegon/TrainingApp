@@ -77,13 +77,14 @@ Later actions (move to another day, send to the Watch now, attach a course) can 
 
 ## The weather forecast
 
-Asked for 2026-12-13, with questions still open (IOS-169 starts with them):
+Asked for 2026-12-13; the questions were settled the same day:
 
 - **Source.** WeatherKit is the obvious one (Apple's, on the device's own framework), but it sends a location to Apple.
-  The app has so far kept everything about the athlete's routes off third parties (courses, `courses.md`). Recommended:
-  WeatherKit, sending only the course start rounded to about 1 km.
-- **Where**, without a course: the place of the athlete's last outdoor activity, or no forecast. Recommended: no
-  forecast without a course, to need no location permission.
+  The app has so far kept everything about the athlete's routes off third parties (courses, `courses.md`). Decided:
+  WeatherKit, sending only the place rounded to about 1 km.
+- **Where**: the course's start. Without a course (decided 2026-12-13): the start of whichever came last before today,
+  the athlete's last outdoor activity or the last planned workout with a course. No location permission is needed:
+  the place always comes from the athlete's own data. Without either, no forecast.
 - **When**: for a workout that isn't set indoors, within the forecast's range (about ten days). Decided 2026-12-13: a
   run is outdoors unless its venue is set to indoor (`Venue.indoor`, treadmill or track); a workout without a venue
   counts as outdoors, so it gets a forecast.
