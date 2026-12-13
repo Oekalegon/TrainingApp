@@ -115,6 +115,8 @@ struct IntensityProfile: Equatable, Sendable {
             return nil
         }
         let zones = HeartRateZoneModel(settings: settings)
+        // `zone(forBPM:)` is nil for any heart rate when the settings can't give every zone's limits (lactate threshold
+        // without its rate): no profile then, rather than one in a single zone.
         guard zones.zone(forBPM: 0) != nil else { return nil }
 
         let samples = activity.heartRate.sorted { $0.time < $1.time }

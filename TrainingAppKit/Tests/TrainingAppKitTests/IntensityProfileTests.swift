@@ -93,6 +93,12 @@ struct IntensityProfileTests {
         #expect(abs(profile.share(of: .tempo) - 1.0 / 3) < 0.02)
     }
 
+    @Test("a done run below zone 1 counts as zone 1, and at the top as zone 5")
+    func performedEdges() throws {
+        let profile = try #require(IntensityProfile.performed(activity([(1200, 70), (1200, 185)]), athlete: athlete))
+        #expect(zones(profile) == [.recovery, .anaerobic])
+    }
+
     @Test("a pause leaves a gap")
     func pause() throws {
         let profile = try #require(IntensityProfile.performed(
