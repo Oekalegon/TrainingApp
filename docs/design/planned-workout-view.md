@@ -84,7 +84,9 @@ Asked for 2026-12-13, with questions still open (IOS-169 starts with them):
   WeatherKit, sending only the course start rounded to about 1 km.
 - **Where**, without a course: the place of the athlete's last outdoor activity, or no forecast. Recommended: no
   forecast without a course, to need no location permission.
-- **When**: only for outdoor workouts (the weather line's rule, IOS-137) within the forecast's range (about ten days).
+- **When**: for a workout that isn't set indoors, within the forecast's range (about ten days). Decided 2026-12-13: a
+  run is outdoors unless its venue is set to indoor (`Venue.indoor`, treadmill or track); a workout without a venue
+  counts as outdoors, so it gets a forecast.
   The day's forecast, with its high and low, since a plan has no time.
 - **Shown** as the weather line (the condition's symbol, temperature, humidity), and wind when the source has it, which
   matters more for a plan than afterwards. "Forecast" in small type under it.
