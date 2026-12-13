@@ -559,7 +559,8 @@ private struct WorkoutPanelMap<Profile: View>: View {
             Button(action: onOpen) {
                 RouteMapView(
                     viewModel: map, topInset: 8, bottomInset: routeInset, showsCredit: false,
-                    sketchesWithoutMap: true, marker: marker, highlight: highlight, showsLabels: false)
+                    sketchesWithoutMap: true, marker: marker, highlight: highlight, zoomsToHighlight: true,
+                    showsLabels: false)
                     .allowsHitTesting(false)
                     .frame(height: height)
                     .overlay(alignment: .bottom) {

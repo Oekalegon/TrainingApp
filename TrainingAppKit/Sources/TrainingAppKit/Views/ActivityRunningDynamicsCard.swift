@@ -75,8 +75,30 @@ struct ActivityRunningMetricChart: View {
     var system: DistanceSystem = .deviceDefault
     var height: CGFloat = 90
     var showsValueAxis = false
+    /// Whether the pointer (or a finger) picks a moment, drawn as a line with the value (the detail screen); in the Mac's
+    /// info panel the moment is shared, so the line shows in every chart of the tab, on the map and on the profile.
+    var isSelectable = false
+    @State private var selectedElapsed: Double?
+    @Environment(\.workoutPanelHighlight) private var panel
+
+    /// The moment marked: the panel's, so that all the tab's charts show it, else this chart's own.
+    private var markedElapsed: Double? {
+        guard isSelectable else { return nil }
+        return panel.map { $0.hovered } ?? selectedElapsed
+    }
 
     var body: some View {
+        if isSelectable {
+            chart
+                .chartXSelection(value: $selectedElapsed)
+                .reportsPanelHover(selectedElapsed)
+        } else {
+            // The card's chart takes no drags, which belong to the screen's scrolling.
+            chart
+        }
+    }
+
+    private var chart: some View {
         Chart {
             ActivityStepMarks(steps: viewModel.chartData.steps, showsBands: false)
             RectangleMark(
@@ -88,6 +110,21 @@ struct ActivityRunningMetricChart: View {
             RuleMark(y: .value("Median", metric.median))
                 .foregroundStyle(metric.kind.color.opacity(0.6))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            if let markedElapsed {
+                RuleMark(x: .value("Time", markedElapsed))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                if let point = metric.nearestPoint(to: markedElapsed) {
+                    PointMark(x: .value("Time", point.elapsed), y: .value(metric.kind.title, point.value))
+                        .foregroundStyle(metric.kind.color)
+                        .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit, y: .fit)) {
+                            Text(metric.text(point.value, in: system))
+                                .font(.caption.weight(.semibold)).monospacedDigit()
+                                .padding(.horizontal, 4)
+                                .background(.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 4))
+                        }
+                }
+            }
         }
         .chartXScale(domain: 0...max(metric.duration, 1))
         .chartYScale(domain: metric.yDomain)

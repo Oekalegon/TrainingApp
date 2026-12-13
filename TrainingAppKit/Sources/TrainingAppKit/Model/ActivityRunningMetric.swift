@@ -338,6 +338,17 @@ extension ActivityRunningMetric {
     }
 
     /// "168 spm", the value with its unit.
+    /// The reading nearest to `elapsed` seconds since the start, for the line the pointer draws; `nil` without readings.
+    func nearestPoint(to elapsed: TimeInterval) -> Point? {
+        var low = 0, high = points.count
+        while low < high {
+            let middle = (low + high) / 2
+            if points[middle].elapsed < elapsed { low = middle + 1 } else { high = middle }
+        }
+        let candidates = [low - 1, low].filter { points.indices.contains($0) }.map { points[$0] }
+        return candidates.min { abs($0.elapsed - elapsed) < abs($1.elapsed - elapsed) }
+    }
+
     func text(_ value: Double, in system: DistanceSystem) -> String {
         let parts = parts(value, in: system)
         return "\(parts.number) \(parts.unit)"

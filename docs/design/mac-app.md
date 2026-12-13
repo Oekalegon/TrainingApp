@@ -343,8 +343,10 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   opaque, and the map, profile and tab bar share one background, so there is no edge between them.
 - **What is picked in a tab shows above it too** (2026-12-13): a step, a climb or descent, a split or a best effort is
   marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. Not
-  yet: a step of a plan, whose times are expected rather than places on the course. The moment under the pointer in a
-  tab's heart rate, pace or elevation chart shows as a dot on the map and a line on the profile.
+  yet: a step of a plan, whose times are expected rather than places on the course. The map moves to the picked stretch, easing
+  in and out over half a second (`RouteMapFocus`), and back to the whole route when nothing is picked. The moment under
+  the pointer in a tab's heart rate, pace, elevation or running dynamics chart shows as a dot on the map and a line on the
+  profile; on the Running Dynamics tab the line and the value show in all its charts at once.
 - **The map type** chosen on the iPhone (IOS-149) is saved with the activity (`Activity.mapType`, TrainingKit) and comes to
   the Mac with the workout, as a title does: for a workout of the last 90 days at the next upload. The Mac doesn't choose
   one, since completed workouts are changed on the iPhone. The iPhone saves the choices it kept on the device before,
