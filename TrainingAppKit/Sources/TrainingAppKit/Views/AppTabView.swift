@@ -56,6 +56,12 @@ public struct AppTabView: View {
     @State private var plannedForecasts: PlannedForecasts? = Self.makeForecasts()
     private let macUpload: MacUploadViewModel?
     private let workoutInspector: (any WorkoutInspecting)?
+    /// The new-workout notification (IOS-174); `nil` posts none and hides its switch.
+    private let workoutNotifier: NewWorkoutNotifier?
+    /// Where a tapped new-workout notification leaves its activity (IOS-174).
+    @State private var notificationRouter = WorkoutNotificationRouter.shared
+    /// The activity of a tapped notification, for the Dashboard to push.
+    @State private var notifiedActivity: Activity?
 
     /// - Parameters:
     ///   - model: The app's training model.
@@ -75,10 +81,12 @@ public struct AppTabView: View {
     ///     screen (MVP2-146 spike); `nil` hides it.
     ///   - macUpload: The link with the Mac app (MAC-102): checked when the app is opened and when new
     ///     workouts arrived, asking before it uploads them (MAC-103); `nil` hides it.
+    ///   - workoutNotifier: Posts a notification for each workout that arrives in the background (IOS-174); told
+    ///     here what was imported while the app is open, so that doesn't notify. `nil` hides its switch.
     public init(
         model: TrainingModel, refresher: any ActivityRefreshing, watchSync: WatchScheduleSync? = nil,
         watchZoneSync: WatchZoneSync? = nil, watchCues: WatchCueSync? = nil, watchScreens: WatchScreenSetSync? = nil, mapLibrary: MapLibrary? = nil, iCloud: (any ICloudAccountChecking)? = nil, workoutInspector: (any WorkoutInspecting)? = nil,
-        macUpload: MacUploadViewModel? = nil
+        macUpload: MacUploadViewModel? = nil, workoutNotifier: NewWorkoutNotifier? = nil
     ) {
         let viewModel = MicroCycleViewModel(model: model, refresher: refresher, watchSync: watchSync, iCloud: iCloud)
         _viewModel = State(initialValue: viewModel)
@@ -107,6 +115,30 @@ public struct AppTabView: View {
         })
         self.workoutInspector = workoutInspector
         self.macUpload = macUpload
+        self.workoutNotifier = workoutNotifier
+    }
+
+    /// Records what was imported while the app is open, so it doesn't notify later, and asks for permission once
+    /// Health is connected and the introduction is over: with the app in use, not out of nowhere at first launch.
+    private func noteWorkoutsSeen() {
+        guard let workoutNotifier, scenePhase == .active else { return }
+        Task {
+            await workoutNotifier.check(asOf: .now, isInBackground: false)
+            if !viewModel.onboarding.showsOnboarding, !viewModel.hasNoActivities {
+                await workoutNotifier.requestPermissionIfNeeded()
+            }
+        }
+    }
+
+    /// Opens a tapped notification's activity on the Dashboard (IOS-174).
+    private func openNotifiedActivity(_ id: UUID?) {
+        guard let id else { return }
+        notificationRouter.pendingActivityID = nil
+        Task {
+            guard let activity = try? await viewModel.model.stores.activityStore.activity(id: id) else { return }
+            selectedTab = .dashboard
+            notifiedActivity = activity
+        }
     }
 
     /// A made-up route for an outdoor activity without one, in the simulator only (IOS-149); `nil` everywhere else.
@@ -139,7 +171,7 @@ public struct AppTabView: View {
 
         TabView(selection: $selectedTab) {
             Tab("Dashboard", systemImage: "rectangle.grid.2x2", value: AppTab.dashboard) {
-                DashboardView(viewModel: viewModel, onShowWatchSettings: showWatchSettings)
+                DashboardView(viewModel: viewModel, onShowWatchSettings: showWatchSettings, openedActivity: $notifiedActivity)
             }
 
             Tab("Calendar", systemImage: "calendar", value: AppTab.week) {
@@ -175,7 +207,8 @@ public struct AppTabView: View {
                     watchScreens: watchScreens,
                     mapLibrary: mapLibrary,
                     macUpload: macUpload,
-                    workoutInspector: workoutInspector
+                    workoutInspector: workoutInspector,
+                    workoutNotifier: workoutNotifier
                 )
             }
             // Same live count `OverlapWarningBanner` shows on the More screen itself (MVP1-67)
@@ -200,7 +233,13 @@ public struct AppTabView: View {
             Task { await viewModel.onboarding.refreshICloudStatus() }
             // Whether the athlete was never asked to allow distance (MVP2-146).
             Task { await viewModel.refreshHealthAccessStatus() }
+            noteWorkoutsSeen()
         }
+        // The first load tells whether Health is connected, which the permission question waits for (IOS-174).
+        .onChange(of: viewModel.hasNoActivities) { _, _ in noteWorkoutsSeen() }
+        .onChange(of: viewModel.onboarding.showsOnboarding) { _, _ in noteWorkoutsSeen() }
+        // A tapped new-workout notification (IOS-174), also one that launched the app.
+        .onChange(of: notificationRouter.pendingActivityID, initial: true) { _, id in openNotifiedActivity(id) }
         // First launch (MVP2-147): shown over everything, only once the first load says Health was
         // never connected. Not available on macOS, where a sheet stands in.
         .modifier(OnboardingPresentation(
@@ -238,6 +277,7 @@ public struct AppTabView: View {
         // An import in the app has ended: it may have brought workouts the Mac doesn't have.
         .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
             if !isRefreshing, scenePhase == .active { Task { await macUpload?.check() } }
+            if !isRefreshing { noteWorkoutsSeen() }
         }
         // A workout was edited, or its plan linked or unlinked: the Mac's copy is out of date (MAC-103).
         .onChange(of: viewModel.activityChanges) { _, _ in

@@ -5,7 +5,8 @@ import MapLibrary
 
 /// The More tab (MVP2-123, IOS-112, design doc §2.3 and `docs/design/ios-redesign.md`): the avatar and name, the
 /// live overlap warning, and a settings-style list in four groups, each row opening its own screen:
-/// Training (Plans, Workout Library, Courses (IOS-158)), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar, Shoes),
+/// Training (Plans, Workout Library, Courses (IOS-158)), General (Personal Information, Heart Rate Zones, Pace Zones, Calendar, Shoes,
+/// Notifications (IOS-174)),
 /// Integrations (Apple Health, Apple Watch, Mac) and, last, Map Data and Developer. The screens it opens edit the profile where
 /// the athlete knows better than Health (MVP2-132); this list itself only navigates.
 ///
@@ -51,6 +52,8 @@ struct MoreView: View {
     var macUpload: MacUploadViewModel?
     /// Reads what HealthKit recorded for recent workouts, for the Developer screen (MVP2-146 spike).
     var workoutInspector: (any WorkoutInspecting)?
+    /// The new-workout notification (IOS-174); `nil` hides its row.
+    var workoutNotifier: NewWorkoutNotifier?
     /// Whether the overlap-review sheet (MVP1-67), opened by tapping ``OverlapWarningBanner``, is
     /// presented.
     @State private var isShowingOverlapReview = false
@@ -98,6 +101,7 @@ struct MoreView: View {
                     MoreRouteRow(route: .paceZones)
                     MoreRouteRow(route: .calendar)
                     MoreRouteRow(route: .shoes)
+                    if workoutNotifier != nil { MoreRouteRow(route: .notifications) }
                 }
 
                 Section("Integrations") {
@@ -191,6 +195,8 @@ struct MoreView: View {
             if mapLibrary != nil { MapDataView() }
         case .calendar:
             CalendarSettingsView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
+        case .notifications:
+            if let workoutNotifier { NotificationSettingsView(notifier: workoutNotifier) }
         case .developer:
             DeveloperView(
                 isResyncing: isResyncing, onResync: onResync,

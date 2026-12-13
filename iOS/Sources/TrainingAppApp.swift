@@ -1,14 +1,19 @@
 import SwiftUI
 import TrainingAppKit
+import UserNotifications
 
 /// Starts watching Health for new workouts at launch (MVP2-121). HealthKit's background delivery
 /// launches the app for a new workout without ever showing a window, so this can't wait for the
 /// launch view: it has to register the observer query as soon as the process starts.
+///
+/// Also becomes the notification center's delegate before the launch ends, so a tap on a new-workout notification
+/// (IOS-174) that launched the app still opens the workout.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        UNUserNotificationCenter.current().delegate = WorkoutNotificationDelegate.shared
         Task { @MainActor in
             if let environment = try? await TrainingAppEnvironment.shared() {
                 await environment.startWorkoutObservation()
@@ -36,7 +41,8 @@ struct TrainingAppApp: App {
                     mapLibrary: mapLibrary,
                     iCloud: CloudKitAccountChecker(containerIdentifier: TrainingAppEnvironment.cloudKitContainerIdentifier),
                     workoutInspector: environment.workoutInspector,
-                    macUpload: environment.macUpload
+                    macUpload: environment.macUpload,
+                    workoutNotifier: environment.workoutNotifier
                 )
             } else {
                 LaunchingView(onReady: { environment = $0 })

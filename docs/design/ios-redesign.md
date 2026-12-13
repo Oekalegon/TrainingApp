@@ -39,7 +39,7 @@ warning stays under the name. Then:
 | Section | Items |
 | --- | --- |
 | Training | Plans, Workout Library |
-| General | Personal Information (name, sex, age, picture, main sport, usual venue), Heart Rate Zones, Pace Zones, Calendar |
+| General | Personal Information (name, sex, age, picture, main sport, usual venue), Heart Rate Zones, Pace Zones, Calendar, Shoes, Notifications (IOS-174) |
 | Integrations | Apple Health, Apple Watch, Mac |
 | (none) | Map Data, Developer |
 

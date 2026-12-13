@@ -8,6 +8,8 @@ struct DashboardView: View {
     let viewModel: MicroCycleViewModel
     /// Opens the More tab's Apple Watch synchronisation screen, from the Watch permission banner.
     let onShowWatchSettings: () -> Void
+    /// An activity to push, from a tapped new-workout notification (IOS-174); set back to `nil` once pushed.
+    var openedActivity: Binding<Activity?> = .constant(nil)
     @State private var planState = CurrentPlanState.loading
     /// What the lower cards list; `nil` until it has been read once, so that "nothing planned" isn't shown meanwhile. A
     /// failed read leaves what was there.
@@ -62,6 +64,12 @@ struct DashboardView: View {
                 if isBack { refreshes += 1 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidImportWorkouts)) { _ in refreshes += 1 }
+            .onChange(of: openedActivity.wrappedValue, initial: true) { _, activity in
+                guard let activity else { return }
+                selectedPlan = nil
+                selectedActivity = activity
+                openedActivity.wrappedValue = nil
+            }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
                 today = .now
             }

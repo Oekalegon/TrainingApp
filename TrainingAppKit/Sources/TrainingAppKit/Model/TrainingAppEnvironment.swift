@@ -6,6 +6,9 @@ import TrainingHealthKit
 import TrainingPersistence
 import HealthKit
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Builds and owns the single `TrainingModel` this app runs on, plus the HealthKit-backed
 /// ``ActivityRefreshing`` pull-to-refresh calls into.
@@ -33,6 +36,8 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
     private let importer: any ActivityImporting
     private let healthStore: HKHealthStore
     private let athleteReader: HealthKitAthleteReader
+    /// Posts a notification for each workout that arrives in the background (IOS-174).
+    public private(set) lazy var workoutNotifier = NewWorkoutNotifier(model: model, poster: UserNotificationPoster())
     /// Imports workouts as soon as Health has them (MVP2-121); see ``startWorkoutObservation()``.
     private lazy var workoutBackgroundImport = WorkoutBackgroundImport(
         observer: HealthKitWorkoutObserver(healthStore: healthStore),
@@ -224,10 +229,21 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         await workoutBackgroundImport.start()
     }
 
+    /// Whether the app is open in front: not in the background, nor launched there by HealthKit.
+    private static var isAppActive: Bool {
+        #if canImport(UIKit)
+        UIApplication.shared.applicationState == .active
+        #else
+        true
+        #endif
+    }
+
     /// What a "new workout" notification does: see ``ArrivedWorkoutImport/run(refresher:watchSync:asOf:notify:)``.
     /// The UI is told through ``Foundation/Notification/Name/trainingAppDidImportWorkouts``.
     func importArrivedWorkouts(asOf today: Date = .now) async {
         await ArrivedWorkoutImport.run(refresher: self, watchSync: watchSync, asOf: today) {
+            // A workout that came while the app is closed gets a notification (IOS-174).
+            await workoutNotifier.check(asOf: today, isInBackground: !Self.isAppActive)
             NotificationCenter.default.post(name: .trainingAppDidImportWorkouts, object: nil)
         }
     }
