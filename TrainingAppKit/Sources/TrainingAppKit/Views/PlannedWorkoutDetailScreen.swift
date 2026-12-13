@@ -203,7 +203,10 @@ struct PlannedWorkoutDetailScreen: View {
         if let course = loadedCourse, let placeNames, let start = course.map?.route.points.first?.coordinate {
             placeName = placeNames.cachedName(activityID: course.courseID)
             if placeName == nil {
-                placeName = await placeNames.name(activityID: course.courseID, start: start)
+                let name = await placeNames.name(activityID: course.courseID, start: start)
+                // The lookup isn't cancelled with this task: after the edit sheet picked another course, a late answer
+                // for the old one would name the new one's start.
+                if loadedCourse?.courseID == course.courseID { placeName = name }
             }
         }
     }
