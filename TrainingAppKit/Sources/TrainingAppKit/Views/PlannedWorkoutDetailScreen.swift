@@ -244,7 +244,13 @@ struct PlannedWorkoutDetailScreen: View {
     /// Asks for the plan's forecast at its place (IOS-169): the start of its course, of the last planned workout with a
     /// course, or of the last outdoor activity. Nothing is shown when there is no place, or no forecast.
     private func loadForecast() async {
-        guard let forecasts, let place = viewModel.forecastPlace() else {
+        guard let forecasts else {
+            forecastLogger.info("No forecasts: WeatherKit isn't available in this build")
+            forecast = nil
+            return
+        }
+        // `forecastPlace` logs why it has none.
+        guard let place = viewModel.forecastPlace() else {
             forecast = nil
             return
         }
@@ -256,6 +262,9 @@ struct PlannedWorkoutDetailScreen: View {
             start = (try? await routeSource?.route(activityID: id))?.points.first.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }
         }
         guard let start, !Task.isCancelled else {
+            if !Task.isCancelled {
+                forecastLogger.info("No forecast for plan \(viewModel.plan.id, privacy: .public): the start of \(String(describing: place), privacy: .public) couldn't be read")
+            }
             forecast = nil
             return
         }
