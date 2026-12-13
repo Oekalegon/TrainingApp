@@ -39,6 +39,7 @@ public struct AppTabView: View {
     @State private var morePath = NavigationPath()
     /// The tab bar's search field (MVP2-21).
     @State private var searchText = ""
+    @Environment(\.activityMapTypes) private var activityMapTypes
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     private let watchSync: WatchScheduleSync?
@@ -239,6 +240,8 @@ public struct AppTabView: View {
         .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
             if !isRefreshing, scenePhase == .active { Task { await macUpload?.check() } }
         }
+        // Map types are saved with the workouts, so the Mac draws them the same way (IOS-149).
+        .task { await viewModel.savesMapTypes(in: activityMapTypes) }
         // A workout was edited, or its plan linked or unlinked: the Mac's copy is out of date (MAC-103).
         .onChange(of: viewModel.activityChanges) { _, _ in
             if scenePhase == .active { Task { await macUpload?.check() } }

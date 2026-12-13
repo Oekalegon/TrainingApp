@@ -78,6 +78,7 @@ struct ActivityElevationDetailScreen: View {
             }
         }
         .detailScreenTitle("Elevation")
+        .reportsPanelHighlight(elevation.span(ofClimb: highlightedClimb))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -133,6 +134,7 @@ struct ActivityElevationDetailScreen: View {
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis { AxisMarks(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
+        .reportsPanelHover(selectedElapsed)
         .activityChartSizing(height: 190)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Elevation over time")

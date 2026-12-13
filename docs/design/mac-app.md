@@ -335,10 +335,25 @@ a session and asks above that.
 activity view (IOS-117 to IOS-141) or Planned Workout view (IOS-166 to IOS-169), one icon tab per section, in a segmented row
 like the sidebar's, with the tab's name under it and as its tooltip:
 
-- **Above the tabs, on every tab:** the map (180 points, still; a click opens it to pan and zoom) and the elevation profile
-  (a click shows the Elevation tab): a done workout's route, or a plan's course. They stay put; only the tab scrolls.
+- **Above the tabs, on every tab:** the map and the elevation profile (120 points; a click shows the Elevation tab): a done
+  workout's route, or a plan's course. They stay put; only the tab scrolls. The map is drawn as the iPhone's header
+  draws it (changed 2026-12-13): 320 points high, in the workout's chosen or automatic look (by the clock for a plan),
+  without labels, fading into the background at the bottom, with the short "© OpenStreetMap" credit that leaves after a
+  few seconds; a click opens it to pan and zoom. The profile is drawn over the map's bottom, where the fade is nearly
+  opaque, and the map, profile and tab bar share one background, so there is no edge between them.
+- **What is picked in a tab shows above it too** (2026-12-13): a step, a climb or descent, a split or a best effort is
+  marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. Not
+  yet: a step of a plan, whose times are expected rather than places on the course. The moment under the pointer in a
+  tab's heart rate, pace or elevation chart shows as a dot on the map and a line on the profile.
+- **The map type** chosen on the iPhone (IOS-149) is saved with the activity (`Activity.mapType`, TrainingKit) and comes to
+  the Mac with the workout, as a title does: for a workout of the last 90 days at the next upload. The Mac doesn't choose
+  one, since completed workouts are changed on the iPhone. The iPhone saves the choices it kept on the device before,
+  once, at launch.
+- **The ⋯ menu** at the end of the tab bar: Save as Course for a done workout with a route, Delete Planned Workout for a
+  plan that can still be changed (undone with Undo, as the Delete key).
 - **A done workout:** Summary (name, sport in the intensity's colour, date, tags, weather, the details grid, notes, the plan
-  it completes, Save as Course), Heart Rate, Pace or Speed, Splits, Elevation, Steps (the plan against what was done),
+  it completes), Heart Rate, Pace or Speed (with the best efforts, as the iPhone's pace card; the splits are on their own
+  tab, in the iPhone card's graph), Splits, Elevation, Steps (the plan against what was done),
   Running Dynamics or Cadence; each tab is there only when the workout has something for it. View-only, as before.
 - **A plan:** Summary (name, sport, day, tags, the Expected grid, then the sheet's fields, each change saved as before),
   Steps, Elevation (with a course) and Expected Time in Zones. A plan done and not uploaded shows no fields.

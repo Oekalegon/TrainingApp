@@ -5,6 +5,8 @@ import SwiftUI
 /// of this activity alone (``ActivityMapTypes``).
 struct MapTypeSheet: View {
     let activityID: UUID
+    /// The look saved with the activity.
+    var savedMapType: String? = nil
     /// Whether the activity started at night, for Automatic.
     let startedAtNight: Bool
     /// Reads the map of the route, which each tile draws in its look. The sheet makes its own, since the tiles are another size
@@ -14,7 +16,7 @@ struct MapTypeSheet: View {
     @Environment(\.activityMapTypes) private var mapTypes
     @Environment(\.dismiss) private var dismiss
 
-    private var chosen: MapType { mapTypes.type(for: activityID) }
+    private var chosen: MapType { mapTypes.type(for: activityID, saved: savedMapType) }
 
     var body: some View {
         NavigationStack {

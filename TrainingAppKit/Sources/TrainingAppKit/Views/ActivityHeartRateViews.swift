@@ -279,6 +279,7 @@ struct ActivityHeartRateDetailScreen: View {
         .activityDistanceRow(viewModel.distanceTicks(in: .deviceDefault))
         .chartYAxis { AxisMarks(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
+        .reportsPanelHover(selectedElapsed)
         .activityChartSizing(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Heart rate over time")

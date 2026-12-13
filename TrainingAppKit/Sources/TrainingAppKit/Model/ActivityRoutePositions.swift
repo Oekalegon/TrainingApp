@@ -53,4 +53,9 @@ struct ActivityRoutePositions {
         }
         return nil
     }
+
+    /// The fixes from `start` to `end`, in time order.
+    func fixCoordinates(from start: Date, to end: Date) -> [Coordinate] {
+        stretches.flatMap { fixes in fixes.filter { $0.time >= start && $0.time <= end }.map(\.coordinate) }
+    }
 }

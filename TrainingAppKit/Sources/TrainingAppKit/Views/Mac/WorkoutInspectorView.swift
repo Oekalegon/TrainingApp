@@ -1,4 +1,5 @@
 #if os(macOS)
+import GeoCore
 import SwiftUI
 import TrainingCore
 
@@ -19,18 +20,26 @@ struct WorkoutInspectorView: View {
     @State private var courseDestination: CourseCardDestination?
     /// The tab last chosen, kept from one workout to the next; the summary where the workout has no such tab.
     @AppStorage("workoutInfoTab") private var chosenTab = WorkoutInfoTab.summary
+    /// The stretch picked in a tab, marked on the map and the profile too.
+    @State private var highlight = WorkoutPanelHighlight()
+    /// Where the completed workout was when, to put a picked stretch on its map.
+    @State private var positions: ActivityRoutePositions?
+    @Environment(\.activityMapTypes) private var activityMapTypes
 
     var body: some View {
         VStack(spacing: 0) {
-            pinnedTop
-            if tabs.count > 1 {
-                WorkoutInfoTabBar(tabs: tabs, selection: tabSelection, title: tabTitle)
+            VStack(spacing: 0) {
+                pinnedTop
+                WorkoutInfoTabBar(tabs: tabs, selection: tabSelection, title: tabTitle) { moreMenu }
             }
+            // One colour behind the map's fade, the profile and the tab bar, so the map ends without an edge.
+            .background(WorkoutPanelMap<EmptyView>.background)
             Divider()
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 // The tab bar names the tab: the iPhone screens' titles would become the window's.
                 .environment(\.isInWorkoutInfoPanel, true)
+                .environment(\.workoutPanelHighlight, highlight)
         }
         // Read again after a reload or a change: the iPhone's can arrive while the workout is shown.
         .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
@@ -42,10 +51,13 @@ struct WorkoutInspectorView: View {
         // leave it without one.
         .task(id: completedActivityID) {
             routeMap = nil
+            positions = nil
             guard let id = completedActivityID, let routeSource else { return }
             let parts = (try? await viewModel.model.components(ofJoinedActivity: id))?.map(\.id) ?? []
             let map = await routeSource.map(activityID: id, parts: parts)
-            if !Task.isCancelled { routeMap = map }
+            guard !Task.isCancelled else { return }
+            routeMap = map
+            positions = map.map { ActivityRoutePositions(route: $0.route) }
         }
         // Read again when the plan's course changes, or after a reload (a rename on the Courses side).
         .task(id: CourseKey(courseID: planCourseID, revision: viewModel.revision)) {
@@ -141,44 +153,69 @@ struct WorkoutInspectorView: View {
 
     // MARK: - Above the tabs
 
-    /// The map and the elevation profile, on every tab. A click on the map opens it larger; one on the profile shows
-    /// the Elevation tab.
+    /// The map and the elevation profile, on every tab, with what is picked in the tab marked on both. A click on the map
+    /// opens it larger; one on the profile shows the Elevation tab.
     @ViewBuilder
     private var pinnedTop: some View {
         switch details?.content {
         case .completed(let completed):
-            if let routeMap {
-                mapPreview(routeMap, label: "Map of the route") { isShowingRouteMap = true }
-            }
-            if let elevation = completed.activity.elevation {
+            let activity = completed.activity
+            let profile = activity.elevation.map { elevation in
                 profileButton {
-                    ActivityElevationChart(viewModel: completed.activity, elevation: elevation, height: 64)
+                    ActivityElevationChart(
+                        viewModel: activity, elevation: elevation, span: highlight.span, hovered: highlight.hovered,
+                        height: Self.profileHeight)
                 }
             }
-        case .planned:
-            if let map = shownCourse?.map {
-                mapPreview(map, label: "Map of the course") { courseDestination = .map }
+            if let routeMap {
+                WorkoutPanelMap(
+                    map: routeMap, highlight: activityHighlight(start: activity.activity.start),
+                    marker: highlight.hovered.flatMap { positions?.coordinate(at: activity.activity.start.addingTimeInterval($0)) },
+                    hasProfile: profile != nil,
+                    onOpen: { isShowingRouteMap = true }
+                ) { profile }
+                // The look the athlete chose for this workout on the iPhone, which came with it (IOS-149).
+                .environment(\.mapIsNight, activity.startedAtNight)
+                .environment(\.activityMapType, activityMapTypes.type(for: activity.activity.id, saved: activity.activity.mapType))
+            } else {
+                profile
             }
-            if let elevation = shownCourse?.elevation {
-                profileButton { CourseElevationChart(elevation: elevation, height: 64) }
+        case .planned:
+            let profile = shownCourse?.elevation.map { elevation in
+                profileButton {
+                    CourseElevationChart(
+                        elevation: elevation, span: highlight.span, hovered: highlight.hovered, height: Self.profileHeight)
+                }
+            }
+            if let map = shownCourse?.map {
+                WorkoutPanelMap(
+                    map: map, highlight: courseHighlight(map),
+                    marker: highlight.hovered.flatMap { map.route.coordinate(atDistance: $0) }, hasProfile: profile != nil,
+                    onOpen: { courseDestination = .map }
+                ) { profile }
+                // Not of an activity: automatic by the clock, as the iPhone's Planned Workout view.
+                .environment(\.mapIsNight, MapType.isNight(at: .now))
+            } else {
+                profile
             }
         case nil:
             EmptyView()
         }
     }
 
-    /// A still map, so it doesn't take the scrolling of the tab under it; a click opens it larger, to pan and zoom.
-    private func mapPreview(_ map: RouteMapViewModel, label: String, open: @escaping () -> Void) -> some View {
-        Button(action: open) {
-            Color.clear
-                .frame(height: 180)
-                .overlay { RouteMapView(viewModel: map, showsLabels: false).allowsHitTesting(false) }
-                .clipped()
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityHint("Opens the map larger.")
+    private static let profileHeight: CGFloat = 120
+
+    /// The picked stretch of a done workout on its route; empty when nothing is picked.
+    private func activityHighlight(start: Date) -> [Coordinate] {
+        guard let span = highlight.span, let positions else { return [] }
+        return positions.coordinates(
+            from: start.addingTimeInterval(span.lowerBound), to: start.addingTimeInterval(span.upperBound))
+    }
+
+    /// The picked stretch of a course; empty when nothing is picked.
+    private func courseHighlight(_ map: RouteMapViewModel) -> [Coordinate] {
+        guard let span = highlight.span else { return [] }
+        return map.route.coordinates(fromDistance: span.lowerBound, to: span.upperBound)
     }
 
     private func profileButton(@ViewBuilder chart: () -> some View) -> some View {
@@ -187,12 +224,45 @@ struct WorkoutInspectorView: View {
         } label: {
             chart()
                 .padding(.horizontal)
-                .padding(.top, 8)
+                .padding(.top, 4)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("Show the elevation")
         .accessibilityHint("Shows the Elevation tab.")
+    }
+
+    /// The ⋯ menu at the end of the tab bar, as the iPhone's (IOS-119, IOS-166): Save as Course for a done workout with a
+    /// route, Delete for a plan that can still be changed. Nothing when it would be empty.
+    @ViewBuilder
+    private var moreMenu: some View {
+        let courseActivityID = routeMap == nil ? nil : completedActivityID
+        let deletablePlanID = viewModel.canEdit(entry) ? entry.planID : nil
+        if courseActivityID != nil || deletablePlanID != nil {
+            Menu {
+                if let courseActivityID {
+                    // To run it again (IOS-164): the course is then selected and shown.
+                    Button("Save as Course", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath") {
+                        Task { await viewModel.saveCourse(fromActivityID: courseActivityID, named: entry.title) }
+                    }
+                    .disabled(viewModel.courses.isImporting)
+                }
+                if let deletablePlanID {
+                    // As the Delete key: Undo takes it back.
+                    Button("Delete Planned Workout", systemImage: "trash", role: .destructive) {
+                        Task { await viewModel.delete(planID: deletablePlanID) }
+                    }
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .labelStyle(.iconOnly)
+            .imageScale(.large)
+            .fixedSize()
+            .help("More")
+        }
     }
 
     // MARK: - The tabs' contents
@@ -221,9 +291,7 @@ struct WorkoutInspectorView: View {
         let measure = paceMeasure(activity)
         switch shownTab {
         case .summary:
-            CompletedSummaryForm(
-                viewModel: viewModel, entry: entry, completed: completed, date: dateText(withTime: true),
-                hasRoute: routeMap != nil)
+            CompletedSummaryForm(entry: entry, completed: completed, date: dateText(withTime: true))
         case .heartRate:
             ActivityHeartRateDetailScreen(viewModel: activity)
         case .pace:
@@ -232,7 +300,7 @@ struct WorkoutInspectorView: View {
                     viewModel: activity, measure: measure,
                     averageText: activity.figures(sport: activity.activity.sport)
                         .first { $0.kind == .pace || $0.kind == .speed }?.value,
-                    system: .deviceDefault)
+                    system: .deviceDefault, showsSplits: false, showsBestEfforts: true)
             }
         case .splits:
             if let measure {
@@ -354,12 +422,9 @@ private struct WorkoutInfoTitle: View {
 /// The summary tab of a completed workout: the name, the details grid, the notes and the plan it completes. It is
 /// view-only, as completed workouts are on the Mac (MAC-103).
 private struct CompletedSummaryForm: View {
-    let viewModel: MonthCalendarViewModel
     let entry: MonthCalendarViewModel.Entry
     let completed: MonthCalendarViewModel.EntryDetails.Completed
     let date: String
-    /// Whether the route is shown, so a course can be made of it (IOS-164).
-    let hasRoute: Bool
 
     var body: some View {
         let activity = completed.activity
@@ -379,15 +444,6 @@ private struct CompletedSummaryForm: View {
             }
             if let name = completed.plannedName {
                 Section("Planned Workout") { LabeledContent("Completes", value: name) }
-            }
-            if hasRoute {
-                Section {
-                    // To run it again (IOS-164): the course is then selected and shown here.
-                    Button("Save as Course") {
-                        Task { await viewModel.saveCourse(fromActivityID: activity.activity.id, named: entry.title) }
-                    }
-                    .disabled(viewModel.courses.isImporting)
-                }
             }
         }
         .formStyle(.grouped)
@@ -473,6 +529,72 @@ private struct PlannedSummaryForm: View {
             EmptyView()
         }
     }
+}
+
+/// The map at the top of the info panel, as the iPhone's header draws it (IOS-118, IOS-149): in the workout's chosen or
+/// automatic look, without labels, fading into the background at the bottom, with the short credit that leaves. The
+/// elevation profile is drawn over the bottom of the map, where the fade has nearly covered it. Still, so a drag doesn't
+/// move it; a click opens it larger.
+private struct WorkoutPanelMap<Profile: View>: View {
+    let map: RouteMapViewModel
+    /// The stretch picked in a tab (MAC-112).
+    let highlight: [Coordinate]
+    /// The place the pointer is on in a tab's chart (MAC-112).
+    let marker: Coordinate?
+    /// Whether a profile is drawn over the map's bottom, which makes the map and its fade taller.
+    let hasProfile: Bool
+    let onOpen: () -> Void
+    @ViewBuilder let profile: () -> Profile
+
+    /// The room the profile takes over the map's bottom, with its axis.
+    private static var profileRoom: Double { 150 }
+    private var height: Double { hasProfile ? 320 + Self.profileRoom - 40 : 320 }
+    /// How high the fade into the background is: over the profile it is nearly opaque.
+    private var fadeHeight: Double { hasProfile ? Self.profileRoom + 120 : 110 }
+    /// Where the route stays above.
+    private var routeInset: Double { hasProfile ? Self.profileRoom + 16 : 66 }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Button(action: onOpen) {
+                RouteMapView(
+                    viewModel: map, topInset: 8, bottomInset: routeInset, showsCredit: false,
+                    sketchesWithoutMap: true, marker: marker, highlight: highlight, showsLabels: false)
+                    .allowsHitTesting(false)
+                    .frame(height: height)
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(stops: fadeStops, startPoint: .top, endPoint: .bottom)
+                            .frame(height: fadeHeight)
+                            .allowsHitTesting(false)
+                    }
+                    .clipped()
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Map of the route")
+            .accessibilityHint("Opens the map larger.")
+            profile()
+        }
+        .overlay(alignment: .topTrailing) {
+            if case .ready = map.state {
+                MapCredit().padding(8)
+            }
+        }
+    }
+
+    /// The iPhone header's fade, or with a profile one that is nearly opaque by the profile's top, so the profile's
+    /// lines read over it and the map still shows faintly through.
+    private var fadeStops: [Gradient.Stop] {
+        let stops: [(opacity: Double, location: Double)] = hasProfile
+            ? [(0, 0), (0.55, 0.3), (0.88, 0.48), (0.94, 0.7), (1, 1)]
+            : ActivityHeaderBackdrop.fade.map { ($0.opacity, $0.location) }
+        return stops.map { .init(color: WorkoutPanelMap<EmptyView>.background.opacity($0.opacity), location: $0.location) }
+    }
+}
+
+extension WorkoutPanelMap where Profile == EmptyView {
+    /// The colour of the top of the panel, which the map fades into.
+    static var background: Color { Color(nsColor: .windowBackgroundColor) }
 }
 
 /// A workout's route on a map to pan and zoom, opened from the inspector.

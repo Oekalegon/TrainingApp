@@ -43,32 +43,40 @@ enum WorkoutInfoTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// The row of icon tabs over the info panel's contents, like the sidebar's (MAC-106), with the shown tab's name under it.
-struct WorkoutInfoTabBar: View {
+/// The row of icon tabs over the info panel's contents, like the sidebar's (MAC-106), with the shown tab's name under it,
+/// and the workout's ⋯ menu at its end.
+struct WorkoutInfoTabBar<MoreMenu: View>: View {
     let tabs: [WorkoutInfoTab]
     @Binding var selection: WorkoutInfoTab
     /// The name of each tab, as the workout's sport calls it.
     let title: (WorkoutInfoTab) -> String
+    @ViewBuilder let menu: () -> MoreMenu
 
     var body: some View {
         VStack(spacing: 6) {
-            Picker("Show", selection: $selection) {
-                ForEach(tabs) { tab in
-                    Image(systemName: tab.symbolName)
-                        .accessibilityLabel(title(tab))
-                        .help(title(tab))
-                        .tag(tab)
+            if tabs.count > 1 {
+                Picker("Show", selection: $selection) {
+                    ForEach(tabs) { tab in
+                        Image(systemName: tab.symbolName)
+                            .accessibilityLabel(title(tab))
+                            .help(title(tab))
+                            .tag(tab)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
             Text(title(selection))
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .topTrailing) {
+            menu().padding(.trailing, 12)
+        }
         .padding(.vertical, 8)
     }
 }
+
 #endif

@@ -221,7 +221,7 @@ struct ActivityHeaderBackdrop: ViewModifier {
     }
 
     /// The background's opacity along the fade: an S-curve, so neither end shows an edge.
-    private static let fade: [(location: Double, opacity: Double)] = [
+    static let fade: [(location: Double, opacity: Double)] = [
         (0, 0), (0.08, 0.02), (0.16, 0.08), (0.25, 0.22), (0.35, 0.45), (0.46, 0.67), (0.58, 0.83), (0.72, 0.93),
         (0.86, 0.98), (1, 1),
     ]

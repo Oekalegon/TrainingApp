@@ -306,7 +306,7 @@ struct ActivityDetailView: View {
             ActivityEditSheet(
                 edit: ActivityEdit(viewModel.activity, tags: viewModel.tags), defaultTitle: viewModel.defaultTitle,
                 loadOwnTags: loadOwnTags, shoes: viewModel.shoes, onSave: onEdit,
-                activityID: viewModel.activity.id, startedAtNight: viewModel.startedAtNight,
+                activityID: viewModel.activity.id, savedMapType: viewModel.activity.mapType, startedAtNight: viewModel.startedAtNight,
                 hasRoute: routeMap != nil,
                 joinedPartCount: components.count,
                 onUndoJoin: {
@@ -379,7 +379,7 @@ struct ActivityDetailView: View {
                 Task {
                     await onDelete()
                     // Its map type is of no use any more.
-                    activityMapTypes.set(.automatic, for: viewModel.activity.id)
+                    activityMapTypes.forget(viewModel.activity.id)
                     dismiss()
                 }
             }
@@ -390,7 +390,7 @@ struct ActivityDetailView: View {
         // Last, so that everything above sees it: the header's backdrop draws the route's map too, and a modifier placed before
         // it would not reach it (IOS-149).
         .environment(\.mapIsNight, viewModel.startedAtNight)
-        .environment(\.activityMapType, activityMapTypes.type(for: viewModel.activity.id))
+        .environment(\.activityMapType, activityMapTypes.type(for: viewModel.activity.id, saved: viewModel.activity.mapType))
     }
 
     /// Whether a section further down shows `planLinkFailureMessage`: the suggestion card, or a linked plan's rows.

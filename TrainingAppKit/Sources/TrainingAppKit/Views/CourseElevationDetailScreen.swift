@@ -71,6 +71,7 @@ public struct CourseElevationDetailScreen: View {
             }
         }
         .detailScreenTitle("Elevation")
+        .reportsPanelHighlight(elevation.span(ofClimb: highlightedClimb))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -123,6 +124,7 @@ public struct CourseElevationDetailScreen: View {
         .courseDistanceAxis(system: system, count: 5)
         .chartYAxis { AxisMarks(position: .leading) }
         .chartXSelection(value: $selectedDistance)
+        .reportsPanelHover(selectedDistance)
         .activityChartSizing(height: 190)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Elevation over the course")

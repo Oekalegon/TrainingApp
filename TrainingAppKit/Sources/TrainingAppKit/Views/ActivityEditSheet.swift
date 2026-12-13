@@ -18,6 +18,8 @@ struct ActivityEditSheet: View {
     var new: New?
     /// The activity, whose map type the picker under the map chooses (IOS-149).
     let activityID: UUID
+    /// The look saved with the activity (IOS-149).
+    var savedMapType: String? = nil
     /// Whether it started at night, for the automatic map type.
     var startedAtNight = false
     /// Whether a map is coming, to keep its room while ``loadMap`` reads it.
@@ -65,7 +67,7 @@ struct ActivityEditSheet: View {
                                 sketchesWithoutMap: true, showsLabels: false
                             )
                             // The sheet can come up outside the activity's screen (a new activity), so it says it itself.
-                            .environment(\.activityMapType, mapTypes.type(for: activityID))
+                            .environment(\.activityMapType, mapTypes.type(for: activityID, saved: savedMapType))
                             .environment(\.mapIsNight, startedAtNight)
                             .frame(height: 180)
                             .allowsHitTesting(false)
@@ -197,7 +199,7 @@ struct ActivityEditSheet: View {
             // A new activity isn't asked about again, so a swipe mustn't lose what was entered for it; ✕ still does.
             .interactiveDismissDisabled(isSaving || (new != nil && hasInput))
             .sheet(isPresented: $isChoosingMapType) {
-                MapTypeSheet(activityID: activityID, startedAtNight: startedAtNight, loadMap: loadMap)
+                MapTypeSheet(activityID: activityID, savedMapType: savedMapType, startedAtNight: startedAtNight, loadMap: loadMap)
             }
             .alert("Couldn't Undo the Join", isPresented: $isShowingUndoJoinError) {
                 Button("OK", role: .cancel) {}

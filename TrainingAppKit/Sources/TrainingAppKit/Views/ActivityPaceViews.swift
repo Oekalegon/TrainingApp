@@ -138,6 +138,7 @@ struct ActivitySplitsCard: View {
           ActivitySplitsTable(rows: rows, measure: measure, system: system, highlighted: $highlightedSplit)
         }
         .padding(.vertical, 4)
+        .reportsPanelHighlight(rows.first { $0.id == highlightedSplit }?.span)
     }
 
     private func figure(_ label: String, _ text: String) -> some View {
@@ -152,13 +153,33 @@ struct ActivityPaceDetailScreen: View {
     let averageText: String?
     let system: DistanceSystem
     private let measure: ActivityPaceMeasure
+    /// The Mac's info panel (MAC-112) has the splits on a tab of their own, and the best efforts here, as the iPhone's
+    /// pace card has them.
+    private let showsSplits: Bool
+    private let showsBestEfforts: Bool
     @State private var selectedElapsed: Double?
+    /// The best effort marked on the chart (IOS-140).
+    @State private var highlightedEffort: BestEffortDistance?
 
-    init(viewModel: ActivityDetailViewModel, measure: ActivityPaceMeasure, averageText: String?, system: DistanceSystem) {
+    init(
+        viewModel: ActivityDetailViewModel, measure: ActivityPaceMeasure, averageText: String?, system: DistanceSystem,
+        showsSplits: Bool = true, showsBestEfforts: Bool = false
+    ) {
         self.viewModel = viewModel
         self.averageText = averageText
         self.system = system
         self.measure = measure
+        self.showsSplits = showsSplits
+        self.showsBestEfforts = showsBestEfforts
+    }
+
+    /// The best efforts, when they are shown.
+    private var efforts: [ActivityBestEffortRow] {
+        showsBestEfforts ? viewModel.bestEffortRows(sport: viewModel.activity.sport, measure: measure) : []
+    }
+
+    private var highlightedSpan: ClosedRange<Double>? {
+        efforts.first { $0.id == highlightedEffort }?.span
     }
 
     /// The splits and the histogram, kept by the view model after the first time they are worked out.
@@ -179,7 +200,12 @@ struct ActivityPaceDetailScreen: View {
                 readout
                 largeChart
             }
-            if !splits.isEmpty {
+            if !efforts.isEmpty {
+                Section("Best Efforts") {
+                    ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
+                }
+            }
+            if showsSplits, !splits.isEmpty {
                 splitsSection
             }
             if let histogram = viewModel.paceHistogram(measure: measure) {
@@ -191,6 +217,7 @@ struct ActivityPaceDetailScreen: View {
             }
         }
         .detailScreenTitle(title)
+        .reportsPanelHighlight(highlightedSpan)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -224,6 +251,7 @@ struct ActivityPaceDetailScreen: View {
 
     private var largeChart: some View {
         Chart {
+            ActivityStretchMarks(span: highlightedSpan)
             ActivityStepMarks(steps: data.steps, showsBands: false)
             ActivityPaceLineMarks(data: data, measure: measure, lineWidth: 2)
             if let selectedPoint, let selectedValue {
@@ -241,6 +269,7 @@ struct ActivityPaceDetailScreen: View {
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
         .chartYAxis { valueAxis(position: .leading) }
         .chartXSelection(value: $selectedElapsed)
+        .reportsPanelHover(selectedElapsed)
         .activityChartSizing(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) over time")
