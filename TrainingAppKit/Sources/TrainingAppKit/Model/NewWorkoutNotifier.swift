@@ -109,7 +109,11 @@ public final class NewWorkoutNotifier {
             guard !pieces.contains(where: { seen[$0.id.uuidString] != nil }) else { continue }
             found.append(item)
         }
-        self.seen = seen.filter { $0.value >= today.addingTimeInterval(-2 * Self.reach) }
+        // Merged with what is stored now: a check that ran during this one's awaits (the app opening while a background
+        // import runs, or two deliveries from Health) recorded its own, which a plain write would drop, so a workout
+        // could notify again.
+        self.seen = self.seen.merging(seen) { stored, _ in stored }
+            .filter { $0.value >= today.addingTimeInterval(-2 * Self.reach) }
         guard isInBackground, isEnabled, !found.isEmpty else { return [] }
 
         var posted: [WorkoutNotification] = []
