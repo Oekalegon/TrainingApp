@@ -337,7 +337,7 @@ like the sidebar's, with the tab's name under it and as its tooltip:
 
 - **Above the tabs, on every tab:** the map and the elevation profile (120 points; a click shows the Elevation tab): a done
   workout's route, or a plan's course. They stay put; only the tab scrolls. The map is drawn as the iPhone's header
-  draws it (changed 2026-12-13): 320 points high, in the workout's chosen or automatic look (by the clock for a plan),
+  draws it (changed 2026-12-13; 400 points and a longer, gradual fade on 2026-12-14): 400 points high, in the workout's chosen or automatic look (by the clock for a plan),
   without labels, fading into the background at the bottom, with the short "© OpenStreetMap" credit that leaves after a
   few seconds; a click opens it to pan and zoom. The profile is drawn over the map's bottom, where the fade is nearly
   opaque, and the map, profile and tab bar share one background, so there is no edge between them.

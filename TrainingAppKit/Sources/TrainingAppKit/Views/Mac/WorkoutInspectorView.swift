@@ -548,9 +548,9 @@ private struct WorkoutPanelMap<Profile: View>: View {
 
     /// The room the profile takes over the map's bottom, with its axis.
     private static var profileRoom: Double { 150 }
-    private var height: Double { hasProfile ? 320 + Self.profileRoom - 40 : 320 }
+    private var height: Double { hasProfile ? 400 + Self.profileRoom - 40 : 400 }
     /// How high the fade into the background is: over the profile it is nearly opaque.
-    private var fadeHeight: Double { hasProfile ? Self.profileRoom + 120 : 110 }
+    private var fadeHeight: Double { hasProfile ? Self.profileRoom + 260 : 180 }
     /// Where the route stays above.
     private var routeInset: Double { hasProfile ? Self.profileRoom + 16 : 66 }
 
@@ -583,11 +583,11 @@ private struct WorkoutPanelMap<Profile: View>: View {
         }
     }
 
-    /// The iPhone header's fade, or with a profile one that is nearly opaque by the profile's top, so the profile's
-    /// lines read over it and the map still shows faintly through.
+    /// The iPhone header's fade, or with a profile a long, gradual one that is nearly opaque by the profile's top
+    /// (about 0.63 down), so the profile's lines read over it and the map still shows faintly through.
     private var fadeStops: [Gradient.Stop] {
         let stops: [(opacity: Double, location: Double)] = hasProfile
-            ? [(0, 0), (0.55, 0.3), (0.88, 0.48), (0.94, 0.7), (1, 1)]
+            ? [(0, 0), (0.08, 0.12), (0.22, 0.25), (0.42, 0.4), (0.65, 0.52), (0.88, 0.63), (0.95, 0.8), (1, 1)]
             : ActivityHeaderBackdrop.fade.map { ($0.opacity, $0.location) }
         return stops.map { .init(color: WorkoutPanelMap<EmptyView>.background.opacity($0.opacity), location: $0.location) }
     }
