@@ -14,9 +14,27 @@ struct CoursePickerRow: View {
     let onImport: (URL) -> Void
     /// Called once a choice is made, for a form that saves as it goes (the Mac's inspector).
     var onCommit: (() -> Void)?
+    /// The add button as a small icon after the picker, on the picker's row (the Mac's workout info panel, MAC-112),
+    /// rather than a row of its own.
+    var isCompact = false
     @State private var isPicking = false
 
     var body: some View {
+        if isCompact {
+            HStack {
+                picker
+                addButton
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Add Course from GPX File…")
+            }
+        } else {
+            picker
+            addButton
+        }
+    }
+
+    private var picker: some View {
         Picker("Course", selection: Binding(get: { selection }, set: {
             selection = $0
             onCommit?()
@@ -31,6 +49,9 @@ struct CoursePickerRow: View {
             }
         }
         .disabled(isImporting)
+    }
+
+    private var addButton: some View {
         Button("Add Course from GPX File…", systemImage: "square.and.arrow.down") { isPicking = true }
             .disabled(isImporting)
             .fileImporter(isPresented: $isPicking, allowedContentTypes: CoursesView.gpxTypes) { result in

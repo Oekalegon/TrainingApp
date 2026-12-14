@@ -100,6 +100,9 @@ struct PlannedWorkoutFormFields: View {
     /// here, so the sheet's content isn't rebuilt (and its ranking started again) each time this view's body is evaluated.
     @State private var suggestions: WorkoutSuggestionsViewModel?
     @Environment(\.planFieldsCommit) private var commit
+    /// In the Mac's workout info panel (MAC-112) a plan isn't replaced (it is deleted and a new one added), and its
+    /// course is a row of the Workout section.
+    @Environment(\.isInWorkoutInfoPanel) private var isInWorkoutInfoPanel
     @FocusState private var isNameFocused: Bool
 
     fileprivate static let loadFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
@@ -133,6 +136,15 @@ struct PlannedWorkoutFormFields: View {
         }
     }
 
+    /// IOS-158: the route it is run on, for its elevation and map.
+    private var courseRow: some View {
+        CoursePickerRow(
+            selection: $viewModel.courseID, courses: viewModel.courses, importError: $viewModel.courseImportError,
+            isImporting: viewModel.isImportingCourse,
+            onImport: { url in Task { if await viewModel.importCourse(from: url) { commit?() } } },
+            onCommit: { commit?() }, isCompact: isInWorkoutInfoPanel)
+    }
+
     var body: some View {
         // "Workout" in both modes: the section holds Name/Date (and, in create mode, the
         // template picker) throughout -- it isn't just about picking a template, which "Template"
@@ -157,7 +169,7 @@ struct PlannedWorkoutFormFields: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if viewModel.canReplaceWorkout {
+                if viewModel.canReplaceWorkout, !isInWorkoutInfoPanel {
                     Button("Replace Workout…", systemImage: "arrow.triangle.2.circlepath") { suggestions = viewModel.makeSuggestions() }
                         .modifier(suggestionsSheet)
                 }
@@ -173,15 +185,11 @@ struct PlannedWorkoutFormFields: View {
             // `MicroCycleViewModel.addEntryDate(asOf:)` keeps at the entry point -- without this, a
             // sheet opened for today could still be scrolled back to yesterday from here.
             DatePicker("Date", selection: $viewModel.date, in: viewModel.minimumDate()..., displayedComponents: .date)
+            if isInWorkoutInfoPanel { courseRow }
         }
 
-        // IOS-158: the route it is run on, for its elevation and map.
-        Section {
-            CoursePickerRow(
-                selection: $viewModel.courseID, courses: viewModel.courses, importError: $viewModel.courseImportError,
-                isImporting: viewModel.isImportingCourse,
-                onImport: { url in Task { if await viewModel.importCourse(from: url) { commit?() } } },
-                onCommit: { commit?() })
+        if !isInWorkoutInfoPanel {
+            Section { courseRow }
         }
 
         if viewModel.isEditing, !viewModel.editableParameters.isEmpty {

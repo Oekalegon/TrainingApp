@@ -425,7 +425,9 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   pace charts, time in zones, and the planned steps with what was done in each. A click beside the workouts or Escape
   deselects. A selected plan stays selected when its completed workout arrives (MAC-104).
 - The inspector shows a plan not yet done, or missed, as the fields of the iPhone's sheet (name, venue, date, parameters,
-  load, replacing the workout, guardrail warnings) on its Summary tab (MAC-112, below). Each change is saved when it is finished: a slider let
+  load, guardrail warnings) on its Summary tab (MAC-112, below). There is no Replace Workout (changed 2026-12-14): the plan
+  is deleted and a new one added. The course is a row of the Workout section, with a small add-from-GPX button after its
+  picker (`CoursePickerRow`, compact); the iPhone's sheet keeps both as they were. Each change is saved when it is finished: a slider let
   go, a date or venue picked, Return or leaving the name or load field. A plan changed elsewhere in the meantime is not
   overwritten, and the fields then show what is stored. **Delete** is in the workout's context menu and on the Delete key,
   and keeps the workout in the library. Nothing is sent to the Watch from the Mac (MAC-104).
