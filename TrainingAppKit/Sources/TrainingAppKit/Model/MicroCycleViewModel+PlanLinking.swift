@@ -160,10 +160,11 @@ extension MicroCycleViewModel {
         if movedAny { noteActivityChanged() }
     }
 
-    /// Saves one activity's map type; `false` if it couldn't be saved. Automatic is stored as none.
+    /// Saves one activity's map type; `false` if it couldn't be saved. Automatic is saved by its name too, not as none,
+    /// so that it wins over a piece's look when a joined activity is rebuilt (``Activity/mapType``).
     private func saveMapType(_ type: MapType, for id: UUID) async -> Bool {
         do {
-            try await model.setMapType(type == .automatic ? nil : type.rawValue, forActivityID: id)
+            try await model.setMapType(type.rawValue, forActivityID: id)
             return true
         } catch {
             return false

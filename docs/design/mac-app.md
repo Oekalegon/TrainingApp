@@ -352,7 +352,7 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   their share of the course, as on the iPhone (`CourseRouteLine`), so they land where the profile marks them.
 - **The map type** chosen on the iPhone (IOS-149) is saved with the activity (`Activity.mapType`, TrainingKit) and comes to
   the Mac with the workout, as a title does: for a workout of the last 90 days at the next upload. The Mac doesn't choose
-  one, since completed workouts are changed on the iPhone. A choice that couldn't be saved is saved again at the next launch (`needsSavingAgain`). The iPhone saves the choices it kept on the device before,
+  one, since completed workouts are changed on the iPhone. A choice that couldn't be saved is saved again at the next launch (`needsSavingAgain`). Automatic is saved by name (`automatic`), since a rebuilt join takes its pieces' look where the join has none. The iPhone saves the choices it kept on the device before,
   once, at launch.
 - **The ⋯ menu** at the end of the tab bar: Save as Course for a done workout with a route, Delete Planned Workout for a
   plan that can still be changed (undone with Undo, as the Delete key).
