@@ -63,6 +63,7 @@ struct ActivityDetailView: View {
     /// Whether the elevation detail screen (IOS-130) is pushed.
     @State private var isShowingElevation = false
     @State private var isShowingRunningDynamics = false
+    @State private var isShowingPower = false
     /// The best effort marked on the pace chart (IOS-140).
     @State private var highlightedEffort: BestEffortDistance?
     /// The planned step highlighted from the table under the step bars.
@@ -286,6 +287,16 @@ struct ActivityDetailView: View {
                     }
                 }
             }
+            // The power card (IOS-131), after pace: running power from the Watch, cycling power from a power meter.
+            if let power = viewModel.power {
+                Section {
+                    ActivityPowerCard(viewModel: viewModel, power: power) {
+                        isShowingPower = true
+                    }
+                } header: {
+                    detailTitle("Power")
+                }
+            }
             // The running dynamics card (IOS-132): cadence, ground contact time, vertical oscillation, step length and
             // vertical ratio, each left out without readings; at the bottom of the screen.
             if !viewModel.runningMetrics.isEmpty {
@@ -331,6 +342,9 @@ struct ActivityDetailView: View {
         }
         .navigationDestination(isPresented: $isShowingRunningDynamics) {
             ActivityRunningDynamicsDetailScreen(viewModel: viewModel, metrics: viewModel.runningMetrics)
+        }
+        .navigationDestination(isPresented: $isShowingPower) {
+            ActivityPowerDetailScreen(viewModel: viewModel)
         }
         .navigationDestination(isPresented: $isShowingHeartRate) {
             ActivityHeartRateDetailScreen(viewModel: viewModel)

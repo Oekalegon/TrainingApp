@@ -345,7 +345,7 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. Not
   yet: a step of a plan, whose times are expected rather than places on the course. The map moves to the picked stretch, easing
   in and out over half a second (`RouteMapFocus`), and back to the whole route when nothing is picked. The moment under
-  the pointer in a tab's heart rate, pace, elevation or running dynamics chart shows as a dot on the map and a line on the
+  the pointer in a tab's heart rate, pace, power, elevation or running dynamics chart shows as a dot on the map and a line on the
   profile; on the Running Dynamics tab the line and the value show in all its charts at once. The stretch on the map is
   worked out when the pick changes, and only the map's dot and the profile's line (`panelHoverLine`, over the chart) are
   drawn again as the pointer moves, not the panel or the profile's points. A course's stretch and dot are placed by
@@ -358,7 +358,7 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   plan that can still be changed (undone with Undo, as the Delete key).
 - **A done workout:** Summary (name, sport in the intensity's colour, date, tags, weather, the details grid, notes, the plan
   it completes), Heart Rate, Pace or Speed (with the best efforts, as the iPhone's pace card; the splits are on their own
-  tab, in the iPhone card's graph), Splits, Elevation, Steps (the plan against what was done),
+  tab, in the iPhone card's graph), Splits, Power (IOS-131), Elevation, Steps (the plan against what was done),
   Running Dynamics or Cadence; each tab is there only when the workout has something for it. View-only, as before.
 - **A plan:** Summary (name, sport, day, tags, the Expected grid, then the sheet's fields, each change saved as before),
   Steps, Elevation (with a course) and Expected Time in Zones. A plan done and not uploaded shows no fields.

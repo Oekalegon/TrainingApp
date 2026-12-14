@@ -287,6 +287,22 @@ it needs the parameter.
 - Cycling shows speed. Swimming shows pace per 100 m.
 - Grade-adjusted pace comes later, with elevation over time (IOS-133).
 
+## Power
+
+As built (IOS-128, IOS-131, decided 2026-12-14), a card after the pace and splits, before the running dynamics, for a
+run with the Watch's running power or a ride with a power meter's cycling power (both read from Health into
+`Activity.powerSamples`, 5 s windows).
+
+- **No zones yet:** the athlete has no threshold power (FTP or critical power), so the line has one colour (pink,
+  `WorkoutColors.power`), like pace has none. Zones and a threshold on the profile are a ticket of their own.
+- **The card:** average, maximum (held 10 s, so a spike isn't the maximum) and normalized power (`PowerStats` in
+  TrainingKit: the 30 s rolling average, its fourth powers averaged, the fourth root), the line over time from 0 W with a
+  line where each recorded step began, and the histogram under it: a continuous line like the pace one, in bins of 10 W
+  for a run and 20 W for a ride, the top 1 % of the time left out so a spike doesn't stretch the axis.
+- **The detail screen:** the figures, the line large with a value axis, and the histogram; dragging along the line marks
+  the same power on the histogram. On the Mac it is the info panel's Power tab.
+- No power per kilogram: the athlete profile has no weight.
+
 ## The planned workout
 
 The card shows the planned figures against what was done, with the difference, and the two figures below. The template's
