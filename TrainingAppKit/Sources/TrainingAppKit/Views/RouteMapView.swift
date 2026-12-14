@@ -20,6 +20,10 @@ public struct RouteMapView: View {
     private let sketchesWithoutMap: Bool
     /// A place marked on the route (IOS-130); `nil` marks none.
     private let marker: Coordinate?
+    /// A stretch of the route marked over it (MAC-112), such as a climb picked in a table; empty marks none.
+    private let highlight: [Coordinate]
+    /// Whether the map moves to the highlighted stretch, and back to the whole route when it is gone (MAC-112).
+    private let zoomsToHighlight: Bool
     /// Whether the map writes the names of places, roads and water. A picture in a screen (the activity's header and its
     /// small maps) has none, since nobody can read it there and the route is the point; only the map that is panned and
     /// zoomed has them (IOS-149).
@@ -41,7 +45,7 @@ public struct RouteMapView: View {
     ///   - showsLabels: `false` for a map that is only a picture, which has no names on it.
     init(
         viewModel: RouteMapViewModel, topInset: Double, bottomInset: Double, showsCredit: Bool,
-        sketchesWithoutMap: Bool = false, marker: Coordinate? = nil, showsLabels: Bool = true
+        sketchesWithoutMap: Bool = false, marker: Coordinate? = nil, highlight: [Coordinate] = [], zoomsToHighlight: Bool = false, showsLabels: Bool = true
     ) {
         self.viewModel = viewModel
         self.topInset = topInset
@@ -49,6 +53,8 @@ public struct RouteMapView: View {
         self.showsCredit = showsCredit
         self.sketchesWithoutMap = sketchesWithoutMap
         self.marker = marker
+        self.highlight = highlight
+        self.zoomsToHighlight = zoomsToHighlight
         self.showsLabels = showsLabels
     }
 
@@ -68,7 +74,7 @@ public struct RouteMapView: View {
 
     public var body: some View {
         GeometryReader { geometry in
-            content
+            content(size: geometry.size)
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .task(id: LoadKey(
                     model: ObjectIdentifier(viewModel), size: geometry.size, maps: viewModel.library.allMapsKey,
@@ -80,12 +86,13 @@ public struct RouteMapView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(size: CGSize) -> some View {
         switch viewModel.state {
         case .idle where sketchesWithoutMap:
             Color.clear
         case .noMap where sketchesWithoutMap, .outsideMaps where sketchesWithoutMap, .failed where sketchesWithoutMap:
-            RouteSketchView(route: viewModel.route, topInset: topInset, bottomInset: bottomInset, marker: marker)
+            RouteSketchView(
+                route: viewModel.route, topInset: topInset, bottomInset: bottomInset, marker: marker, highlight: highlight)
         case .idle:
             ProgressView()
         case .noMap:
@@ -96,8 +103,13 @@ public struct RouteMapView: View {
             message("Map Not Available", systemImage: "exclamationmark.triangle", text: text)
         case .ready(let ready):
             RouteMapReadyView(
-                ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, isNight: isNight, marker: marker
-            ) { viewModel.keep(center: $0, zoom: $1) }
+                ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, isNight: isNight, marker: marker,
+                highlight: highlight,
+                focus: zoomsToHighlight ? RouteMapFocus(size: size, topInset: topInset, bottomInset: bottomInset) : nil
+            ) { center, zoom in
+                // A map that follows the highlight isn't moved by the athlete: it opens on the whole route again.
+                if !zoomsToHighlight { viewModel.keep(center: center, zoom: zoom) }
+            }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 // The look is part of the view as well: the kit reads the style when it makes the map.
                 .id(ready.maps.key + mapType.resolved(isNight: isNight).rawValue)
@@ -128,6 +140,9 @@ private struct RouteMapReadyView: View {
     let mapType: MapType
     let isNight: Bool
     let marker: Coordinate?
+    let highlight: [Coordinate]
+    /// Where the map moves to show the highlight; `nil` for a map that stays where it is.
+    let focus: RouteMapFocus?
     /// Told where the athlete moved the map, so a new map view opens there.
     let onMove: (Coordinate, Double) -> Void
     @State private var center: Coordinate
@@ -135,7 +150,7 @@ private struct RouteMapReadyView: View {
 
     init(
         ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, mapType: MapType, isNight: Bool, marker: Coordinate?,
-        onMove: @escaping (Coordinate, Double) -> Void
+        highlight: [Coordinate], focus: RouteMapFocus? = nil, onMove: @escaping (Coordinate, Double) -> Void
     ) {
         self.ready = ready
         self.showsCredit = showsCredit
@@ -143,6 +158,8 @@ private struct RouteMapReadyView: View {
         self.mapType = mapType
         self.isNight = isNight
         self.marker = marker
+        self.highlight = highlight
+        self.focus = focus
         self.onMove = onMove
         _center = State(initialValue: ready.center)
         _zoom = State(initialValue: ready.zoom)
@@ -157,10 +174,30 @@ private struct RouteMapReadyView: View {
                 zoom = ready.zoom
             }
             .onChange(of: [center.latitude, center.longitude, zoom]) { onMove(center, zoom) }
+            // The picked stretch fills the map, and with nothing picked the whole route does again (MAC-112).
+            // Again when the view changes size, so the stretch keeps fitting.
+            .task(id: focus.map { FocusKey(focus: $0, highlight: highlight) }) {
+                guard let focus else { return }
+                let target = focus.view(of: highlight) ?? (ready.center, ready.zoom)
+                await fly(to: target.center, zoom: target.zoom)
+            }
             .accessibilityLabel("Map of the route")
             .accessibilityHint("Pan and pinch to look around.")
             // Over the map, not an overlay of it: those are part of the map's cached image, which a moving marker
             // would draw again at every step.
+            .overlay {
+                if highlight.count > 1 {
+                    GeometryReader { geometry in
+                        let viewport = MapViewport(
+                            center: center, zoom: zoom, width: geometry.size.width, height: geometry.size.height)
+                        RouteHighlightLine(points: highlight.map { coordinate in
+                            let point = viewport.screenPoint(for: coordinate)
+                            return CGPoint(x: point.x, y: point.y)
+                        })
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
             .overlay {
                 if let marker {
                     GeometryReader { geometry in
@@ -174,7 +211,52 @@ private struct RouteMapReadyView: View {
             }
     }
 
+    /// What the map's view of the highlight depends on.
+    private struct FocusKey: Equatable {
+        let focus: RouteMapFocus
+        let highlight: [Coordinate]
+    }
+
+    /// Moves the map to `target` in steps, easing in and out; a new target cancels the task and starts from where it is.
+    private func fly(to target: Coordinate, zoom targetZoom: Double) async {
+        let start = center, startZoom = zoom
+        guard abs(start.latitude - target.latitude) > 1e-9 || abs(start.longitude - target.longitude) > 1e-9
+            || abs(startZoom - targetZoom) > 1e-6 else { return }
+        let steps = 30
+        for step in 1...steps {
+            let t = Double(step) / Double(steps)
+            let eased = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
+            // In Web Mercator, so the route moves straight across the view; longitude is already linear in it.
+            let y = WebMercator.y(latitude: start.latitude), ty = WebMercator.y(latitude: target.latitude)
+            center = Coordinate(
+                latitude: WebMercator.latitude(y: y + (ty - y) * eased),
+                longitude: start.longitude + (target.longitude - start.longitude) * eased)
+            zoom = startZoom + (targetZoom - startZoom) * eased
+            guard (try? await Task.sleep(for: .milliseconds(16))) != nil else { return }
+        }
+    }
+
     private var style: MapStyle { RouteMapView.style(showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, isNight: isNight) }
+}
+
+/// How a map that follows the highlighted stretch fits it (MAC-112): the stretch takes the free part of the view, as the
+/// whole route does (``RouteMapPlan``).
+struct RouteMapFocus: Equatable {
+    let size: CGSize
+    let topInset: Double
+    let bottomInset: Double
+
+    /// The centre and zoom that show `stretch`; `nil` for one too short to show.
+    func view(of stretch: [Coordinate]) -> (center: Coordinate, zoom: Double)? {
+        guard stretch.count > 1, size.width > 0, size.height > 0 else { return nil }
+        let latitudes = stretch.map(\.latitude), longitudes = stretch.map(\.longitude)
+        let box = BoundingBox(
+            south: latitudes.min()!, west: longitudes.min()!, north: latitudes.max()!, east: longitudes.max()!)
+        guard case .show(let center, let zoom) = RouteMapPlan.make(
+            routeBounds: box, mapBounds: [], viewSize: size, topInset: topInset, bottomInset: bottomInset
+        ) else { return nil }
+        return (center, zoom)
+    }
 }
 
 extension FeatureClass {
@@ -191,5 +273,21 @@ struct RouteMarkerDot: View {
             .shadow(color: .black.opacity(0.3), radius: 2)
             .accessibilityElement()
             .accessibilityLabel("Selected position")
+    }
+}
+
+/// A stretch of a route marked over it (MAC-112): a broad line in the highlight colour with a white edge.
+struct RouteHighlightLine: View {
+    let points: [CGPoint]
+
+    var body: some View {
+        Canvas { context, _ in
+            var path = Path()
+            path.addLines(points)
+            let round = StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round)
+            context.stroke(path, with: .color(.white), style: round)
+            context.stroke(path, with: .color(.blue), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+        }
+        .accessibilityHidden(true)
     }
 }

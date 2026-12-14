@@ -116,7 +116,8 @@ struct ActivityPlanDetailScreen: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { pinnedCharts }
-        .navigationTitle("Planned Workout")
+        .detailScreenTitle("Planned Workout")
+        .reportsPanelHighlight(highlightedStepID.flatMap { comparison.span(ofStep: $0, in: viewModel.chartData.steps) })
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

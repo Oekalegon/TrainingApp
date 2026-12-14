@@ -28,7 +28,8 @@ struct ActivityRunningDynamicsDetailScreen: View {
                             }
                         }
                         ActivityRunningMetricChart(
-                            viewModel: viewModel, metric: metric, system: system, height: 190, showsValueAxis: true)
+                            viewModel: viewModel, metric: metric, system: system, height: 190, showsValueAxis: true,
+                            isSelectable: true)
                         if let note = metric.speedCheck?.note {
                             Text(note).font(.caption).foregroundStyle(.secondary)
                         }
@@ -42,7 +43,7 @@ struct ActivityRunningDynamicsDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(metrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
+        .detailScreenTitle(metrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

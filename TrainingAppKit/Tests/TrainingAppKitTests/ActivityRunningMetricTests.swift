@@ -44,6 +44,17 @@ struct ActivityRunningMetricTests {
         metrics(activity).first { $0.kind == kind }
     }
 
+    @Test("the pointer's line finds the reading nearest to its moment (MAC-112)")
+    func nearestPoint() throws {
+        let samples = cadence(Array(repeating: 170, count: 10))
+        let found = try #require(self.metric(.cadence, activity(cadence: samples)))
+        try #require(!found.points.isEmpty)
+        for elapsed in [-5.0, 0, 14, 16, 45, 1000] {
+            let expected = found.points.min { abs($0.elapsed - elapsed) < abs($1.elapsed - elapsed) }
+            #expect(found.nearestPoint(to: elapsed)?.elapsed == expected?.elapsed)
+        }
+    }
+
     @Test("left out without readings, with a single one, or for a swim's cadence")
     func missingData() {
         #expect(metrics(activity()).isEmpty)

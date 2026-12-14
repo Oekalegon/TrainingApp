@@ -153,6 +153,19 @@ struct CourseTests {
         #expect(CourseRouteLine.coordinate(atDistance: 0, ofCourseLength: 0, on: line) == nil)
     }
 
+    @Test("a picked stretch is placed by its share of the course, with its ends between points (MAC-112)")
+    func stretchPosition() throws {
+        let line = try #require(CourseRouteLine.make(course(points: 11) { _ in 0 }))
+        // The map line is about 100 m; a course length of 200 m puts 50 to 150 m at a quarter to three quarters.
+        let stretch = CourseRouteLine.coordinates(fromDistance: 50, to: 150, ofCourseLength: 200, on: line)
+        let first = try #require(stretch.first), last = try #require(stretch.last)
+        #expect(abs(first.latitude - line.coordinate(atDistance: line.length / 4).latitude) < 1e-9)
+        #expect(abs(last.latitude - line.coordinate(atDistance: line.length * 3 / 4).latitude) < 1e-9)
+        #expect(stretch.count == 7)
+        #expect(CourseRouteLine.coordinates(fromDistance: 300, to: 400, ofCourseLength: 200, on: line).isEmpty)
+        #expect(CourseRouteLine.coordinates(fromDistance: 0, to: 10, ofCourseLength: 0, on: line).isEmpty)
+    }
+
     @MainActor
     @Test("a course's map keeps where its missing map comes from, and needs a line")
     func courseMap() throws {

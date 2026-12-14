@@ -137,6 +137,40 @@ extension MicroCycleViewModel {
         return saved
     }
 
+    /// Saves each activity's map type with the activity from now on (IOS-149), and the choices kept on this device until
+    /// now once, so that they go to the Mac with the workouts.
+    public func savesMapTypes(in mapTypes: ActivityMapTypes) async {
+        mapTypes.save = { [weak self, weak mapTypes] id, type in
+            Task { @MainActor in
+                guard let self else { return }
+                if await self.saveMapType(type, for: id) {
+                    self.noteActivityChanged()
+                } else {
+                    // Kept on this device all the same; saved with the activity at the next launch.
+                    mapTypes?.needsSavingAgain()
+                }
+            }
+        }
+        var movedAny = false
+        await mapTypes.moveChoicesToActivities { id, type in
+            let saved = await saveMapType(type, for: id)
+            movedAny = movedAny || saved
+            return saved
+        }
+        if movedAny { noteActivityChanged() }
+    }
+
+    /// Saves one activity's map type; `false` if it couldn't be saved. Automatic is saved by its name too, not as none,
+    /// so that it wins over a piece's look when a joined activity is rebuilt (``Activity/mapType``).
+    private func saveMapType(_ type: MapType, for id: UUID) async -> Bool {
+        do {
+            try await model.setMapType(type.rawValue, forActivityID: id)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// The athlete's own tags on any activity, in alphabetical order, for the Edit screen to offer (IOS-120).
     /// Empty when the activities couldn't be read: a tag can still be typed.
     public func ownActivityTags() async -> [ActivityTag] {

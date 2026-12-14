@@ -10,6 +10,8 @@ struct RouteSketchView: View {
     var topInset: Double = 0
     var bottomInset: Double = 0
     var marker: Coordinate? = nil
+    /// A stretch of the route marked over it (MAC-112); empty marks none.
+    var highlight: [Coordinate] = []
 
     private static let line = AppAccent.color
     private static let start = Color(red: 0x2E / 255, green: 0xA4 / 255, blue: 0x4F / 255)
@@ -36,6 +38,16 @@ struct RouteSketchView: View {
             }
         }
         .accessibilityHidden(true)
+        .overlay {
+            if highlight.count > 1 {
+                GeometryReader { geometry in
+                    RouteHighlightLine(points: highlight.compactMap { coordinate in
+                        RouteSketch.point(
+                            for: coordinate, on: route, in: geometry.size, topInset: topInset, bottomInset: bottomInset)
+                    })
+                }
+            }
+        }
         .overlay {
             if let marker {
                 GeometryReader { geometry in

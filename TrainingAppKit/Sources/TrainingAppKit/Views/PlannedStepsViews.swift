@@ -180,7 +180,7 @@ struct PlannedStepsDetailScreen: View {
                     }
                 } footer: {
                     if table.profile != nil {
-                        Text("The profile shows each step as long as it is expected to take at your paces.")
+                        Text("The profile shows each step as long as it is expected to take at your paces.").wrapsInListFooter()
                     }
                 }
             } else {
@@ -198,7 +198,7 @@ struct PlannedStepsDetailScreen: View {
         }
         // An edit that changes the steps leaves no other step lit under the old one's number.
         .onChange(of: table?.rows) { highlighted = nil }
-        .navigationTitle("Steps")
+        .detailScreenTitle("Steps")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

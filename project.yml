@@ -5,6 +5,13 @@ options:
     iOS: "26.0"
     macOS: "26.0"
 
+# The versions every target's Info.plist takes (the Watch app must match the iPhone app). A generated Info.plist
+# leaves CFBundleVersion out when CURRENT_PROJECT_VERSION is unset, and a device then refuses to install the app.
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
 configFiles:
   Debug: Config/Local.xcconfig
   Release: Config/Local.xcconfig

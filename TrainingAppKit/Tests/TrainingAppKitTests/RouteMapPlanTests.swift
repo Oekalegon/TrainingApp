@@ -99,4 +99,19 @@ struct MapTabPlanTests {
         #expect(MapsView.deleteMessage(item(.linkedFile)).contains("link"))
         #expect(!MapsView.deleteMessage(item(.linkedFile)).contains("built"))
     }
+
+    @Test("a picked stretch fills the map closer in than the whole route, and too little of one is no view (MAC-112)")
+    func focusOnStretch() throws {
+        let focus = RouteMapFocus(size: CGSize(width: 400, height: 470), topInset: 8, bottomInset: 166)
+        let whole = [Coordinate(latitude: 59.90, longitude: 10.60), Coordinate(latitude: 60.00, longitude: 10.80)]
+        let stretch = [Coordinate(latitude: 59.95, longitude: 10.70), Coordinate(latitude: 59.96, longitude: 10.72)]
+        let wholeView = try #require(focus.view(of: whole))
+        let stretchView = try #require(focus.view(of: stretch))
+        #expect(stretchView.zoom > wholeView.zoom)
+        #expect(abs(stretchView.center.longitude - 10.71) < 0.001)
+        // Room kept at the bottom for the profile: the view looks further south than the stretch's middle.
+        #expect(stretchView.center.latitude < 59.955)
+        #expect(focus.view(of: [stretch[0]]) == nil)
+        #expect(RouteMapFocus(size: .zero, topInset: 0, bottomInset: 0).view(of: stretch) == nil)
+    }
 }
