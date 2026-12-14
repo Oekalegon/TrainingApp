@@ -30,7 +30,7 @@ Where things live:
 Sources of truth:
 - `docs/design/trainingApp-design.md`: what each screen does and why
 - `CONTRIBUTING.md`
-- `TODO.md`: ticket list
+- Tickets: the todo-rust MCP (`mcp__todo-rust__*`), folder Training ▸ App/Kit; each title starts with the ticket ID (`IOS-180 Power zones`)
 - `../TrainingKit/docs/roadmap.md`
 
 TrainingKit-side changes are reviewed with that repo's `trainingkit-pr-review` skill.
@@ -110,7 +110,7 @@ Suggestion: <concrete fix, with a corrected snippet unless purely structural>
 - `[PERF]`: real work in `body` or the swipe/drag path, or recomputation that should be cached
 - `[DESIGN]`: an API or architectural concern; may be acceptable with justification
 - `[A11Y]`: VoiceOver labels, values or hidden decorations; Dynamic Type; contrast
-- `[DOCS]`: missing, stale or wrong documentation (doc comments, the design doc, TODO.md); see
+- `[DOCS]`: missing, stale or wrong documentation (doc comments, the design doc, the ticket); see
   below
 - `[TEST]`: missing or insufficient test coverage for the changed behavior
 - `[MINOR]`: style, naming, clarity; flag it but don't hold the PR for it
@@ -245,9 +245,10 @@ Flag each of these as `[DOCS]`:
    - Check the doc describes what **shipped**, not an earlier iteration. Repeat finding: the
      histogram section described a per-day stacked chart that never existed.
    - Remove references to methods that no longer exist.
-4. **TODO.md.** A PR that completes a ticket ticks it in `TODO.md` (date + PR number), or
-   leaves it for the merge commit. New follow-ups discovered during review go into `TODO.md`
-   with the next free ID.
+4. **Tickets.** Tickets live in the todo-rust MCP, not in the repo. Once a PR that completes a
+   ticket is merged, the ticket is completed there with a comment giving the date and PR number.
+   New follow-ups found during review become actions in the matching todo-rust project (for
+   example WATCH, IOS or MVP5), with the next free ID at the start of the title.
 5. **TrainingKit-side docs.** If the app relies on new or changed TrainingKit behavior, the
    matching TrainingKit DocC and design-doc updates belong to the TrainingKit PR. Note it if
    they're missing there.
@@ -294,7 +295,7 @@ Flag violations as `[MINOR]` at least, or `[DESIGN]` where they matter structura
 - [ ] Accessibility: decorative icons hidden; colour-only information has a label
 - [ ] Doc comments are added or updated; no stale comments or broken ``links``
 - [ ] `trainingApp-design.md` matches what shipped
-- [ ] `TODO.md` is updated
+- [ ] Follow-ups are noted for the todo-rust tickets
 - [ ] No Team ID; `project.yml` (not `.xcodeproj`) is edited; the PR targets `develop`; CI is
       green
 

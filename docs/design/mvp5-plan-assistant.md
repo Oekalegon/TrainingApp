@@ -1,6 +1,6 @@
 # MVP5 — Plan Assistant: scoping
 
-Status: draft for review. Covers TrainingKit (model, generator, guardrails) and TrainingApp (views, wizard, settings). Todo IDs are MVP5-1xx in `TODO.md`.
+Status: draft for review. Covers TrainingKit (model, generator, guardrails) and TrainingApp (views, wizard, settings). Todo IDs are MVP5-1xx, tracked in the todo-rust MCP (Training ▸ MVP5: Plan Assistant).
 
 ## 1. What already exists
 

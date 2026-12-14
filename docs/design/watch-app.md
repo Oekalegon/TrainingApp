@@ -1,6 +1,6 @@
 # Watch app: requirements
 
-Status: WATCH-101 to WATCH-108 are built (WATCH-106's alerts are unit-tested, not yet run in the simulator or on a watch) (a run saves to Health with its route; the real-watch check is deferred until a watch is available). WATCH-109 onwards are open: see `TODO.md`.
+Status: WATCH-101 to WATCH-108 are built (WATCH-106's alerts are unit-tested, not yet run in the simulator or on a watch) (a run saves to Health with its route; the real-watch check is deferred until a watch is available). WATCH-109 onwards are open: see the WATCH project in the todo-rust MCP (Training ▸ App).
 
 ## Why
 
