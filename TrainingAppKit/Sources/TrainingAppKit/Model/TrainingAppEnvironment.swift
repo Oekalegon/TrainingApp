@@ -309,15 +309,18 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         }
     }
 
-    /// Fills in the elevation and cadence series (see ``SeriesBackfill``). One run at a time.
+    /// Fills in the elevation, cadence, running dynamics and power series (see ``SeriesBackfill``). One run at a time.
+    /// When it changed workouts it posts `.trainingAppDidFillSeries`, so they reach the Mac without waiting for the next
+    /// opening: a workout of the last 90 days whose series changed is sent again.
     private func backfillSeries() {
         guard seriesBackfill == nil else { return }
         let reader = HealthKitSeriesReader(healthStore: healthStore)
         seriesBackfill = Task { [model] in
             defer { seriesBackfill = nil }
-            await SeriesBackfill.run(reader: reader) { reader, limit in
+            let updated = await SeriesBackfill.run(reader: reader) { reader, limit in
                 try await model.backfillSeries(using: reader, limit: limit)
             }
+            if updated > 0 { NotificationCenter.default.post(name: .trainingAppDidFillSeries, object: nil) }
         }
     }
 

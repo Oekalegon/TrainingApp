@@ -9,4 +9,8 @@ extension Notification.Name {
 extension Notification.Name {
     /// Posted when the background route catch-up (MAC-108) stored routes, so a running UI can offer them to the Mac.
     public static let trainingAppDidFindRoutes = Notification.Name("TrainingAppDidFindRoutes")
+
+    /// Posted when the background series backfill (IOS-127, IOS-128) filled in workouts' elevation, cadence, running
+    /// dynamics or power, so a running UI can offer the changed workouts to the Mac.
+    public static let trainingAppDidFillSeries = Notification.Name("TrainingAppDidFillSeries")
 }

@@ -204,6 +204,10 @@ Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it nee
   two builds that work them out differently would otherwise send every recent workout at every session.
 - Editing a workout on the iPhone, or linking or unlinking its plan, looks for the Mac at once, as an import does
   (`MicroCycleViewModel.activityChanges`).
+- When the background series backfill fills in elevation, cadence, running dynamics or power of earlier workouts
+  (IOS-127 to IOS-129), the app looks for the Mac again while it is on screen (`.trainingAppDidFillSeries`), as after the
+  route catch-up. Only the workouts of the last 90 days are sent again this way: an older workout's new samples aren't
+  noticed (see above), so their power doesn't reach the Mac.
 - The Mac stores workouts in the local-only store and marks its saved fitness figures stale. It keeps the profile and the record
   of what arrived in files of its own, outside backups: saving the profile through the store would also write the synced
   preferences.

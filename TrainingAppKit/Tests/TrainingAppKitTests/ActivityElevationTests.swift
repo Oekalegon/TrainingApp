@@ -348,13 +348,15 @@ struct SeriesBackfillTests {
     func batches() async {
         var calls: [Bool] = []
         var left = 2
-        await SeriesBackfill.run(reader: Reader()) { reader, limit in
+        let updated = await SeriesBackfill.run(reader: Reader()) { reader, limit in
             #expect(limit == SeriesBackfill.batch)
             calls.append(reader != nil)
             if reader == nil { left -= 1 }
             return result(updated: 1, remaining: reader == nil ? left : 0)
         }
         #expect(calls == [false, false, true])
+        // Reported so the app offers the changed workouts to the Mac (IOS-128).
+        #expect(updated == 3)
     }
 
     @Test("a pass that changes nothing ends its round, and a failure doesn't stop the next")
@@ -367,5 +369,6 @@ struct SeriesBackfillTests {
             return result(updated: 0, remaining: 5)
         }
         #expect(calls == 2)
+        #expect(await SeriesBackfill.run(reader: Reader()) { _, _ in result(updated: 0, remaining: 0) } == 0)
     }
 }

@@ -275,6 +275,11 @@ public struct AppTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidFindRoutes)) { _ in
             if scenePhase == .active { Task { await macUpload?.check() } }
         }
+        // The background series backfill filled in power, cadence or elevation (IOS-128): the Mac's copies of recent
+        // workouts are out of date.
+        .onReceive(NotificationCenter.default.publisher(for: .trainingAppDidFillSeries)) { _ in
+            if scenePhase == .active { Task { await macUpload?.check() } }
+        }
         // An import in the app has ended: it may have brought workouts the Mac doesn't have.
         .onChange(of: viewModel.isRefreshing) { _, isRefreshing in
             if !isRefreshing, scenePhase == .active { Task { await macUpload?.check() } }
