@@ -69,15 +69,12 @@ struct CourseElevationChart: View {
     var highlightedClimb: Int?
     /// A stretch marked instead of a climb: what is picked in a tab of the Mac's info panel (MAC-112).
     var span: ClosedRange<Double>?
-    /// The moment the pointer is on in a tab of the Mac's info panel (MAC-112).
-    var hovered: Double?
     var height: CGFloat = 90
 
     var body: some View {
         Chart {
             ActivityStretchMarks(span: span ?? elevation.span(ofClimb: highlightedClimb))
             CourseElevationLineMarks(elevation: elevation, system: system)
-            PanelHoverMark(value: hovered)
         }
         .chartXScale(domain: 0...max(elevation.distanceMeters, 1))
         .chartYScale(domain: elevation.yDomain(in: system))

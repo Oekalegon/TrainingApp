@@ -46,16 +46,33 @@ private struct ReportsPanelHover: ViewModifier {
     }
 }
 
-/// The line at the moment the pointer is on, in the panel's elevation profile (MAC-112).
-struct PanelHoverMark: ChartContent {
-    let value: Double?
-
-    var body: some ChartContent {
-        if let value {
-            RuleMark(x: .value("Pointer", value))
-                .foregroundStyle(Color.secondary)
-                .lineStyle(StrokeStyle(lineWidth: 1))
+extension View {
+    /// The line at the moment the pointer is on, over the panel's elevation profile (MAC-112). Drawn over the chart by a
+    /// view of its own that reads ``WorkoutPanelHighlight/hovered``, so a move of the pointer draws the line again and
+    /// not the chart's thousands of points.
+    func panelHoverLine(_ highlight: WorkoutPanelHighlight) -> some View {
+        chartOverlay { proxy in
+            PanelHoverLine(highlight: highlight, proxy: proxy)
         }
+    }
+}
+
+private struct PanelHoverLine: View {
+    let highlight: WorkoutPanelHighlight
+    let proxy: ChartProxy
+
+    var body: some View {
+        GeometryReader { geometry in
+            if let hovered = highlight.hovered, let frame = proxy.plotFrame, let x = proxy.position(forX: hovered) {
+                let plot = geometry[frame]
+                Rectangle()
+                    .fill(Color.secondary)
+                    .frame(width: 1, height: plot.height)
+                    .offset(x: plot.minX + x, y: plot.minY)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -76,12 +93,5 @@ extension ActivityRoutePositions {
         let inside = fixCoordinates(from: start, to: end)
         guard !inside.isEmpty else { return [] }
         return [coordinate(at: start)].compactMap { $0 } + inside + [coordinate(at: end)].compactMap { $0 }
-    }
-}
-
-extension Route {
-    /// The points from `start` to `end` metres along the route (a course's stretch, MAC-112).
-    func coordinates(fromDistance start: Double, to end: Double) -> [Coordinate] {
-        zip(points, distances).filter { (start...end).contains($0.1) }.map(\.0.coordinate)
     }
 }

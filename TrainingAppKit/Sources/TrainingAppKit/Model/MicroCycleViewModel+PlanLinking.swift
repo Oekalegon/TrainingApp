@@ -140,9 +140,15 @@ extension MicroCycleViewModel {
     /// Saves each activity's map type with the activity from now on (IOS-149), and the choices kept on this device until
     /// now once, so that they go to the Mac with the workouts.
     public func savesMapTypes(in mapTypes: ActivityMapTypes) async {
-        mapTypes.save = { [weak self] id, type in
+        mapTypes.save = { [weak self, weak mapTypes] id, type in
             Task { @MainActor in
-                if await self?.saveMapType(type, for: id) == true { self?.noteActivityChanged() }
+                guard let self else { return }
+                if await self.saveMapType(type, for: id) {
+                    self.noteActivityChanged()
+                } else {
+                    // Kept on this device all the same; saved with the activity at the next launch.
+                    mapTypes?.needsSavingAgain()
+                }
             }
         }
         var movedAny = false

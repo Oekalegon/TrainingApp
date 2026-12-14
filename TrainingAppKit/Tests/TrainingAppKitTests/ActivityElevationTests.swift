@@ -314,6 +314,16 @@ struct ActivityRoutePositionsTests {
         #expect(latitude(positions, 50) == nil)
     }
 
+    @Test("a picked stretch has the fixes inside it, with its ends between the fixes either side (MAC-112)")
+    func stretch() throws {
+        let positions = try positions(
+            [point(0, latitude: 52), point(10, latitude: 53), point(20, latitude: 55), point(30, latitude: 56)])
+        let latitudes = positions.coordinates(from: start.addingTimeInterval(5), to: start.addingTimeInterval(25))
+            .map(\.latitude)
+        #expect(latitudes == [52.5, 53, 55, 55.5])
+        #expect(positions.coordinates(from: start.addingTimeInterval(100), to: start.addingTimeInterval(200)).isEmpty)
+    }
+
     @Test("fixes without a time give no position")
     func untimed() throws {
         let points = [TrackPoint(latitude: 52, longitude: 5), TrackPoint(latitude: 53, longitude: 5)]

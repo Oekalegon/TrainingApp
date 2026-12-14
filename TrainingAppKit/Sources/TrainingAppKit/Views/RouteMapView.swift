@@ -175,7 +175,8 @@ private struct RouteMapReadyView: View {
             }
             .onChange(of: [center.latitude, center.longitude, zoom]) { onMove(center, zoom) }
             // The picked stretch fills the map, and with nothing picked the whole route does again (MAC-112).
-            .task(id: focus.map { _ in highlight }) {
+            // Again when the view changes size, so the stretch keeps fitting.
+            .task(id: focus.map { FocusKey(focus: $0, highlight: highlight) }) {
                 guard let focus else { return }
                 let target = focus.view(of: highlight) ?? (ready.center, ready.zoom)
                 await fly(to: target.center, zoom: target.zoom)
@@ -208,6 +209,12 @@ private struct RouteMapReadyView: View {
                     .allowsHitTesting(false)
                 }
             }
+    }
+
+    /// What the map's view of the highlight depends on.
+    private struct FocusKey: Equatable {
+        let focus: RouteMapFocus
+        let highlight: [Coordinate]
     }
 
     /// Moves the map to `target` in steps, easing in and out; a new target cancels the task and starts from where it is.

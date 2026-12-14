@@ -346,10 +346,13 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   yet: a step of a plan, whose times are expected rather than places on the course. The map moves to the picked stretch, easing
   in and out over half a second (`RouteMapFocus`), and back to the whole route when nothing is picked. The moment under
   the pointer in a tab's heart rate, pace, elevation or running dynamics chart shows as a dot on the map and a line on the
-  profile; on the Running Dynamics tab the line and the value show in all its charts at once.
+  profile; on the Running Dynamics tab the line and the value show in all its charts at once. The stretch on the map is
+  worked out when the pick changes, and only the map's dot and the profile's line (`panelHoverLine`, over the chart) are
+  drawn again as the pointer moves, not the panel or the profile's points. A course's stretch and dot are placed by
+  their share of the course, as on the iPhone (`CourseRouteLine`), so they land where the profile marks them.
 - **The map type** chosen on the iPhone (IOS-149) is saved with the activity (`Activity.mapType`, TrainingKit) and comes to
   the Mac with the workout, as a title does: for a workout of the last 90 days at the next upload. The Mac doesn't choose
-  one, since completed workouts are changed on the iPhone. The iPhone saves the choices it kept on the device before,
+  one, since completed workouts are changed on the iPhone. A choice that couldn't be saved is saved again at the next launch (`needsSavingAgain`). The iPhone saves the choices it kept on the device before,
   once, at launch.
 - **The ⋯ menu** at the end of the tab bar: Save as Course for a done workout with a route, Delete Planned Workout for a
   plan that can still be changed (undone with Undo, as the Delete key).

@@ -1,6 +1,7 @@
 #if os(macOS)
 import GeoCore
 import SwiftUI
+import Tracks
 import TrainingCore
 
 /// The info panel on the workout selected in the calendar (MAC-104, MAC-112): the iPhone's activity and Planned Workout
@@ -24,6 +25,8 @@ struct WorkoutInspectorView: View {
     @State private var highlight = WorkoutPanelHighlight()
     /// Where the completed workout was when, to put a picked stretch on its map.
     @State private var positions: ActivityRoutePositions?
+    /// The picked stretch on the map, worked out when the pick changes rather than as the pointer moves.
+    @State private var stretch: [Coordinate] = []
     @Environment(\.activityMapTypes) private var activityMapTypes
 
     var body: some View {
@@ -65,12 +68,22 @@ struct WorkoutInspectorView: View {
                 course, courseID: planCourseID, model: viewModel.model,
                 makeMap: ActivityRouteSource.courseMapMaker(routeSource))
         }
+        .onChange(of: StretchKey(span: highlight.span, hasPositions: positions != nil, course: shownCourse?.map.map(ObjectIdentifier.init)), initial: true) {
+            stretch = currentStretch()
+        }
         .courseCardDestinations($courseDestination, viewModel: shownCourse)
         .sheet(isPresented: $isShowingRouteMap) {
             if let routeMap {
                 MacRouteMapSheet(title: entry.title, map: routeMap)
             }
         }
+    }
+
+    /// What the picked stretch on the map depends on.
+    private struct StretchKey: Equatable {
+        let span: ClosedRange<Double>?
+        let hasPositions: Bool
+        let course: ObjectIdentifier?
     }
 
     private struct ReadKey: Equatable {
@@ -163,14 +176,16 @@ struct WorkoutInspectorView: View {
             let profile = activity.elevation.map { elevation in
                 profileButton {
                     ActivityElevationChart(
-                        viewModel: activity, elevation: elevation, span: highlight.span, hovered: highlight.hovered,
-                        height: Self.profileHeight)
+                        viewModel: activity, elevation: elevation, span: highlight.span, height: Self.profileHeight)
+                    .panelHoverLine(highlight)
                 }
             }
             if let routeMap {
                 WorkoutPanelMap(
-                    map: routeMap, highlight: activityHighlight(start: activity.activity.start),
-                    marker: highlight.hovered.flatMap { positions?.coordinate(at: activity.activity.start.addingTimeInterval($0)) },
+                    map: routeMap, highlight: stretch, hover: highlight,
+                    marker: { [positions] hovered in
+                        positions?.coordinate(at: activity.activity.start.addingTimeInterval(hovered))
+                    },
                     hasProfile: profile != nil,
                     onOpen: { isShowingRouteMap = true }
                 ) { profile }
@@ -184,13 +199,17 @@ struct WorkoutInspectorView: View {
             let profile = shownCourse?.elevation.map { elevation in
                 profileButton {
                     CourseElevationChart(
-                        elevation: elevation, span: highlight.span, hovered: highlight.hovered, height: Self.profileHeight)
+                        elevation: elevation, span: highlight.span, height: Self.profileHeight)
+                    .panelHoverLine(highlight)
                 }
             }
             if let map = shownCourse?.map {
                 WorkoutPanelMap(
-                    map: map, highlight: courseHighlight(map),
-                    marker: highlight.hovered.flatMap { map.route.coordinate(atDistance: $0) }, hasProfile: profile != nil,
+                    map: map, highlight: stretch, hover: highlight,
+                    marker: { [length = courseLength(map.route)] in
+                        CourseRouteLine.coordinate(atDistance: $0, ofCourseLength: length, on: map.route)
+                    },
+                    hasProfile: profile != nil,
                     onOpen: { courseDestination = .map }
                 ) { profile }
                 // Not of an activity: automatic by the clock, as the iPhone's Planned Workout view.
@@ -205,17 +224,26 @@ struct WorkoutInspectorView: View {
 
     private static let profileHeight: CGFloat = 120
 
-    /// The picked stretch of a done workout on its route; empty when nothing is picked.
-    private func activityHighlight(start: Date) -> [Coordinate] {
-        guard let span = highlight.span, let positions else { return [] }
-        return positions.coordinates(
-            from: start.addingTimeInterval(span.lowerBound), to: start.addingTimeInterval(span.upperBound))
+    /// The course's length as its profile measures it, which the map's line measures a little differently.
+    private func courseLength(_ route: Route) -> Double {
+        shownCourse?.elevation?.distanceMeters ?? route.length
     }
 
-    /// The picked stretch of a course; empty when nothing is picked.
-    private func courseHighlight(_ map: RouteMapViewModel) -> [Coordinate] {
+    /// The picked stretch on the route of a done workout or a plan's course; empty when nothing is picked.
+    private func currentStretch() -> [Coordinate] {
         guard let span = highlight.span else { return [] }
-        return map.route.coordinates(fromDistance: span.lowerBound, to: span.upperBound)
+        switch details?.content {
+        case .completed(let completed):
+            let start = completed.activity.activity.start
+            return positions?.coordinates(
+                from: start.addingTimeInterval(span.lowerBound), to: start.addingTimeInterval(span.upperBound)) ?? []
+        case .planned:
+            guard let route = shownCourse?.map?.route else { return [] }
+            return CourseRouteLine.coordinates(
+                fromDistance: span.lowerBound, to: span.upperBound, ofCourseLength: courseLength(route), on: route)
+        case nil:
+            return []
+        }
     }
 
     private func profileButton(@ViewBuilder chart: () -> some View) -> some View {
@@ -539,8 +567,11 @@ private struct WorkoutPanelMap<Profile: View>: View {
     let map: RouteMapViewModel
     /// The stretch picked in a tab (MAC-112).
     let highlight: [Coordinate]
-    /// The place the pointer is on in a tab's chart (MAC-112).
-    let marker: Coordinate?
+    /// The panel's pick, for the moment the pointer is on. Read here rather than by the inspector, so a move of the
+    /// pointer draws the map again and not the whole panel.
+    let hover: WorkoutPanelHighlight
+    /// Where the route is at a moment the pointer is on in a tab's chart (MAC-112).
+    let marker: (Double) -> Coordinate?
     /// Whether a profile is drawn over the map's bottom, which makes the map and its fade taller.
     let hasProfile: Bool
     let onOpen: () -> Void
@@ -559,7 +590,7 @@ private struct WorkoutPanelMap<Profile: View>: View {
             Button(action: onOpen) {
                 RouteMapView(
                     viewModel: map, topInset: 8, bottomInset: routeInset, showsCredit: false,
-                    sketchesWithoutMap: true, marker: marker, highlight: highlight, zoomsToHighlight: true,
+                    sketchesWithoutMap: true, marker: hover.hovered.flatMap(marker), highlight: highlight, zoomsToHighlight: true,
                     showsLabels: false)
                     .allowsHitTesting(false)
                     .frame(height: height)

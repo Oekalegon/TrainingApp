@@ -57,6 +57,13 @@ public final class ActivityMapTypes: @unchecked Sendable {
         defaults.set(chosen, forKey: Self.storageKey)
     }
 
+    /// Notes that a choice couldn't be saved with its activity, so that the next
+    /// ``moveChoicesToActivities(_:)`` saves the choices again: a choice is kept on this device first, and without this
+    /// the Mac would never get it.
+    public func needsSavingAgain() {
+        defaults.set(false, forKey: Self.movedKey)
+    }
+
     /// Saves the choices kept on this device with their activities, once: from then on the activity has them.
     ///
     /// - Parameter save: Saves one; `false` when it couldn't, and all are tried again next time.
@@ -65,7 +72,7 @@ public final class ActivityMapTypes: @unchecked Sendable {
         guard !defaults.bool(forKey: Self.movedKey) else { return }
         var allSaved = true
         for (key, raw) in chosen {
-            guard let id = UUID(uuidString: key), let type = MapType(rawValue: raw), type != .automatic else { continue }
+            guard let id = UUID(uuidString: key), let type = MapType(rawValue: raw) else { continue }
             if await !save(id, type) { allSaved = false }
         }
         if allSaved { defaults.set(true, forKey: Self.movedKey) }

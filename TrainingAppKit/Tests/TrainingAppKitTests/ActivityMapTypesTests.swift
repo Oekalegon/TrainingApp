@@ -63,14 +63,26 @@ struct ActivityMapTypesTests {
         var moved: [UUID: MapType] = [:]
         var succeeds = false
         await types.moveChoicesToActivities { moved[$0] = $1; return succeeds }
-        #expect(moved == [first: .winter])
+        // Automatic too: it wins over a look the activity was saved with before.
+        #expect(moved == [first: .winter, second: .automatic])
         moved = [:]
         succeeds = true
         await types.moveChoicesToActivities { moved[$0] = $1; return succeeds }
-        #expect(moved == [first: .winter])
+        #expect(moved == [first: .winter, second: .automatic])
         moved = [:]
         await types.moveChoicesToActivities { moved[$0] = $1; return true }
         #expect(moved.isEmpty)
+    }
+
+    @Test @MainActor func aChoiceThatCouldNotBeSavedIsSavedAgainAtTheNextMove() async {
+        let (types, _) = store()
+        let id = UUID()
+        types.set(.dark, for: id)
+        await types.moveChoicesToActivities { _, _ in true }
+        types.needsSavingAgain()
+        var moved: [UUID: MapType] = [:]
+        await types.moveChoicesToActivities { moved[$0] = $1; return true }
+        #expect(moved == [id: .dark])
     }
 
     @Test @MainActor func choicesAreKeptBetweenLaunches() {
