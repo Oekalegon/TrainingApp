@@ -66,6 +66,37 @@ struct ActivityPowerTests {
         #expect(result.histogramDomain.lowerBound == 0)
     }
 
+    @Test("the top 1 % of the time is left out of the histogram, so a spike doesn't stretch it")
+    func spike() throws {
+        let samples = power(Array(repeating: 250, count: 99) + [900])
+        let result = try #require(ActivityPower.make(activity: activity(power: samples), duration: 600))
+        #expect(result.bins.last == ActivityPower.Bin(watts: 260, minutes: 0))
+        #expect(result.histogramDomain.upperBound == 270)
+    }
+
+    @Test("a quiet effort still gets an axis 100 W tall")
+    func axisFloor() throws {
+        let result = try #require(ActivityPower.make(activity: activity(power: power([20, 30, 40])), duration: 600))
+        #expect(result.yDomain == 0...100)
+    }
+
+    @Test("a reading alone between two pauses is a dot; the rest are lines")
+    func lonePoints() throws {
+        let samples = power([200, 210, 220]) + power([300], from: 600) + power([230, 240], from: 1_200)
+        let result = try #require(ActivityPower.make(activity: activity(power: samples, duration: 1_300), duration: 1_300))
+        #expect(result.lonePoints.map(\.watts) == [300])
+    }
+
+    @Test("VoiceOver hears the figures, and the histogram's peak, range and marker")
+    func spoken() throws {
+        let short = try #require(ActivityPower.make(activity: activity(power: power([200, 300])), duration: 600))
+        #expect(short.spokenSummary == "average 250 W, maximum 250 W")
+        let samples = power([200, 245, 245, 245, 330])
+        let result = try #require(ActivityPower.make(activity: activity(power: samples), duration: 600))
+        #expect(result.spokenHistogram() == "most time at 240 to 250 W, from 200 to 340 W")
+        #expect(result.spokenHistogram(marking: 251.4) == "most time at 240 to 250 W, from 200 to 340 W, marked at 251 W")
+    }
+
     @Test("the view model has the power of an activity that recorded it")
     func viewModel() {
         let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")

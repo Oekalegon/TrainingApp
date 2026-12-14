@@ -3,7 +3,8 @@ import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
 /// header without a route; the name with the sport, place and date; the overlap card (IOS-121); the details grid;
-/// then the planned workout card, the joined card, and the elevation, heart rate and pace cards. Edit (with Undo Join), the
+/// then the planned workout card, the joined card, and the elevation, heart rate, pace, splits, power (IOS-131) and running
+/// dynamics cards. Edit (with Undo Join), the
 /// plan link and Delete are in the ⋯ menu (IOS-119).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel

@@ -33,6 +33,9 @@ public struct ActivityPower: Equatable, Sendable {
     public let bins: [Bin]
     /// How wide a histogram bin is, in watts.
     public let binWatts: Double
+    /// The points alone in their segment (a reading between two pauses), which the chart draws as dots since a line
+    /// needs two points. Worked out once here rather than in the chart's `body`.
+    public let lonePoints: [Point]
 
     /// The power of `activity`, or `nil` when it has fewer than two readings.
     ///
@@ -47,9 +50,11 @@ public struct ActivityPower: Equatable, Sendable {
         let elapsed = samples.map { $0.time.timeIntervalSince(activity.start) }
         let end = max(duration, elapsed[elapsed.count - 1])
         let binWatts = activity.sport == .cycling ? 20.0 : 10.0
+        let line = points(samples, elapsed: elapsed, end: end)
+        let counts = Dictionary(line.map { ($0.segment, 1) }, uniquingKeysWith: +)
         return ActivityPower(
-            points: points(samples, elapsed: elapsed, end: end), duration: end, stats: stats,
-            bins: bins(samples, binWatts: binWatts), binWatts: binWatts)
+            points: line, duration: end, stats: stats, bins: bins(samples, binWatts: binWatts), binWatts: binWatts,
+            lonePoints: line.filter { counts[$0.segment] == 1 })
     }
 
     /// The samples averaged into buckets of `end / maximumPoints` seconds (at least one), a new segment after a pause.
@@ -87,7 +92,9 @@ public struct ActivityPower: Equatable, Sendable {
     /// time (a spike) are left out, so they don't stretch the axis; zeros (coasting) are kept.
     private static func bins(_ samples: [PowerSample], binWatts: Double) -> [Bin] {
         let sorted = samples.map(\.watts).sorted()
-        let upper = sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.99))]
+        // The lowest power with 99 % of the time at or below it: of a hundred samples the highest is left out, of
+        // fewer none is.
+        let upper = sorted[max(0, Int((Double(sorted.count) * 0.99).rounded(.up)) - 1)]
         let first = (sorted[0] / binWatts).rounded(.down)
         let last = (upper / binWatts).rounded(.down)
         var totals = [Double](repeating: 0, count: Int(last - first) + 1)
@@ -127,6 +134,17 @@ public struct ActivityPower: Equatable, Sendable {
     /// "245 W", as a readout or VoiceOver says it.
     static func wattsText(_ watts: Double) -> String {
         "\(wattsNumber(watts)) W"
+    }
+
+    /// What VoiceOver hears for the histogram: where most of the time was spent and the range it covers, and the power
+    /// marked on it, if any ("most time at 240 to 250 W, from 180 to 340 W").
+    func spokenHistogram(marking markerWatts: Double? = nil) -> String {
+        let withTime = bins.filter { $0.minutes > 0 }
+        guard let most = withTime.max(by: { $0.minutes < $1.minutes }), let low = withTime.first, let high = withTime.last
+        else { return "No power readings" }
+        let peak = "most time at \(Self.wattsNumber(most.watts)) to \(Self.wattsText(most.watts + binWatts))"
+        let range = "from \(Self.wattsNumber(low.watts)) to \(Self.wattsText(high.watts + binWatts))"
+        return [peak, range, markerWatts.map { "marked at \(Self.wattsText($0))" }].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// What VoiceOver hears for the line: the average, maximum and normalized power.

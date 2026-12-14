@@ -23,8 +23,7 @@ struct ActivityPowerLineMarks: ChartContent {
                 .lineStyle(StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
         }
         // A reading alone in its segment is a dot: a line needs two points.
-        let counts = Dictionary(power.points.map { ($0.segment, 1) }, uniquingKeysWith: +)
-        ForEach(power.points.filter { counts[$0.segment] == 1 }, id: \.elapsed) { point in
+        ForEach(power.lonePoints, id: \.elapsed) { point in
             PointMark(x: .value("Time", point.elapsed), y: .value("Power", point.watts))
                 .symbolSize(12)
                 .foregroundStyle(WorkoutColors.power)
@@ -91,6 +90,7 @@ struct ActivityPowerHistogramChart: View {
         .dynamicTypeSize(...ActivityTextSize.largest)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Power histogram")
+        .accessibilityValue(power.spokenHistogram(marking: markerWatts))
     }
 }
 
