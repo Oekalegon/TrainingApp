@@ -16,6 +16,7 @@ enum WorkoutColors {
     static let cadence = adaptive(light: (0, 125, 110), dark: (100, 214, 194))
     static let shoes = adaptive(light: (130, 90, 50), dark: (205, 170, 125))
     static let effort = adaptive(light: (120, 80, 180), dark: (192, 164, 255))
+    static let power = adaptive(light: (178, 40, 120), dark: (255, 122, 196))
 
     private static func adaptive(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -37,6 +38,8 @@ enum WorkoutColors {
     static let shoes = Color(red: 205 / 255, green: 170 / 255, blue: 125 / 255)
     /// A light purple for the relative effort.
     static let effort = Color(red: 192 / 255, green: 164 / 255, blue: 255 / 255)
+    /// Pink for the power card and its detail screen (IOS-131), apart from the heart rate's red and the effort's purple.
+    static let power = Color(red: 255 / 255, green: 122 / 255, blue: 196 / 255)
     #endif
 }
 

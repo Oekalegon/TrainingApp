@@ -128,6 +128,7 @@ struct WorkoutInspectorView: View {
                 tabs.append(.pace)
                 if !activity.paceSplits(measure: measure).isEmpty { tabs.append(.splits) }
             }
+            if activity.power != nil { tabs.append(.power) }
             if activity.elevation != nil { tabs.append(.elevation) }
             if activity.planComparison != nil || !completed.steps.isEmpty { tabs.append(.steps) }
             if !activity.runningMetrics.isEmpty { tabs.append(.dynamics) }
@@ -354,6 +355,8 @@ struct WorkoutInspectorView: View {
             }
         case .dynamics:
             ActivityRunningDynamicsDetailScreen(viewModel: activity, metrics: activity.runningMetrics)
+        case .power:
+            ActivityPowerDetailScreen(viewModel: activity)
         case .zones:
             EmptyView()
         }
@@ -383,7 +386,7 @@ struct WorkoutInspectorView: View {
                     }
                 }
             }
-        case .heartRate, .pace, .splits, .dynamics:
+        case .heartRate, .pace, .splits, .power, .dynamics:
             EmptyView()
         }
     }

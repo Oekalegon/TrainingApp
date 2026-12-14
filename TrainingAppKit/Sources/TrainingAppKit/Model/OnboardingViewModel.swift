@@ -194,13 +194,13 @@ public final class OnboardingViewModel {
         hasUnansweredCadenceAccess = value
     }
 
-    /// Whether the Dashboard and the week screen show the "Allow steps and cadence" banner (IOS-130): Health is
+    /// Whether the Dashboard and the week screen show the "Allow cadence and power" banner (IOS-130): Health is
     /// connected but they were never asked about, it wasn't dismissed, and the introduction isn't up.
     public var showsCadenceBanner: Bool {
         isHealthConnected && hasUnansweredCadenceAccess && !hasDismissedCadenceBanner && !showsOnboarding
     }
 
-    /// Hides the "Allow steps and cadence" banner for good.
+    /// Hides the "Allow cadence and power" banner for good.
     public func dismissCadenceBanner() {
         hasDismissedCadenceBanner = true
         progress.hasDismissedCadenceBanner = true

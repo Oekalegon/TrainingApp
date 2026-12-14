@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Shown at the bottom of the Dashboard and the week screen when Health is connected but the athlete was never asked to
-/// allow step counts and cycling cadence (IOS-130): every install that connected before the app read them. A cadence
-/// over time comes from them.
+/// allow step counts and cycling cadence (IOS-130), running dynamics or power (IOS-128): every install that connected
+/// before the app read them. The cadence, running dynamics and power over time come from them.
 ///
 /// Dismissing it hides it for good (``OnboardingViewModel/dismissCadenceBanner()``). It goes away on its own once the
 /// athlete has answered the Health sheet, allowing or not.
@@ -14,8 +14,8 @@ struct HealthCadenceBanner: View {
     var body: some View {
         PermissionBanner(
             symbolName: "shoeprints.fill",
-            title: "Allow steps and cadence",
-            message: "Training can keep the cadence of your runs and rides over time once Health allows steps and cycling cadence.",
+            title: "Allow cadence and power",
+            message: "Training can keep the cadence, running form and power of your runs and rides over time once Health allows them.",
             actionTitle: "Allow Cadence",
             onAction: onAllow,
             isActionEnabled: !isAsking,

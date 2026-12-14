@@ -8,6 +8,7 @@ enum WorkoutInfoTab: String, CaseIterable, Identifiable {
     case heartRate
     case pace
     case splits
+    case power
     case elevation
     case steps
     case zones
@@ -22,6 +23,7 @@ enum WorkoutInfoTab: String, CaseIterable, Identifiable {
         case .heartRate: "Heart Rate"
         case .pace: isSpeed ? "Speed" : "Pace"
         case .splits: "Splits"
+        case .power: "Power"
         case .elevation: "Elevation"
         case .steps: "Steps"
         case .zones: "Expected Time in Zones"
@@ -35,6 +37,7 @@ enum WorkoutInfoTab: String, CaseIterable, Identifiable {
         case .heartRate: "heart"
         case .pace: "speedometer"
         case .splits: "chart.bar.xaxis"
+        case .power: "bolt"
         case .elevation: "mountain.2"
         case .steps: "list.bullet.rectangle"
         case .zones: "chart.bar.doc.horizontal"

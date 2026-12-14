@@ -64,6 +64,8 @@ public struct ActivityDetailViewModel {
     /// The running dynamics card's metrics (IOS-132), in the card's order; empty for a sport without steps and for an
     /// activity with no cadence or running dynamics.
     let runningMetrics: [ActivityRunningMetric]
+    /// The power over time with its figures and histogram (IOS-131); `nil` without power readings.
+    public let power: ActivityPower?
     /// This activity's heart-rate histogram over the same zones, for the heart rate detail screen (IOS-123).
     public let heartRateHistogram: HeartRateHistogram
     /// The same zones as the Watch's zone dial counts in them; `nil` when they can't be worked out.
@@ -124,6 +126,7 @@ public struct ActivityDetailViewModel {
             activity: activity, duration: chartData.duration, track: distanceTrack)
         self.runningMetrics = ActivityRunningMetric.make(activity: activity, duration: chartData.duration, elevation: elevation,
             heightCentimeters: athlete.heightCentimeters)
+        self.power = ActivityPower.make(activity: activity, duration: chartData.duration)
         self.heartRate = ActivityHeartRate.make(
             activity: activity, athlete: athlete, chartData: chartData,
             averageBPM: summary.averageHeartRateBPM, maximumBPM: sustainedMaximumHeartRate)

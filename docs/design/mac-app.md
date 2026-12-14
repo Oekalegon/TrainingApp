@@ -204,6 +204,10 @@ Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it nee
   two builds that work them out differently would otherwise send every recent workout at every session.
 - Editing a workout on the iPhone, or linking or unlinking its plan, looks for the Mac at once, as an import does
   (`MicroCycleViewModel.activityChanges`).
+- When the background series backfill fills in elevation, cadence, running dynamics or power of earlier workouts
+  (IOS-127 to IOS-129), the app looks for the Mac again while it is on screen (`.trainingAppDidFillSeries`), as after the
+  route catch-up. Only the workouts of the last 90 days are sent again this way: an older workout's new samples aren't
+  noticed (see above), so their power doesn't reach the Mac.
 - The Mac stores workouts in the local-only store and marks its saved fitness figures stale. It keeps the profile and the record
   of what arrived in files of its own, outside backups: saving the profile through the store would also write the synced
   preferences.
@@ -345,7 +349,7 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. Not
   yet: a step of a plan, whose times are expected rather than places on the course. The map moves to the picked stretch, easing
   in and out over half a second (`RouteMapFocus`), and back to the whole route when nothing is picked. The moment under
-  the pointer in a tab's heart rate, pace, elevation or running dynamics chart shows as a dot on the map and a line on the
+  the pointer in a tab's heart rate, pace, power, elevation or running dynamics chart shows as a dot on the map and a line on the
   profile; on the Running Dynamics tab the line and the value show in all its charts at once. The stretch on the map is
   worked out when the pick changes, and only the map's dot and the profile's line (`panelHoverLine`, over the chart) are
   drawn again as the pointer moves, not the panel or the profile's points. A course's stretch and dot are placed by
@@ -358,7 +362,7 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   plan that can still be changed (undone with Undo, as the Delete key).
 - **A done workout:** Summary (name, sport in the intensity's colour, date, tags, weather, the details grid, notes, the plan
   it completes), Heart Rate, Pace or Speed (with the best efforts, as the iPhone's pace card; the splits are on their own
-  tab, in the iPhone card's graph), Splits, Elevation, Steps (the plan against what was done),
+  tab, in the iPhone card's graph), Splits, Power (IOS-131), Elevation, Steps (the plan against what was done),
   Running Dynamics or Cadence; each tab is there only when the workout has something for it. View-only, as before.
 - **A plan:** Summary (name, sport, day, tags, the Expected grid, then the sheet's fields, each change saved as before),
   Steps, Elevation (with a course) and Expected Time in Zones. A plan done and not uploaded shows no fields.

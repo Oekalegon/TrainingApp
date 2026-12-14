@@ -3,7 +3,8 @@ import TrainingCore
 
 /// The activity detail screen (design doc §2.2, IOS-118): the route on a map at the top (MVP4-109), or the sport's
 /// header without a route; the name with the sport, place and date; the overlap card (IOS-121); the details grid;
-/// then the planned workout card, the joined card, and the elevation, heart rate and pace cards. Edit (with Undo Join), the
+/// then the planned workout card, the joined card, and the elevation, heart rate, pace, splits, power (IOS-131) and running
+/// dynamics cards. Edit (with Undo Join), the
 /// plan link and Delete are in the ⋯ menu (IOS-119).
 struct ActivityDetailView: View {
     let viewModel: ActivityDetailViewModel
@@ -63,6 +64,7 @@ struct ActivityDetailView: View {
     /// Whether the elevation detail screen (IOS-130) is pushed.
     @State private var isShowingElevation = false
     @State private var isShowingRunningDynamics = false
+    @State private var isShowingPower = false
     /// The best effort marked on the pace chart (IOS-140).
     @State private var highlightedEffort: BestEffortDistance?
     /// The planned step highlighted from the table under the step bars.
@@ -286,6 +288,16 @@ struct ActivityDetailView: View {
                     }
                 }
             }
+            // The power card (IOS-131), after pace: running power from the Watch, cycling power from a power meter.
+            if let power = viewModel.power {
+                Section {
+                    ActivityPowerCard(viewModel: viewModel, power: power) {
+                        isShowingPower = true
+                    }
+                } header: {
+                    detailTitle("Power")
+                }
+            }
             // The running dynamics card (IOS-132): cadence, ground contact time, vertical oscillation, step length and
             // vertical ratio, each left out without readings; at the bottom of the screen.
             if !viewModel.runningMetrics.isEmpty {
@@ -331,6 +343,9 @@ struct ActivityDetailView: View {
         }
         .navigationDestination(isPresented: $isShowingRunningDynamics) {
             ActivityRunningDynamicsDetailScreen(viewModel: viewModel, metrics: viewModel.runningMetrics)
+        }
+        .navigationDestination(isPresented: $isShowingPower) {
+            ActivityPowerDetailScreen(viewModel: viewModel)
         }
         .navigationDestination(isPresented: $isShowingHeartRate) {
             ActivityHeartRateDetailScreen(viewModel: viewModel)

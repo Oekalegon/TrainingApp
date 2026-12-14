@@ -479,8 +479,10 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
     once (the same re-import as Force Full Resync), since activities imported earlier have no steps
     either. The banner goes once the athlete has answered the Health sheet, allowing or not (steps
     then have times and heart rate but no distance); dismissing it hides it for good.
-  - **Allow steps and cadence** (IOS-130): while Health is connected but the athlete was never asked to allow step
-    counts and cycling cadence (`ActivityRefreshing.hasUnansweredSeriesAccess()`). Shown after "Allow routes".
+  - **Allow cadence and power** (IOS-130; power and running dynamics since IOS-128): while Health is connected but the
+    athlete was never asked to allow step counts, cycling cadence, the running dynamics types or running and cycling
+    power (`ActivityRefreshing.hasUnansweredSeriesAccess()`), so an install that answered about cadence before is asked
+    again. Shown after "Allow routes".
     "Allow Cadence" asks, then fills in the cadence of earlier workouts in the background. Dismissing it hides it
     for good.
 - **What isn't detected**: a Health permission turned off later. HealthKit doesn't say, so there is no

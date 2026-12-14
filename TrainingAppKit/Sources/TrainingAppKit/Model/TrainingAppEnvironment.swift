@@ -309,22 +309,29 @@ public final class TrainingAppEnvironment: ActivityRefreshing {
         }
     }
 
-    /// Fills in the elevation and cadence series (see ``SeriesBackfill``). One run at a time.
+    /// Fills in the elevation, cadence, running dynamics and power series (see ``SeriesBackfill``). One run at a time.
+    /// When it changed workouts it posts `.trainingAppDidFillSeries`, so they reach the Mac without waiting for the next
+    /// opening: a workout of the last 90 days whose series changed is sent again.
     private func backfillSeries() {
         guard seriesBackfill == nil else { return }
         let reader = HealthKitSeriesReader(healthStore: healthStore)
         seriesBackfill = Task { [model] in
             defer { seriesBackfill = nil }
-            await SeriesBackfill.run(reader: reader) { reader, limit in
+            let updated = await SeriesBackfill.run(reader: reader) { reader, limit in
                 try await model.backfillSeries(using: reader, limit: limit)
             }
+            if updated > 0 { NotificationCenter.default.post(name: .trainingAppDidFillSeries, object: nil) }
         }
     }
 
     /// See ``ActivityRefreshing/hasUnansweredSeriesAccess()``. Together with workouts, as the series reader checks.
+    /// The running dynamics (IOS-129) and power (IOS-128) types count too, so an install that answered about cadence
+    /// before they were read is asked again.
     public func hasUnansweredSeriesAccess() async -> Bool {
         let types: Set<HKObjectType> = [
             HKObjectType.workoutType(), HKQuantityType(.stepCount), HKQuantityType(.cyclingCadence),
+            HKQuantityType(.runningVerticalOscillation), HKQuantityType(.runningGroundContactTime),
+            HKQuantityType(.runningStrideLength), HKQuantityType(.runningPower), HKQuantityType(.cyclingPower),
         ]
         let status = try? await healthStore.statusForAuthorizationRequest(toShare: [], read: types)
         return status == .shouldRequest

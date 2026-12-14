@@ -33,8 +33,9 @@ public protocol ActivityRefreshing {
     /// athlete was asked about routes (MAC-108), so a route that is now allowed is read.
     func readRoutesAgain() async
 
-    /// Whether the athlete has not been asked about step counts and cycling cadence yet (IOS-127): every install that
-    /// connected Health before the app read them. `false` once answered, whatever the answer was.
+    /// Whether the athlete has not been asked about step counts and cycling cadence yet (IOS-127), or about running
+    /// dynamics and power (IOS-129, IOS-128): every install that connected Health before the app read them. `false`
+    /// once answered, whatever the answer was.
     func hasUnansweredSeriesAccess() async -> Bool
 
     /// Reads the cadence of earlier workouts, after the athlete was asked about step counts and cycling cadence.
