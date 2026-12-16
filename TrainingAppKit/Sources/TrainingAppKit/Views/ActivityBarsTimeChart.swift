@@ -17,6 +17,11 @@ struct ActivityBarsTimeChart: View {
     let stackSpacing: CGFloat
     /// The split or step highlighted from the table under the chart.
     var highlight: (id: Int, span: ClosedRange<Double>, name: String)? = nil
+    /// Whether the table comes straight after this chart, so it is spaced from it; `false` for a chart with another chart
+    /// under it, which the stack's own spacing separates (IOS-133).
+    var isLast = true
+    /// The bars' colour: the pace chart's blue, or the grade-adjusted pace's cyan (IOS-133).
+    var tint: Color = .blue
 
     /// From a chart down to what is listed under it, the same in the splits, planned workout and pace cards.
     static let gapToTable: CGFloat = 24
@@ -31,7 +36,8 @@ struct ActivityBarsTimeChart: View {
             pace, holding: bars.map { measure.plotted($0.value) },
             slowestShown: ActivityBar.slowestShown(pace, measure: measure))
         let marks = BarMarks(
-            bars: bars, measure: measure, domain: domain, gap: max(data.duration, 1) * 0.002, highlightedID: highlight?.id)
+            bars: bars, measure: measure, domain: domain, gap: max(data.duration, 1) * 0.002, highlightedID: highlight?.id,
+            tint: tint)
         return Chart {
             ActivityStretchMarks(span: highlight?.span)
             marks
@@ -46,7 +52,7 @@ struct ActivityBarsTimeChart: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(spokenValue + (highlight.map { ", \($0.name) highlighted" } ?? ""))
-            .padding(.bottom, Self.gapToTable - stackSpacing)
+            .padding(.bottom, isLast ? Self.gapToTable - stackSpacing : 0)
     }
 
     /// The pace chart's domain, so a bar is as high as its pace is on the line. Only where a bar is at or under the bottom
@@ -66,6 +72,7 @@ private struct BarMarks: ChartContent {
     /// Space between neighbouring bars, in seconds.
     let gap: Double
     var highlightedID: Int? = nil
+    var tint: Color = .blue
     /// The least height of a bar, as a share of the chart's, so a stop still shows.
     static let least = 0.04
 
@@ -87,7 +94,7 @@ private struct BarMarks: ChartContent {
 
     private func fill(strength: Double) -> LinearGradient {
         LinearGradient(
-            colors: [Color.blue.opacity(ActivityBar.opacity(strength: strength)), Color.blue.opacity(0)],
+            colors: [tint.opacity(ActivityBar.opacity(strength: strength)), tint.opacity(0)],
             startPoint: .top, endPoint: .bottom)
     }
 }

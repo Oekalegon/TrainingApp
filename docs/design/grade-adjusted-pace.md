@@ -102,8 +102,8 @@ it beats the standard curve, so the standard curve comes first.
 
 | Where | Change |
 |---|---|
-| **Splits** (pace section) | A GAP column next to the pace, only on hilly runs (≥ 10 m climbed per km). The split colours stay by actual pace. |
-| **Pace chart** | On hilly runs, GAP as a second, dashed line. |
+| **Splits card** (IOS-133) | On hilly runs (≥ 10 m climbed per km): a GAP column next to the pace, and a second bar chart of each split's GAP under the pace bars, on an axis that holds both. A split bar's opacity is where its figure sits on the pace chart's axis, for the pace bars and the GAP bars alike, so a faster GAP is more opaque than a slower pace. |
+| **Pace card** (IOS-133) | On hilly runs, after the best efforts: an "Average Grade-Adjusted Pace" figure and the GAP line on the pace chart's time axis, over one range shared with the pace chart (the pace chart's, widened at the fast end to hold the GAP line, and capped at 10 min/km for a run), so the two lines are as high or low as they are against each other (decided 2026-12-16 in place of a dashed second line on the pace chart). Also on the pace detail screen. |
 | **Planned workout card** (IOS-138, IOS-141) | GAP for each step in the interval table. A hill rep's target is judged on the actual pace, so the colours stay as they are. |
 | **Best efforts** (IOS-139) | No change. A best effort is what was actually run, on that ground. No "GAP best efforts". |
 | **Pace history** (`PaceHistory`) | The zone samples learn from the equivalent flat distance, so a hilly easy run no longer makes the forecasts of flat runs slower. The step observations too. Runs without altitude are unchanged. |

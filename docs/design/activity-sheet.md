@@ -1,7 +1,7 @@
 # The activity sheet redesign (IOS-117 to IOS-137)
 
-**Status:** direction, scope and tickets agreed 2026-12-09. Built: IOS-117 to IOS-119, IOS-122 to IOS-126 and IOS-137
-(the weather line). This replaces MVP4-100 (a full activity
+**Status:** direction, scope and tickets agreed 2026-12-09. Built: IOS-117 to IOS-119, IOS-122 to IOS-126, IOS-133 (grade-adjusted pace)
+and IOS-137 (the weather line). This replaces MVP4-100 (a full activity
 sheet designed as one piece); what it asked for is taken up below. The map at the top is already built (MVP4-109).
 
 It started from a handwritten sketch that compares the activity screens of Strava, Apple Fitness and this app, and draws a
@@ -24,7 +24,7 @@ The work is split in two projects (decided 2026-12-09):
 2. **The data that's missing.** Elevation, cadence, power and running dynamics over time are stored in TrainingKit and
    imported from HealthKit and Strava (see also FIT-4). Their cards appear as each lands.
 
-- Later, each its own ticket: "other times you did this template", grade-adjusted pace, the Mac, and similar runs and
+- Later, each its own ticket: "other times you did this template", the Mac, and similar runs and
   segments.
 - Not touched: the Watch app. The Mac keeps its current activity view until it adopts the shared views (IOS-135).
 - The views are built in TrainingAppKit so the Mac can use them later.
@@ -285,7 +285,9 @@ it needs the parameter.
   has them; otherwise worked out from the speed samples.
 - No pace zones on these charts yet.
 - Cycling shows speed. Swimming shows pace per 100 m.
-- Grade-adjusted pace comes later, with elevation over time (IOS-133).
+- A run's pace axis stops at 10 min/km (or 1.3 times the run's median pace, for a slower runner): a walk or a stop is drawn
+  at the slow edge instead of squashing the running into a thin band. Its real pace is kept for the readout (IOS-133).
+- Grade-adjusted pace (IOS-133) is on hilly runs only: see "Later" below and `grade-adjusted-pace.md`.
 
 ## Power
 
@@ -338,7 +340,11 @@ Rules:
 - **Other times you did this template** (IOS-134): earlier activities linked to the same template with the same steps and
   each setting within ±10%. They are compared on pace (or power) at the same heart rate for each main step, which shows a
   change in fitness rather than in conditions. The card is left out when nothing matches.
-- **Grade-adjusted pace** (IOS-133): a second line on the pace chart and a column in the splits.
+- **Grade-adjusted pace** (IOS-133, built 2026-12-16; model in `grade-adjusted-pace.md`): only on hilly runs, those that
+  climbed at least 10 m per km. On the pace card, after the best efforts: an "Average Grade-Adjusted Pace" figure and a GAP chart on the
+  pace chart's time axis, over one range shared with the pace chart (widened at the fast end to hold the GAP line), so the two lines read against each other; the same
+  chart on the pace detail screen. On the splits card: a GAP column in the table and a bar chart of each split's GAP under
+  the pace bars. A bar's opacity is where its figure sits on that shared axis, for pace and GAP alike, so a faster GAP is more opaque than a slower pace. The planned workout card's interval table is still to do.
 - **The Mac** (IOS-135): it adopts the shared cards and detail screens, probably in two columns (map and charts side by
   side).
 - **Similar runs and segments** (IOS-136): needs routes matched against each other, a feature of its own.
@@ -373,5 +379,15 @@ Project 2, the missing data:
 | IOS-131 | App | Power card and detail screen, built like heart rate's |
 | IOS-132 | App | Running dynamics card and detail screen: cadence, vertical oscillation, ground contact time, stride length |
 
-Later: IOS-133 (grade-adjusted pace), IOS-134 (other times you did this template), IOS-135 (the Mac), IOS-136 (similar
+Later: IOS-134 (other times you did this template), IOS-135 (the Mac), IOS-136 (similar
 runs and segments).
+
+### Building the screen: stack
+
+`ActivityDetailView` is close to a device's main-thread stack (about 1 MB; the simulator's is 8 MB, so it hides the problem).
+A `@ViewBuilder` function's result type is written out in full inside the list's content type, and with the grade-adjusted
+pace added that type got large enough that opening an activity with a planned workout overflowed the stack in the Swift
+runtime's type decoding (IOS-133). The pace sections and the planned workout's step bars are therefore named views
+(`ActivityPaceSections`, `ActivityStepBars`), and the list is built in three parts. Add new sections as named views, not as
+functions of `ActivityDetailView`. Measured in a debug build, the pace section is built at about 80 to 140 KB of stack this
+way instead of about 900 KB.

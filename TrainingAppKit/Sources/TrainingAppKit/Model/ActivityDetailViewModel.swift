@@ -37,6 +37,8 @@ public struct ActivityDetailViewModel {
     public let planLinkContext: PlanLinkContext?
     /// What the heart-rate and pace charts draw, with the recorded steps as markers (MVP2-146).
     public let chartData: ActivityChartData
+    /// The grade-adjusted pace of a hilly run (IOS-133), whose range ``chartData``'s pace axis shares; `nil` for any other activity.
+    let gradeAdjusted: ActivityGradeAdjusted?
     /// The distance over time, for the distances under the charts' time axis; empty without speed samples (IOS-124).
     let distanceTrack: ActivityDistanceTrack
     /// Splits, histograms and distance ticks, worked out on first use and kept (see ``ActivityPaceCache``).
@@ -120,7 +122,11 @@ public struct ActivityDetailViewModel {
         self.fieldTestFailureMessage = fieldTestFailureMessage
         self.intensity = intensity
         self.sustainedMaximumHeartRate = Self.sustainedMaximum(of: activity.heartRate)
-        self.chartData = ActivityChartData.make(for: activity, workout: planWorkout)
+        let paceData = ActivityChartData.make(for: activity, workout: planWorkout)
+        let gradeAdjusted = ActivityGradeAdjusted.make(activity: activity, chartData: paceData)
+        // A hilly run's pace and grade-adjusted pace charts share one range holding both (IOS-133).
+        self.chartData = gradeAdjusted.map { paceData.withPaceDomain($0.domain) } ?? paceData
+        self.gradeAdjusted = gradeAdjusted
         self.distanceTrack = ActivityDistanceTrack(speed: activity.speed, start: activity.start)
         self.elevation = ActivityElevation.make(
             activity: activity, duration: chartData.duration, track: distanceTrack)
@@ -167,16 +173,20 @@ extension ActivityDetailViewModel {
         paceCache.splits(for: measure) { ActivitySplit.make(track: distanceTrack, measure: measure) }
     }
 
-    /// The splits for `measure` with their average heart rate, for the splits table; worked out on the first call and kept.
+    /// The splits for `measure` with their average heart rate and grade-adjusted pace, for the splits table; worked out on
+    /// the first call and kept.
     func splitRows(measure: ActivityPaceMeasure) -> [ActivitySplitRow] {
-        // The splits first, outside the cache's lock: the cache's lock is not reentrant, so asking it for the splits from
-        // inside the rows' closure would wait for itself.
+        // The splits and the grade-adjusted pace first, outside the cache's lock: the cache's lock is not reentrant, so
+        // asking it for them from inside the rows' closure would wait for itself.
         let splits = paceSplits(measure: measure)
+        let gradeAdjusted = gradeAdjusted
         return paceCache.rows(for: measure) {
             ActivitySplitRow.make(
-                splits: splits, track: distanceTrack, heartRate: activity.heartRate, start: activity.start)
+                splits: splits, track: distanceTrack, heartRate: activity.heartRate, start: activity.start,
+                gradeAdjusted: gradeAdjusted.map { ($0.pace, measure) })
         }
     }
+
 
     /// The rows of the best efforts graph (IOS-140) with `sport` shown: only a run has best efforts. They are the stored
     /// ones; where none are stored (an older run before the backfill reached it, or the sport just changed to running)
