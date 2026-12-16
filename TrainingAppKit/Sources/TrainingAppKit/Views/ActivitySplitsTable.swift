@@ -11,6 +11,9 @@ struct ActivitySplitsTable: View {
     /// The split highlighted on the chart above.
     @Binding var highlighted: Int?
 
+    /// Whether a column of grade-adjusted pace is shown (IOS-133): only a hilly run has one.
+    private var showsGradeAdjusted: Bool { rows.contains { $0.gradeAdjustedValue != nil } }
+
     var body: some View {
         ActivityTableSizing { table }
     }
@@ -21,6 +24,7 @@ struct ActivitySplitsTable: View {
                 Text(unitTitle).gridColumnAlignment(.leading)
                 Text("Time")
                 Text(measure.style == .pace ? "Pace" : "Speed")
+                if showsGradeAdjusted { Text("GAP").accessibilityLabel("Grade-adjusted pace") }
                 Text("Heart Rate")
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -31,11 +35,15 @@ struct ActivitySplitsTable: View {
                     // A modifier on a GridRow reaches every cell, so the row is read once, from its first cell.
                     Text(number(of: row.split)).foregroundStyle(.secondary)
                         .accessibilityLabel(number(of: row.split))
-                        .accessibilityValue(spoken(row))
+                        .accessibilityValue(row.spokenText(measure: measure))
                         .highlightsStretchAccessibly(row.id, of: $highlighted, isEnabled: row.span != nil)
                     Group {
                         Text(WorkoutBlockCard.durationText(row.split.seconds)).foregroundStyle(WorkoutColors.duration)
                         ActivityFigure.textWithSmallUnit(measure.text(row.split.value)).foregroundStyle(Color.blue)
+                        if showsGradeAdjusted {
+                            (row.gradeAdjustedValue.map { ActivityFigure.textWithSmallUnit(measure.text($0)) } ?? Text("–"))
+                                .foregroundStyle(Color.cyan)
+                        }
                         Text(row.averageBPM.map { "\($0)" } ?? "–").foregroundStyle(Color.red)
                     }
                     .accessibilityHidden(true)
@@ -58,10 +66,5 @@ struct ActivitySplitsTable: View {
 
     private func number(of split: ActivitySplit) -> String {
         split.isPartial ? ActivityDistanceTrack.axisText(meters: split.meters, in: system) : "\(split.id)"
-    }
-
-    private func spoken(_ row: ActivitySplitRow) -> String {
-        let heartRate = row.averageBPM.map { ", average heart rate \($0) beats per minute" } ?? ""
-        return "\(WorkoutBlockCard.durationText(row.split.seconds)), \(measure.text(row.split.value))" + heartRate
     }
 }

@@ -29,13 +29,56 @@ struct ActivityBar: Identifiable, Equatable {
         return max(pace.lowerBound - (pace.upperBound - pace.lowerBound) / 2, stop)
     }
 
-    /// A bar per split the distance track reaches; the short last split isn't compared for the strength.
-    static func make(splits rows: [ActivitySplitRow], measure: ActivityPaceMeasure) -> [ActivityBar] {
+    /// How good `value` is on an axis covering `axis` (as plotted, see ``ActivityPaceMeasure/plotted(_:)``): 0 at its slow
+    /// edge, 1 at its fast edge, held to that. The same figure is as strong on any chart sharing the axis, so a grade-adjusted
+    /// split of 5:00 /km is stronger than a pace split of 6:00 /km (IOS-133).
+    static func strength(of value: Double, on axis: ClosedRange<Double>, measure: ActivityPaceMeasure) -> Double {
+        let span = axis.upperBound - axis.lowerBound
+        guard span > 0 else { return 1 }
+        return min(max((measure.plotted(value) - axis.lowerBound) / span, 0), 1)
+    }
+
+    /// A bar per split the distance track reaches.
+    ///
+    /// - Parameters:
+    ///   - rows: The splits.
+    ///   - measure: How a figure is written and plotted.
+    ///   - axis: The range the chart plots the bars on, as plotted. With it a bar is as strong as its figure is good on that
+    ///     axis (``strength(of:on:measure:)``), so that it is graded alike on the grade-adjusted chart, which shares it. Without
+    ///     it, a bar is graded among the whole splits (the short last split isn't compared), the fastest at 1 and the slowest at 0.
+    static func make(
+        splits rows: [ActivitySplitRow], measure: ActivityPaceMeasure, axis: ClosedRange<Double>? = nil
+    ) -> [ActivityBar] {
         let splits = rows.map(\.split)
         return rows.compactMap { row in
             row.span.map {
-                ActivityBar(id: row.id, span: $0, value: row.split.value,
-                            strength: measure.relativeStrength(of: row.split.value, in: splits))
+                ActivityBar(
+                    id: row.id, span: $0, value: row.split.value,
+                    strength: axis.map { Self.strength(of: row.split.value, on: $0, measure: measure) }
+                        ?? measure.relativeStrength(of: row.split.value, in: splits))
+            }
+        }
+    }
+
+    /// A bar per split with a grade-adjusted pace (IOS-133), as high as that is: the bars of the chart under the splits'.
+    /// Empty for a run that isn't hilly.
+    ///
+    /// - Parameter axis: The range the chart plots on, as for ``make(splits:measure:axis:)``: the pace chart's, which the
+    ///   grade-adjusted chart shares, so a bar is graded as a pace bar of the same figure would be.
+    static func make(
+        gradeAdjustedSplits rows: [ActivitySplitRow], measure: ActivityPaceMeasure, axis: ClosedRange<Double>? = nil
+    ) -> [ActivityBar] {
+        let adjusted = rows.compactMap { row in row.gradeAdjustedValue.map { (row, $0) } }
+        let splits = adjusted.map { row, value in
+            ActivitySplit(
+                id: row.split.id, meters: row.split.meters, seconds: row.split.seconds, value: value, isPartial: row.split.isPartial)
+        }
+        return adjusted.compactMap { row, value in
+            row.span.map {
+                ActivityBar(
+                    id: row.id, span: $0, value: value,
+                    strength: axis.map { Self.strength(of: value, on: $0, measure: measure) }
+                        ?? measure.relativeStrength(of: value, in: splits))
             }
         }
     }

@@ -76,6 +76,18 @@ public struct ActivityChartData: Equatable, Sendable {
     /// running. `nil` without pace.
     public let paceDomain: ClosedRange<Double>?
 
+    /// This data with the pace axis covering `domain` instead, the readings drawn at its edges where they lie beyond it. Used to
+    /// give a hilly run's pace and grade-adjusted pace charts one range that holds both (IOS-133).
+    func withPaceDomain(_ domain: ClosedRange<Double>) -> ActivityChartData {
+        let redrawn = pace.map { point in
+            let reading = point.unclamped ?? point.value
+            return Point(
+                elapsed: point.elapsed, value: min(max(reading, domain.lowerBound), domain.upperBound),
+                segment: point.segment, unclamped: reading)
+        }
+        return ActivityChartData(heartRate: heartRate, pace: redrawn, steps: steps, duration: duration, paceDomain: domain)
+    }
+
     /// How many of ``steps`` are steps of the plan, not the stretch after it.
     public var planStepCount: Int { steps.filter { !$0.isOutsidePlan }.count }
 
@@ -107,6 +119,13 @@ public struct ActivityChartData: Equatable, Sendable {
 
     /// Step sizes for a time axis, in seconds.
     static let timeTickSteps: [Double] = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 14400, 21600, 43200, 86400]
+    /// The slowest pace, in seconds per kilometre, a run's pace axis shows (10 min/km): slower than that the runner is standing
+    /// or walking, and a walk would squash the variation in the running into a thin band (IOS-133).
+    static let runningSlowestAxisPace = 600.0
+    /// A run whose usual pace is slower than ``runningSlowestAxisPace`` allows still shows its running: the axis reaches this
+    /// many times its median pace.
+    static let runningSlowestAxisMedianFactor = 1.3
+
     /// Step sizes for a pace axis, in seconds per kilometer.
     static let paceTickSteps: [Double] = [10, 15, 30, 60, 120, 300]
 
@@ -119,7 +138,8 @@ public struct ActivityChartData: Equatable, Sendable {
     public static func make(for activity: Activity, workout: StructuredWorkout?) -> ActivityChartData {
         let duration = timeAxisEnd(of: activity)
         let heartRate = heartRatePoints(activity.heartRate, start: activity.start, duration: duration)
-        let (pace, domain) = pacePoints(activity.speed, start: activity.start, duration: duration)
+        let (pace, domain) = pacePoints(
+            activity.speed, start: activity.start, duration: duration, capsSlowEnd: activity.sport == .running)
         return ActivityChartData(
             heartRate: heartRate, pace: pace, steps: stepSpans(of: activity, workout: workout, duration: duration),
             duration: duration, paceDomain: domain
@@ -226,8 +246,11 @@ public struct ActivityChartData: Equatable, Sendable {
     /// close in time to it (the stored samples are 5 s windows, so close is within half the smoothing
     /// span), so a stop doesn't drag in the running either side of it. A stop (below
     /// ``minimumMovingSpeed``) or a silence (see ``gapThreshold(of:)``) starts a new segment.
+    ///
+    /// - Parameter capsSlowEnd: Whether the axis stops at ``runningSlowestAxisPace`` (a run): a walk or a stop is then drawn at
+    ///   the axis's slow edge, with its real pace kept in ``Point/unclamped``.
     private static func pacePoints(
-        _ samples: [SpeedSample], start: Date, duration: TimeInterval
+        _ samples: [SpeedSample], start: Date, duration: TimeInterval, capsSlowEnd: Bool = false
     ) -> ([Point], ClosedRange<Double>?) {
         var readings: [Reading] = []
         readings.reserveCapacity(samples.count)
@@ -275,7 +298,13 @@ public struct ActivityChartData: Equatable, Sendable {
         let low = values[Int(Double(values.count - 1) * 0.05)]
         let high = values[Int(Double(values.count - 1) * 0.95)]
         let pad = max((high - low) * 0.1, 10)
-        let domain = (low - pad)...(high + pad)
+        var upper = high + pad
+        if capsSlowEnd {
+            let cap = max(runningSlowestAxisPace, values[values.count / 2] * runningSlowestAxisMedianFactor)
+            // A run so slow that even its fast end is past the cap keeps its own range.
+            if cap > low - pad { upper = min(upper, cap) }
+        }
+        let domain = (low - pad)...upper
         // Values beyond the middle 90% (a walk, a slow start) are drawn at the axis's edge rather than
         // stretching the axis.
         var clamped: [Point] = []

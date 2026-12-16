@@ -5,30 +5,52 @@ import TrainingCore
 /// The pace line with a gradient under it, for the card's small chart and the detail screen's large one (IOS-124).
 /// Faster is higher: a pace is plotted negated (``ActivityPaceMeasure/plotted(_:)``).
 struct ActivityPaceLineMarks: ChartContent {
-    let data: ActivityChartData
+    /// The readings, in seconds per kilometre: the pace line's, or the grade-adjusted pace's (IOS-133).
+    let points: [ActivityChartData.Point]
+    /// Where the gradient under the line ends: the bottom of the chart's axis, as plotted.
+    let base: Double
     let measure: ActivityPaceMeasure
     var lineWidth: CGFloat = 1.5
+    /// The line's colour: the pace chart's blue, or the grade-adjusted pace's cyan (IOS-133).
+    var tint: Color = .blue
+
+    /// The pace line of `data`.
+    init(data: ActivityChartData, measure: ActivityPaceMeasure, lineWidth: CGFloat = 1.5) {
+        self.init(
+            points: data.pace, base: data.plottedPaceDomain(in: measure)?.lowerBound ?? 0, measure: measure, lineWidth: lineWidth)
+    }
+
+    /// A line of `points` over an axis whose bottom is `base`.
+    init(
+        points: [ActivityChartData.Point], base: Double, measure: ActivityPaceMeasure, lineWidth: CGFloat = 1.5,
+        tint: Color = .blue
+    ) {
+        self.points = points
+        self.base = base
+        self.measure = measure
+        self.lineWidth = lineWidth
+        self.tint = tint
+    }
 
     var body: some ChartContent {
-        let base = data.plottedPaceDomain(in: measure)?.lowerBound ?? 0
-        ForEach(Array(data.pace.enumerated()), id: \.offset) { _, point in
+        ForEach(Array(points.enumerated()), id: \.offset) { _, point in
             AreaMark(
                 x: .value("Time", point.elapsed), yStart: .value("Base", base),
                 yEnd: .value("Pace", plotted(point)), series: .value("Fill", point.segment)
             )
-            .foregroundStyle(LinearGradient(colors: [Color.blue.opacity(0.4), Color.blue.opacity(0)], startPoint: .top, endPoint: .bottom))
+            .foregroundStyle(LinearGradient(colors: [tint.opacity(0.4), tint.opacity(0)], startPoint: .top, endPoint: .bottom))
         }
-        ForEach(Array(data.pace.enumerated()), id: \.offset) { _, point in
+        ForEach(Array(points.enumerated()), id: \.offset) { _, point in
             LineMark(x: .value("Time", point.elapsed), y: .value("Pace", plotted(point)), series: .value("Segment", point.segment))
-                .foregroundStyle(.blue)
+                .foregroundStyle(tint)
                 .lineStyle(StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
         }
         // A reading alone in its segment is a dot: a line needs two points.
-        let counts = Dictionary(data.pace.map { ($0.segment, 1) }, uniquingKeysWith: +)
-        ForEach(data.pace.filter { counts[$0.segment] == 1 }, id: \.elapsed) { point in
+        let counts = Dictionary(points.map { ($0.segment, 1) }, uniquingKeysWith: +)
+        ForEach(points.filter { counts[$0.segment] == 1 }, id: \.elapsed) { point in
             PointMark(x: .value("Time", point.elapsed), y: .value("Pace", plotted(point)))
                 .symbolSize(12)
-                .foregroundStyle(.blue)
+                .foregroundStyle(tint)
         }
     }
 
@@ -122,14 +144,29 @@ struct ActivitySplitsCard: View {
                         figure("Slowest Split", measure.text(slowest.value))
                     }
                 }
+                let highlight = rows.first { $0.id == highlightedSplit }.flatMap { row in
+                    row.span.map { (row.id, $0, "split \(row.id)") }
+                }
+                // Both charts grade a bar by where its figure is on the pace chart's axis, which they share (IOS-133).
+                let axis = viewModel.chartData.plottedPaceDomain(in: measure)
+                let adjustedBars = ActivityBar.make(gradeAdjustedSplits: rows, measure: measure, axis: axis)
                 ActivityBarsTimeChart(
-                    viewModel: viewModel, bars: ActivityBar.make(splits: rows, measure: measure), measure: measure,
+                    viewModel: viewModel, bars: ActivityBar.make(splits: rows, measure: measure, axis: axis), measure: measure,
                     label: "Splits",
                     spokenValue: rows.map { "\($0.id): \(measure.text($0.split.value))" }.joined(separator: ", "),
-                    system: system, stackSpacing: Self.spacing,
-                    highlight: rows.first { $0.id == highlightedSplit }.flatMap { row in
-                        row.span.map { (row.id, $0, "split \(row.id)") }
-                    })
+                    system: system, stackSpacing: Self.spacing, highlight: highlight, isLast: adjustedBars.isEmpty)
+                // The grade-adjusted pace of each split on the same axis (IOS-133), for a hilly run.
+                if viewModel.gradeAdjusted != nil, !adjustedBars.isEmpty {
+                    Text("Grade-Adjusted \(measure.style == .pace ? "Pace" : "Speed")")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ActivityBarsTimeChart(
+                        viewModel: viewModel, bars: adjustedBars, measure: measure, label: "Grade-adjusted splits",
+                        spokenValue: rows.compactMap { row in
+                            row.gradeAdjustedValue.map { "\(row.id): \(measure.text($0))" }
+                        }.joined(separator: ", "),
+                        system: system, stackSpacing: Self.spacing, highlight: highlight,
+                        tint: .cyan)
+                }
             }
             .contentShape(Rectangle())
           }
@@ -203,6 +240,11 @@ struct ActivityPaceDetailScreen: View {
             if !efforts.isEmpty {
                 Section("Best Efforts") {
                     ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
+                }
+            }
+            if let gradeAdjusted = viewModel.gradeAdjusted {
+                Section("Grade-Adjusted \(title)") {
+                    ActivityGradeAdjustedChart(viewModel: viewModel, gradeAdjusted: gradeAdjusted, measure: measure, system: system)
                 }
             }
             if showsSplits, !splits.isEmpty {

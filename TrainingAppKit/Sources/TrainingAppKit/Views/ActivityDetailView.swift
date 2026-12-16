@@ -257,15 +257,16 @@ struct ActivityDetailView: View {
             if viewModel.chartData.hasPace, let measure = paceMeasure {
                 Section {
                     let efforts = viewModel.bestEffortRows(sport: currentSport, measure: measure)
+                    // The best efforts and the grade-adjusted pace continue the pace chart's card: no line between them.
+                    let continues = !efforts.isEmpty || viewModel.gradeAdjusted != nil
                     ActivityPaceCard(
                         viewModel: viewModel, measure: measure, averageText: paceAverageText,
                         highlight: efforts.first { $0.id == highlightedEffort }
                     ) {
                         isShowingPace = true
                     }
-                    .listRowInsets(.bottom, efforts.isEmpty ? nil : ActivityBarsTimeChart.rowInsetToTable)
-                    // The best efforts continue the pace chart's card: no line between the two.
-                    .listRowSeparator(efforts.isEmpty ? .automatic : .hidden, edges: .bottom)
+                    .listRowInsets(.bottom, continues ? ActivityBarsTimeChart.rowInsetToTable : nil)
+                    .listRowSeparator(continues ? .hidden : .automatic, edges: .bottom)
                     if !efforts.isEmpty {
                         ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
                             // Each row is one line of distance, time, bar and pace: at larger sizes no room is left for
@@ -273,6 +274,19 @@ struct ActivityDetailView: View {
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .listRowSeparator(.hidden, edges: .top)
                             .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
+                            .listRowSeparator(.hidden, edges: .bottom)
+                            .listRowInsets(.bottom, viewModel.gradeAdjusted == nil ? nil : ActivityBarsTimeChart.rowInsetToTable)
+                    }
+                    // The grade-adjusted pace of a hilly run, after the best efforts (IOS-133).
+                    if let gradeAdjusted = viewModel.gradeAdjusted {
+                        Button { isShowingPace = true } label: {
+                            ActivityGradeAdjustedChart(viewModel: viewModel, gradeAdjusted: gradeAdjusted, measure: measure)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
+                        .listRowSeparator(.hidden, edges: .top)
+                        .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
                     }
                 } header: {
                     detailTitle(measure.style == .pace ? "Pace" : "Speed")
