@@ -95,168 +95,188 @@ struct ActivityDetailView: View {
         return format
     }
 
+    /// The screen's list from the header to the plan-link suggestion. The list is built in three parts so that no one expression holds all of it; the pace and planned-workout step views are named types of their own (``ActivityPaceSections``, ``ActivityStepBars``), which keeps the list's type short (IOS-133).
+    @ViewBuilder
+    private var topSections: some View {
+        if let headerPicture {
+            ActivityHeader(
+                name: viewModel.title, place: placeName, sport: viewModel.headerSport(currentSport, venue: currentVenue), sportTint: viewModel.intensity?.tint,
+                date: viewModel.activity.start.formatted(dateFormat), tags: viewModel.tags, weather: viewModel.weatherLine(sport: currentSport, venue: currentVenue), picture: headerPicture, top: headerTop,
+                nameHeight: $headerNameHeight
+            ) {
+                isShowingRouteMap = true
+            }
+        }
+
+        if let overlapContext = viewModel.overlapContext {
+            Section {
+                ActivityOverlapCard(
+                    thisActivity: viewModel.activity,
+                    context: overlapContext,
+                    timeZone: viewModel.timeZone,
+                    onResolve: { id in
+                        Task {
+                            await onResolveOverlap(id)
+                            dismiss()
+                        }
+                    },
+                    onJoin: {
+                        overlapFailureMessage = nil
+                        Task {
+                            // The screen stays, now showing the joined activity (IOS-121).
+                            if !(await onJoin(overlapContext.otherActivity)) {
+                                overlapFailureMessage = "These activities couldn't be joined."
+                            }
+                        }
+                    },
+                    onDismiss: {
+                        overlapFailureMessage = nil
+                        Task {
+                            if !(await onDismissOverlap(overlapContext.otherActivity)) {
+                                overlapFailureMessage = "The warning couldn't be dismissed."
+                            }
+                        }
+                    }
+                )
+            }
+            .listRowBackground(Color.yellow)
+        }
+
+        if let overlapFailureMessage {
+            Text(overlapFailureMessage).foregroundStyle(.red)
+        }
+
+        // A link from the ⋯ menu can fail where no suggestion card or plan rows are there to say so.
+        if let planLinkFailureMessage, !showsPlanLinkFailureBelow {
+            Text(planLinkFailureMessage).foregroundStyle(.red)
+        }
+
+        ActivityDetailsGrid(
+            figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote,
+            shoeName: viewModel.shoeName)
+
+        if let notes = viewModel.activity.notes {
+            Section("Notes") {
+                Text(notes)
+            }
+        }
+
+        // With a planned workout card the link's controls sit under it; without one, they are a section of their own.
+        if let planLinkContext = viewModel.planLinkContext, planLinkContext.linkedPlan != nil, viewModel.planComparison == nil {
+            planLinkSection(planLinkContext)
+        }
+
+        if let message = viewModel.fieldTestFailureMessage {
+            Section {
+                Label {
+                    Text(message)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+            } header: {
+                Text("Field Test")
+            }
+        }
+
+        if let suggestion = viewModel.planLinkContext?.suggestion {
+            Section {
+                ActivityPlanSuggestionCard(
+                    title: suggestion.title, extent: extentText(suggestion.extent),
+                    isExtentEstimated: suggestion.isExtentEstimated
+                ) {
+                    planLinkFailureMessage = nil
+                    // The screen stays, and shows the planned workout card in this one's place.
+                    Task {
+                        if !(await onLinkPlan(suggestion.id)) {
+                            planLinkFailureMessage = "The planned workout couldn't be changed."
+                        }
+                    }
+                }
+                if let planLinkFailureMessage {
+                    Text(planLinkFailureMessage).foregroundStyle(.red)
+                }
+            } header: {
+                detailTitle("Planned Workout")
+            }
+        }
+
+    }
+
+    /// The planned workout, joined parts, elevation and heart rate sections.
+    @ViewBuilder
+    private var middleSections: some View {
+        // The planned workout card (IOS-126); the steps are on its detail screen.
+        if let comparison = viewModel.planComparison {
+            plannedWorkoutSection(comparison)
+        }
+        // The parts a joined activity was made from, after the planned workout card; undoing the join is in Edit.
+        if !components.isEmpty {
+            Section {
+                ActivityJoinedCard(components: components, timeZone: viewModel.timeZone)
+            }
+        }
+        // The elevation card (IOS-130), left out without elevation samples.
+        if let elevation = viewModel.elevation {
+            Section {
+                ActivityElevationCard(viewModel: viewModel, elevation: elevation, measure: paceMeasure) {
+                    isShowingElevation = true
+                }
+            } header: {
+                detailTitle("Elevation")
+            }
+        }
+        // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
+        // the planned workout card: a tap on a step of its detail screen highlights its span here.
+        if let heartRate = viewModel.heartRate {
+            Section {
+                ActivityHeartRateCard(
+                    viewModel: viewModel, heartRate: heartRate
+                ) {
+                    isShowingHeartRate = true
+                }
+            } header: {
+                detailTitle("Heart Rate")
+            }
+        }
+    }
+
+    /// The pace, power and running dynamics sections.
+    @ViewBuilder
+    private var bottomSections: some View {
+        if viewModel.chartData.hasPace, let measure = paceMeasure {
+            ActivityPaceSections(
+                viewModel: viewModel, measure: measure, sport: currentSport, averageText: paceAverageText,
+                highlightedEffort: $highlightedEffort) { isShowingPace = true }
+        }
+        // The power card (IOS-131), after pace: running power from the Watch, cycling power from a power meter.
+        if let power = viewModel.power {
+            Section {
+                ActivityPowerCard(viewModel: viewModel, power: power) {
+                    isShowingPower = true
+                }
+            } header: {
+                detailTitle("Power")
+            }
+        }
+        // The running dynamics card (IOS-132): cadence, ground contact time, vertical oscillation, step length and
+        // vertical ratio, each left out without readings; at the bottom of the screen.
+        if !viewModel.runningMetrics.isEmpty {
+            Section {
+                ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics) {
+                    isShowingRunningDynamics = true
+                }
+            } header: {
+                // A ride has only its cadence.
+                detailTitle(viewModel.runningMetrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
+            }
+        }
+    }
+
     var body: some View {
         List {
-            if let headerPicture {
-                ActivityHeader(
-                    name: viewModel.title, place: placeName, sport: viewModel.headerSport(currentSport, venue: currentVenue), sportTint: viewModel.intensity?.tint,
-                    date: viewModel.activity.start.formatted(dateFormat), tags: viewModel.tags, weather: viewModel.weatherLine(sport: currentSport, venue: currentVenue), picture: headerPicture, top: headerTop,
-                    nameHeight: $headerNameHeight
-                ) {
-                    isShowingRouteMap = true
-                }
-            }
-
-            if let overlapContext = viewModel.overlapContext {
-                Section {
-                    ActivityOverlapCard(
-                        thisActivity: viewModel.activity,
-                        context: overlapContext,
-                        timeZone: viewModel.timeZone,
-                        onResolve: { id in
-                            Task {
-                                await onResolveOverlap(id)
-                                dismiss()
-                            }
-                        },
-                        onJoin: {
-                            overlapFailureMessage = nil
-                            Task {
-                                // The screen stays, now showing the joined activity (IOS-121).
-                                if !(await onJoin(overlapContext.otherActivity)) {
-                                    overlapFailureMessage = "These activities couldn't be joined."
-                                }
-                            }
-                        },
-                        onDismiss: {
-                            overlapFailureMessage = nil
-                            Task {
-                                if !(await onDismissOverlap(overlapContext.otherActivity)) {
-                                    overlapFailureMessage = "The warning couldn't be dismissed."
-                                }
-                            }
-                        }
-                    )
-                }
-                .listRowBackground(Color.yellow)
-            }
-
-            if let overlapFailureMessage {
-                Text(overlapFailureMessage).foregroundStyle(.red)
-            }
-
-            // A link from the ⋯ menu can fail where no suggestion card or plan rows are there to say so.
-            if let planLinkFailureMessage, !showsPlanLinkFailureBelow {
-                Text(planLinkFailureMessage).foregroundStyle(.red)
-            }
-
-            ActivityDetailsGrid(
-                figures: viewModel.figures(sport: currentSport), footnote: viewModel.loadFootnote,
-                shoeName: viewModel.shoeName)
-
-            if let notes = viewModel.activity.notes {
-                Section("Notes") {
-                    Text(notes)
-                }
-            }
-
-            // With a planned workout card the link's controls sit under it; without one, they are a section of their own.
-            if let planLinkContext = viewModel.planLinkContext, planLinkContext.linkedPlan != nil, viewModel.planComparison == nil {
-                planLinkSection(planLinkContext)
-            }
-
-            if let message = viewModel.fieldTestFailureMessage {
-                Section {
-                    Label {
-                        Text(message)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                } header: {
-                    Text("Field Test")
-                }
-            }
-
-            if let suggestion = viewModel.planLinkContext?.suggestion {
-                Section {
-                    ActivityPlanSuggestionCard(
-                        title: suggestion.title, extent: extentText(suggestion.extent),
-                        isExtentEstimated: suggestion.isExtentEstimated
-                    ) {
-                        planLinkFailureMessage = nil
-                        // The screen stays, and shows the planned workout card in this one's place.
-                        Task {
-                            if !(await onLinkPlan(suggestion.id)) {
-                                planLinkFailureMessage = "The planned workout couldn't be changed."
-                            }
-                        }
-                    }
-                    if let planLinkFailureMessage {
-                        Text(planLinkFailureMessage).foregroundStyle(.red)
-                    }
-                } header: {
-                    detailTitle("Planned Workout")
-                }
-            }
-
-            // The planned workout card (IOS-126); the steps are on its detail screen.
-            if let comparison = viewModel.planComparison {
-                plannedWorkoutSection(comparison)
-            }
-            // The parts a joined activity was made from, after the planned workout card; undoing the join is in Edit.
-            if !components.isEmpty {
-                Section {
-                    ActivityJoinedCard(components: components, timeZone: viewModel.timeZone)
-                }
-            }
-            // The elevation card (IOS-130), left out without elevation samples.
-            if let elevation = viewModel.elevation {
-                Section {
-                    ActivityElevationCard(viewModel: viewModel, elevation: elevation, measure: paceMeasure) {
-                        isShowingElevation = true
-                    }
-                } header: {
-                    detailTitle("Elevation")
-                }
-            }
-            // The heart rate card (IOS-123) and the pace over time (MVP2-146), with a band for each recorded step, after
-            // the planned workout card: a tap on a step of its detail screen highlights its span here.
-            if let heartRate = viewModel.heartRate {
-                Section {
-                    ActivityHeartRateCard(
-                        viewModel: viewModel, heartRate: heartRate
-                    ) {
-                        isShowingHeartRate = true
-                    }
-                } header: {
-                    detailTitle("Heart Rate")
-                }
-            }
-            if viewModel.chartData.hasPace, let measure = paceMeasure {
-                paceSections(measure: measure)
-            }
-            // The power card (IOS-131), after pace: running power from the Watch, cycling power from a power meter.
-            if let power = viewModel.power {
-                Section {
-                    ActivityPowerCard(viewModel: viewModel, power: power) {
-                        isShowingPower = true
-                    }
-                } header: {
-                    detailTitle("Power")
-                }
-            }
-            // The running dynamics card (IOS-132): cadence, ground contact time, vertical oscillation, step length and
-            // vertical ratio, each left out without readings; at the bottom of the screen.
-            if !viewModel.runningMetrics.isEmpty {
-                Section {
-                    ActivityRunningDynamicsCard(viewModel: viewModel, metrics: viewModel.runningMetrics) {
-                        isShowingRunningDynamics = true
-                    }
-                } header: {
-                    // A ride has only its cadence.
-                    detailTitle(viewModel.runningMetrics.allSatisfy { $0.kind == .pedalCadence } ? "Cadence" : "Running Dynamics")
-                }
-            }
+            topSections
+            middleSections
+            bottomSections
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) { moreMenu }
@@ -464,60 +484,6 @@ struct ActivityDetailView: View {
         }
     }
 
-    /// The pace card with its best efforts and, for a hilly run, the grade-adjusted pace, then the splits card (IOS-138, IOS-133).
-    ///
-    /// A function of its own, not part of `body`: `body` is one long list, and the screen's main-thread stack ran out in
-    /// it once these sections were added to it.
-    @ViewBuilder
-    private func paceSections(measure: ActivityPaceMeasure) -> some View {
-        Section {
-            let efforts = viewModel.bestEffortRows(sport: currentSport, measure: measure)
-            // The best efforts and the grade-adjusted pace continue the pace chart's card: no line between them.
-            let continues = !efforts.isEmpty || viewModel.gradeAdjusted != nil
-            ActivityPaceCard(
-                viewModel: viewModel, measure: measure, averageText: paceAverageText,
-                highlight: efforts.first { $0.id == highlightedEffort }
-            ) {
-                isShowingPace = true
-            }
-            .listRowInsets(.bottom, continues ? ActivityBarsTimeChart.rowInsetToTable : nil)
-            .listRowSeparator(continues ? .hidden : .automatic, edges: .bottom)
-            if !efforts.isEmpty {
-                ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
-                    // Each row is one line of distance, time, bar and pace: at larger sizes no room is left for
-                    // the bars.
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .listRowSeparator(.hidden, edges: .top)
-                    .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
-                    .listRowSeparator(.hidden, edges: .bottom)
-                    .listRowInsets(.bottom, viewModel.gradeAdjusted == nil ? nil : ActivityBarsTimeChart.rowInsetToTable)
-            }
-            // The grade-adjusted pace of a hilly run, after the best efforts (IOS-133).
-            if let gradeAdjusted = viewModel.gradeAdjusted {
-                Button { isShowingPace = true } label: {
-                    ActivityGradeAdjustedChart(viewModel: viewModel, gradeAdjusted: gradeAdjusted, measure: measure)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
-                .listRowSeparator(.hidden, edges: .top)
-                .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
-            }
-        } header: {
-            detailTitle(measure.style == .pace ? "Pace" : "Speed")
-        }
-        // The splits on the same axis, a section of their own (IOS-138).
-        if !viewModel.paceSplits(measure: measure).isEmpty {
-            Section {
-                ActivitySplitsCard(viewModel: viewModel, measure: measure) {
-                    isShowingPace = true
-                }
-            } header: {
-                detailTitle("Splits")
-            }
-        }
-    }
-
     /// The planned workout card with its step bars and table (IOS-126), a function of its own for the reason `paceSections`
     /// is.
     @ViewBuilder
@@ -528,7 +494,9 @@ struct ActivityDetailView: View {
                 ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
                 // The planned steps against what was done, as the splits table is under its chart (IOS-141).
                 if let measure = paceMeasure, viewModel.chartData.hasPace {
-                    stepBars(comparison, measure: measure)
+                    ActivityStepBars(
+                        viewModel: viewModel, comparison: comparison, measure: measure, highlightedStep: highlightedStep,
+                        spacing: Self.planCardSpacing)
                 }
                 if !comparison.steps.isEmpty {
                     ActivityIntervalsTable(
@@ -549,27 +517,6 @@ struct ActivityDetailView: View {
 
     /// Between the planned workout card, its step bars and their table.
     private static let planCardSpacing: CGFloat = 8
-
-    /// The steps as bars over time, above their table (IOS-141); nothing when none was recorded with a distance.
-    @ViewBuilder
-    private func stepBars(_ comparison: ActivityPlanComparison, measure: ActivityPaceMeasure) -> some View {
-        let bars = ActivityBar.make(
-            steps: comparison.steps, spans: viewModel.chartData.steps, measure: measure,
-            slowestShown: viewModel.chartData.plottedPaceDomain(in: measure)
-                .map { ActivityBar.slowestShown($0, measure: measure) } ?? -.infinity)
-        if !bars.isEmpty {
-            let titles = Dictionary(uniqueKeysWithValues: comparison.steps.map { step in
-                (step.id, step.repeatText.map { "\(step.title) \($0)" } ?? step.title)
-            })
-            ActivityBarsTimeChart(
-                viewModel: viewModel, bars: bars, measure: measure, label: "Steps",
-                spokenValue: bars.map { "\(titles[$0.id] ?? ""): \(measure.text($0.value))" }.joined(separator: ", "),
-                stackSpacing: Self.planCardSpacing,
-                highlight: highlightedStep.flatMap { id in
-                    comparison.span(ofStep: id, in: viewModel.chartData.steps).map { (id, $0, titles[id] ?? "step") }
-                })
-        }
-    }
 
     /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
