@@ -1,4 +1,5 @@
 import Foundation
+import TrainingCore
 
 /// A climb or a descent of an activity (IOS-130): a stretch long, high and steep enough to be called one.
 public struct ActivityClimb: Equatable, Sendable {
@@ -17,7 +18,7 @@ public struct ActivityClimb: Equatable, Sendable {
     /// Its shape, for the small drawing in the table: the height above its lowest end at ``shapeSteps`` + 1 equal steps of
     /// distance.
     public let heights: [Double]
-    /// The grade of each of those steps, negative going down, taken over at least ``ActivityElevation/gradeWindow`` metres.
+    /// The grade of each of those steps, negative going down, taken over at least ``GradeSeries/window`` metres.
     public let grades: [Double]
 
     static let shapeSteps = 24
@@ -33,7 +34,7 @@ public struct ActivityClimb: Equatable, Sendable {
             return altitudes[index - 1] + (altitudes[index] - altitudes[index - 1]) * share
         }
         let step = length / Double(shapeSteps)
-        let window = max(step, ActivityElevation.gradeWindow)
+        let window = max(step, GradeSeries.window)
         return (
             (0...shapeSteps).map { altitude(at: start + Double($0) * step) - altitudes[foot] },
             (0..<shapeSteps).map {
