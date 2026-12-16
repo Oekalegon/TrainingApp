@@ -2,7 +2,8 @@ import Foundation
 import TrainingCore
 
 /// One bar of a chart over the pace chart's time axis: a split (IOS-138) or a step of the plan (IOS-141), spanning the
-/// time it took, as high as its pace or speed, and as strong a blue as that is good among its fellows.
+/// time it took, as high as its pace or speed, and as strong a colour as that is good: among its fellows (a step of the plan) or on
+/// the pace chart's axis (a split, IOS-133).
 struct ActivityBar: Identifiable, Equatable {
     let id: Int
     /// The seconds since the activity began at which it started and ended.
@@ -15,8 +16,9 @@ struct ActivityBar: Identifiable, Equatable {
     /// The opacity of the slowest bar; the fastest's is 1.
     static let faintest = 0.2
 
-    /// How strong the blue of a bar of ``strength`` is, from ``faintest`` to 1: the faster, the brighter. The splits, the
-    /// plan's steps and the best efforts (IOS-140) are graded alike.
+    /// How strong the colour of a bar of ``strength`` is, from ``faintest`` to 1: the faster, the brighter. The splits, the
+    /// plan's steps and the best efforts (IOS-140) map their strength to it alike; what they grade against differs (see
+    /// ``make(splits:measure:axis:)``).
     static func opacity(strength: Double) -> Double {
         faintest + (1 - faintest) * strength
     }

@@ -341,8 +341,8 @@ Rules:
   each setting within ±10%. They are compared on pace (or power) at the same heart rate for each main step, which shows a
   change in fitness rather than in conditions. The card is left out when nothing matches.
 - **Grade-adjusted pace** (IOS-133, built 2026-12-16; model in `grade-adjusted-pace.md`): only on hilly runs, those that
-  climbed at least 10 m per km. On the pace card, after the best efforts: an "Average GAP" figure and a GAP chart on the
-  pace chart's time axis, over the pace chart's own range, so the two lines read against each other; the same
+  climbed at least 10 m per km. On the pace card, after the best efforts: an "Average Grade-Adjusted Pace" figure and a GAP chart on the
+  pace chart's time axis, over one range shared with the pace chart (widened at the fast end to hold the GAP line), so the two lines read against each other; the same
   chart on the pace detail screen. On the splits card: a GAP column in the table and a bar chart of each split's GAP under
   the pace bars. A bar's opacity is where its figure sits on that shared axis, for pace and GAP alike, so a faster GAP is more opaque than a slower pace. The planned workout card's interval table is still to do.
 - **The Mac** (IOS-135): it adopts the shared cards and detail screens, probably in two columns (map and charts side by
@@ -381,3 +381,13 @@ Project 2, the missing data:
 
 Later: IOS-134 (other times you did this template), IOS-135 (the Mac), IOS-136 (similar
 runs and segments).
+
+### Building the screen: stack
+
+`ActivityDetailView` is close to a device's main-thread stack (about 1 MB; the simulator's is 8 MB, so it hides the problem).
+A `@ViewBuilder` function's result type is written out in full inside the list's content type, and with the grade-adjusted
+pace added that type got large enough that opening an activity with a planned workout overflowed the stack in the Swift
+runtime's type decoding (IOS-133). The pace sections and the planned workout's step bars are therefore named views
+(`ActivityPaceSections`, `ActivityStepBars`), and the list is built in three parts. Add new sections as named views, not as
+functions of `ActivityDetailView`. Measured in a debug build, the pace section is built at about 80 to 140 KB of stack this
+way instead of about 900 KB.
