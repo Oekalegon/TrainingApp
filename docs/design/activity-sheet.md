@@ -344,7 +344,7 @@ Rules:
   climbed at least 10 m per km. On the pace card, after the best efforts: an "Average Grade-Adjusted Pace" figure and a GAP chart on the
   pace chart's time axis, over one range shared with the pace chart (widened at the fast end to hold the GAP line), so the two lines read against each other; the same
   chart on the pace detail screen. On the splits card: a GAP column in the table and a bar chart of each split's GAP under
-  the pace bars. A bar's opacity is where its figure sits on that shared axis, for pace and GAP alike, so a faster GAP is more opaque than a slower pace. The planned workout card's interval table is still to do.
+  the pace bars. A bar's opacity is where its figure sits on that shared axis, for pace and GAP alike, so a faster GAP is more opaque than a slower pace. The planned workout card's interval table has no GAP column: it already has goal, time, pace and heart rate, and a fifth column would not fit at larger text sizes. A step's target is judged on the actual pace anyway, and the GAP chart on the pace card shows what the hills cost (decided 2026-12-16).
 - **The Mac** (IOS-135): it adopts the shared cards and detail screens, probably in two columns (map and charts side by
   side).
 - **Similar runs and segments** (IOS-136): needs routes matched against each other, a feature of its own.
