@@ -11,7 +11,7 @@ public struct CourseElevation: Equatable, Sendable {
         public let distance: Double
         /// Altitude above sea level, in metres.
         public let meters: Double
-        /// The grade around the reading, as a fraction, over ``ActivityElevation/gradeWindow`` metres.
+        /// The grade around the reading, as a fraction, over ``GradeSeries/window`` metres.
         public let grade: Double
     }
 

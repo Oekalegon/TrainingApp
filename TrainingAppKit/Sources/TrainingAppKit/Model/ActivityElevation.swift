@@ -12,7 +12,7 @@ public struct ActivityElevation: Equatable, Sendable {
         public let meters: Double
         /// Which unbroken stretch the point belongs to: a pause starts a new one.
         public let segment: Int
-        /// The grade around the reading, as a fraction, over ``gradeWindow`` metres within its stretch; 0 where the
+        /// The grade around the reading, as a fraction, over ``GradeSeries/window`` metres within its stretch; 0 where the
         /// distance isn't known.
         public var grade: Double = 0
     }
@@ -86,11 +86,6 @@ public struct ActivityElevation: Equatable, Sendable {
     /// How far past a stretch's first or last reading still counts as in it: half a sample window, rounded up.
     private static let reach: TimeInterval = 5
 
-    /// The horizontal distance, in metres, a grade is taken over: shorter reads the altitude's noise as grade.
-    static let gradeWindow = 50.0
-    /// The least distance a grade is read from.
-    static let gradeStep = 10.0
-
     /// The elevation of `activity`, or `nil` without enough samples to draw: none worked out yet, or none at all, as
     /// for an indoor activity.
     ///
@@ -153,35 +148,8 @@ public struct ActivityElevation: Equatable, Sendable {
     }
 
     /// The altitude against the distance, for one stretch between pauses; a course is one stretch
-    /// (``CourseElevation``, IOS-157).
-    struct Stretch {
-        var distances: [Double] = []
-        var altitudes: [Double] = []
-        /// Seconds since the activity began.
-        var elapsed: [TimeInterval] = []
-
-        /// The altitude at `distance`, held at the ends.
-        func altitude(at distance: Double) -> Double {
-            // The first sample at or past `distance`.
-            var low = 0, high = distances.count - 1
-            while low < high {
-                let middle = (low + high) / 2
-                if distances[middle] < distance { low = middle + 1 } else { high = middle }
-            }
-            guard low > 0, distances[low] > distance else { return altitudes[low] }
-            let share = (distance - distances[low - 1]) / (distances[low] - distances[low - 1])
-            return altitudes[low - 1] + (altitudes[low] - altitudes[low - 1]) * share
-        }
-
-        /// The grade over the ``gradeWindow`` around `distance`, cut off at the stretch's ends; 0 for less than
-        /// ``gradeStep`` metres, too little to say.
-        func grade(around distance: Double) -> Double {
-            guard let start = distances.first, let end = distances.last else { return 0 }
-            let from = max(distance - gradeWindow / 2, start), to = min(distance + gradeWindow / 2, end)
-            guard to - from >= gradeStep else { return 0 }
-            return (altitude(at: to) - altitude(at: from)) / (to - from)
-        }
-    }
+    /// (``CourseElevation``, IOS-157). It lives in TrainingKit with the grade-adjusted pace (IOS-181).
+    typealias Stretch = GradeSeries.Stretch
 
     /// One per stretch between pauses, in the order of the points' segments.
     private static func stretches(
