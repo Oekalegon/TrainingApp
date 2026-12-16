@@ -1,7 +1,7 @@
 # Grade-adjusted pace
 
 Research note for **IOS-142** (written 2026-12-14). It covers the models in use, the recommended model, what it needs
-from the data, what it changes and the tickets that build it. Nothing here is built yet.
+from the data, what it changes and the tickets that build it. **Built so far:** IOS-181 (the model, the grade series and `GradeAdjustedPace` in TrainingKit, and the app's elevation card on the kit's grade series). The rest is still to build.
 
 **Grade-adjusted pace (GAP)** is the pace on flat ground that takes the same effort as the pace actually run on a
 slope. A 6:00/km stretch up a 6 % climb then reads as about 4:23/km GAP, and can be compared with a flat run.
