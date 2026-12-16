@@ -201,29 +201,7 @@ struct ActivityDetailView: View {
 
             // The planned workout card (IOS-126); the steps are on its detail screen.
             if let comparison = viewModel.planComparison {
-                Section {
-                    // One row, so no list separator or row margins come between the card and its table.
-                    VStack(alignment: .leading, spacing: Self.planCardSpacing) {
-                        ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
-                        // The planned steps against what was done, as the splits table is under its chart (IOS-141).
-                        if let measure = paceMeasure, viewModel.chartData.hasPace {
-                            stepBars(comparison, measure: measure)
-                        }
-                        if !comparison.steps.isEmpty {
-                            ActivityIntervalsTable(
-                                steps: comparison.steps, measure: paceMeasure,
-                                // Without the bars there is nothing to highlight on.
-                                shownStepIDs: paceMeasure != nil && viewModel.chartData.hasPace
-                                    ? Set(viewModel.chartData.steps.map(\.id)) : [],
-                                highlighted: $highlightedStep)
-                        }
-                    }
-                    if let planLinkContext = viewModel.planLinkContext {
-                        planLinkRows(planLinkContext, isUnderCard: true)
-                    }
-                } header: {
-                    detailTitle("Planned Workout")
-                }
+                plannedWorkoutSection(comparison)
             }
             // The parts a joined activity was made from, after the planned workout card; undoing the join is in Edit.
             if !components.isEmpty {
@@ -255,52 +233,7 @@ struct ActivityDetailView: View {
                 }
             }
             if viewModel.chartData.hasPace, let measure = paceMeasure {
-                Section {
-                    let efforts = viewModel.bestEffortRows(sport: currentSport, measure: measure)
-                    // The best efforts and the grade-adjusted pace continue the pace chart's card: no line between them.
-                    let continues = !efforts.isEmpty || viewModel.gradeAdjusted != nil
-                    ActivityPaceCard(
-                        viewModel: viewModel, measure: measure, averageText: paceAverageText,
-                        highlight: efforts.first { $0.id == highlightedEffort }
-                    ) {
-                        isShowingPace = true
-                    }
-                    .listRowInsets(.bottom, continues ? ActivityBarsTimeChart.rowInsetToTable : nil)
-                    .listRowSeparator(continues ? .hidden : .automatic, edges: .bottom)
-                    if !efforts.isEmpty {
-                        ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
-                            // Each row is one line of distance, time, bar and pace: at larger sizes no room is left for
-                            // the bars.
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .listRowSeparator(.hidden, edges: .top)
-                            .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
-                            .listRowSeparator(.hidden, edges: .bottom)
-                            .listRowInsets(.bottom, viewModel.gradeAdjusted == nil ? nil : ActivityBarsTimeChart.rowInsetToTable)
-                    }
-                    // The grade-adjusted pace of a hilly run, after the best efforts (IOS-133).
-                    if let gradeAdjusted = viewModel.gradeAdjusted {
-                        Button { isShowingPace = true } label: {
-                            ActivityGradeAdjustedChart(viewModel: viewModel, gradeAdjusted: gradeAdjusted, measure: measure)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
-                        .listRowSeparator(.hidden, edges: .top)
-                        .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
-                    }
-                } header: {
-                    detailTitle(measure.style == .pace ? "Pace" : "Speed")
-                }
-                // The splits on the same axis, a section of their own (IOS-138).
-                if !viewModel.paceSplits(measure: measure).isEmpty {
-                    Section {
-                        ActivitySplitsCard(viewModel: viewModel, measure: measure) {
-                            isShowingPace = true
-                        }
-                    } header: {
-                        detailTitle("Splits")
-                    }
-                }
+                paceSections(measure: measure)
             }
             // The power card (IOS-131), after pace: running power from the Watch, cycling power from a power meter.
             if let power = viewModel.power {
@@ -528,6 +461,89 @@ struct ActivityDetailView: View {
             Button("Delete Activity", systemImage: "trash", role: .destructive) {
                 isShowingDeleteConfirmation = true
             }
+        }
+    }
+
+    /// The pace card with its best efforts and, for a hilly run, the grade-adjusted pace, then the splits card (IOS-138, IOS-133).
+    ///
+    /// A function of its own, not part of `body`: `body` is one long list, and the screen's main-thread stack ran out in
+    /// it once these sections were added to it.
+    @ViewBuilder
+    private func paceSections(measure: ActivityPaceMeasure) -> some View {
+        Section {
+            let efforts = viewModel.bestEffortRows(sport: currentSport, measure: measure)
+            // The best efforts and the grade-adjusted pace continue the pace chart's card: no line between them.
+            let continues = !efforts.isEmpty || viewModel.gradeAdjusted != nil
+            ActivityPaceCard(
+                viewModel: viewModel, measure: measure, averageText: paceAverageText,
+                highlight: efforts.first { $0.id == highlightedEffort }
+            ) {
+                isShowingPace = true
+            }
+            .listRowInsets(.bottom, continues ? ActivityBarsTimeChart.rowInsetToTable : nil)
+            .listRowSeparator(continues ? .hidden : .automatic, edges: .bottom)
+            if !efforts.isEmpty {
+                ActivityBestEffortsView(rows: efforts, measure: measure, highlighted: $highlightedEffort)
+                    // Each row is one line of distance, time, bar and pace: at larger sizes no room is left for
+                    // the bars.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .listRowSeparator(.hidden, edges: .top)
+                    .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
+                    .listRowSeparator(.hidden, edges: .bottom)
+                    .listRowInsets(.bottom, viewModel.gradeAdjusted == nil ? nil : ActivityBarsTimeChart.rowInsetToTable)
+            }
+            // The grade-adjusted pace of a hilly run, after the best efforts (IOS-133).
+            if let gradeAdjusted = viewModel.gradeAdjusted {
+                Button { isShowingPace = true } label: {
+                    ActivityGradeAdjustedChart(viewModel: viewModel, gradeAdjusted: gradeAdjusted, measure: measure)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
+                .listRowSeparator(.hidden, edges: .top)
+                .listRowInsets(.top, ActivityBarsTimeChart.rowInsetToTable)
+            }
+        } header: {
+            detailTitle(measure.style == .pace ? "Pace" : "Speed")
+        }
+        // The splits on the same axis, a section of their own (IOS-138).
+        if !viewModel.paceSplits(measure: measure).isEmpty {
+            Section {
+                ActivitySplitsCard(viewModel: viewModel, measure: measure) {
+                    isShowingPace = true
+                }
+            } header: {
+                detailTitle("Splits")
+            }
+        }
+    }
+
+    /// The planned workout card with its step bars and table (IOS-126), a function of its own for the reason `paceSections`
+    /// is.
+    @ViewBuilder
+    private func plannedWorkoutSection(_ comparison: ActivityPlanComparison) -> some View {
+        Section {
+            // One row, so no list separator or row margins come between the card and its table.
+            VStack(alignment: .leading, spacing: Self.planCardSpacing) {
+                ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
+                // The planned steps against what was done, as the splits table is under its chart (IOS-141).
+                if let measure = paceMeasure, viewModel.chartData.hasPace {
+                    stepBars(comparison, measure: measure)
+                }
+                if !comparison.steps.isEmpty {
+                    ActivityIntervalsTable(
+                        steps: comparison.steps, measure: paceMeasure,
+                        // Without the bars there is nothing to highlight on.
+                        shownStepIDs: paceMeasure != nil && viewModel.chartData.hasPace
+                            ? Set(viewModel.chartData.steps.map(\.id)) : [],
+                        highlighted: $highlightedStep)
+                }
+            }
+            if let planLinkContext = viewModel.planLinkContext {
+                planLinkRows(planLinkContext, isUnderCard: true)
+            }
+        } header: {
+            detailTitle("Planned Workout")
         }
     }
 
