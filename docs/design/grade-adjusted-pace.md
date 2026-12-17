@@ -104,7 +104,7 @@ it beats the standard curve, so the standard curve comes first.
 |---|---|
 | **Splits card** (IOS-133) | On hilly runs (≥ 10 m climbed per km): a GAP column next to the pace, and a second bar chart of each split's GAP under the pace bars, on an axis that holds both. A split bar's opacity is where its figure sits on the pace chart's axis, for the pace bars and the GAP bars alike, so a faster GAP is more opaque than a slower pace. |
 | **Pace card** (IOS-133) | On hilly runs, after the best efforts: an "Average Grade-Adjusted Pace" figure and the GAP line on the pace chart's time axis, over one range shared with the pace chart (the pace chart's, widened at the fast end to hold the GAP line, and capped at 10 min/km for a run), so the two lines are as high or low as they are against each other (decided 2026-12-16 in place of a dashed second line on the pace chart). Also on the pace detail screen. |
-| **Planned workout card** (IOS-138, IOS-141) | GAP for each step in the interval table. A hill rep's target is judged on the actual pace, so the colours stay as they are. |
+| **Planned workout card** (IOS-138, IOS-141) | No GAP column in the interval table (decided 2026-12-16): the table has no room for a fifth column at larger text sizes, and a hill rep's target is judged on the actual pace anyway. The GAP chart on the pace card shows what the hills cost. |
 | **Best efforts** (IOS-139) | No change. A best effort is what was actually run, on that ground. No "GAP best efforts". |
 | **Pace history** (`PaceHistory`) | The zone samples learn from the equivalent flat distance, so a hilly easy run no longer makes the forecasts of flat runs slower. The step observations too. Runs without altitude are unchanged. |
 | **Course estimates** (IOS-170) | The other way round: on a course, a step's flat pace from the pace history is slowed (or sped up) by `f(grade)` per piece of the course. |
@@ -116,8 +116,8 @@ it beats the standard curve, so the standard curve comes first.
 - **IOS-181** (TrainingKit) `GradeCostModel` and the standard curve above. The grade series moves from the app's
   `ActivityElevation` into TrainingKit. An activity's equivalent flat distance and GAP for any stretch (whole run,
   split, step), with tests against the table above.
-- **IOS-133** (App, exists) GAP on the pace chart and in the splits. Now also in the planned workout card's
-  interval table, needs IOS-181.
+- **IOS-133** (App, done 2026-12-16) GAP on the pace card and in the splits. Not in the planned workout card's
+  interval table: it has no room for another column.
 - **IOS-182** (TrainingKit) `PaceHistory` learns from the equivalent flat distance of runs with altitude, with a
   rebuild of the history.
 - **IOS-170** (exists) Course estimates, using IOS-181's curve the other way round.
