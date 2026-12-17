@@ -118,8 +118,8 @@ it beats the standard curve, so the standard curve comes first.
   split, step), with tests against the table above.
 - **IOS-133** (App, done 2026-12-16) GAP on the pace card and in the splits. Not in the planned workout card's
   interval table: it has no room for another column.
-- **IOS-182** (TrainingKit) `PaceHistory` learns from the equivalent flat distance of runs with altitude, with a
-  rebuild of the history.
+- **IOS-182** (TrainingKit, done 2026-12-17) `PaceHistory` learns from the equivalent flat distance of runs with
+  altitude. No rebuild is needed: the history is recomputed from the activities on every refresh.
 - **IOS-170** (exists) Course estimates, using IOS-181's curve the other way round.
 - **IOS-183** (TrainingKit) Intensity classification phase 4 finds bouts by GAP.
 - **IOS-172** (exists) The athlete's own curve, through `GradeCostModel`.
