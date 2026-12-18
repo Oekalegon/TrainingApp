@@ -20,16 +20,107 @@ struct ActivityPowerTests {
         return activity
     }
 
+    private func makePower(
+        activity: Activity, duration: TimeInterval, athlete: AthleteProfile = .fixture(timeZoneIdentifier: "UTC")
+    ) -> ActivityPower? {
+        ActivityPower.make(activity: activity, duration: duration, athlete: athlete)
+    }
+
+    /// An athlete with a running threshold of 250 W (Apple Watch) from before the activity, or no threshold.
+    private func athlete(threshold: Double?, sport: Sport = .running, from date: Date? = nil) -> AthleteProfile {
+        let base = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+        guard let threshold else { return base }
+        return base.recordingPowerThreshold(PowerThresholdSettings(
+            effectiveDate: date ?? start.addingTimeInterval(-86_400), sport: sport, powerSource: .appleWatch,
+            thresholdWatts: threshold))
+    }
+
+    @Test("without a threshold the line has no zones and no rows")
+    func noZonesWithoutThreshold() throws {
+        let result = try #require(makePower(
+            activity: activity(power: power([150, 210, 260])), duration: 600, athlete: athlete(threshold: nil)))
+
+        #expect(result.zoneRows.isEmpty)
+        #expect(result.zoneCount == 0)
+        #expect(result.points.allSatisfy { $0.zone == nil })
+        #expect(result.runs.count == 1)
+        #expect(result.runs[0].zone == nil)
+    }
+
+    @Test("with a threshold the points get a zone and the line is cut where it changes, sharing the point between")
+    func runsFollowZones() throws {
+        // Threshold 250: zone 1 below 200, zone 2 from 200, zone 3 from 225.
+        let samples = power([150, 150, 150, 210, 210, 210, 240, 240])
+        let result = try #require(makePower(
+            activity: activity(power: samples, duration: 40), duration: 40, athlete: athlete(threshold: 250)))
+
+        #expect(result.runs.map(\.zone) == [1, 2, 3])
+        // The next run starts from the last point of the one before, so the colours meet.
+        #expect(result.runs[1].points.first == result.runs[0].points.last)
+        #expect(result.runs[2].points.first == result.runs[1].points.last)
+        #expect(result.zoneCount == 5)
+    }
+
+    @Test("a pause breaks the run even within one zone")
+    func pauseBreaksRun() throws {
+        let samples = power([150, 150, 150], from: 0) + power([150, 150, 150], from: 600)
+        let result = try #require(makePower(
+            activity: activity(power: samples, duration: 700), duration: 700, athlete: athlete(threshold: 250)))
+
+        #expect(result.runs.count == 2)
+        #expect(Set(result.runs.map(\.zone)) == [1])
+    }
+
+    @Test("time in zone counts every zone, reached or not, and the shares add up to one")
+    func zoneRows() throws {
+        let samples = power([150, 150, 210, 240, 300])
+        let result = try #require(makePower(
+            activity: activity(power: samples, duration: 25), duration: 25, athlete: athlete(threshold: 250)))
+
+        #expect(result.zoneRows.count == 5)
+        #expect(result.zoneRows.map(\.seconds) == [10, 5, 5, 0, 5])
+        #expect(abs(result.zoneRows.map(\.fraction).reduce(0, +) - 1) < 1e-9)
+        #expect(result.zoneRows[0].rangeText == "< 200 W")
+        #expect(result.zoneRows[1].rangeText == "200–225 W")
+        #expect(result.zoneRows[4].rangeText == "> 288 W")
+    }
+
+    @Test("a cycling ride uses the seven zones, and a threshold for another sport doesn't apply")
+    func sportsKeepTheirOwnThresholds() throws {
+        let samples = power([100, 150, 200, 300])
+        let ride = try #require(makePower(
+            activity: activity(.cycling, power: samples, duration: 20), duration: 20,
+            athlete: athlete(threshold: 200, sport: .cycling)))
+        let run = try #require(makePower(
+            activity: activity(.running, power: samples, duration: 20), duration: 20,
+            athlete: athlete(threshold: 200, sport: .cycling)))
+
+        #expect(ride.zoneCount == 7)
+        #expect(run.zoneCount == 0)
+    }
+
+    @Test("the zones in effect when the activity started apply, not today's")
+    func zonesAsOfStart() throws {
+        let later = start.addingTimeInterval(86_400 * 30)
+        let profile = athlete(threshold: 200).recordingPowerThreshold(PowerThresholdSettings(
+            effectiveDate: later, sport: .running, powerSource: .appleWatch, thresholdWatts: 300))
+        let result = try #require(makePower(
+            activity: activity(power: power([210, 210, 210])), duration: 600, athlete: profile))
+
+        // 210 W is zone 4 of a 200 W threshold (100 to 115 %), not zone 1 of a 300 W one.
+        #expect(result.points.allSatisfy { $0.zone == 4 })
+    }
+
     @Test("no card without two readings")
     func nothing() {
-        #expect(ActivityPower.make(activity: activity(power: nil), duration: 600) == nil)
-        #expect(ActivityPower.make(activity: activity(power: power([250])), duration: 600) == nil)
+        #expect(makePower(activity: activity(power: nil), duration: 600) == nil)
+        #expect(makePower(activity: activity(power: power([250])), duration: 600) == nil)
     }
 
     @Test("the figures are TrainingKit's, and the axis starts at zero and reaches past the highest point")
     func figuresAndAxis() throws {
         let samples = power(Array(repeating: 240, count: 12) + Array(repeating: 330, count: 12))
-        let result = try #require(ActivityPower.make(activity: activity(power: samples), duration: 600))
+        let result = try #require(makePower(activity: activity(power: samples), duration: 600))
         #expect(result.stats == PowerStats(samples: samples))
         #expect(result.duration == 600)
         #expect(result.yDomain == 0...350)
@@ -39,7 +130,7 @@ struct ActivityPowerTests {
     @Test("a pause breaks the line into segments")
     func pause() throws {
         let samples = power([200, 210, 220]) + power([230, 240], from: 900)
-        let result = try #require(ActivityPower.make(activity: activity(power: samples, duration: 1_000), duration: 1_000))
+        let result = try #require(makePower(activity: activity(power: samples, duration: 1_000), duration: 1_000))
         #expect(Set(result.points.map(\.segment)) == [0, 1])
         #expect(result.points.last?.segment == 1)
     }
@@ -47,21 +138,21 @@ struct ActivityPowerTests {
     @Test("the histogram counts five seconds a sample, with a zero bin either side, in 20 W bins for a ride")
     func histogram() throws {
         let samples = power([200, 205, 215, 240])
-        let run = try #require(ActivityPower.make(activity: activity(power: samples), duration: 600))
+        let run = try #require(makePower(activity: activity(power: samples), duration: 600))
         #expect(run.binWatts == 10)
         #expect(run.bins.first == ActivityPower.Bin(watts: 190, minutes: 0))
         #expect(run.bins.last == ActivityPower.Bin(watts: 250, minutes: 0))
         #expect(run.bins.first { $0.watts == 200 }?.minutes == 10.0 / 60)
         #expect(abs(run.bins.reduce(0) { $0 + $1.minutes } - 20.0 / 60) < 1e-9)
 
-        let ride = try #require(ActivityPower.make(activity: activity(.cycling, power: samples), duration: 600))
+        let ride = try #require(makePower(activity: activity(.cycling, power: samples), duration: 600))
         #expect(ride.binWatts == 20)
         #expect(ride.bins.first { $0.watts == 200 }?.minutes == 15.0 / 60)
     }
 
     @Test("coasting at zero starts the histogram at zero, without a bin below it")
     func coasting() throws {
-        let result = try #require(ActivityPower.make(activity: activity(.cycling, power: power([0, 0, 180, 200])), duration: 600))
+        let result = try #require(makePower(activity: activity(.cycling, power: power([0, 0, 180, 200])), duration: 600))
         #expect(result.bins.first == ActivityPower.Bin(watts: 0, minutes: 10.0 / 60))
         #expect(result.histogramDomain.lowerBound == 0)
     }
@@ -69,30 +160,30 @@ struct ActivityPowerTests {
     @Test("the top 1 % of the time is left out of the histogram, so a spike doesn't stretch it")
     func spike() throws {
         let samples = power(Array(repeating: 250, count: 99) + [900])
-        let result = try #require(ActivityPower.make(activity: activity(power: samples), duration: 600))
+        let result = try #require(makePower(activity: activity(power: samples), duration: 600))
         #expect(result.bins.last == ActivityPower.Bin(watts: 260, minutes: 0))
         #expect(result.histogramDomain.upperBound == 270)
     }
 
     @Test("a quiet effort still gets an axis 100 W tall")
     func axisFloor() throws {
-        let result = try #require(ActivityPower.make(activity: activity(power: power([20, 30, 40])), duration: 600))
+        let result = try #require(makePower(activity: activity(power: power([20, 30, 40])), duration: 600))
         #expect(result.yDomain == 0...100)
     }
 
     @Test("a reading alone between two pauses is a dot; the rest are lines")
     func lonePoints() throws {
         let samples = power([200, 210, 220]) + power([300], from: 600) + power([230, 240], from: 1_200)
-        let result = try #require(ActivityPower.make(activity: activity(power: samples, duration: 1_300), duration: 1_300))
+        let result = try #require(makePower(activity: activity(power: samples, duration: 1_300), duration: 1_300))
         #expect(result.lonePoints.map(\.watts) == [300])
     }
 
     @Test("VoiceOver hears the figures, and the histogram's peak, range and marker")
     func spoken() throws {
-        let short = try #require(ActivityPower.make(activity: activity(power: power([200, 300])), duration: 600))
+        let short = try #require(makePower(activity: activity(power: power([200, 300])), duration: 600))
         #expect(short.spokenSummary == "average 250 W, maximum 250 W")
         let samples = power([200, 245, 245, 245, 330])
-        let result = try #require(ActivityPower.make(activity: activity(power: samples), duration: 600))
+        let result = try #require(makePower(activity: activity(power: samples), duration: 600))
         #expect(result.spokenHistogram() == "most time at 240 to 250 W, from 200 to 340 W")
         #expect(result.spokenHistogram(marking: 251.4) == "most time at 240 to 250 W, from 200 to 340 W, marked at 251 W")
     }

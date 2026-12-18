@@ -11,6 +11,8 @@ enum MoreRoute: Hashable {
     case personalInformation
     case heartRateZones
     case paceZones
+    /// The threshold power per sport and power source (IOS-180).
+    case powerZones
     case appleHealth
     case appleWatch
     case mac
@@ -37,6 +39,7 @@ enum MoreRoute: Hashable {
         case .personalInformation: "Personal Information"
         case .heartRateZones: "Heart Rate Zones"
         case .paceZones: "Pace Zones"
+        case .powerZones: "Power Zones"
         case .appleHealth: "Apple Health"
         case .appleWatch: "Apple Watch"
         case .mac: "Mac"
@@ -60,6 +63,7 @@ enum MoreRoute: Hashable {
         case .personalInformation: "person.crop.circle"
         case .heartRateZones: "heart.fill"
         case .paceZones: "figure.run"
+        case .powerZones: "bolt.fill"
         case .appleHealth: "heart.text.square"
         case .appleWatch: "applewatch"
         case .mac: "desktopcomputer"

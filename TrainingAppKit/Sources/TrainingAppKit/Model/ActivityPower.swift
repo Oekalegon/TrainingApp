@@ -4,7 +4,10 @@ import TrainingCore
 /// The power card and its detail screen (IOS-131): running or cycling power over time, with the average, the maximum
 /// held for 10 seconds and the normalized power (`PowerStats`), and how long was spent at each power.
 ///
-/// No zones yet (decided 2026-12-14): the athlete has no threshold power, so the line has one colour, like pace.
+/// With a threshold power on the athlete's profile for the sport (IOS-180) the line is drawn in shades of the power
+/// pink, one per zone, and ``zoneRows`` gives the time in each zone. Without one the line has a single colour, like
+/// pace. The zones are those in effect when the activity started (`AthleteProfile.powerZoneModel(for:source:asOf:)`),
+/// not today's. The power's source isn't recorded yet (IOS-184), so it counts as the Apple Watch's.
 public struct ActivityPower: Equatable, Sendable {
     /// One point of the line.
     public struct Point: Equatable, Sendable {
@@ -14,6 +17,42 @@ public struct ActivityPower: Equatable, Sendable {
         public let watts: Double
         /// The stretch between two pauses it belongs to: the line breaks between segments.
         public let segment: Int
+        /// The zone the power falls in, from 1; `nil` when the athlete has no zones for the sport.
+        public let zone: Int?
+    }
+
+    /// An unbroken stretch of the line in one zone, as the heart rate's runs are. Where the zone changes the two runs
+    /// share the point between them, so the colours meet.
+    public struct Run: Equatable, Sendable, Identifiable {
+        public let id: Int
+        /// The zone of the run; `nil` when the athlete has no zones for the sport.
+        public let zone: Int?
+        public let points: [Point]
+    }
+
+    /// One zone's row of the time in zone table: its watt range and the time spent in it.
+    public struct ZoneRow: Equatable, Sendable, Identifiable {
+        public var id: Int { number }
+        public let number: Int
+        public let name: String
+        /// The lowest power in the zone, in watts.
+        public let lowerWatts: Double
+        /// The power the zone ends below, in watts; `nil` for the top zone.
+        public let upperWatts: Double?
+        public let seconds: TimeInterval
+        /// The zone's share of the time in all zones.
+        public let fraction: Double
+
+        /// "200–225 W", "< 200 W" for the first zone, or "> 288 W" for the top one.
+        public var rangeText: String {
+            switch (lowerWatts > 0, upperWatts) {
+            case (true, let upper?): "\(ActivityPower.wattsNumber(lowerWatts))–\(ActivityPower.wattsText(upper))"
+            case (false, let upper?): "< \(ActivityPower.wattsText(upper))"
+            case (_, nil): "> \(ActivityPower.wattsText(lowerWatts))"
+            }
+        }
+
+        public var percentText: String { fraction.formatted(.percent.precision(.fractionLength(0))) }
     }
 
     /// One bin of the histogram: its lower end and the minutes spent in it.
@@ -36,13 +75,20 @@ public struct ActivityPower: Equatable, Sendable {
     /// The points alone in their segment (a reading between two pauses), which the chart draws as dots since a line
     /// needs two points. Worked out once here rather than in the chart's `body`.
     public let lonePoints: [Point]
+    /// The line cut where the zone changes or the recording paused, for drawing it in the zones' shades.
+    public let runs: [Run]
+    /// A row for each zone, reached or not; empty without zones for the sport or without time in them.
+    public let zoneRows: [ZoneRow]
+    /// How many zones the athlete's scheme has, for shading; 0 without zones.
+    public let zoneCount: Int
 
     /// The power of `activity`, or `nil` when it has fewer than two readings.
     ///
     /// - Parameters:
     ///   - activity: The completed activity.
     ///   - duration: Where the other charts' time axis ends, so they line up.
-    public static func make(activity: Activity, duration: TimeInterval) -> ActivityPower? {
+    ///   - athlete: Supplies the threshold power in effect on `activity.start`; its zones colour the line.
+    public static func make(activity: Activity, duration: TimeInterval, athlete: AthleteProfile) -> ActivityPower? {
         let samples = (activity.powerSamples ?? [])
             .filter { $0.watts.isFinite && $0.watts >= 0 && $0.time >= activity.start }
             .sorted { $0.time < $1.time }
@@ -50,11 +96,60 @@ public struct ActivityPower: Equatable, Sendable {
         let elapsed = samples.map { $0.time.timeIntervalSince(activity.start) }
         let end = max(duration, elapsed[elapsed.count - 1])
         let binWatts = activity.sport == .cycling ? 20.0 : 10.0
-        let line = points(samples, elapsed: elapsed, end: end)
+        let model = athlete.powerZoneModel(for: activity.sport, asOf: activity.start)
+        let line = points(samples, elapsed: elapsed, end: end).map {
+            Point(elapsed: $0.elapsed, watts: $0.watts, segment: $0.segment, zone: model?.zone(forWatts: $0.watts)?.number)
+        }
         let counts = Dictionary(line.map { ($0.segment, 1) }, uniquingKeysWith: +)
         return ActivityPower(
             points: line, duration: end, stats: stats, bins: bins(samples, binWatts: binWatts), binWatts: binWatts,
-            lonePoints: line.filter { counts[$0.segment] == 1 })
+            lonePoints: line.filter { counts[$0.segment] == 1 }, runs: runs(of: line),
+            zoneRows: zoneRows(of: samples, model: model), zoneCount: model?.zones.count ?? 0)
+    }
+
+    /// `line` cut into runs of one zone. A new run starts from the last point of the one before, so the colours meet;
+    /// a pause starts one afresh.
+    private static func runs(of line: [Point]) -> [Run] {
+        var runs: [Run] = []
+        var current: [Point] = []
+        var currentZone: Int?
+        func flush() {
+            if !current.isEmpty { runs.append(Run(id: runs.count, zone: currentZone, points: current)) }
+        }
+        for point in line {
+            guard let last = current.last, last.segment == point.segment else {
+                flush()
+                current = [point]
+                currentZone = point.zone
+                continue
+            }
+            if point.zone == currentZone {
+                current.append(point)
+            } else if current.count == 1 {
+                // Only the shared point so far: the run takes the zone of the points that follow.
+                currentZone = point.zone
+                current.append(point)
+            } else {
+                flush()
+                current = [last, point]
+                currentZone = point.zone
+            }
+        }
+        flush()
+        return runs
+    }
+
+    /// The time in each zone, empty without a model or without any time in it.
+    private static func zoneRows(of samples: [PowerSample], model: PowerZoneModel?) -> [ZoneRow] {
+        guard let model else { return [] }
+        let seconds = model.secondsInZones(of: samples)
+        let total = seconds.reduce(0, +)
+        guard total > 0 else { return [] }
+        return model.zones.map {
+            ZoneRow(
+                number: $0.number, name: $0.name, lowerWatts: $0.lowerWatts, upperWatts: $0.upperWatts,
+                seconds: seconds[$0.number - 1], fraction: seconds[$0.number - 1] / total)
+        }
     }
 
     /// The samples averaged into buckets of `end / maximumPoints` seconds (at least one), a new segment after a pause.
@@ -67,7 +162,7 @@ public struct ActivityPower: Equatable, Sendable {
         var elapsedSum = 0.0, wattsSum = 0.0, count = 0
         func flush() {
             guard count > 0 else { return }
-            points.append(Point(elapsed: elapsedSum / Double(count), watts: wattsSum / Double(count), segment: segment))
+            points.append(Point(elapsed: elapsedSum / Double(count), watts: wattsSum / Double(count), segment: segment, zone: nil))
             (elapsedSum, wattsSum, count) = (0, 0, 0)
         }
         for (index, sample) in samples.enumerated() {

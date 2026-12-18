@@ -99,6 +99,31 @@ extension MicroCycleViewModel {
         await applyAthleteChange(asOf: today) { $0.removingPaceSettings(on: date) }
     }
 
+    /// Records a threshold power from a date for a sport and power source (IOS-180), replacing the entry of that sport
+    /// and source for the same day. A value that isn't a positive number of watts is refused by the profile and nothing
+    /// changes.
+    ///
+    /// - Parameter settings: The threshold, its sport and source, and the date it takes effect.
+    /// - Returns: Whether the profile was saved.
+    public func recordPowerThreshold(_ settings: PowerThresholdSettings, asOf today: Date = .now) async -> Bool {
+        await applyAthleteChange(asOf: today) { $0.recordingPowerThreshold(settings) }
+    }
+
+    /// Removes the threshold power entry of a sport and power source for a day.
+    ///
+    /// - Returns: Whether the profile was saved.
+    public func removePowerThreshold(
+        sport: Sport, source powerSource: PowerSource, on date: Date, asOf today: Date = .now
+    ) async -> Bool {
+        await applyAthleteChange(asOf: today) { athlete in
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = athlete.timeZone
+            athlete.powerThresholdHistory.removeAll {
+                $0.sport == sport && $0.powerSource == powerSource && calendar.isDate($0.effectiveDate, inSameDayAs: date)
+            }
+        }
+    }
+
     /// Turns following HealthKit's resting heart rate on or off. Turning it on imports straight away,
     /// so the reading applies without waiting for the next refresh.
     ///
