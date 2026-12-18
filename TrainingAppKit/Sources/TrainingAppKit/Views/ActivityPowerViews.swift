@@ -9,9 +9,13 @@ extension ActivityPower {
     ///
     /// - Parameter zone: The zone from 1, or `nil` when the athlete has no zones for the sport.
     func color(forZone zone: Int?) -> Color {
-        guard let zone, zoneCount > 1 else { return WorkoutColors.power }
-        let position = Double(min(max(zone, 1), zoneCount) - 1) / Double(zoneCount - 1)
-        return WorkoutColors.power.opacity(0.3 + 0.7 * position)
+        WorkoutColors.power.opacity(shade(forZone: zone))
+    }
+
+    /// The opacity of the power pink for a zone, from 0.3 for the easiest zone to 1 for the hardest; 1 without zones.
+    func shade(forZone zone: Int?) -> Double {
+        guard let zone, zoneCount > 1 else { return 1 }
+        return 0.3 + 0.7 * Double(min(max(zone, 1), zoneCount) - 1) / Double(zoneCount - 1)
     }
 
     /// "Zone 3 · Threshold, 225 to 250 W", what VoiceOver hears for a row of the time in zone table.
@@ -126,13 +130,36 @@ struct ActivityPowerFigures: View {
     }
 }
 
-/// How long was spent at each power: a continuous line like the pace histogram, in one colour; the zones are in the
-/// table under it (IOS-131, IOS-180).
+/// How long was spent at each power: a continuous line like the pace histogram. With zones, each zone has a faint band
+/// behind the chart and its shade of pink under the line, like the heart rate histogram; the times are in the table
+/// under it (IOS-131, IOS-180).
 struct ActivityPowerHistogramChart: View {
     let power: ActivityPower
     /// The power under the finger on the line chart, marked with a dashed line; `nil` when nothing is.
     var markerWatts: Double? = nil
     var height: CGFloat = 130
+
+    /// A stretch of the power axis with one shade, clipped to the chart's domain.
+    private struct ZoneSpan: Identifiable {
+        var id: Int
+        let lower: Double
+        let upper: Double
+        let shade: Double
+    }
+
+    /// The zones' stretches of the domain; one stretch of the full pink over all of it without zones.
+    private var zoneSpans: [ZoneSpan] {
+        let domain = power.histogramDomain
+        guard !power.zoneRows.isEmpty else {
+            return [ZoneSpan(id: 0, lower: domain.lowerBound, upper: domain.upperBound, shade: 1)]
+        }
+        return power.zoneRows.compactMap { row in
+            let lower = max(row.lowerWatts, domain.lowerBound)
+            let upper = min(row.upperWatts ?? domain.upperBound, domain.upperBound)
+            guard lower < upper else { return nil }
+            return ZoneSpan(id: row.number, lower: lower, upper: upper, shade: power.shade(forZone: row.number))
+        }
+    }
 
     var body: some View {
         Chart {
@@ -141,11 +168,27 @@ struct ActivityPowerHistogramChart: View {
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
+            ForEach(zoneSpans) { span in
+                RectangleMark(xStart: .value("Lower", span.lower), xEnd: .value("Upper", span.upper))
+                    .foregroundStyle(WorkoutColors.power.opacity(0.04 + 0.14 * span.shade))
+            }
+            // Under the line a gradient from the zone's shade to clear: the whole curve cut to each zone, so the shade
+            // changes at the zone's boundary and not at the nearest bin.
+            ForEach(zoneSpans) { span in
+                ForEach(power.bins, id: \.watts) { bin in
+                    AreaMark(
+                        x: .value("Power", bin.watts + power.binWatts / 2), yStart: .value("Base", 0.0),
+                        yEnd: .value("Minutes", bin.minutes), series: .value("Fill", span.id))
+                        .foregroundStyle(LinearGradient(
+                            colors: [WorkoutColors.power.opacity(0.7 * span.shade), WorkoutColors.power.opacity(0)],
+                            startPoint: .top, endPoint: .bottom))
+                        .interpolationMethod(.monotone)
+                }
+                .mask {
+                    RectangleMark(xStart: .value("Lower", span.lower), xEnd: .value("Upper", span.upper))
+                }
+            }
             ForEach(power.bins, id: \.watts) { bin in
-                AreaMark(x: .value("Power", bin.watts + power.binWatts / 2), y: .value("Minutes", bin.minutes))
-                    .foregroundStyle(LinearGradient(
-                        colors: [WorkoutColors.power.opacity(0.35), WorkoutColors.power.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.monotone)
                 LineMark(x: .value("Power", bin.watts + power.binWatts / 2), y: .value("Minutes", bin.minutes))
                     .foregroundStyle(WorkoutColors.power)
                     .lineStyle(StrokeStyle(lineWidth: 2.5))

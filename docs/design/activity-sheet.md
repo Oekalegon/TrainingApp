@@ -300,7 +300,8 @@ run with the Watch's running power or a ride with a power meter's cycling power 
   (`ActivityPower.color(forZone:)`: from 30 % to full pink across Stryd's five running zones or Coggan's seven cycling
   zones), and a table under the histogram gives the time in each zone (`ActivityPowerZonesTable`, also on the detail
   screen). The zones are the ones in effect when the activity started. Without a threshold the line is one pink, as
-  before. The histogram stays one colour. The power's source isn't recorded yet (IOS-184), so every activity's power
+  before. The histogram, like the heart rate one, has a faint band per zone behind it and each zone's shade under its
+  curve (one pink without zones). The power's source isn't recorded yet (IOS-184), so every activity's power
   counts as the Apple Watch's.
 - **The card:** average, maximum (held 10 s, so a spike isn't the maximum) and normalized power (`PowerStats` in
   TrainingKit: the 30 s rolling average, its fourth powers averaged, the fourth root), the line over time from 0 W with a
