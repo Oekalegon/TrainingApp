@@ -4,10 +4,11 @@ import TrainingCore
 /// The power card and its detail screen (IOS-131): running or cycling power over time, with the average, the maximum
 /// held for 10 seconds and the normalized power (`PowerStats`), and how long was spent at each power.
 ///
-/// With a threshold power on the athlete's profile for the sport (IOS-180) the line is drawn in shades of the power
-/// pink, one per zone, and ``zoneRows`` gives the time in each zone. Without one the line has a single colour, like
-/// pace. The zones are those in effect when the activity started (`AthleteProfile.powerZoneModel(for:source:asOf:)`),
-/// not today's. The power's source isn't recorded yet (IOS-184), so it counts as the Apple Watch's.
+/// With a threshold power on the athlete's profile for the sport and the power's source (IOS-180, IOS-184) the line is
+/// drawn in shades of the power pink, one per zone, and ``zoneRows`` gives the time in each zone. Without one the line
+/// has a single colour, like pace. The zones are those in effect when the activity started
+/// (`AthleteProfile.powerZoneModel(for:source:asOf:)`), not today's. The source is `Activity.powerSource`; until it is
+/// read, ``PowerSource/assumed(for:)`` stands in.
 public struct ActivityPower: Equatable, Sendable {
     /// One point of the line.
     public struct Point: Equatable, Sendable {
@@ -96,7 +97,8 @@ public struct ActivityPower: Equatable, Sendable {
         let elapsed = samples.map { $0.time.timeIntervalSince(activity.start) }
         let end = max(duration, elapsed[elapsed.count - 1])
         let binWatts = activity.sport == .cycling ? 20.0 : 10.0
-        let model = athlete.powerZoneModel(for: activity.sport, asOf: activity.start)
+        let model = athlete.powerZoneModel(
+            for: activity.sport, source: activity.powerSource ?? .assumed(for: activity.sport), asOf: activity.start)
         let line = points(samples, elapsed: elapsed, end: end).map {
             Point(elapsed: $0.elapsed, watts: $0.watts, segment: $0.segment, zone: model?.zone(forWatts: $0.watts)?.number)
         }

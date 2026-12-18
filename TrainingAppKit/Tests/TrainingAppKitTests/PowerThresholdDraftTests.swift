@@ -42,4 +42,17 @@ struct PowerThresholdDraftTests {
         draft.watts = 700
         #expect(draft.validationMessage == nil)
     }
+
+    @Test("a ride starts on a power meter, and changing the sport moves the source along unless it was chosen (IOS-184)")
+    func sourceFollowsSport() {
+        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+        var draft = PowerThresholdDraft(sport: .cycling, athlete: athlete, effectiveDate: .now)
+        #expect(draft.powerSource == .powerMeter)
+        draft.select(sport: .running)
+        #expect(draft.powerSource == .appleWatch)
+        draft.powerSource = .stryd
+        draft.select(sport: .cycling)
+        #expect(draft.powerSource == .stryd)
+        #expect(draft.sport == .cycling)
+    }
 }
