@@ -121,7 +121,9 @@ it beats the standard curve, so the standard curve comes first.
 - **IOS-182** (TrainingKit, done 2026-12-17) `PaceHistory` learns from the equivalent flat distance of runs with
   altitude. No rebuild is needed: the history is recomputed from the activities on every refresh.
 - **IOS-170** (exists) Course estimates, using IOS-181's curve the other way round.
-- **IOS-183** (TrainingKit) Intensity classification phase 4 finds bouts by GAP.
+- **IOS-183** (TrainingKit, done 2026-12-18) Intensity classification phase 4 finds bouts by GAP. Reps of at least 15 s
+  with at most 30 s of rest between them form one set, so 10 × 20 s with 20 s rest is a hard day while 8 s sprints with 5
+  minutes of rest stay easy.
 - **IOS-172** (exists) The athlete's own curve, through `GradeCostModel`.
 
 ## Decisions (2026-12-14)
