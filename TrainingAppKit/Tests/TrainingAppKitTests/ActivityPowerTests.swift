@@ -31,7 +31,7 @@ struct ActivityPowerTests {
         let base = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
         guard let threshold else { return base }
         return base.recordingPowerThreshold(PowerThresholdSettings(
-            effectiveDate: date ?? start.addingTimeInterval(-86_400), sport: sport, powerSource: .appleWatch,
+            effectiveDate: date ?? start.addingTimeInterval(-86_400), sport: sport, powerSource: .assumed(for: sport),
             thresholdWatts: threshold))
     }
 
@@ -236,6 +236,12 @@ struct ActivityPowerTests {
 
         run.powerSource = .stryd
         #expect(try #require(makePower(activity: run, duration: 600, athlete: both)).zoneRows[2].lowerWatts == 270)
+
+        // A ride that isn't read yet counts as a power meter's, not the Watch's.
+        let ride = athlete(threshold: 200, sport: .cycling).recordingPowerThreshold(PowerThresholdSettings(
+            effectiveDate: start.addingTimeInterval(-86_400), sport: .cycling, powerSource: .powerMeter, thresholdWatts: 220))
+        #expect(try #require(makePower(
+            activity: activity(.cycling, power: power([150, 200, 250])), duration: 600, athlete: ride)).zoneRows[3].lowerWatts == 198)
 
         // A source without a threshold has no zones, not another source's.
         run.powerSource = .powerMeter

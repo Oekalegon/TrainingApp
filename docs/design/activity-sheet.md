@@ -302,7 +302,8 @@ run with the Watch's running power or a ride with a power meter's cycling power 
   screen). The zones are the ones in effect when the activity started. Without a threshold the line is one pink, as
   before. The histogram, like the heart rate one, has a faint band per zone behind it and each zone's shade under its
   curve, and a thin pink line up to the curve where one zone meets the next (one pink without zones). The zones are those of the activity's power source (`Activity.powerSource`, IOS-184: the Watch, Stryd or a power
-  meter, read from Health); an activity whose source isn't read yet counts as the Watch's.
+  meter, read from Health); an activity whose source isn't read yet counts as the Watch's for a run and a power meter's for a ride
+  (`PowerSource.assumed(for:)`, also where the threshold sheet starts).
 - **The card:** average, maximum (held 10 s, so a spike isn't the maximum) and normalized power (`PowerStats` in
   TrainingKit: the 30 s rolling average, its fourth powers averaged, the fourth root), the line over time from 0 W with a
   line where each recorded step began, and the histogram under it: a continuous line like the pace one, in bins of 10 W

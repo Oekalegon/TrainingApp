@@ -15,7 +15,7 @@ struct PowerThresholdSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Sport", selection: $draft.sport) {
+                    Picker("Sport", selection: Binding(get: { draft.sport }, set: { draft.select(sport: $0) })) {
                         ForEach(PowerThresholdDraft.sports, id: \.self) { Text($0.displayName).tag($0) }
                     }
                     Picker("Power From", selection: $draft.powerSource) {

@@ -20,7 +20,8 @@ struct PowerThresholdDraft: Equatable {
     ///   - powerSource: The kind of device.
     ///   - athlete: Supplies the threshold in effect on `effectiveDate`, to start from.
     ///   - effectiveDate: The day the entry takes effect.
-    init(sport: Sport = .running, powerSource: PowerSource = .appleWatch, athlete: AthleteProfile, effectiveDate: Date) {
+    init(sport: Sport = .running, powerSource: PowerSource? = nil, athlete: AthleteProfile, effectiveDate: Date) {
+        let powerSource = powerSource ?? .assumed(for: sport)
         self.sport = sport
         self.powerSource = powerSource
         self.effectiveDate = effectiveDate
@@ -37,6 +38,13 @@ struct PowerThresholdDraft: Equatable {
         watts = Int(entry.thresholdWatts.rounded())
     }
 
+    /// Changes the sport. The source follows it while it is still the one assumed for the old sport, so a ride's
+    /// threshold isn't saved against the Watch by leaving the source alone.
+    mutating func select(sport newSport: Sport) {
+        if powerSource == .assumed(for: sport) { powerSource = .assumed(for: newSport) }
+        sport = newSport
+    }
+
     /// The entry to record, typed in by the athlete.
     var settings: PowerThresholdSettings {
         PowerThresholdSettings(
@@ -50,6 +58,12 @@ struct PowerThresholdDraft: Equatable {
 }
 
 extension PowerSource {
+    /// The source a sport's power counts as while an activity's isn't read yet, and the one the threshold sheet starts
+    /// on: a ride's power comes from a meter, a run's was read from the Watch (IOS-184).
+    static func assumed(for sport: Sport) -> PowerSource {
+        sport == .cycling ? .powerMeter : .unrecordedDefault
+    }
+
     /// The name shown to the athlete.
     var displayName: String {
         switch self {
