@@ -314,4 +314,22 @@ struct AthleteViewModelEditingTests {
         #expect(AthleteViewModel.heightRangeText(in: .metric) == "50 to 275")
         #expect(AthleteViewModel.heightRangeText(in: .imperial) == "20 to 108")
     }
+
+    @Test("the threshold power history is grouped by sport and source, newest first (IOS-180)")
+    func powerThresholdHistoryOrder() {
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        func entry(_ sport: Sport, _ source: PowerSource, _ days: Int) -> PowerThresholdSettings {
+            PowerThresholdSettings(
+                effectiveDate: base.addingTimeInterval(Double(days) * 86_400), sport: sport, powerSource: source,
+                thresholdWatts: 250)
+        }
+        var athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+        for e in [entry(.running, .stryd, 0), entry(.cycling, .powerMeter, 3), entry(.running, .appleWatch, 1),
+                  entry(.running, .appleWatch, 5)] {
+            athlete = athlete.recordingPowerThreshold(e)
+        }
+        let order = AthleteViewModel(athlete: athlete).powerThresholdHistory
+            .map { "\($0.sport.displayName)-\($0.powerSource.rawValue)-\(Int($0.effectiveDate.timeIntervalSince(base) / 86_400))" }
+        #expect(order == ["Cycling-powerMeter-3", "Running-appleWatch-5", "Running-appleWatch-1", "Running-stryd-0"])
+    }
 }

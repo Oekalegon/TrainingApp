@@ -139,54 +139,40 @@ struct ActivityPowerHistogramChart: View {
     var markerWatts: Double? = nil
     var height: CGFloat = 130
 
-    /// A stretch of the power axis with one shade, clipped to the chart's domain.
-    private struct ZoneSpan: Identifiable {
-        var id: Int
-        let lower: Double
-        let upper: Double
-        let shade: Double
-    }
-
-    /// The zones' stretches of the domain; one stretch of the full pink over all of it without zones.
-    private var zoneSpans: [ZoneSpan] {
-        let domain = power.histogramDomain
-        guard !power.zoneRows.isEmpty else {
-            return [ZoneSpan(id: 0, lower: domain.lowerBound, upper: domain.upperBound, shade: 1)]
-        }
-        return power.zoneRows.compactMap { row in
-            let lower = max(row.lowerWatts, domain.lowerBound)
-            let upper = min(row.upperWatts ?? domain.upperBound, domain.upperBound)
-            guard lower < upper else { return nil }
-            return ZoneSpan(id: row.number, lower: lower, upper: upper, shade: power.shade(forZone: row.number))
-        }
-    }
-
     var body: some View {
-        Chart {
+        let spans = power.histogramZoneSpans
+        return Chart {
             if let markerWatts, power.histogramDomain.contains(markerWatts) {
                 RuleMark(x: .value("Selected", markerWatts))
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
-            ForEach(zoneSpans) { span in
+            ForEach(spans) { span in
                 RectangleMark(xStart: .value("Lower", span.lower), xEnd: .value("Upper", span.upper))
-                    .foregroundStyle(WorkoutColors.power.opacity(0.04 + 0.14 * span.shade))
+                    .foregroundStyle(WorkoutColors.power.opacity(0.04 + 0.14 * power.shade(forZone: span.zone)))
             }
             // Under the line a gradient from the zone's shade to clear: the whole curve cut to each zone, so the shade
             // changes at the zone's boundary and not at the nearest bin.
-            ForEach(zoneSpans) { span in
+            ForEach(spans) { span in
                 ForEach(power.bins, id: \.watts) { bin in
                     AreaMark(
                         x: .value("Power", bin.watts + power.binWatts / 2), yStart: .value("Base", 0.0),
                         yEnd: .value("Minutes", bin.minutes), series: .value("Fill", span.id))
                         .foregroundStyle(LinearGradient(
-                            colors: [WorkoutColors.power.opacity(0.7 * span.shade), WorkoutColors.power.opacity(0)],
+                            colors: [WorkoutColors.power.opacity(0.7 * power.shade(forZone: span.zone)), WorkoutColors.power.opacity(0)],
                             startPoint: .top, endPoint: .bottom))
                         .interpolationMethod(.monotone)
                 }
                 .mask {
                     RectangleMark(xStart: .value("Lower", span.lower), xEnd: .value("Upper", span.upper))
                 }
+            }
+            // A thin pink line up from the axis to the curve at each boundary between two zones.
+            ForEach(spans.dropFirst()) { span in
+                RuleMark(x: .value("Zone start", span.lower), yStart: .value("Base", 0.0),
+                         yEnd: .value("Minutes", power.histogramMinutes(at: span.lower)))
+                    .foregroundStyle(WorkoutColors.power.opacity(0.8))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
             }
             ForEach(power.bins, id: \.watts) { bin in
                 LineMark(x: .value("Power", bin.watts + power.binWatts / 2), y: .value("Minutes", bin.minutes))

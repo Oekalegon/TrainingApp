@@ -195,4 +195,32 @@ struct ActivityPowerTests {
         #expect(withPower.power != nil)
         #expect(ActivityDetailViewModel(activity: activity(power: []), athlete: athlete).power == nil)
     }
+
+    @Test("the histogram's zone spans cover its axis, and one span without zones")
+    func histogramZoneSpans() throws {
+        let zoned = try #require(makePower(
+            activity: activity(power: power([150, 210, 260])), duration: 600, athlete: athlete(threshold: 250)))
+        let spans = zoned.histogramZoneSpans
+        #expect(spans.first?.lower == zoned.histogramDomain.lowerBound)
+        #expect(spans.last?.upper == zoned.histogramDomain.upperBound)
+        for (before, after) in zip(spans, spans.dropFirst()) { #expect(before.upper == after.lower) }
+        #expect(spans.allSatisfy { $0.zone != nil })
+
+        let plain = try #require(makePower(
+            activity: activity(power: power([150, 210, 260])), duration: 600, athlete: athlete(threshold: nil)))
+        #expect(plain.histogramZoneSpans.count == 1)
+        #expect(plain.histogramZoneSpans[0].zone == nil)
+    }
+
+    @Test("the histogram's curve is read between the bins' centres")
+    func histogramMinutesInterpolates() throws {
+        let result = try #require(makePower(
+            activity: activity(power: power([150, 210, 260])), duration: 600, athlete: athlete(threshold: nil)))
+        let first = try #require(result.bins.first)
+        let centre = first.watts + result.binWatts / 2
+        #expect(result.histogramMinutes(at: centre) == first.minutes)
+        #expect(result.histogramMinutes(at: -100) == first.minutes)
+        let last = try #require(result.bins.last)
+        #expect(result.histogramMinutes(at: 10_000) == last.minutes)
+    }
 }

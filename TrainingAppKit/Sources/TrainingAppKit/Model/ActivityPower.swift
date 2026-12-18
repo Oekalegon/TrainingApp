@@ -216,6 +216,36 @@ public struct ActivityPower: Equatable, Sendable {
         (bins.first?.watts ?? 0)...((bins.last?.watts ?? 0) + binWatts)
     }
 
+    /// A stretch of the histogram's axis in one zone.
+    public struct ZoneSpan: Equatable, Sendable, Identifiable {
+        public var id: Int { zone ?? 0 }
+        /// The zone from 1; `nil` for the one stretch over the whole axis when the athlete has no zones.
+        public let zone: Int?
+        public let lower: Double
+        public let upper: Double
+    }
+
+    /// The zones' stretches of ``histogramDomain``, clipped to it and those outside it left out; one stretch over all
+    /// of it without zones. The histogram colours each stretch and draws a line where one meets the next.
+    public var histogramZoneSpans: [ZoneSpan] {
+        let domain = histogramDomain
+        guard !zoneRows.isEmpty else { return [ZoneSpan(zone: nil, lower: domain.lowerBound, upper: domain.upperBound)] }
+        return zoneRows.compactMap { row in
+            let lower = max(row.lowerWatts, domain.lowerBound)
+            let upper = min(row.upperWatts ?? domain.upperBound, domain.upperBound)
+            return lower < upper ? ZoneSpan(zone: row.number, lower: lower, upper: upper) : nil
+        }
+    }
+
+    /// The height of the histogram's curve at `watts`, in minutes: between the centres of the two bins around it.
+    public func histogramMinutes(at watts: Double) -> Double {
+        let centres = bins.map { ($0.watts + binWatts / 2, $0.minutes) }
+        guard let after = centres.firstIndex(where: { $0.0 >= watts }) else { return centres.last?.1 ?? 0 }
+        guard after > 0 else { return centres[0].1 }
+        let (x0, y0) = centres[after - 1], (x1, y1) = centres[after]
+        return y0 + (y1 - y0) * (watts - x0) / (x1 - x0)
+    }
+
     /// The reading closest in time to `elapsed`, for the readout under a drag; `nil` without readings.
     public func nearestPoint(to elapsed: TimeInterval) -> Point? {
         points.min { abs($0.elapsed - elapsed) < abs($1.elapsed - elapsed) }
