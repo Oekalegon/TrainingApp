@@ -223,4 +223,22 @@ struct ActivityPowerTests {
         let last = try #require(result.bins.last)
         #expect(result.histogramMinutes(at: 10_000) == last.minutes)
     }
+
+    @Test("the zones are those of the activity's power source, and the Watch's while it isn't recorded (IOS-184)")
+    func zonesOfThePowerSource() throws {
+        let base = athlete(threshold: 250)
+        let both = base.recordingPowerThreshold(PowerThresholdSettings(
+            effectiveDate: start.addingTimeInterval(-86_400), sport: .running, powerSource: .stryd, thresholdWatts: 300))
+        var run = activity(power: power([240, 250, 260]))
+
+        // Not recorded: the Watch's threshold (250 W) applies.
+        #expect(try #require(makePower(activity: run, duration: 600, athlete: both)).zoneRows[2].lowerWatts == 225)
+
+        run.powerSource = .stryd
+        #expect(try #require(makePower(activity: run, duration: 600, athlete: both)).zoneRows[2].lowerWatts == 270)
+
+        // A source without a threshold has no zones, not another source's.
+        run.powerSource = .powerMeter
+        #expect(try #require(makePower(activity: run, duration: 600, athlete: both)).zoneRows.isEmpty)
+    }
 }
