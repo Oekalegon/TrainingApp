@@ -225,6 +225,14 @@ public struct AthleteViewModel {
         athlete.paceHistory.sorted { $0.effectiveDate > $1.effectiveDate }
     }
 
+    /// Every threshold power entry (IOS-180), newest first, for the history list: by sport, then power source, then date.
+    public var powerThresholdHistory: [PowerThresholdSettings] {
+        athlete.powerThresholdHistory.sorted {
+            ($0.sport.displayName, $0.powerSource.displayName, $1.effectiveDate)
+                < ($1.sport.displayName, $1.powerSource.displayName, $0.effectiveDate)
+        }
+    }
+
     /// The Tanaka estimate of maximum heart rate for the athlete's age on `today`, if a date of birth
     /// is on record.
     ///

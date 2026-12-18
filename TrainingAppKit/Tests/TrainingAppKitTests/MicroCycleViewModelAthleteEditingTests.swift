@@ -106,6 +106,28 @@ struct MicroCycleViewModelAthleteEditingTests {
         #expect(model.athlete.paceModel.thresholdPaceSecondsPerKilometer == 300)
     }
 
+    @Test("a recorded threshold power is dated per sport and source, replaces the same day, and can be removed (IOS-180)")
+    func thresholdPower() async {
+        let (viewModel, model, _) = makeViewModel()
+        func entry(_ sport: Sport, _ source: PowerSource, day offset: Int, _ watts: Double) -> PowerThresholdSettings {
+            PowerThresholdSettings(effectiveDate: day(offset), sport: sport, powerSource: source, thresholdWatts: watts)
+        }
+
+        #expect(await viewModel.recordPowerThreshold(entry(.running, .appleWatch, day: 0, 240), asOf: now))
+        #expect(await viewModel.recordPowerThreshold(entry(.running, .appleWatch, day: 10, 255), asOf: now))
+        #expect(await viewModel.recordPowerThreshold(entry(.running, .stryd, day: 0, 300), asOf: now))
+        #expect(await viewModel.recordPowerThreshold(entry(.running, .appleWatch, day: 10, 260), asOf: now))
+
+        #expect(model.athlete.powerThresholdHistory.count == 3)
+        #expect(model.athlete.powerThreshold(for: .running, source: .appleWatch, asOf: day(11))?.thresholdWatts == 260)
+        #expect(model.athlete.powerThreshold(for: .running, source: .appleWatch, asOf: day(5))?.thresholdWatts == 240)
+        #expect(model.athlete.powerThreshold(for: .running, source: .stryd, asOf: day(11))?.thresholdWatts == 300)
+
+        #expect(await viewModel.removePowerThreshold(sport: .running, source: .appleWatch, on: day(10), asOf: now))
+        #expect(model.athlete.powerThreshold(for: .running, source: .appleWatch, asOf: day(11))?.thresholdWatts == 240)
+        #expect(model.athlete.powerThreshold(for: .running, source: .stryd, asOf: day(11))?.thresholdWatts == 300)
+    }
+
     @Test("turning the Apple Health resting-HR switch on imports right away; turning it off doesn't")
     func healthKitSwitch() async {
         let refresher = FakeRefresher()

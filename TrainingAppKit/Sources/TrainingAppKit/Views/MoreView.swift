@@ -99,6 +99,7 @@ struct MoreView: View {
                     MoreRouteRow(route: .personalInformation)
                     MoreRouteRow(route: .heartRateZones)
                     MoreRouteRow(route: .paceZones)
+                    MoreRouteRow(route: .powerZones)
                     MoreRouteRow(route: .calendar)
                     MoreRouteRow(route: .shoes)
                     if workoutNotifier != nil { MoreRouteRow(route: .notifications) }
@@ -170,6 +171,8 @@ struct MoreView: View {
             HeartRateZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel, showsHealthKitSwitch: !hasNoActivities)
         case .paceZones:
             PaceZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
+        case .powerZones:
+            PowerZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .mac:
             if let macUpload { MacConnectionView(viewModel: macUpload) }
         case .appleHealth:

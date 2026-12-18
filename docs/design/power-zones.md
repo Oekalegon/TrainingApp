@@ -2,7 +2,8 @@
 
 Research note for **IOS-180** (written 2026-12-14). It covers how power, heart rate and pace can be linked to find a
 threshold power, how that threshold can follow the athlete's fitness over time, and the tickets that build it.
-Nothing here is built yet.
+**IOS-180 is built (2026-12-18):** the dated threshold per sport and power source, the zones, the field (More ▸ Power
+Zones) and the coloured power card. The estimates (IOS-184 to IOS-188) are not built yet.
 
 Power zones need one number per sport: a **threshold power**. Cycling calls it FTP (functional threshold power), running
 calls it CP (critical power). Both are the highest power that can be held for a long time (roughly 30–60 minutes) without

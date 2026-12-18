@@ -295,8 +295,14 @@ As built (IOS-128, IOS-131, decided 2026-12-14), a card after the pace and split
 run with the Watch's running power or a ride with a power meter's cycling power (both read from Health into
 `Activity.powerSamples`, 5 s windows).
 
-- **No zones yet:** the athlete has no threshold power (FTP or critical power), so the line has one colour (pink,
-  `WorkoutColors.power`), like pace has none. Zones and a threshold on the profile are a ticket of their own.
+- **Zones (IOS-180, 2026-12-18):** with a threshold power on the profile for the sport (typed in under More ▸ Power
+  Zones, one per sport and power source), the line is drawn in shades of the power pink, stronger the harder the zone
+  (`ActivityPower.color(forZone:)`: from 30 % to full pink across Stryd's five running zones or Coggan's seven cycling
+  zones), and a table under the histogram gives the time in each zone (`ActivityPowerZonesTable`, also on the detail
+  screen). The zones are the ones in effect when the activity started. Without a threshold the line is one pink, as
+  before. The histogram, like the heart rate one, has a faint band per zone behind it and each zone's shade under its
+  curve, and a thin pink line up to the curve where one zone meets the next (one pink without zones). The power's source isn't recorded yet (IOS-184), so every activity's power
+  counts as the Apple Watch's.
 - **The card:** average, maximum (held 10 s, so a spike isn't the maximum) and normalized power (`PowerStats` in
   TrainingKit: the 30 s rolling average, its fourth powers averaged, the fourth root), the line over time from 0 W with a
   line where each recorded step began, and the histogram under it: a continuous line like the pace one, in bins of 10 W

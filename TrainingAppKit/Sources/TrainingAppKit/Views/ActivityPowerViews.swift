@@ -2,32 +2,113 @@ import Charts
 import SwiftUI
 import TrainingCore
 
+extension ActivityPower {
+    /// The colour of a zone's part of the line (IOS-180): the power pink, stronger the harder the zone, from a faint
+    /// shade for the easiest to the full pink for the hardest. One hue, so the power card stays apart from the heart
+    /// rate's red-to-blue zones. Without a zone, the full pink.
+    ///
+    /// - Parameter zone: The zone from 1, or `nil` when the athlete has no zones for the sport.
+    func color(forZone zone: Int?) -> Color {
+        WorkoutColors.power.opacity(shade(forZone: zone))
+    }
+
+    /// The opacity of the power pink for a zone, from 0.3 for the easiest zone to 1 for the hardest; 1 without zones.
+    func shade(forZone zone: Int?) -> Double {
+        guard let zone, zoneCount > 1 else { return 1 }
+        return 0.3 + 0.7 * Double(min(max(zone, 1), zoneCount) - 1) / Double(zoneCount - 1)
+    }
+
+    /// "Zone 3 · Threshold, 225 to 250 W", what VoiceOver hears for a row of the time in zone table.
+    func spokenZone(_ row: ZoneRow) -> String {
+        let range = switch (row.lowerWatts > 0, row.upperWatts) {
+        case (true, let upper?): "\(Int(row.lowerWatts.rounded())) to \(Int(upper.rounded())) watts"
+        case (false, let upper?): "under \(Int(upper.rounded())) watts"
+        case (_, nil): "over \(Int(row.lowerWatts.rounded())) watts"
+        }
+        return "\(WorkoutBlockCard.durationText(row.seconds)), \(row.percentText), \(range)"
+    }
+}
+
 /// The power line with a gradient under it, for the card's small chart and the detail screen's large one (IOS-131).
-/// One colour: there are no power zones yet.
+/// Each run in its zone's shade of pink (IOS-180); one colour when the athlete has no zones for the sport.
 struct ActivityPowerLineMarks: ChartContent {
     let power: ActivityPower
     var lineWidth: CGFloat = 1.5
 
     var body: some ChartContent {
-        ForEach(Array(power.points.enumerated()), id: \.offset) { _, point in
-            AreaMark(
-                x: .value("Time", point.elapsed), yStart: .value("Base", power.yDomain.lowerBound),
-                yEnd: .value("Power", point.watts), series: .value("Fill", point.segment)
-            )
-            .foregroundStyle(LinearGradient(
-                colors: [WorkoutColors.power.opacity(0.4), WorkoutColors.power.opacity(0)], startPoint: .top, endPoint: .bottom))
+        // Under each run a gradient from its zone's shade to clear. Drawn first so the lines lie over it.
+        ForEach(power.runs.filter { $0.points.count > 1 }) { run in
+            ForEach(Array(run.points.enumerated()), id: \.offset) { _, point in
+                AreaMark(
+                    x: .value("Time", point.elapsed), yStart: .value("Base", power.yDomain.lowerBound),
+                    yEnd: .value("Power", point.watts), series: .value("Fill", run.id)
+                )
+                .foregroundStyle(LinearGradient(
+                    colors: [power.color(forZone: run.zone).opacity(0.4), power.color(forZone: run.zone).opacity(0)],
+                    startPoint: .top, endPoint: .bottom))
+            }
         }
-        ForEach(Array(power.points.enumerated()), id: \.offset) { _, point in
-            LineMark(x: .value("Time", point.elapsed), y: .value("Power", point.watts), series: .value("Segment", point.segment))
-                .foregroundStyle(WorkoutColors.power)
-                .lineStyle(StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
+        ForEach(power.runs) { run in
+            // A reading alone in its segment is a dot: a line needs two points.
+            if run.points.count == 1, let point = run.points.first {
+                PointMark(x: .value("Time", point.elapsed), y: .value("Power", point.watts))
+                    .symbolSize(12)
+                    .foregroundStyle(power.color(forZone: run.zone))
+            }
+            ForEach(Array(run.points.enumerated()), id: \.offset) { _, point in
+                LineMark(x: .value("Time", point.elapsed), y: .value("Power", point.watts), series: .value("Run", run.id))
+                    .foregroundStyle(power.color(forZone: run.zone))
+                    .lineStyle(StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
+            }
         }
-        // A reading alone in its segment is a dot: a line needs two points.
-        ForEach(power.lonePoints, id: \.elapsed) { point in
-            PointMark(x: .value("Time", point.elapsed), y: .value("Power", point.watts))
-                .symbolSize(12)
-                .foregroundStyle(WorkoutColors.power)
+    }
+}
+
+/// The time in each power zone as a table under the histogram (IOS-180): a row per zone with its watt range, the time
+/// in it and its share, in the manner of ``ActivityZonesTable``. The zone's dot has the zone's shade of pink.
+struct ActivityPowerZonesTable: View {
+    let power: ActivityPower
+
+    /// The range is left out where the table with it doesn't fit, as in ``ActivityZonesTable``.
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            table(showsRange: true)
+            ActivityTableSizing { table(showsRange: false) }
         }
+        .dynamicTypeSize(...ActivityTextSize.largest)
+    }
+
+    private func table(showsRange: Bool) -> some View {
+        Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 6) {
+            GridRow {
+                Text("Zone").gridColumnAlignment(.leading)
+                if showsRange { Text("Range") }
+                Text("Time")
+                Text("Share")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            ForEach(power.zoneRows) { row in
+                Divider()
+                GridRow {
+                    HStack(spacing: 6) {
+                        Circle().fill(power.color(forZone: row.number)).frame(width: 8, height: 8)
+                        Text("\(row.number) · \(row.name)").lineLimit(1)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Zone \(row.number), \(row.name)")
+                    .accessibilityValue(power.spokenZone(row))
+                    Group {
+                        if showsRange { ActivityFigure.textWithSmallUnit(row.rangeText, unitWeight: .regular).foregroundStyle(.secondary) }
+                        Text(WorkoutBlockCard.durationText(row.seconds)).foregroundStyle(WorkoutColors.duration)
+                        Text(row.percentText)
+                    }
+                    .accessibilityHidden(true)
+                }
+                .lineLimit(1)
+                .font(.subheadline).monospacedDigit()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -49,7 +130,9 @@ struct ActivityPowerFigures: View {
     }
 }
 
-/// How long was spent at each power: a continuous line like the pace histogram, without zones (IOS-131).
+/// How long was spent at each power: a continuous line like the pace histogram. With zones, each zone has a faint band
+/// behind the chart and its shade of pink under the line, like the heart rate histogram; the times are in the table
+/// under it (IOS-131, IOS-180).
 struct ActivityPowerHistogramChart: View {
     let power: ActivityPower
     /// The power under the finger on the line chart, marked with a dashed line; `nil` when nothing is.
@@ -57,17 +140,41 @@ struct ActivityPowerHistogramChart: View {
     var height: CGFloat = 130
 
     var body: some View {
-        Chart {
+        let spans = power.histogramZoneSpans
+        return Chart {
             if let markerWatts, power.histogramDomain.contains(markerWatts) {
                 RuleMark(x: .value("Selected", markerWatts))
                     .foregroundStyle(Color.primary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
+            ForEach(spans) { span in
+                RectangleMark(xStart: .value("Lower", span.lower), xEnd: .value("Upper", span.upper))
+                    .foregroundStyle(WorkoutColors.power.opacity(0.04 + 0.14 * power.shade(forZone: span.zone)))
+            }
+            // Under the line a gradient from the zone's shade to clear: the whole curve cut to each zone, so the shade
+            // changes at the zone's boundary and not at the nearest bin.
+            ForEach(spans) { span in
+                ForEach(power.bins, id: \.watts) { bin in
+                    AreaMark(
+                        x: .value("Power", bin.watts + power.binWatts / 2), yStart: .value("Base", 0.0),
+                        yEnd: .value("Minutes", bin.minutes), series: .value("Fill", span.id))
+                        .foregroundStyle(LinearGradient(
+                            colors: [WorkoutColors.power.opacity(0.7 * power.shade(forZone: span.zone)), WorkoutColors.power.opacity(0)],
+                            startPoint: .top, endPoint: .bottom))
+                        .interpolationMethod(.monotone)
+                }
+                .mask {
+                    RectangleMark(xStart: .value("Lower", span.lower), xEnd: .value("Upper", span.upper))
+                }
+            }
+            // A thin pink line up from the axis to the curve at each boundary between two zones.
+            ForEach(spans.dropFirst()) { span in
+                RuleMark(x: .value("Zone start", span.lower), yStart: .value("Base", 0.0),
+                         yEnd: .value("Minutes", power.histogramMinutes(at: span.lower)))
+                    .foregroundStyle(WorkoutColors.power.opacity(0.8))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+            }
             ForEach(power.bins, id: \.watts) { bin in
-                AreaMark(x: .value("Power", bin.watts + power.binWatts / 2), y: .value("Minutes", bin.minutes))
-                    .foregroundStyle(LinearGradient(
-                        colors: [WorkoutColors.power.opacity(0.35), WorkoutColors.power.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.monotone)
                 LineMark(x: .value("Power", bin.watts + power.binWatts / 2), y: .value("Minutes", bin.minutes))
                     .foregroundStyle(WorkoutColors.power)
                     .lineStyle(StrokeStyle(lineWidth: 2.5))
@@ -109,6 +216,7 @@ struct ActivityPowerCard: View {
                 chart
                 ActivityPowerHistogramChart(power: power)
                     .padding(.top, 6)
+                if !power.zoneRows.isEmpty { ActivityPowerZonesTable(power: power) }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -159,6 +267,9 @@ struct ActivityPowerDetailScreen: View {
                     ActivityPowerHistogramChart(power: power, markerWatts: selectedPoint?.watts, height: 172)
                         .padding(.vertical, 8)
                 }
+                if !power.zoneRows.isEmpty {
+                    Section("Time in Zone") { ActivityPowerZonesTable(power: power).padding(.vertical, 4) }
+                }
             }
         }
         .detailScreenTitle("Power")
@@ -193,7 +304,7 @@ struct ActivityPowerDetailScreen: View {
                     .foregroundStyle(.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1))
                 PointMark(x: .value("Time", selectedPoint.elapsed), y: .value("Power", selectedPoint.watts))
-                    .foregroundStyle(WorkoutColors.power)
+                    .foregroundStyle(power.color(forZone: selectedPoint.zone))
             }
         }
         .chartXScale(domain: 0...max(power.duration, 1))
