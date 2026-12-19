@@ -247,4 +247,35 @@ struct ActivityPowerTests {
         run.powerSource = .powerMeter
         #expect(try #require(makePower(activity: run, duration: 600, athlete: both)).zoneRows.isEmpty)
     }
+
+    /// An hour and ten minutes of 200 W with a heart rate of `first` until the middle of what counts, `second` after it.
+    private func longRun(first: Double, second: Double) -> Activity {
+        var run = activity(power: power(Array(repeating: 200, count: 840)), duration: 4_200)
+        let middle = (600.0 + 4_200) / 2
+        run.heartRate = (0..<4_200).map {
+            HeartRateSample(time: start.addingTimeInterval(Double($0)), bpm: Double($0) < middle ? first : second)
+        }
+        return run
+    }
+
+    @Test("a long run with a drifting heart rate has a decoupling, with a sentence for what it means (IOS-188)")
+    func decoupling() throws {
+        let drifting = try #require(makePower(activity: longRun(first: 140, second: 150), duration: 4_200))
+        // The text follows the device's number format, so the value is checked as a number.
+        #expect(abs(try #require(drifting.decoupling).percent - 6.67) < 0.1)
+        #expect(drifting.decouplingText?.hasSuffix(" %") == true)
+        #expect(drifting.decouplingMeaning?.hasPrefix("Your heart rate rose") == true)
+        let steady = try #require(makePower(activity: longRun(first: 140, second: 142), duration: 4_200))
+        #expect(abs(try #require(steady.decoupling).percent - 1.41) < 0.1)
+        #expect(steady.decouplingMeaning?.contains("Under 5 %") == true)
+    }
+
+    @Test("a short run, or one without heart rate, has no decoupling (IOS-188)")
+    func noDecoupling() throws {
+        let short = try #require(makePower(activity: activity(power: power(Array(repeating: 200, count: 120))), duration: 600))
+        #expect(short.decoupling == nil && short.decouplingText == nil && short.decouplingMeaning == nil)
+        var noHeartRate = longRun(first: 140, second: 150)
+        noHeartRate.heartRate = []
+        #expect(try #require(makePower(activity: noHeartRate, duration: 4_200)).decoupling == nil)
+    }
 }

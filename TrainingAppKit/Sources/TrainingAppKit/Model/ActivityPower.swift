@@ -82,6 +82,9 @@ public struct ActivityPower: Equatable, Sendable {
     public let zoneRows: [ZoneRow]
     /// How many zones the athlete's scheme has, for shading; 0 without zones.
     public let zoneCount: Int
+    /// How far the heart rate drifted up against the power from the first half to the second (IOS-188); `nil` for an
+    /// activity shorter than an hour or without heart rate in both halves.
+    public let decoupling: PowerDecoupling?
 
     /// The power of `activity`, or `nil` when it has fewer than two readings.
     ///
@@ -106,7 +109,8 @@ public struct ActivityPower: Equatable, Sendable {
         return ActivityPower(
             points: line, duration: end, stats: stats, bins: bins(samples, binWatts: binWatts), binWatts: binWatts,
             lonePoints: line.filter { counts[$0.segment] == 1 }, runs: runs(of: line),
-            zoneRows: zoneRows(of: samples, model: model), zoneCount: model?.zones.count ?? 0)
+            zoneRows: zoneRows(of: samples, model: model), zoneCount: model?.zones.count ?? 0,
+            decoupling: PowerDecouplingCalculator().decoupling(of: activity))
     }
 
     /// `line` cut into runs of one zone. A new run starts from the last point of the one before, so the colours meet;
@@ -272,6 +276,19 @@ public struct ActivityPower: Equatable, Sendable {
         let peak = "most time at \(Self.wattsNumber(most.watts)) to \(Self.wattsText(most.watts + binWatts))"
         let range = "from \(Self.wattsNumber(low.watts)) to \(Self.wattsText(high.watts + binWatts))"
         return [peak, range, markerWatts.map { "marked at \(Self.wattsText($0))" }].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The decoupling as a percentage, e.g. "3.2 %", or `nil` without one.
+    public var decouplingText: String? {
+        decoupling.map { "\($0.percent.formatted(.number.precision(.fractionLength(1)))) %" }
+    }
+
+    /// What the decoupling means in a sentence, or `nil` without one: under 5 % is the usual sign of a good aerobic
+    /// base for that duration, more means the heart rate drifted up at the same effort.
+    public var decouplingMeaning: String? {
+        guard let decoupling else { return nil }
+        if decoupling.percent < 5 { return "Your heart rate stayed close to your power. Under 5 % on a long easy run is a good sign for your aerobic base." }
+        return "Your heart rate rose against your power. Fatigue, heat or starting too fast can do that."
     }
 
     /// What VoiceOver hears for the line: the average, maximum and normalized power.
