@@ -67,11 +67,17 @@ final class GradeCurveViewModel {
     func statusText(asOf date: Date = .now) -> String {
         switch status(asOf: date) {
         case .noFit:
-            return "No fit yet. The first one needs at least \(GradeCostFitter.minimumRuns) runs with heart rate and altitude in the last 12 weeks, and is made once a week after an import."
+            let weeks = TrainingModel.gradeCostWindowDays / 7
+            return "No fit yet. The first one needs at least \(GradeCostFitter.minimumRuns) runs with heart rate and altitude in the last \(weeks) weeks, and is made once a week after an import."
         case .standard(let better):
-            return better
-                ? "The latest fit is clearly better than the standard curve. Your own curve starts when the next week's fit agrees with it."
-                : "The standard curve predicts your heart rate about as well as your own does, so it stays in use."
+            if better {
+                return "The latest fit is clearly better than the standard curve. Your own curve starts when the next week's fit agrees with it."
+            }
+            // With no scale fitted both curves are the standard one, so "no better" would only mean "nothing to compare".
+            if let latest, !Self.hasEnoughSteepTime(latest.uphillSeconds), !Self.hasEnoughSteepTime(latest.downhillSeconds) {
+                return "Not enough time on steep ground yet to fit your own curve: it needs 30 minutes on climbs above +4 % or on descents below −4 %. The standard curve stays in use."
+            }
+            return "The standard curve predicts your heart rate about as well as your own does, so it stays in use."
         case .personal(let since):
             return "Your own curve has been in use since \(since.formatted(date: .abbreviated, time: .omitted))."
         }
@@ -118,5 +124,10 @@ final class GradeCurveViewModel {
     /// How fast the heart rate follows effort, as the athlete would read it: "40 s rising, 65 s falling".
     static func lagText(_ fit: GradeCostFitRecord) -> String {
         "\(Int(fit.riseSeconds.rounded())) s rising, \(Int(fit.fallSeconds.rounded())) s falling"
+    }
+
+    /// ``lagText(_:)`` for VoiceOver, with the unit in words: "40 seconds rising, 65 seconds falling".
+    static func spokenLagText(_ fit: GradeCostFitRecord) -> String {
+        "\(Int(fit.riseSeconds.rounded())) seconds rising, \(Int(fit.fallSeconds.rounded())) seconds falling"
     }
 }

@@ -11,11 +11,12 @@ struct GradeCurveViewModelTests {
     private let week: TimeInterval = 7 * 86_400
 
     private func record(
-        weeksAgo: Double, up: Double, down: Double = 1, better: Bool = true, uphillSeconds: TimeInterval = 3_000
+        weeksAgo: Double, up: Double, down: Double = 1, better: Bool = true, uphillSeconds: TimeInterval = 3_000,
+        downhillSeconds: TimeInterval = 2_000
     ) -> GradeCostFitRecord {
         GradeCostFitRecord(
             date: now.addingTimeInterval(-weeksAgo * week), uphillScale: up, downhillScale: down, riseSeconds: 38.4,
-            fallSeconds: 64.6, uphillSeconds: uphillSeconds, downhillSeconds: 2_000, runCount: 18, isBetter: better)
+            fallSeconds: 64.6, uphillSeconds: uphillSeconds, downhillSeconds: downhillSeconds, runCount: 18, isBetter: better)
     }
 
     private func makeModel(fits: [GradeCostFitRecord] = [], store: InMemoryStore = InMemoryStore()) -> TrainingModel {
@@ -33,6 +34,15 @@ struct GradeCurveViewModelTests {
         #expect(viewModel.status(asOf: now) == .noFit)
         #expect(viewModel.latest == nil && viewModel.fits.isEmpty)
         #expect(viewModel.statusText(asOf: now).contains("at least 4 runs"))
+    }
+
+    @Test("a fit with too little steep ground says so, rather than that the standard curve is as good")
+    func needsSteepGround() {
+        let little = GradeCurveViewModel(model: makeModel(fits: [record(weeksAgo: 0, up: 1, better: false, uphillSeconds: 600, downhillSeconds: 300)]))
+        #expect(little.statusText(asOf: now).contains("Not enough time on steep ground"))
+        let enough = GradeCurveViewModel(model: makeModel(fits: [record(weeksAgo: 0, up: 1, better: false)]))
+        #expect(enough.statusText(asOf: now).contains("about as well"))
+        #expect(GradeCurveViewModel.spokenLagText(record(weeksAgo: 0, up: 1)) == "38 seconds rising, 65 seconds falling")
     }
 
     @Test("one good fit waits for a second; two agreeing ones start the personal curve on the second's day")
@@ -130,6 +140,34 @@ struct GradeCurveViewModelTests {
         #expect(screen.fits.count == 1 && screen.latest?.runCount == 5)
         #expect(await viewModel.updateGradeCostFitIfDue(asOf: now) == false)
         #expect(screen.fits.count == 1)
+    }
+
+    @Test("a refresh starts the weekly fit without waiting for it")
+    func refreshStartsFit() async throws {
+        let store = InMemoryStore()
+        try await store.upsert((1...5).map { rolling(daysAgo: Double($0) * 3) })
+        let model = makeModel(store: store)
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: now)
+
+        await viewModel.refresh(asOf: now)
+
+        // The fit runs in a task of its own: give it time to finish.
+        for _ in 0..<500 where model.athlete.gradeCostFits.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.athlete.gradeCostFits.count == 1)
+    }
+
+    @Test("a fit that can't be saved is logged and changes nothing")
+    func saveFails() async throws {
+        let store = InMemoryStore()
+        try await store.upsert((1...5).map { rolling(daysAgo: Double($0) * 3) })
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: FailingAthleteSaveStore())
+        let model = TrainingModel(stores: stores, athlete: AthleteProfile.fixture(timeZoneIdentifier: "UTC"))
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: now)
+
+        #expect(await viewModel.updateGradeCostFitIfDue(asOf: now) == false)
+        #expect(model.athlete.gradeCostFits.isEmpty)
     }
 
     @Test("with too few runs no fit is recorded")

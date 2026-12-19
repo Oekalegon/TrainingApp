@@ -32,6 +32,9 @@ struct GradeCurveView: View {
                     LabeledContent("Date", value: latest.date.formatted(date: .abbreviated, time: .omitted))
                     LabeledContent("Runs", value: "\(latest.runCount)")
                     LabeledContent("Heart Rate Follows Effort", value: GradeCurveViewModel.lagText(latest))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Heart rate follows effort")
+                        .accessibilityValue(GradeCurveViewModel.spokenLagText(latest))
                     LabeledContent("Better Than Standard", value: latest.isBetter ? "Yes" : "No")
                 } header: {
                     Text("Latest Fit")
@@ -52,13 +55,15 @@ struct GradeCurveView: View {
             Chart {
                 ForEach(curves.standard) { point in
                     LineMark(x: .value("Grade", point.x), y: .value("Cost", point.value), series: .value("Curve", "Standard"))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(by: .value("Curve", "Standard"))
                 }
                 ForEach(curves.personal) { point in
                     LineMark(x: .value("Grade", point.x), y: .value("Cost", point.value), series: .value("Curve", "Yours"))
-                        .foregroundStyle(WorkoutColors.power)
+                        .foregroundStyle(by: .value("Curve", "Yours"))
                 }
             }
+            .chartForegroundStyleScale(["Standard": Color.secondary, "Yours": WorkoutColors.power])
+            .chartLegend(position: .bottom)
             .chartXAxisLabel("Grade (%)")
             .chartYAxisLabel("Cost against flat")
             .frame(height: 180)
@@ -68,7 +73,7 @@ struct GradeCurveView: View {
         } header: {
             Text("Cost of a Slope")
         } footer: {
-            Text("Grey is the standard curve, pink the one in use. They are the same until your own curve takes effect.")
+            Text("The two lines are the same until your own curve takes effect.")
         }
     }
 
