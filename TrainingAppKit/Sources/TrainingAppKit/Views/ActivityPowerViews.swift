@@ -215,6 +215,7 @@ struct ActivityPowerCard: View {
                 ActivityFigureColumns(columns: 3) { ActivityPowerFigures(power: power) }
                 if let caption = power.perKilogramCaption {
                     Text(caption).font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityLabel(power.spokenPerKilogramCaption ?? caption)
                 }
                 chart
                 ActivityPowerHistogramChart(power: power)
@@ -276,8 +277,14 @@ struct ActivityPowerDetailScreen: View {
                 if let average = power.averageWattsPerKilogram, let mass = power.bodyMassKilograms {
                     Section {
                         LabeledContent("Average", value: ActivityPower.wattsPerKilogramText(average))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Average")
+                            .accessibilityValue(ActivityPower.spokenWattsPerKilogram(average))
                         if let normalized = power.normalizedWattsPerKilogram {
                             LabeledContent("Normalized", value: ActivityPower.wattsPerKilogramText(normalized))
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("Normalized")
+                                .accessibilityValue(ActivityPower.spokenWattsPerKilogram(normalized))
                         }
                         LabeledContent("Body Mass", value: "\(mass.formatted(.number.precision(.fractionLength(0...1)))) kg")
                     } header: {

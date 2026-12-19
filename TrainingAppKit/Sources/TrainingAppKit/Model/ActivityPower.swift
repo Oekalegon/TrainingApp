@@ -86,7 +86,8 @@ public struct ActivityPower: Equatable, Sendable {
     /// activity shorter than an hour or without heart rate in both halves.
     public let decoupling: PowerDecoupling?
     /// The athlete's body mass in kilograms on the day of the activity (IOS-188), the latest reading on or before it, so
-    /// the watts per kilogram of an old run doesn't change with today's weight; `nil` without a reading.
+    /// the watts per kilogram of an old run doesn't change with today's weight. A run from before the first reading gets
+    /// the first one; `nil` without a reading.
     public let bodyMassKilograms: Double?
 
     /// The power of `activity`, or `nil` when it has fewer than two readings.
@@ -294,6 +295,19 @@ public struct ActivityPower: Equatable, Sendable {
     /// "3.4 W/kg" for `value`, to one decimal.
     public static func wattsPerKilogramText(_ value: Double) -> String {
         "\(value.formatted(.number.precision(.fractionLength(1)))) W/kg"
+    }
+
+    /// "3.4 watts per kilogram" for `value`, for VoiceOver, which would read "W/kg" letter by letter.
+    public static func spokenWattsPerKilogram(_ value: Double) -> String {
+        "\(value.formatted(.number.precision(.fractionLength(1)))) watts per kilogram"
+    }
+
+    /// The caption as VoiceOver should read it, e.g. "3.4 watts per kilogram on average, at 68 kilograms"; `nil` without
+    /// a body mass.
+    public var spokenPerKilogramCaption: String? {
+        guard let bodyMassKilograms, let average = averageWattsPerKilogram else { return nil }
+        let mass = bodyMassKilograms.formatted(.number.precision(.fractionLength(0...1)))
+        return "\(Self.spokenWattsPerKilogram(average)) on average, at \(mass) kilograms"
     }
 
     /// The card's caption: the average power per kilogram and the mass it is over, e.g. "3.4 W/kg average · 68 kg", or
