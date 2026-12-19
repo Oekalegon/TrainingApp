@@ -14,7 +14,14 @@ heart-rate zone 2 (the aerobic line), and for running the watts per m/s. A week 
 **Decoupling (IOS-188):** on the power detail screen of an activity of an hour or more with heart rate, a "Heart Rate
 Drift" section gives the efficiency (mean power over mean heart rate) of the first half and the second after the first
 10 minutes, and the percentage lost. Under 5 % on a long easy run is a good sign; it only means something on a steady
-run. W/kg (body mass from Apple Health) is not built yet.
+run.
+
+**W/kg (IOS-188):** the body mass is read from Apple Health (two years, one reading a day, kept in the local-only
+profile like the height) when the profile refreshes after an import. The mass used for an activity is the latest reading
+on or before its day, so an old run's W/kg doesn't change with today's weight. The power card gets a caption ("3.4 W/kg
+average · 68 kg"), the detail screen a "Watts per Kilogram" section (average, normalized, body mass), and Power Progress
+a "Threshold per Kilogram" graph. Without a body mass none of these show. Body mass is a new Health read type, so an
+existing install is asked for it the next time Health access is requested (More ▸ Apple Health).
 
 Power zones need one number per sport: a **threshold power**. Cycling calls it FTP (functional threshold power), running
 calls it CP (critical power). Both are the highest power that can be held for a long time (roughly 30–60 minutes) without

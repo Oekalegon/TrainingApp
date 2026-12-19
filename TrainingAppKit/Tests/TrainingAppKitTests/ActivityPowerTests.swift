@@ -278,4 +278,22 @@ struct ActivityPowerTests {
         noHeartRate.heartRate = []
         #expect(try #require(makePower(activity: noHeartRate, duration: 4_200)).decoupling == nil)
     }
+
+    @Test("watts per kilogram use the mass on the day of the run, not today's (IOS-188)")
+    func wattsPerKilogram() throws {
+        var athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+        athlete.bodyMassHistory = [
+            BodyMassReading(date: start.addingTimeInterval(-86_400), kilograms: 80),
+            BodyMassReading(date: start.addingTimeInterval(30 * 86_400), kilograms: 70),
+        ]
+        let run = activity(power: power(Array(repeating: 240, count: 120)))
+
+        let result = try #require(makePower(activity: run, duration: 600, athlete: athlete))
+
+        #expect(result.bodyMassKilograms == 80)
+        #expect(abs(try #require(result.averageWattsPerKilogram) - 3.0) < 0.001)
+        #expect(result.perKilogramCaption?.hasSuffix("average · 80 kg") == true)
+        #expect(try #require(makePower(activity: run, duration: 600)).averageWattsPerKilogram == nil)
+        #expect(try #require(makePower(activity: run, duration: 600)).perKilogramCaption == nil)
+    }
 }

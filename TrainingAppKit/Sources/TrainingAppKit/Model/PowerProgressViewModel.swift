@@ -55,6 +55,15 @@ final class PowerProgressViewModel {
 
     /// The threshold power the estimates chose, in watts.
     var threshold: [Point] { series { $0.chosen?.watts } }
+    /// The threshold power per kilogram of body mass on each week's day, in watts per kilogram (IOS-188). A week without a
+    /// body mass reading leaves a gap, so the graph is empty without any.
+    var thresholdPerKilogram: [Point] {
+        points.compactMap { point in
+            guard let watts = point.estimation.chosen?.watts, let mass = model.athlete.bodyMassKilograms(asOf: point.date)
+            else { return nil }
+            return Point(date: point.date, value: watts / mass)
+        }
+    }
     /// The power at the top of heart-rate zone 2, in watts: the aerobic fitness line.
     var aerobic: [Point] { series { $0.aerobicWatts } }
     /// The watts per metre a second on flat ground: the running economy line. Empty for cycling.

@@ -36,6 +36,8 @@ struct PowerProgressView: View {
             } else {
                 graph("Threshold Power", viewModel.threshold, unit: "W", spoken: "watts",
                       footer: "The threshold the estimates chose each week.")
+                graph("Threshold per Kilogram", viewModel.thresholdPerKilogram, unit: "W/kg", spoken: "watts per kilogram",
+                      decimals: 2, footer: "The threshold over your body mass from Apple Health on each day.")
                 graph("Aerobic Power", viewModel.aerobic, unit: "W", spoken: "watts",
                       footer: "The power at the top of heart-rate zone 2. It rises as easy running gets more economical.")
                 if viewModel.sport == .running {

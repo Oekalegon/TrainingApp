@@ -31,8 +31,9 @@ struct PowerProgressViewModelTests {
         return activity
     }
 
-    private func makeViewModel(activities: [Activity]) async throws -> PowerProgressViewModel {
+    private func makeViewModel(activities: [Activity], bodyMass: Double? = nil) async throws -> PowerProgressViewModel {
         var athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
+        if let bodyMass { athlete.bodyMassHistory = [BodyMassReading(date: now.addingTimeInterval(-90 * 86_400), kilograms: bodyMass)] }
         athlete.heartRateZoneHistory = [
             HeartRateZoneSettings(
                 effectiveDate: .distantPast, restingHeartRateBPM: 50, maxHeartRateBPM: 190,
@@ -59,6 +60,19 @@ struct PowerProgressViewModelTests {
         #expect(viewModel.aerobic.count == 2)
         #expect(viewModel.economy.last.map { $0.value > 0 } == true)
         #expect(viewModel.economy.count == 2)
+    }
+
+    @Test("the threshold per kilogram divides each week's threshold by the mass on its day, and is empty without a mass (IOS-188)")
+    func perKilogram() async throws {
+        let withMass = try await makeViewModel(activities: [run(daysAgo: 1), run(daysAgo: 8)], bodyMass: 70)
+        await withMass.load(asOf: now)
+        let last = try #require(withMass.thresholdPerKilogram.last)
+        #expect(abs(last.value - (try #require(withMass.threshold.last).value) / 70) < 0.0001)
+        #expect(withMass.thresholdPerKilogram.count == withMass.threshold.count)
+
+        let without = try await makeViewModel(activities: [run(daysAgo: 1), run(daysAgo: 8)])
+        await without.load(asOf: now)
+        #expect(without.thresholdPerKilogram.isEmpty && without.hasData)
     }
 
     @Test("without runs there is no data and no failure")

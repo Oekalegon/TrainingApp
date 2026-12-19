@@ -85,6 +85,9 @@ public struct ActivityPower: Equatable, Sendable {
     /// How far the heart rate drifted up against the power from the first half to the second (IOS-188); `nil` for an
     /// activity shorter than an hour or without heart rate in both halves.
     public let decoupling: PowerDecoupling?
+    /// The athlete's body mass in kilograms on the day of the activity (IOS-188), the latest reading on or before it, so
+    /// the watts per kilogram of an old run doesn't change with today's weight; `nil` without a reading.
+    public let bodyMassKilograms: Double?
 
     /// The power of `activity`, or `nil` when it has fewer than two readings.
     ///
@@ -110,7 +113,8 @@ public struct ActivityPower: Equatable, Sendable {
             points: line, duration: end, stats: stats, bins: bins(samples, binWatts: binWatts), binWatts: binWatts,
             lonePoints: line.filter { counts[$0.segment] == 1 }, runs: runs(of: line),
             zoneRows: zoneRows(of: samples, model: model), zoneCount: model?.zones.count ?? 0,
-            decoupling: PowerDecouplingCalculator().decoupling(of: activity))
+            decoupling: PowerDecouplingCalculator().decoupling(of: activity),
+            bodyMassKilograms: athlete.bodyMassKilograms(asOf: activity.start))
     }
 
     /// `line` cut into runs of one zone. A new run starts from the last point of the one before, so the colours meet;
@@ -276,6 +280,28 @@ public struct ActivityPower: Equatable, Sendable {
         let peak = "most time at \(Self.wattsNumber(most.watts)) to \(Self.wattsText(most.watts + binWatts))"
         let range = "from \(Self.wattsNumber(low.watts)) to \(Self.wattsText(high.watts + binWatts))"
         return [peak, range, markerWatts.map { "marked at \(Self.wattsText($0))" }].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The average power per kilogram of body mass, in watts; `nil` without a body mass.
+    public var averageWattsPerKilogram: Double? { bodyMassKilograms.map { stats.averageWatts / $0 } }
+
+    /// The normalized power per kilogram of body mass, in watts; `nil` without a body mass or a normalized power.
+    public var normalizedWattsPerKilogram: Double? {
+        guard let bodyMassKilograms, let normalized = stats.normalizedWatts else { return nil }
+        return normalized / bodyMassKilograms
+    }
+
+    /// "3.4 W/kg" for `value`, to one decimal.
+    public static func wattsPerKilogramText(_ value: Double) -> String {
+        "\(value.formatted(.number.precision(.fractionLength(1)))) W/kg"
+    }
+
+    /// The card's caption: the average power per kilogram and the mass it is over, e.g. "3.4 W/kg average · 68 kg", or
+    /// `nil` without a body mass.
+    public var perKilogramCaption: String? {
+        guard let bodyMassKilograms, let average = averageWattsPerKilogram else { return nil }
+        let mass = bodyMassKilograms.formatted(.number.precision(.fractionLength(0...1)))
+        return "\(Self.wattsPerKilogramText(average)) average · \(mass) kg"
     }
 
     /// The decoupling as a percentage, e.g. "3.2 %", or `nil` without one.

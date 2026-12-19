@@ -42,6 +42,11 @@ extension AthleteProfile {
         if let sex = snapshot.biologicalSex {
             merged.sex = sex
         }
+        // The body mass readings are what Health holds (IOS-188): replace them, but keep ours when it reports none
+        // (denied access, or nothing recorded), so an old run keeps a mass for its watts per kilogram.
+        if !snapshot.bodyMassReadings.isEmpty {
+            merged.bodyMassHistory = snapshot.bodyMassReadings
+        }
         // The date of birth is a fact, not a reading: replace it whenever HealthKit has one (MVP2-124).
         if let dateOfBirth = snapshot.dateOfBirth {
             merged.dateOfBirth = dateOfBirth
