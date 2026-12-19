@@ -134,6 +134,13 @@ it beats the standard curve, so the standard curve comes first.
   pace chart), so the effort can be read next to the colours.
 - **Walking and hiking:** no GAP for now; runs and trail runs only.
 
+## The athlete's own curve (IOS-189, 2026-12-19)
+
+The standard curve above is the default. When the athlete's own scales of it have been fitted from heart rate and confirmed
+by two agreeing weekly fits, `AthleteProfile.gradeCostModel(asOf:)` returns the curve in effect on a run's day, and every
+grade-adjusted figure uses it: the pace card and the splits, the pace history behind the forecasts, and the pace bouts of
+the intensity classification. A run keeps the curve of its own day. See `personal-gap-curve.md`.
+
 ## Sources
 
 - Minetti A.E. et al., *Energy cost of walking and running at extreme uphill and downhill slopes*, J Appl Physiol 93

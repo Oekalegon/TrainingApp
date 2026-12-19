@@ -123,7 +123,10 @@ public struct ActivityDetailViewModel {
         self.intensity = intensity
         self.sustainedMaximumHeartRate = Self.sustainedMaximum(of: activity.heartRate)
         let paceData = ActivityChartData.make(for: activity, workout: planWorkout)
-        let gradeAdjusted = ActivityGradeAdjusted.make(activity: activity, chartData: paceData)
+        // The athlete's own grade-cost curve in effect on the run's day (IOS-189), the standard one until a fit has been
+        // confirmed; the splits take their grade-adjusted pace from this too.
+        let gradeAdjusted = ActivityGradeAdjusted.make(
+            activity: activity, chartData: paceData, model: athlete.gradeCostModel(asOf: activity.start))
         // A hilly run's pace and grade-adjusted pace charts share one range holding both (IOS-133).
         self.chartData = gradeAdjusted.map { paceData.withPaceDomain($0.domain) } ?? paceData
         self.gradeAdjusted = gradeAdjusted

@@ -30,7 +30,8 @@ struct ActivityGradeAdjusted: Equatable, Sendable {
     /// - Parameters:
     ///   - activity: The completed activity.
     ///   - chartData: What the activity's charts draw; its pace readings say where each GAP reading lies.
-    ///   - model: The cost curve; the standard one by default.
+    ///   - model: The cost curve: the athlete's own in effect on the run's day (`AthleteProfile.gradeCostModel(asOf:)`), or
+    ///     the standard one by default.
     static func make(
         activity: Activity, chartData: ActivityChartData, model: some GradeCostModel = StandardGradeCostModel()
     ) -> ActivityGradeAdjusted? {

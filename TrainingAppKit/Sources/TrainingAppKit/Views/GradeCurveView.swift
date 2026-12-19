@@ -9,7 +9,8 @@ import TrainingCore
 ///   everyone; once two weekly fits agree, the athlete's own is drawn next to it.
 /// - The **scales** stretch the standard curve's climb cost and descent saving. They are fitted from heart rate, with its
 ///   lag taken into account, and a scale stays at 0 % until there are 30 minutes on steep ground.
-/// - The screen shows what the fit found. GAP elsewhere in the app does not use the curve yet.
+/// - Once a curve is in effect, grade-adjusted pace uses it from that day on: the pace card, the splits, the forecasts and
+///   the pace bouts of the intensity classification. A run keeps the curve of its own day.
 struct GradeCurveView: View {
     @State var viewModel: GradeCurveViewModel
 
