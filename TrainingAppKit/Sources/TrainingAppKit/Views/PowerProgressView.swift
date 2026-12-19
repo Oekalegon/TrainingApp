@@ -62,7 +62,11 @@ struct PowerProgressView: View {
         if !points.isEmpty {
             Section {
                 if let last = points.last {
-                    LabeledContent("Now", value: "\(last.value.formatted(.number.precision(.fractionLength(decimals)))) \(unit)")
+                    let value = last.value.formatted(.number.precision(.fractionLength(decimals)))
+                    LabeledContent("Now", value: "\(value) \(unit)")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Now")
+                        .accessibilityValue("\(value) \(spoken)")
                 }
                 Chart(points) { point in
                     LineMark(x: .value("Week", point.date), y: .value(title, point.value))

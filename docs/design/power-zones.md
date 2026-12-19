@@ -16,7 +16,7 @@ Drift" section gives the efficiency (mean power over mean heart rate) of the fir
 10 minutes, and the percentage lost. Under 5 % on a long easy run is a good sign; it only means something on a steady
 run.
 
-**W/kg (IOS-188):** the body mass is read from Apple Health (two years, one reading a day, kept in the local-only
+**W/kg (IOS-188):** the body mass is read from Apple Health (two years, one reading a day; readings older than that stay from earlier reads; kept in the local-only
 profile like the height) when the profile refreshes after an import. The mass used for an activity is the latest reading
 on or before its day, so an old run's W/kg doesn't change with today's weight. The power card gets a caption ("3.4 W/kg
 average · 68 kg"), the detail screen a "Watts per Kilogram" section (average, normalized, body mass), and Power Progress
