@@ -31,9 +31,12 @@ struct PowerProgressViewModelTests {
         return activity
     }
 
-    private func makeViewModel(activities: [Activity], bodyMass: Double? = nil) async throws -> PowerProgressViewModel {
+    private func makeViewModel(
+        activities: [Activity], bodyMass: Double? = nil, bodyMassHistory: [BodyMassReading] = []
+    ) async throws -> PowerProgressViewModel {
         var athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
         if let bodyMass { athlete.bodyMassHistory = [BodyMassReading(date: now.addingTimeInterval(-90 * 86_400), kilograms: bodyMass)] }
+        if !bodyMassHistory.isEmpty { athlete.bodyMassHistory = bodyMassHistory }
         athlete.heartRateZoneHistory = [
             HeartRateZoneSettings(
                 effectiveDate: .distantPast, restingHeartRateBPM: 50, maxHeartRateBPM: 190,
@@ -73,6 +76,26 @@ struct PowerProgressViewModelTests {
         let without = try await makeViewModel(activities: [run(daysAgo: 1), run(daysAgo: 8)])
         await without.load(asOf: now)
         #expect(without.thresholdPerKilogram.isEmpty && without.hasData)
+        #expect(without.lacksBodyMass && !withMass.lacksBodyMass)
+    }
+
+    @Test("each week uses the body mass of its own day (IOS-188)")
+    func perKilogramFollowsMass() async throws {
+        let history = [
+            BodyMassReading(date: now.addingTimeInterval(-100 * 86_400), kilograms: 80),
+            BodyMassReading(date: now.addingTimeInterval(-3 * 86_400), kilograms: 70),
+        ]
+        let viewModel = try await makeViewModel(
+            activities: [run(daysAgo: 1), run(daysAgo: 8)], bodyMassHistory: history)
+        await viewModel.load(asOf: now)
+        let perKilogram = viewModel.thresholdPerKilogram
+        let thresholds = viewModel.threshold
+        #expect(perKilogram.count >= 2)
+        let last = try #require(perKilogram.last), first = try #require(perKilogram.first)
+        let lastWatts = try #require(thresholds.first { $0.date == last.date }).value
+        let firstWatts = try #require(thresholds.first { $0.date == first.date }).value
+        #expect(abs(last.value - lastWatts / 70) < 0.0001, "the last week is after the 70 kg reading")
+        #expect(abs(first.value - firstWatts / 80) < 0.0001, "an earlier week is before it")
     }
 
     @Test("without runs there is no data and no failure")

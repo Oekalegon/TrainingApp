@@ -293,6 +293,9 @@ struct ActivityPowerTests {
         #expect(result.bodyMassKilograms == 80)
         #expect(abs(try #require(result.averageWattsPerKilogram) - 3.0) < 0.001)
         #expect(result.perKilogramCaption?.hasSuffix("average · 80 kg") == true)
+        // Normalized power per kilogram follows the same mass.
+        let normalizedWatts = try #require(result.stats.normalizedWatts)
+        #expect(abs(try #require(result.normalizedWattsPerKilogram) - normalizedWatts / 80) < 0.001)
         #expect(result.spokenPerKilogramCaption?.contains("watts per kilogram on average") == true)
         #expect(result.spokenPerKilogramCaption?.hasSuffix("at 80 kilograms") == true)
         #expect(try #require(makePower(activity: run, duration: 600)).averageWattsPerKilogram == nil)

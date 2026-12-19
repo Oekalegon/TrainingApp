@@ -310,7 +310,16 @@ run with the Watch's running power or a ride with a power meter's cycling power 
   for a run and 20 W for a ride, the top 1 % of the time left out so a spike doesn't stretch the axis.
 - **The detail screen:** the figures, the line large with a value axis, and the histogram; dragging along the line marks
   the same power on the histogram. On the Mac it is the info panel's Power tab.
-- No power per kilogram: the athlete profile has no weight.
+- **Watts per kilogram (IOS-188, 2026-12-19):** with a body mass from Apple Health (`AthleteProfile.bodyMassHistory`, read
+  on every profile refresh, two years at a time, older readings kept) the card gets a caption under the figures ("3.4
+  W/kg average · 68 kg") and the detail screen a "Watts per Kilogram" section (average, normalized, body mass). The mass
+  is the latest reading on or before the activity's day, so an old run doesn't change with today's weight; a run from
+  before the first reading takes the first. Without a mass none of it shows. Body mass is a Health type of its own, so
+  an install that connected earlier is asked through the "Allow cadence and power" banner. VoiceOver says "watts per
+  kilogram", not "W/kg".
+- **Heart rate drift (IOS-188):** on a run or ride of an hour or more the detail screen has a "Heart Rate Drift" section:
+  the power per heart rate of the second half against the first (the first 10 minutes left out), as a percentage with a
+  sentence on what it means. It only means something on a steady effort.
 
 ## The planned workout
 
