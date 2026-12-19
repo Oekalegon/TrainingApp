@@ -3,7 +3,12 @@
 Research note for **IOS-180** (written 2026-12-14). It covers how power, heart rate and pace can be linked to find a
 threshold power, how that threshold can follow the athlete's fitness over time, and the tickets that build it.
 **IOS-180 is built (2026-12-18):** the dated threshold per sport and power source, the zones, the field (More ▸ Power
-Zones) and the coloured power card. IOS-184 (the source of an activity's power) is built too. The estimates (IOS-185 to IOS-188) are not built yet.
+Zones) and the coloured power card. IOS-184 (the source of an activity's power) is built too. The estimates are built up to IOS-187 (2026-12-19): the per-activity efforts (IOS-185), the estimator (IOS-186), and the
+weekly series with the automatic threshold (IOS-187). After every import the app runs the update: a new dated estimate entry is written when the last
+two weekly estimates are good and both more than 3 % from the threshold in effect, in the same direction. A test under
+90 days old is never replaced, nor is a threshold from the last 14 days (so a figure just typed in has time to prove
+itself; a typed-in figure older than that can be replaced). With no threshold yet, the first is written once two weekly
+estimates agree within 3 %. The Athlete tab graphs (IOS-188) are not built yet.
 
 Power zones need one number per sport: a **threshold power**. Cycling calls it FTP (functional threshold power), running
 calls it CP (critical power). Both are the highest power that can be held for a long time (roughly 30–60 minutes) without

@@ -1222,6 +1222,7 @@ public final class MicroCycleViewModel {
         await refreshPeriodCachesIfNeeded(asOf: today, activitiesChanged: true)
         requestWatchSync(asOf: today)
         await checkForMaxHeartRateSuggestion(asOf: today)
+        await updatePowerThresholdsIfDue(asOf: today)
     }
 
     /// Brings the caches up to date after workouts were imported without this view model, by the
@@ -1233,6 +1234,7 @@ public final class MicroCycleViewModel {
     public func activitiesImportedElsewhere(asOf today: Date = .now) async {
         await refreshPeriodCachesIfNeeded(asOf: today, activitiesChanged: true)
         await checkForMaxHeartRateSuggestion(asOf: today)
+        await updatePowerThresholdsIfDue(asOf: today)
     }
 
     /// The empty-state "Connect Health data" action (design doc §2.1): requests authorization,
@@ -1252,6 +1254,7 @@ public final class MicroCycleViewModel {
         await refreshPeriodCachesIfNeeded(asOf: today, activitiesChanged: true)
         requestWatchSync(asOf: today)
         await checkForMaxHeartRateSuggestion(asOf: today)
+        await updatePowerThresholdsIfDue(asOf: today)
     }
 
     /// The athlete screen's "Force Full Resync" action (design doc §2.3): re-imports every
@@ -1270,6 +1273,7 @@ public final class MicroCycleViewModel {
         await refreshPeriodCachesIfNeeded(asOf: today, activitiesChanged: true)
         requestWatchSync(asOf: today)
         await checkForMaxHeartRateSuggestion(asOf: today)
+        await updatePowerThresholdsIfDue(asOf: today)
     }
 
     /// The athlete screen's "Deduplicate Activities" action (MVP1-44): removes duplicate
