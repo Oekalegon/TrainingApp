@@ -481,8 +481,8 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
     then have times and heart rate but no distance); dismissing it hides it for good.
   - **Allow cadence and power** (IOS-130; power and running dynamics since IOS-128): while Health is connected but the
     athlete was never asked to allow step counts, cycling cadence, the running dynamics types or running and cycling
-    power (`ActivityRefreshing.hasUnansweredSeriesAccess()`), so an install that answered about cadence before is asked
-    again. Shown after "Allow routes".
+    power, or body mass (IOS-188, for watts per kilogram) (`ActivityRefreshing.hasUnansweredSeriesAccess()`), so an
+    install that answered about cadence before is asked again. Shown after "Allow routes".
     "Allow Cadence" asks, then fills in the cadence of earlier workouts in the background. Dismissing it hides it
     for good.
 - **What isn't detected**: a Health permission turned off later. HealthKit doesn't say, so there is no

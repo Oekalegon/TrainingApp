@@ -3,8 +3,8 @@ import Observation
 import TrainingCore
 import os
 
-/// The Power Progress screen's data (IOS-188): the threshold power, the aerobic line and the watts per metre a second
-/// of one sport and power source, a point a week.
+/// The Power Progress screen's data (IOS-188): the threshold power, the threshold per kilogram, the aerobic line and the
+/// watts per metre a second of one sport and power source, a point a week.
 ///
 /// The points come from the kit's weekly estimates (`TrainingModel.powerProgress`), so what the graphs show is what the
 /// automatic threshold update (IOS-187) reasons from. A week without enough runs leaves a gap rather than a made-up
@@ -38,7 +38,9 @@ final class PowerProgressViewModel {
     /// The kind of device whose power is shown.
     var source: PowerSource = .assumed(for: .running)
     /// The weekly points last loaded for ``sport`` and ``source``, oldest first.
-    private(set) var points: [WeeklyPowerThreshold] = []
+    private(set) var points: [WeeklyPowerThreshold] = [] {
+        didSet { rebuildSeries() }
+    }
     /// Whether the points are being read.
     private(set) var isLoading = false
     /// Whether the last read failed.
@@ -54,23 +56,33 @@ final class PowerProgressViewModel {
     }
 
     /// The threshold power the estimates chose, in watts.
-    var threshold: [Point] { series { $0.chosen?.watts } }
+    private(set) var threshold: [Point] = []
     /// The threshold power per kilogram of body mass on each week's day, in watts per kilogram (IOS-188). A week without a
-    /// body mass reading leaves a gap, so the graph is empty without any.
-    var thresholdPerKilogram: [Point] {
-        points.compactMap { point in
-            guard let watts = point.estimation.chosen?.watts, let mass = model.athlete.bodyMassKilograms(asOf: point.date)
-            else { return nil }
-            return Point(date: point.date, value: watts / mass)
-        }
-    }
+    /// body mass reading leaves a gap, so the graph is empty without any. Worked out when the points are read, with the
+    /// body mass the profile held then, so a screen that is drawn many times doesn't look the mass up again for every
+    /// week each time.
+    private(set) var thresholdPerKilogram: [Point] = []
     /// The power at the top of heart-rate zone 2, in watts: the aerobic fitness line.
-    var aerobic: [Point] { series { $0.aerobicWatts } }
+    private(set) var aerobic: [Point] = []
+    /// Whether the threshold graph has points but the per-kilogram one has none, because Health gave no body mass: the
+    /// screen says so rather than leaving the graph out silently.
+    var lacksBodyMass: Bool { !threshold.isEmpty && thresholdPerKilogram.isEmpty }
     /// The watts per metre a second on flat ground: the running economy line. Empty for cycling.
     var economy: [Point] { sport == .running ? series { $0.wattsPerMeterPerSecond } : [] }
 
     /// Whether any graph has a point.
     var hasData: Bool { !threshold.isEmpty || !aerobic.isEmpty || !economy.isEmpty }
+
+    private func rebuildSeries() {
+        threshold = series { $0.chosen?.watts }
+        aerobic = series { $0.aerobicWatts }
+        let athlete = model.athlete
+        thresholdPerKilogram = points.compactMap { point in
+            guard let watts = point.estimation.chosen?.watts, let mass = athlete.bodyMassKilograms(asOf: point.date)
+            else { return nil }
+            return Point(date: point.date, value: watts / mass)
+        }
+    }
 
     private func series(_ value: (PowerThresholdEstimation) -> Double?) -> [Point] {
         points.compactMap { point in value(point.estimation).map { Point(date: point.date, value: $0) } }

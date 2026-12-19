@@ -2,11 +2,14 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// Power Progress (IOS-188): the threshold power, the power at the top of heart-rate zone 2 and, for running, the watts
-/// per metre a second, a point a week over about half a year. Reached from Personal Information.
+/// Power Progress (IOS-188): the threshold power, the threshold per kilogram of body mass (when Health has one), the
+/// power at the top of heart-rate zone 2 and, for running, the watts per metre a second, a point a week over about half
+/// a year. Reached from Personal Information.
 ///
 /// - The **threshold power** is the one the estimates chose each week; the app writes a new dated threshold when it has
 ///   moved more than 3 % for two weeks (IOS-187).
+/// - The **threshold per kilogram** is the same threshold over the body mass of each week's day; without a body mass the
+///   graph is left out and a line says why.
 /// - The **aerobic line** is the heart-rate line's power at the top of zone 2. It rises as easy running gets more
 ///   economical, even without hard sessions.
 /// - **Watts per m/s** is the running economy. It should stay fairly flat; a change points at a new watch, new shoes
@@ -38,6 +41,12 @@ struct PowerProgressView: View {
                       footer: "The threshold the estimates chose each week.")
                 graph("Threshold per Kilogram", viewModel.thresholdPerKilogram, unit: "W/kg", spoken: "watts per kilogram",
                       decimals: 2, footer: "The threshold over your body mass from Apple Health on each day.")
+                if viewModel.lacksBodyMass {
+                    Section {
+                        Text("Threshold per kilogram needs your body mass. Allow it for Training in Apple Health, and keep it up to date.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 graph("Aerobic Power", viewModel.aerobic, unit: "W", spoken: "watts",
                       footer: "The power at the top of heart-rate zone 2. It rises as easy running gets more economical.")
                 if viewModel.sport == .running {
