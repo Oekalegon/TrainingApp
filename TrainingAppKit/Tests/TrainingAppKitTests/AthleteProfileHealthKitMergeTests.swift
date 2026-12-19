@@ -213,4 +213,16 @@ struct AthleteProfileHealthKitMergeTests {
         #expect(current?.maxHeartRateBPM == 186)
         #expect(current?.maxHeartRateSource == .manual)
     }
+
+    @Test("body mass readings replace the stored ones, and none from Health keeps what was stored (IOS-188)")
+    func bodyMass() {
+        var athlete = AthleteProfile.fixture()
+        athlete.bodyMassHistory = [BodyMassReading(date: day(-30), kilograms: 71)]
+        let readings = [BodyMassReading(date: day(-5), kilograms: 70), BodyMassReading(date: day(-1), kilograms: 69.5)]
+        let withMass = HealthKitAthleteSnapshot(
+            restingHeartRateBPM: nil, biologicalSex: nil, estimatedMaxHeartRateBPM: nil, bodyMassReadings: readings)
+
+        #expect(athlete.merging(withMass, asOf: day(0)).bodyMassHistory == readings)
+        #expect(athlete.merging(emptySnapshot(), asOf: day(0)).bodyMassHistory == athlete.bodyMassHistory)
+    }
 }

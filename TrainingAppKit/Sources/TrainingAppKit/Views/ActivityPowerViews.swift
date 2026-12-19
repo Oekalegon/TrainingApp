@@ -213,6 +213,9 @@ struct ActivityPowerCard: View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
                 ActivityFigureColumns(columns: 3) { ActivityPowerFigures(power: power) }
+                if let caption = power.perKilogramCaption {
+                    Text(caption).font(.footnote).foregroundStyle(.secondary)
+                }
                 chart
                 ActivityPowerHistogramChart(power: power)
                     .padding(.top, 6)
@@ -269,6 +272,19 @@ struct ActivityPowerDetailScreen: View {
                 }
                 if !power.zoneRows.isEmpty {
                     Section("Time in Zone") { ActivityPowerZonesTable(power: power).padding(.vertical, 4) }
+                }
+                if let average = power.averageWattsPerKilogram, let mass = power.bodyMassKilograms {
+                    Section {
+                        LabeledContent("Average", value: ActivityPower.wattsPerKilogramText(average))
+                        if let normalized = power.normalizedWattsPerKilogram {
+                            LabeledContent("Normalized", value: ActivityPower.wattsPerKilogramText(normalized))
+                        }
+                        LabeledContent("Body Mass", value: "\(mass.formatted(.number.precision(.fractionLength(0...1)))) kg")
+                    } header: {
+                        Text("Watts per Kilogram")
+                    } footer: {
+                        Text("Your body mass from Apple Health on the day of the activity.")
+                    }
                 }
                 if let decoupling = power.decoupling, let text = power.decouplingText {
                     Section {
