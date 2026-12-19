@@ -128,6 +128,9 @@ struct PersonalInformationView: View {
                 NavigationLink(value: MoreRoute.powerProgress) {
                     Label(MoreRoute.powerProgress.title, systemImage: MoreRoute.powerProgress.systemImage)
                 }
+                NavigationLink(value: MoreRoute.gradeCurve) {
+                    Label(MoreRoute.gradeCurve.title, systemImage: MoreRoute.gradeCurve.systemImage)
+                }
             }
         }
         .navigationTitle(MoreRoute.personalInformation.title)
