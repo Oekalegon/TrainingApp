@@ -126,6 +126,18 @@ final class GradeCurveViewModel {
         "\(Int(fit.riseSeconds.rounded())) s rising, \(Int(fit.fallSeconds.rounded())) s falling"
     }
 
+    /// How well the fit predicted the held-back runs' heart rate, own curve against the standard one: "4.0 bpm against 5.0 bpm,
+    /// 20 % lower". `nil` for a fit made before the errors were kept. A fit that was no better reads "no lower" or "3 % higher".
+    static func errorText(_ fit: GradeCostFitRecord, spoken: Bool = false) -> String? {
+        guard let own = fit.personalError, let standard = fit.standardError, let improvement = fit.improvement else { return nil }
+        let unit = spoken ? "beats per minute" : "bpm"
+        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
+        let percent = IntegerFormatStyle<Int>.number
+        let points = Int((improvement * 100).rounded())
+        let comparison = points == 0 ? "no different" : "\(abs(points).formatted(percent)) % \(points > 0 ? "lower" : "higher")"
+        return "\(own.formatted(format)) \(unit) against \(standard.formatted(format)) \(unit), \(comparison)"
+    }
+
     /// ``lagText(_:)`` for VoiceOver, with the unit in words: "40 seconds rising, 65 seconds falling".
     static func spokenLagText(_ fit: GradeCostFitRecord) -> String {
         "\(Int(fit.riseSeconds.rounded())) seconds rising, \(Int(fit.fallSeconds.rounded())) seconds falling"
