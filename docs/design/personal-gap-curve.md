@@ -27,12 +27,13 @@ previous few hundred metres. Two ways to handle it:
 2. **Model the lag (the main method).** Treat heart rate as a delayed, smoothed response to effort:
    `dHR/dt = (HR_steady(effort) − HR) / τ`, with τ separate for rising and falling effort. The effort is speed times the
    candidate cost factor of the grade. Fit, over a window of runs (say 12 weeks):
-   - **an uphill scale** and **a downhill scale** applied to the standard curve (not a free-form curve);
+   - **an uphill scale** and **a downhill scale** applied to the standard curve (not a free-form curve). A scale stretches the factor's distance from the flat cost, `1 + (factor − 1) × scale`, so 1 is the standard curve and the flat cost stays 1;
    - **τ** (rising and falling);
    - the heart-rate-at-effort line (offset and slope), and a slow **drift** term for long runs.
 
-   Every sample is used, including rolling terrain, and the lag is a fitted parameter. The long even grades from
-   method 1 give the starting estimate of τ.
+   Every sample is used, including rolling terrain, and the lag is a fitted parameter. As built, the search starts from
+   two fixed pairs of lags (not from the long even grades of method 1), and each run has its own offset taken out, since
+   the day's heat, fatigue and caffeine move the whole run's heart rate.
 
 A third signal without heart rate, the best 5 minutes uphill against the best 5 minutes flat, has no lag but needs
 all-out efforts, which are rare. Not used.
@@ -43,7 +44,7 @@ all-out efforts, which are rare. Not used.
   standard curve, on runs held back from the fit. Otherwise the standard curve stays.
 - **Enough range.** Each scale is fitted only when there is enough time at its grades (for example at least 30 minutes
   above +4 % and at least 30 minutes below −4 %, over several runs). A scale without enough data stays at 1.
-- **Bounded.** The scales are limited to 0.8–1.2, and shown with their spread. Heat, fatigue and caffeine move heart
+- **Bounded.** The scales are limited to 0.8–1.2. Showing them with their spread is still to do (Athlete tab). Heat, fatigue and caffeine move heart
   rate, so the result is a gentle adjustment and moves slowly (a refit weekly, a change only after two agreeing fits, as
   with the threshold power in IOS-187).
 - **Runs and trail runs only**, as the standard model. No walking or hiking.
@@ -54,7 +55,7 @@ all-out efforts, which are rare. Not used.
 |---|---|
 | **GradeCostModel** (IOS-181) | A `PersonalGradeCostModel` that wraps the standard one with the two scales. GAP everywhere (IOS-133, IOS-182, IOS-183, the power estimates in IOS-186) uses the one in effect for the run's date. |
 | **Athlete tab** | The standard and personal curves side by side, the two scales over time, τ, and how many hours of data each rests on. |
-| **Old activities** | Keep the GAP they were shown with, or are recomputed once when a new curve takes effect (to decide). |
+| **Old activities** | Keep the GAP they were shown with: a run uses the curve in effect on its own day (decided, see below). |
 
 ## Decisions made while building
 
