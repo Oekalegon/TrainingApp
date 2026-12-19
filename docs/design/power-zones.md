@@ -8,7 +8,10 @@ weekly series with the automatic threshold (IOS-187). After every import the app
 two weekly estimates are good and both more than 3 % from the threshold in effect, in the same direction. A test under
 90 days old is never replaced, nor is a threshold from the last 14 days (so a figure just typed in has time to prove
 itself; a typed-in figure older than that can be replaced). With no threshold yet, the first is written once two weekly
-estimates agree within 3 %. The Athlete tab graphs (IOS-188) are not built yet.
+estimates agree within 3 %. **Power Progress (IOS-188, 2026-12-19):** More ▸ Personal Information ▸ Power Progress shows, per sport and power
+source, a point a week over about half a year: the threshold power the estimates chose, the power at the top of
+heart-rate zone 2 (the aerobic line), and for running the watts per m/s. A week without enough runs leaves a gap.
+Decoupling on long runs and W/kg (body mass from Apple Health) are not built yet.
 
 Power zones need one number per sport: a **threshold power**. Cycling calls it FTP (functional threshold power), running
 calls it CP (critical power). Both are the highest power that can be held for a long time (roughly 30–60 minutes) without

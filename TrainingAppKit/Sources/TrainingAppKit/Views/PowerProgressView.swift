@@ -1,0 +1,93 @@
+import Charts
+import SwiftUI
+import TrainingCore
+
+/// Power Progress (IOS-188): the threshold power, the power at the top of heart-rate zone 2 and, for running, the watts
+/// per metre a second, a point a week over about half a year. Reached from Personal Information.
+///
+/// - The **threshold power** is the one the estimates chose each week; the app writes a new dated threshold when it has
+///   moved more than 3 % for two weeks (IOS-187).
+/// - The **aerobic line** is the heart-rate line's power at the top of zone 2. It rises as easy running gets more
+///   economical, even without hard sessions.
+/// - **Watts per m/s** is the running economy. It should stay fairly flat; a change points at a new watch, new shoes
+///   or a change in body weight rather than fitness.
+struct PowerProgressView: View {
+    @State var viewModel: PowerProgressViewModel
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Sport", selection: $viewModel.sport) {
+                    ForEach(PowerProgressViewModel.sports, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                if viewModel.sources.count > 1 {
+                    Picker("Power From", selection: $viewModel.source) {
+                        ForEach(viewModel.sources, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                }
+            }
+            if viewModel.loadFailed {
+                Section { Text("The progress couldn't be read. Try again later.").foregroundStyle(.secondary) }
+            } else if !viewModel.hasData {
+                Section {
+                    Text(viewModel.isLoading ? "Reading…" : "Not enough steady runs yet. The graphs fill in as you run with power and heart rate.")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                graph("Threshold Power", viewModel.threshold, unit: "W", spoken: "watts",
+                      footer: "The threshold the estimates chose each week.")
+                graph("Aerobic Power", viewModel.aerobic, unit: "W", spoken: "watts",
+                      footer: "The power at the top of heart-rate zone 2. It rises as easy running gets more economical.")
+                if viewModel.sport == .running {
+                    graph("Watts per m/s", viewModel.economy, unit: "W per m/s", spoken: "watts per metre a second",
+                          decimals: 1,
+                          footer: "Your running economy on flat ground. A change points at a new watch, new shoes or a change in weight, not fitness.")
+                }
+            }
+        }
+        .navigationTitle(MoreRoute.powerProgress.title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task(id: "\(viewModel.sport.displayName)-\(viewModel.source.rawValue)") { await viewModel.load() }
+    }
+
+    @ViewBuilder
+    private func graph(
+        _ title: String, _ points: [PowerProgressViewModel.Point], unit: String, spoken: String, decimals: Int = 0,
+        footer: String
+    ) -> some View {
+        if !points.isEmpty {
+            Section {
+                if let last = points.last {
+                    LabeledContent("Now", value: "\(last.value.formatted(.number.precision(.fractionLength(decimals)))) \(unit)")
+                }
+                Chart(points) { point in
+                    LineMark(x: .value("Week", point.date), y: .value(title, point.value))
+                        .foregroundStyle(WorkoutColors.power)
+                        .interpolationMethod(.monotone)
+                    PointMark(x: .value("Week", point.date), y: .value(title, point.value))
+                        .foregroundStyle(WorkoutColors.power)
+                        .symbolSize(points.count > 1 ? 20 : 60)
+                }
+                .chartYScale(domain: Self.domain(points))
+                .frame(height: 140)
+                .accessibilityElement()
+                .accessibilityLabel(PowerProgressViewModel.summary(title, points, unit: spoken, decimals: decimals))
+            } header: {
+                Text(title)
+            } footer: {
+                Text(footer)
+            }
+        }
+    }
+
+    /// The y-axis range of a graph: the values with a tenth of their spread above and below, not down from zero, so a
+    /// few percent of change is visible.
+    private static func domain(_ points: [PowerProgressViewModel.Point]) -> ClosedRange<Double> {
+        let values = points.map(\.value)
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        let pad = max((high - low) * 0.1, high * 0.02)
+        return (low - pad)...(high + pad)
+    }
+}
