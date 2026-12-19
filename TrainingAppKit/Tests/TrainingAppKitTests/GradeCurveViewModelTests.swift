@@ -108,6 +108,23 @@ struct GradeCurveViewModelTests {
         #expect(GradeCurveViewModel.lagText(record(weeksAgo: 0, up: 1)) == "38 s rising, 65 s falling")
     }
 
+    @Test("the held-back errors are written own against standard, with how much lower, and are absent on an older fit")
+    func errorTexts() {
+        func fit(own: Double?, standard: Double?) -> GradeCostFitRecord {
+            var fit = record(weeksAgo: 0, up: 1)
+            fit.personalError = own
+            fit.standardError = standard
+            return fit
+        }
+        let one = 4.0.formatted(.number.precision(.fractionLength(1)))
+        let two = 5.0.formatted(.number.precision(.fractionLength(1)))
+        #expect(GradeCurveViewModel.errorText(fit(own: 4, standard: 5)) == "\(one) bpm against \(two) bpm, 20 % lower")
+        #expect(GradeCurveViewModel.errorText(fit(own: 4, standard: 5), spoken: true) == "\(one) beats per minute against \(two) beats per minute, 20 % lower")
+        #expect(GradeCurveViewModel.errorText(fit(own: 5, standard: 5)) == "\(two) bpm against \(two) bpm, no different")
+        #expect(GradeCurveViewModel.errorText(fit(own: 5.2, standard: 5))?.hasSuffix("4 % higher") == true)
+        #expect(GradeCurveViewModel.errorText(fit(own: nil, standard: nil)) == nil)
+    }
+
     // MARK: The weekly fit after an import
 
     /// A 12-minute run over rolling ground, with heart rate, one reading every 5 s.

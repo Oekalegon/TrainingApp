@@ -37,6 +37,12 @@ struct GradeCurveView: View {
                         .accessibilityLabel("Heart rate follows effort")
                         .accessibilityValue(GradeCurveViewModel.spokenLagText(latest))
                     LabeledContent("Better Than Standard", value: latest.isBetter ? "Yes" : "No")
+                    if let error = GradeCurveViewModel.errorText(latest) {
+                        LabeledContent("Heart Rate Error", value: error)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Heart rate error, your curve against the standard one")
+                            .accessibilityValue(GradeCurveViewModel.errorText(latest, spoken: true) ?? error)
+                    }
                 } header: {
                     Text("Latest Fit")
                 } footer: {
