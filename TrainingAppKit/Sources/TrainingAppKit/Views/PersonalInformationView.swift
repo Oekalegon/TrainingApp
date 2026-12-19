@@ -123,6 +123,12 @@ struct PersonalInformationView: View {
             } footer: {
                 Text("New planned workouts start with this venue when the workout allows it.")
             }
+
+            Section {
+                NavigationLink(value: MoreRoute.powerProgress) {
+                    Label(MoreRoute.powerProgress.title, systemImage: MoreRoute.powerProgress.systemImage)
+                }
+            }
         }
         .navigationTitle(MoreRoute.personalInformation.title)
         #if os(iOS)

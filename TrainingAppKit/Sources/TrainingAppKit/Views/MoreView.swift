@@ -173,6 +173,8 @@ struct MoreView: View {
             PaceZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
         case .powerZones:
             PowerZonesView(viewModel: viewModel, microCycleViewModel: microCycleViewModel)
+        case .powerProgress:
+            PowerProgressView(viewModel: PowerProgressViewModel(model: microCycleViewModel.model))
         case .mac:
             if let macUpload { MacConnectionView(viewModel: macUpload) }
         case .appleHealth:

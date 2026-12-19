@@ -1,0 +1,108 @@
+import Foundation
+import Testing
+import TrainingCore
+@testable import TrainingAppKit
+
+/// IOS-188: the Power Progress graphs' data.
+@MainActor
+@Suite("PowerProgressViewModel")
+struct PowerProgressViewModelTests {
+    private let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    /// A run with a 10 minute warm-up and five 5 minute levels on the line watts = 3 × bpm − 230, at 3 m/s.
+    private func run(daysAgo: Double) -> Activity {
+        let start = now.addingTimeInterval(-daysAgo * 86_400)
+        var activity = Activity(source: .healthKit(UUID()), sport: .running, start: start, duration: 2_100)
+        activity.powerSource = .appleWatch
+        var levels: [(seconds: Int, bpm: Double)] = [(600, 100)]
+        levels += [110, 125, 140, 155, 168].map { (300, Double($0)) }
+        var offset = 0
+        for level in levels {
+            for second in 0..<level.seconds {
+                let time = start.addingTimeInterval(Double(offset + second))
+                activity.heartRate.append(HeartRateSample(time: time, bpm: level.bpm))
+                activity.speed.append(SpeedSample(time: time, metersPerSecond: 3))
+                if second % 5 == 0 {
+                    activity.powerSamples = (activity.powerSamples ?? []) + [PowerSample(time: time, watts: 3 * level.bpm - 230)]
+                }
+            }
+            offset += level.seconds
+        }
+        return activity
+    }
+
+    private func makeViewModel(activities: [Activity]) async throws -> PowerProgressViewModel {
+        var athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC", restingHeartRateBPM: 50, maxHeartRateBPM: 190)
+        athlete.heartRateZoneHistory = [
+            HeartRateZoneSettings(
+                effectiveDate: .distantPast, restingHeartRateBPM: 50, maxHeartRateBPM: 190,
+                lactateThresholdHeartRateBPM: 170)
+        ]
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store
+        )
+        try await store.upsert(activities)
+        return PowerProgressViewModel(model: TrainingModel(stores: stores, athlete: athlete))
+    }
+
+    @Test("a week of runs gives a point on each graph, and the weeks before them none")
+    func points() async throws {
+        let viewModel = try await makeViewModel(activities: [run(daysAgo: 1), run(daysAgo: 8)])
+
+        await viewModel.load(asOf: now)
+
+        #expect(viewModel.hasData)
+        #expect(viewModel.threshold.count == 2)
+        #expect(viewModel.threshold.last?.date == now)
+        #expect(viewModel.aerobic.count == 2)
+        #expect(viewModel.economy.last.map { $0.value > 0 } == true)
+        #expect(viewModel.economy.count == 2)
+    }
+
+    @Test("without runs there is no data and no failure")
+    func empty() async throws {
+        let viewModel = try await makeViewModel(activities: [])
+
+        await viewModel.load(asOf: now)
+
+        #expect(!viewModel.hasData && !viewModel.loadFailed && !viewModel.isLoading)
+    }
+
+    @Test("a sport change moves the source to one that fits it, and cycling has no economy graph")
+    func sportChange() async throws {
+        let viewModel = try await makeViewModel(activities: [run(daysAgo: 1)])
+        #expect(viewModel.sources == [.appleWatch, .stryd])
+        viewModel.source = .stryd
+
+        viewModel.sport = .cycling
+
+        #expect(viewModel.source == .powerMeter && viewModel.sources == [.powerMeter])
+        #expect(viewModel.economy.isEmpty)
+        viewModel.sport = .running
+        #expect(viewModel.source == .appleWatch)
+    }
+
+    @Test("another power source's runs are not shown")
+    func otherSource() async throws {
+        let viewModel = try await makeViewModel(activities: [run(daysAgo: 1), run(daysAgo: 8)])
+        viewModel.source = .stryd
+
+        await viewModel.load(asOf: now)
+
+        #expect(!viewModel.hasData)
+    }
+
+    @Test("the spoken summary gives the start, the end and the number of weeks")
+    func summary() {
+        let points = [
+            PowerProgressViewModel.Point(date: now, value: 248),
+            PowerProgressViewModel.Point(date: now.addingTimeInterval(7 * 86_400), value: 255),
+        ]
+        #expect(PowerProgressViewModel.summary("Threshold power", points, unit: "watts")
+            == "Threshold power: from 248 to 255 watts over 2 weeks")
+        #expect(PowerProgressViewModel.summary("Threshold power", [points[0]], unit: "watts") == "Threshold power: 248 watts")
+        #expect(PowerProgressViewModel.summary("Threshold power", [], unit: "watts") == "Threshold power: no data")
+    }
+}
