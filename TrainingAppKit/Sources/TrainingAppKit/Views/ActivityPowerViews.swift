@@ -270,12 +270,28 @@ struct ActivityPowerDetailScreen: View {
                 if !power.zoneRows.isEmpty {
                     Section("Time in Zone") { ActivityPowerZonesTable(power: power).padding(.vertical, 4) }
                 }
+                if let decoupling = power.decoupling, let text = power.decouplingText {
+                    Section {
+                        LabeledContent("Decoupling", value: text)
+                        LabeledContent("First Half", value: Self.efficiencyText(decoupling.firstHalfEfficiency))
+                        LabeledContent("Second Half", value: Self.efficiencyText(decoupling.secondHalfEfficiency))
+                    } header: {
+                        Text("Heart Rate Drift")
+                    } footer: {
+                        Text((power.decouplingMeaning ?? "") + " It only means something on a steady run, and leaves out the first 10 minutes.")
+                    }
+                }
             }
         }
         .detailScreenTitle("Power")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    /// A half's efficiency, in watts for each beat a minute.
+    private static func efficiencyText(_ value: Double) -> String {
+        "\(value.formatted(.number.precision(.fractionLength(2)))) W/bpm"
     }
 
     /// What is under the finger, or the figures when nothing is.
