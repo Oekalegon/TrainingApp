@@ -27,6 +27,38 @@ struct ActivityGradeAdjustedTests {
         ActivityDetailViewModel(activity: activity, athlete: AthleteProfile.fixture(timeZoneIdentifier: "UTC"))
     }
 
+    /// A fit dated `days` from the run's start, with the uphill scale `uphill`.
+    private func fit(days: Double, uphill: Double) -> GradeCostFitRecord {
+        GradeCostFitRecord(
+            date: start.addingTimeInterval(days * 86_400), uphillScale: uphill, downhillScale: 1, riseSeconds: 30,
+            fallSeconds: 60, uphillSeconds: 3_000, downhillSeconds: 3_000, runCount: 12, isBetter: true)
+    }
+
+    private func viewModel(_ activity: Activity, fits: [GradeCostFitRecord]) -> ActivityDetailViewModel {
+        var athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+        athlete.gradeCostFits = fits
+        return ActivityDetailViewModel(activity: activity, athlete: athlete)
+    }
+
+    @Test("the grade-adjusted pace follows the athlete's curve of the run's day, in the chart, the average and the splits (IOS-189)")
+    func personalCurve() throws {
+        let hilly = run(grade: 0.06)
+        let standard = try #require(viewModel(hilly).gradeAdjusted).averageSecondsPerKilometer
+        // A climb that costs more is worth more flat distance, so the grade-adjusted pace is faster.
+        let costlier = viewModel(hilly, fits: [fit(days: -14, uphill: 1.2), fit(days: -7, uphill: 1.2)])
+        let cheaper = viewModel(hilly, fits: [fit(days: -14, uphill: 0.8), fit(days: -7, uphill: 0.8)])
+        #expect(try #require(costlier.gradeAdjusted).averageSecondsPerKilometer < standard)
+        #expect(try #require(cheaper.gradeAdjusted).averageSecondsPerKilometer > standard)
+        let climb = { (model: ActivityDetailViewModel) in
+            model.splitRows(measure: measure).compactMap(\.gradeAdjustedValue).min() ?? 0
+        }
+        #expect(climb(costlier) != climb(viewModel(hilly)))
+
+        // A curve that took effect after the run leaves it as it was.
+        let later = viewModel(hilly, fits: [fit(days: 7, uphill: 1.2), fit(days: 14, uphill: 1.2)])
+        #expect(try #require(later.gradeAdjusted).averageSecondsPerKilometer == standard)
+    }
+
     @Test("a hilly run has a grade-adjusted pace, faster than its pace, on a line at the pace line's times")
     func hilly() throws {
         let model = viewModel(run(grade: 0.06))
