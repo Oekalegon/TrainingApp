@@ -15,6 +15,8 @@ enum MoreRoute: Hashable {
     case powerZones
     /// The threshold power, the aerobic line and watts per metre a second over time (IOS-188), pushed from Personal Information.
     case powerProgress
+    /// The grade-cost curve behind grade-adjusted pace and the athlete's own scales of it (IOS-189), pushed from Personal Information.
+    case gradeCurve
     case appleHealth
     case appleWatch
     case mac
@@ -43,6 +45,7 @@ enum MoreRoute: Hashable {
         case .paceZones: "Pace Zones"
         case .powerZones: "Power Zones"
         case .powerProgress: "Power Progress"
+        case .gradeCurve: "Grade Curve"
         case .appleHealth: "Apple Health"
         case .appleWatch: "Apple Watch"
         case .mac: "Mac"
@@ -68,6 +71,7 @@ enum MoreRoute: Hashable {
         case .paceZones: "figure.run"
         case .powerZones: "bolt.fill"
         case .powerProgress: "chart.line.uptrend.xyaxis"
+        case .gradeCurve: "mountain.2"
         case .appleHealth: "heart.text.square"
         case .appleWatch: "applewatch"
         case .mac: "desktopcomputer"

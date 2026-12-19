@@ -1,7 +1,7 @@
 # A personal grade-adjusted pace curve
 
 Research note for **IOS-189** (written 2026-12-16). It follows the grade-adjusted pace design (IOS-142, IOS-181) and the
-power zone estimates (IOS-180, IOS-186). **Status (2026-12-19):** the kit side is built: `PersonalGradeCostModel`, `GradeCostFitter` (TrainingKit#203), run steps from an activity, the weekly fits on the profile and `gradeCostModel(asOf:)` (TrainingKit#204). Not built: using the curve for GAP, running the weekly fit after an import, and the Athlete screen. Tested on made-up runs only; the numbers below are starting values.
+power zone estimates (IOS-180, IOS-186). **Status (2026-12-19):** the kit side is built: `PersonalGradeCostModel`, `GradeCostFitter` (TrainingKit#203), run steps from an activity, the weekly fits on the profile and `gradeCostModel(asOf:)` (TrainingKit#204). App side built so far (IOS-189): the weekly fit starts after every import (`MicroCycleViewModel.startGradeCostFitIfDue`, in a task of its own, so an import doesn't wait for it) and More ▸ Personal Information ▸ Grade Curve shows the curve in use against the standard one, the two scales over time with the minutes on steep ground each rests on, the lag and whether the latest fit was better. Not built: using the curve for GAP. Tested on made-up runs only; the numbers below are starting values.
 
 The standard grade-cost curve (Minetti uphill, a fitted downhill) is the same for everyone. People differ, mostly on
 steep climbs and on downhills. This note is about a small correction to the standard curve, fitted from the athlete's own
