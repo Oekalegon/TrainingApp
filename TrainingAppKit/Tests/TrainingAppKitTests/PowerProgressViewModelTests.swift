@@ -10,7 +10,7 @@ struct PowerProgressViewModelTests {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
     /// A run with a 10 minute warm-up and five 5 minute levels on the line watts = 3 × bpm − 230, at 3 m/s.
-    private func run(daysAgo: Double) -> Activity {
+    private func run(daysAgo: Double, speedPerBPM: Double = 0) -> Activity {
         let start = now.addingTimeInterval(-daysAgo * 86_400)
         var activity = Activity(source: .healthKit(UUID()), sport: .running, start: start, duration: 2_100)
         activity.powerSource = .appleWatch
@@ -21,7 +21,7 @@ struct PowerProgressViewModelTests {
             for second in 0..<level.seconds {
                 let time = start.addingTimeInterval(Double(offset + second))
                 activity.heartRate.append(HeartRateSample(time: time, bpm: level.bpm))
-                activity.speed.append(SpeedSample(time: time, metersPerSecond: 3))
+                activity.speed.append(SpeedSample(time: time, metersPerSecond: 3 + speedPerBPM * (level.bpm - 140)))
                 if second % 5 == 0 {
                     activity.powerSamples = (activity.powerSamples ?? []) + [PowerSample(time: time, watts: 3 * level.bpm - 230)]
                 }
@@ -63,6 +63,25 @@ struct PowerProgressViewModelTests {
         #expect(viewModel.aerobic.count == 2)
         #expect(viewModel.economy.last.map { $0.value > 0 } == true)
         #expect(viewModel.economy.count == 2)
+    }
+
+    @Test("the aerobic speed is in kilometres an hour, and the aerobic and economy lines have per-kilogram versions (IOS-189)")
+    func easyEffort() async throws {
+        let viewModel = try await makeViewModel(
+            activities: [run(daysAgo: 1, speedPerBPM: 0.02), run(daysAgo: 8, speedPerBPM: 0.02)], bodyMass: 70)
+        await viewModel.load(asOf: now)
+        #expect(viewModel.aerobicSpeed.count == 2)
+        // 3 m/s at 140 bpm, +0.02 m/s per bpm; the top of zone 2 is somewhere between 110 and 168 bpm.
+        let speed = try #require(viewModel.aerobicSpeed.last).value
+        #expect(speed > 2.2 * 3.6 && speed < 4.4 * 3.6)
+        let aerobic = try #require(viewModel.aerobic.last).value
+        #expect(abs(try #require(viewModel.aerobicPerKilogram.last).value - aerobic / 70) < 1e-9)
+        let economy = try #require(viewModel.economy.last).value
+        #expect(abs(try #require(viewModel.economyPerKilogram.last).value - economy / 70) < 1e-9)
+        // Without a body mass there is no per-kilogram line, but the speed one stays.
+        let light = try await makeViewModel(activities: [run(daysAgo: 1, speedPerBPM: 0.02)])
+        await light.load(asOf: now)
+        #expect(light.aerobicPerKilogram.isEmpty && light.economyPerKilogram.isEmpty && !light.aerobicSpeed.isEmpty)
     }
 
     @Test("the threshold per kilogram divides each week's threshold by the mass on its day, and is empty without a mass (IOS-188)")

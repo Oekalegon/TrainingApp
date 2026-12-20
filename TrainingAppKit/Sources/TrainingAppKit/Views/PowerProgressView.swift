@@ -10,10 +10,11 @@ import TrainingCore
 ///   moved more than 3 % for two weeks (IOS-187).
 /// - The **threshold per kilogram** is the same threshold over the body mass of each week's day; without a body mass the
 ///   graph is left out and a line says why.
-/// - The **aerobic line** is the heart-rate line's power at the top of zone 2. It rises as easy running gets more
-///   economical, even without hard sessions.
-/// - **Watts per m/s** is the running economy. It should stay fairly flat; a change points at a new watch, new shoes
-///   or a change in body weight rather than fitness.
+/// - The **speed at easy effort** (running) is the speed-against-heart-rate line read at the top of zone 2 (IOS-189).
+///   Apple's watts come from pace and body mass, so only this one and the per-kilogram graphs follow fitness.
+/// - The **aerobic line** is the heart-rate line's power at the top of zone 2, with a per-kilogram version.
+/// - **Watts per m/s** is the running economy, with a per-kilogram version. It should stay fairly flat; a change points
+///   at a new watch or new shoes.
 struct PowerProgressView: View {
     @State var viewModel: PowerProgressViewModel
 
@@ -43,16 +44,26 @@ struct PowerProgressView: View {
                       decimals: 2, footer: "The threshold over your body mass from Apple Health on each day.")
                 if viewModel.lacksBodyMass {
                     Section {
-                        Text("Threshold per kilogram needs your body mass. Allow it for Training in Apple Health, and keep it up to date.")
+                        Text("The per-kilogram graphs need your body mass. Allow it for Training in Apple Health, and keep it up to date.")
                             .foregroundStyle(.secondary)
                     }
                 }
+                if viewModel.sport == .running {
+                    graph("Speed at Easy Effort", viewModel.aerobicSpeed, unit: "km/h", spoken: "kilometres an hour",
+                          decimals: 1,
+                          footer: "How fast you run on flat ground at the top of heart-rate zone 2. It rises as you get fitter, whatever your weight or watch. Cold weather and tired legs lower it.")
+                }
                 graph("Aerobic Power", viewModel.aerobic, unit: "W", spoken: "watts",
-                      footer: "The power at the top of heart-rate zone 2. It rises as easy running gets more economical.")
+                      footer: "The power at the top of heart-rate zone 2. Apple works watts out from your pace and weight, so losing weight lowers them.")
+                graph("Aerobic Power per Kilogram", viewModel.aerobicPerKilogram, unit: "W/kg", spoken: "watts per kilogram",
+                      decimals: 2, footer: "The same over your body mass from Apple Health on each day.")
                 if viewModel.sport == .running {
                     graph("Watts per m/s", viewModel.economy, unit: "W per m/s", spoken: "watts per metre a second",
                           decimals: 1,
-                          footer: "Your running economy on flat ground. A change points at a new watch, new shoes or a change in weight, not fitness.")
+                          footer: "Apple's running power on flat ground per metre a second. It follows your weight, so a lighter you shows fewer watts.")
+                    graph("Watts per m/s per Kilogram", viewModel.economyPerKilogram, unit: "W/kg per m/s",
+                          spoken: "watts per kilogram and metre a second", decimals: 2,
+                          footer: "The same over your body mass. A change points at a new watch or shoes, not at your weight.")
                 }
             }
         }

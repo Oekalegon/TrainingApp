@@ -195,6 +195,10 @@ IOS-188.
 - **W/kg:** the body mass is read from Apple Health, and W/kg is shown on the power card and in the progression graphs.
   The mass on each activity's date is used, so the W/kg of old runs doesn't change with today's weight.
 - **The aerobic line:** the power at the top of heart-rate zone 2, as it was on each date.
+- **Apple's watts follow weight (found 2026-12-20, IOS-189):** Apple works running power out from pace, grade and body mass,
+  so losing weight lowers every watts graph although fitness is unchanged or better. Power Progress therefore also shows
+  the aerobic power and the watts per m/s per kilogram, and, for running, the **speed at the top of zone 2** (a line of
+  flat speed against heart rate, TrainingKit#209), which follows aerobic fitness whatever the weight or watch.
 - **Updates by itself** (changed from "ask first" the same day): once the estimate has moved more than 3 % and stayed
   there for two weekly estimates, the app writes a new dated threshold without asking. It doesn't overwrite a more
   reliable value, such as a fresh test, ranked as `LactateThresholdSource` ranks heart rate. The change shows in the
