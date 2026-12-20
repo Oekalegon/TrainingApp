@@ -45,6 +45,13 @@ struct GradeCurveViewModelTests {
         #expect(GradeCurveViewModel.spokenLagText(record(weeksAgo: 0, up: 1)) == "38 seconds rising, 65 seconds falling")
     }
 
+    @Test("a fit that ended at the edge of the scale range says so, rather than 'about as well'")
+    func atLimit() {
+        let model = GradeCurveViewModel(model: makeModel(fits: [record(weeksAgo: 0, up: 1.2, better: false)]))
+        #expect(model.statusText(asOf: now).contains("edge of the range"))
+        #expect(!model.statusText(asOf: now).contains("about as well"))
+    }
+
     @Test("one good fit waits for a second; two agreeing ones start the personal curve on the second's day")
     func statuses() {
         let one = GradeCurveViewModel(model: makeModel(fits: [record(weeksAgo: 0, up: 1.1)]))
