@@ -67,10 +67,15 @@ final class PowerProgressViewModel {
     /// The aerobic power per kilogram of body mass on each week's day, in watts per kilogram (IOS-189): the aerobic line
     /// without the weight, which Apple's watts follow.
     private(set) var aerobicPerKilogram: [Point] = []
-    /// The speed at the top of heart-rate zone 2 on flat ground, in kilometres an hour (IOS-189): how fast easy running is at
-    /// a fixed effort. Unlike the watts, which Apple works out from the pace and the mass, it rises with aerobic fitness.
-    /// Empty for cycling.
-    private(set) var aerobicSpeed: [Point] = []
+    /// The pace at the top of heart-rate zone 2 on flat ground, in seconds per kilometre (IOS-189): how fast easy running is
+    /// at a fixed effort. Unlike the watts, which Apple works out from the pace and the mass, it gets faster (a smaller
+    /// number) with aerobic fitness. Empty for cycling.
+    private(set) var aerobicPace: [Point] = []
+    /// The pace of the fastest 5 km stretch inside any run of the last six weeks, in seconds per kilometre, a point a week
+    /// (IOS-189). Running only. It needs no power or heart rate, so snow, weight or a new watch don't bend it.
+    private(set) var bestFiveKilometers: [Point] = []
+    /// The same for 10 km.
+    private(set) var bestTenKilometers: [Point] = []
     /// The watts per metre a second per kilogram on flat ground, in watts per kilogram and metre a second (IOS-189): the
     /// economy line without the weight. Empty for cycling.
     private(set) var economyPerKilogram: [Point] = []
@@ -81,7 +86,9 @@ final class PowerProgressViewModel {
     var economy: [Point] { sport == .running ? series { $0.wattsPerMeterPerSecond } : [] }
 
     /// Whether any graph has a point.
-    var hasData: Bool { !threshold.isEmpty || !aerobic.isEmpty || !economy.isEmpty || !aerobicSpeed.isEmpty }
+    var hasData: Bool { !threshold.isEmpty || !aerobic.isEmpty || !economy.isEmpty || !aerobicPace.isEmpty
+            || !bestFiveKilometers.isEmpty || !bestTenKilometers.isEmpty
+    }
 
     private func rebuildSeries() {
         threshold = series { $0.chosen?.watts }
@@ -97,7 +104,7 @@ final class PowerProgressViewModel {
         thresholdPerKilogram = perKilogram { $0.chosen?.watts }
         aerobicPerKilogram = perKilogram { $0.aerobicWatts }
         economyPerKilogram = sport == .running ? perKilogram { $0.wattsPerMeterPerSecond } : []
-        aerobicSpeed = sport == .running ? series { $0.aerobicSpeed.map { $0 * 3.6 } } : []
+        aerobicPace = sport == .running ? series { $0.aerobicSpeed.flatMap { $0 > 0 ? 1_000 / $0 : nil } } : []
     }
 
     private func series(_ value: (PowerThresholdEstimation) -> Double?) -> [Point] {
@@ -119,12 +126,59 @@ final class PowerProgressViewModel {
             guard request == loadCount else { return }
             points = result
             loadFailed = false
+            await loadBestEfforts(request: request, sport: sport, today: today)
         } catch {
             guard request == loadCount else { return }
             Self.logger.error("Power progress failed: \(error.localizedDescription, privacy: .public)")
             points = []
             loadFailed = true
         }
+    }
+
+    /// Reads the best 5 km and 10 km stretches for running. A failed read leaves those two graphs empty and is logged,
+    /// since the power graphs don't depend on it.
+    private func loadBestEfforts(request: Int, sport: Sport, today: Date) async {
+        guard sport == .running else {
+            bestFiveKilometers = []
+            bestTenKilometers = []
+            return
+        }
+        do {
+            let five = try await model.bestEffortProgress(distance: .kilometers5, weeks: Self.weeks, asOf: today)
+            let ten = try await model.bestEffortProgress(distance: .kilometers10, weeks: Self.weeks, asOf: today)
+            guard request == loadCount else { return }
+            bestFiveKilometers = five.map { Point(date: $0.date, value: $0.secondsPerKilometer) }
+            bestTenKilometers = ten.map { Point(date: $0.date, value: $0.secondsPerKilometer) }
+        } catch {
+            guard request == loadCount else { return }
+            Self.logger.error("Best efforts failed: \(error.localizedDescription, privacy: .public)")
+            bestFiveKilometers = []
+            bestTenKilometers = []
+        }
+    }
+
+    /// The y-axis range of a graph: the values with a tenth of their spread above and below, not down from zero, so a few
+    /// percent of change is visible. A flat or single-point graph gets 2 % of its size, so the range is never empty or
+    /// upside down, also for the negative values a pace graph plots (faster is higher).
+    static func domain(_ points: [Point]) -> ClosedRange<Double> {
+        let values = points.map(\.value)
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        let pad = max((high - low) * 0.1, max(abs(high), abs(low)) * 0.02, 0.001)
+        return (low - pad)...(high + pad)
+    }
+
+    /// What VoiceOver says for a pace graph: the faster end and the slower end are not what matters, where it started and
+    /// where it is now are.
+    ///
+    /// - Parameters:
+    ///   - name: What the graph shows.
+    ///   - points: The graph's points, in seconds per kilometre.
+    ///   - measure: How the athlete reads a pace.
+    static func paceSummary(_ name: String, _ points: [Point], measure: ActivityPaceMeasure) -> String {
+        guard let first = points.first, let last = points.last else { return "\(name): no data" }
+        let from = measure.figureText(measure.value(secondsPerKilometer: first.value))
+        let to = measure.text(measure.value(secondsPerKilometer: last.value))
+        return points.count == 1 ? "\(name): \(to)" : "\(name): from \(from) to \(to) over \(points.count) weeks"
     }
 
     /// What VoiceOver says for a graph: where it started and where it is now.

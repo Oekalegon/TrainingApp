@@ -10,8 +10,11 @@ import TrainingCore
 ///   moved more than 3 % for two weeks (IOS-187).
 /// - The **threshold per kilogram** is the same threshold over the body mass of each week's day; without a body mass the
 ///   graph is left out and a line says why.
-/// - The **speed at easy effort** (running) is the speed-against-heart-rate line read at the top of zone 2 (IOS-189).
-///   Apple's watts come from pace and body mass, so only this one and the per-kilogram graphs follow fitness.
+/// - The **best 10 km and 5 km pace** (running) is the fastest stretch of that distance inside any run of the last six
+///   weeks (IOS-189), a plain measure that needs no power or heart rate.
+/// - The **pace at easy effort** (running) is the speed-against-heart-rate line read at the top of zone 2 (IOS-189),
+///   written as a pace. Apple's watts come from pace and body mass, so only this, the best paces and the per-kilogram
+///   graphs follow fitness.
 /// - The **aerobic line** is the heart-rate line's power at the top of zone 2, with a per-kilogram version.
 /// - **Watts per m/s** is the running economy, with a per-kilogram version. It should stay fairly flat; a change points
 ///   at a new watch or new shoes.
@@ -49,9 +52,12 @@ struct PowerProgressView: View {
                     }
                 }
                 if viewModel.sport == .running {
-                    graph("Speed at Easy Effort", viewModel.aerobicSpeed, unit: "km/h", spoken: "kilometres an hour",
-                          decimals: 1,
-                          footer: "How fast you run on flat ground at the top of heart-rate zone 2. It rises as you get fitter, whatever your weight or watch. Cold weather and tired legs lower it.")
+                    paceGraph("Best 10 km Pace", viewModel.bestTenKilometers,
+                              footer: "Your fastest 10 km inside any run of the last six weeks. It needs no power or heart rate, so weight, a new watch and snow-covered ground bend it far less than the other graphs. It isn't a race: a fast finish counts.")
+                    paceGraph("Best 5 km Pace", viewModel.bestFiveKilometers,
+                              footer: "The same for 5 km.")
+                    paceGraph("Pace at Easy Effort", viewModel.aerobicPace,
+                              footer: "How fast you run on flat ground at the top of heart-rate zone 2. It gets faster as you get fitter, whatever your weight or watch. Cold weather, snow and tired legs slow it.")
                 }
                 graph("Aerobic Power", viewModel.aerobic, unit: "W", spoken: "watts",
                       footer: "The power at the top of heart-rate zone 2. Apple works watts out from your pace and weight, so losing weight lowers them.")
@@ -72,6 +78,50 @@ struct PowerProgressView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task(id: "\(viewModel.sport.displayName)-\(viewModel.source.rawValue)") { await viewModel.load() }
+    }
+
+    /// A graph of paces in seconds per kilometre, written as the athlete reads a pace ("5:48 /km") with faster higher up,
+    /// in the pace colour of the activity screen (blue); power graphs are pink.
+    @ViewBuilder
+    private func paceGraph(_ title: String, _ points: [PowerProgressViewModel.Point], footer: String) -> some View {
+        if !points.isEmpty, let measure = ActivityPaceMeasure(sport: .running, system: .deviceDefault) {
+            let plotted = points.map {
+                PowerProgressViewModel.Point(date: $0.date, value: measure.plotted(measure.value(secondsPerKilometer: $0.value)))
+            }
+            Section {
+                if let last = points.last {
+                    let text = measure.text(measure.value(secondsPerKilometer: last.value))
+                    LabeledContent("Now", value: text)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Now")
+                        .accessibilityValue(text)
+                }
+                Chart(plotted) { point in
+                    LineMark(x: .value("Week", point.date), y: .value(title, point.value))
+                        .foregroundStyle(Color.blue)
+                        .interpolationMethod(.monotone)
+                    PointMark(x: .value("Week", point.date), y: .value(title, point.value))
+                        .foregroundStyle(Color.blue)
+                        .symbolSize(points.count > 1 ? 20 : 60)
+                }
+                .chartYScale(domain: PowerProgressViewModel.domain(plotted))
+                .chartYAxis {
+                    AxisMarks { value in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let plottedValue = value.as(Double.self) { Text(measure.figureText(-plottedValue)) }
+                        }
+                    }
+                }
+                .frame(height: 140)
+                .accessibilityElement()
+                .accessibilityLabel(PowerProgressViewModel.paceSummary(title, points, measure: measure))
+            } header: {
+                Text(title)
+            } footer: {
+                Text(footer)
+            }
+        }
     }
 
     @ViewBuilder
@@ -96,7 +146,7 @@ struct PowerProgressView: View {
                         .foregroundStyle(WorkoutColors.power)
                         .symbolSize(points.count > 1 ? 20 : 60)
                 }
-                .chartYScale(domain: Self.domain(points))
+                .chartYScale(domain: PowerProgressViewModel.domain(points))
                 .frame(height: 140)
                 .accessibilityElement()
                 .accessibilityLabel(PowerProgressViewModel.summary(title, points, unit: spoken, decimals: decimals))
@@ -106,14 +156,5 @@ struct PowerProgressView: View {
                 Text(footer)
             }
         }
-    }
-
-    /// The y-axis range of a graph: the values with a tenth of their spread above and below, not down from zero, so a
-    /// few percent of change is visible.
-    private static func domain(_ points: [PowerProgressViewModel.Point]) -> ClosedRange<Double> {
-        let values = points.map(\.value)
-        guard let low = values.min(), let high = values.max() else { return 0...1 }
-        let pad = max((high - low) * 0.1, high * 0.02)
-        return (low - pad)...(high + pad)
     }
 }
