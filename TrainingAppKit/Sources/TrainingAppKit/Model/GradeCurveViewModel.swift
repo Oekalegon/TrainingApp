@@ -73,6 +73,10 @@ final class GradeCurveViewModel {
             if better {
                 return "The latest fit is clearly better than the standard curve. Your own curve starts when the next week's fit agrees with it."
             }
+            // A scale at the edge of its range says the search chased noise, usually in the altitude; it is never counted.
+            if let latest, latest.reachesLimit {
+                return "The latest fit ended at the edge of the range a scale may take (±20 %), which usually means noise in the altitude readings, so it isn't trusted. The standard curve stays in use."
+            }
             // With no scale fitted both curves are the standard one, so "no better" would only mean "nothing to compare".
             if let latest, !Self.hasEnoughSteepTime(latest.uphillSeconds), !Self.hasEnoughSteepTime(latest.downhillSeconds) {
                 return "Not enough time on steep ground yet to fit your own curve: it needs 30 minutes on climbs above +4 % or on descents below −4 %. The standard curve stays in use."
