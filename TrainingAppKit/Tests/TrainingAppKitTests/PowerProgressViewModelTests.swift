@@ -65,15 +65,15 @@ struct PowerProgressViewModelTests {
         #expect(viewModel.economy.count == 2)
     }
 
-    @Test("the aerobic speed is in kilometres an hour, and the aerobic and economy lines have per-kilogram versions (IOS-189)")
+    @Test("the aerobic pace is in seconds per kilometre, and the aerobic and economy lines have per-kilogram versions (IOS-189)")
     func easyEffort() async throws {
         let viewModel = try await makeViewModel(
             activities: [run(daysAgo: 1, speedPerBPM: 0.02), run(daysAgo: 8, speedPerBPM: 0.02)], bodyMass: 70)
         await viewModel.load(asOf: now)
-        #expect(viewModel.aerobicSpeed.count == 2)
+        #expect(viewModel.aerobicPace.count == 2)
         // 3 m/s at 140 bpm, +0.02 m/s per bpm; the top of zone 2 is somewhere between 110 and 168 bpm.
-        let speed = try #require(viewModel.aerobicSpeed.last).value
-        #expect(speed > 2.2 * 3.6 && speed < 4.4 * 3.6)
+        let pace = try #require(viewModel.aerobicPace.last).value
+        #expect(pace > 1_000 / 4.4 && pace < 1_000 / 2.2)
         let aerobic = try #require(viewModel.aerobic.last).value
         #expect(abs(try #require(viewModel.aerobicPerKilogram.last).value - aerobic / 70) < 1e-9)
         let economy = try #require(viewModel.economy.last).value
@@ -81,7 +81,52 @@ struct PowerProgressViewModelTests {
         // Without a body mass there is no per-kilogram line, but the speed one stays.
         let light = try await makeViewModel(activities: [run(daysAgo: 1, speedPerBPM: 0.02)])
         await light.load(asOf: now)
-        #expect(light.aerobicPerKilogram.isEmpty && light.economyPerKilogram.isEmpty && !light.aerobicSpeed.isEmpty)
+        #expect(light.aerobicPerKilogram.isEmpty && light.economyPerKilogram.isEmpty && !light.aerobicPace.isEmpty)
+    }
+
+    @Test("the best 5 km and 10 km are paces in seconds per kilometre, for running only (IOS-189)")
+    func bestEfforts() async throws {
+        // 3 m/s for the whole run: 5 km takes 1,667 s and 10 km 3,333 s, a pace of 333 s/km.
+        let viewModel = try await makeViewModel(activities: [run(daysAgo: 1), run(daysAgo: 8)], bodyMass: 70)
+        await viewModel.load(asOf: now)
+        // The runs are 35 minutes at 3 m/s, 6.3 km: a 5 km stretch fits, a 10 km one doesn't.
+        #expect(viewModel.bestTenKilometers.isEmpty)
+        #expect(abs(try #require(viewModel.bestFiveKilometers.last).value - 1_000 / 3) < 1)
+        let long = try await makeViewModel(activities: [longRun(daysAgo: 3)])
+        await long.load(asOf: now)
+        #expect(abs(try #require(long.bestTenKilometers.last).value - 1_000 / 3) < 1)
+        #expect(abs(try #require(long.bestFiveKilometers.last).value - 1_000 / 3) < 1)
+        long.sport = .cycling
+        await long.load(asOf: now)
+        #expect(long.bestFiveKilometers.isEmpty && long.bestTenKilometers.isEmpty)
+        let summary = PowerProgressViewModel.paceSummary(
+            "Best 10 km pace", long.bestTenKilometers, measure: ActivityPaceMeasure(sport: .running, system: .metric)!)
+        #expect(summary == "Best 10 km pace: no data")
+    }
+
+    /// A run of 4,000 s at 3 m/s with power, so it counts for the power graphs too.
+    private func longRun(daysAgo: Double) -> Activity {
+        var activity = run(daysAgo: daysAgo)
+        let start = activity.start
+        activity.duration = 4_000
+        activity.speed = (0...800).map { SpeedSample(time: start.addingTimeInterval(Double($0) * 5), metersPerSecond: 3) }
+        return activity
+    }
+
+    @Test("a graph's range pads its values, also a single or a flat one and the negative values of a pace graph (IOS-189)")
+    func domain() {
+        func points(_ values: [Double]) -> [PowerProgressViewModel.Point] {
+            values.enumerated().map { PowerProgressViewModel.Point(date: now.addingTimeInterval(Double($0.offset) * 86_400), value: $0.element) }
+        }
+        let spread = PowerProgressViewModel.domain(points([240, 260]))
+        #expect(abs(spread.lowerBound - 234.8) < 1e-9 && abs(spread.upperBound - 265.2) < 1e-9)
+        for values in [[-333.0], [-333.0, -333.0], [250.0]] {
+            let range = PowerProgressViewModel.domain(points(values))
+            #expect(range.lowerBound < values[0] && range.upperBound > values[0])
+        }
+        let pace = PowerProgressViewModel.domain(points([-360, -330]))
+        #expect(pace.lowerBound < -360 && pace.upperBound > -330)
+        #expect(PowerProgressViewModel.domain([]) == 0...1)
     }
 
     @Test("the threshold per kilogram divides each week's threshold by the mass on its day, and is empty without a mass (IOS-188)")
@@ -147,7 +192,9 @@ struct PowerProgressViewModelTests {
 
         await viewModel.load(asOf: now)
 
-        #expect(!viewModel.hasData)
+        // The power graphs are of the source; the best paces are of the runs, whatever watch measured their power.
+        #expect(viewModel.threshold.isEmpty && viewModel.aerobic.isEmpty && viewModel.economy.isEmpty)
+        #expect(viewModel.aerobicPace.isEmpty)
     }
 
     @Test("the spoken summary gives the start, the end and the number of weeks")

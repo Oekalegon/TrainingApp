@@ -199,6 +199,11 @@ IOS-188.
   so losing weight lowers every watts graph although fitness is unchanged or better. Power Progress therefore also shows
   the aerobic power and the watts per m/s per kilogram, and, for running, the **speed at the top of zone 2** (a line of
   flat speed against heart rate, TrainingKit#209), which follows aerobic fitness whatever the weight or watch.
+- **Paces, not speeds, and the best paces (2026-12-20, IOS-189):** every running graph of speed is written as a pace and drawn in
+  the pace colour (blue; pink is for power), faster higher up. Snow and cold slow easy running at a fixed heart rate, so
+  the heart-rate based lines understate fitness in winter. Power Progress therefore also shows the **best 10 km and 5 km
+  pace**: the fastest stretch of that distance inside any run of the last six weeks, a point a week (TrainingKit#212,
+  from the stored best efforts). It needs no power or heart rate, and isn't a race: a fast finish counts.
 - **Updates by itself** (changed from "ask first" the same day): once the estimate has moved more than 3 % and stayed
   there for two weekly estimates, the app writes a new dated threshold without asking. It doesn't overwrite a more
   reliable value, such as a fresh test, ranked as `LactateThresholdSource` ranks heart rate. The change shows in the
