@@ -44,7 +44,7 @@ struct PowerProgressView: View {
                       decimals: 2, footer: "The threshold over your body mass from Apple Health on each day.")
                 if viewModel.lacksBodyMass {
                     Section {
-                        Text("Threshold per kilogram needs your body mass. Allow it for Training in Apple Health, and keep it up to date.")
+                        Text("The per-kilogram graphs need your body mass. Allow it for Training in Apple Health, and keep it up to date.")
                             .foregroundStyle(.secondary)
                     }
                 }
