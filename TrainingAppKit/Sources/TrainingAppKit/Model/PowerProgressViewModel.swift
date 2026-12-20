@@ -64,6 +64,16 @@ final class PowerProgressViewModel {
     private(set) var thresholdPerKilogram: [Point] = []
     /// The power at the top of heart-rate zone 2, in watts: the aerobic fitness line.
     private(set) var aerobic: [Point] = []
+    /// The aerobic power per kilogram of body mass on each week's day, in watts per kilogram (IOS-189): the aerobic line
+    /// without the weight, which Apple's watts follow.
+    private(set) var aerobicPerKilogram: [Point] = []
+    /// The speed at the top of heart-rate zone 2 on flat ground, in kilometres an hour (IOS-189): how fast easy running is at
+    /// a fixed effort. Unlike the watts, which Apple works out from the pace and the mass, it rises with aerobic fitness.
+    /// Empty for cycling.
+    private(set) var aerobicSpeed: [Point] = []
+    /// The watts per metre a second per kilogram on flat ground, in watts per kilogram and metre a second (IOS-189): the
+    /// economy line without the weight. Empty for cycling.
+    private(set) var economyPerKilogram: [Point] = []
     /// Whether the threshold graph has points but the per-kilogram one has none, because Health gave no body mass: the
     /// screen says so rather than leaving the graph out silently.
     var lacksBodyMass: Bool { !threshold.isEmpty && thresholdPerKilogram.isEmpty }
@@ -71,17 +81,23 @@ final class PowerProgressViewModel {
     var economy: [Point] { sport == .running ? series { $0.wattsPerMeterPerSecond } : [] }
 
     /// Whether any graph has a point.
-    var hasData: Bool { !threshold.isEmpty || !aerobic.isEmpty || !economy.isEmpty }
+    var hasData: Bool { !threshold.isEmpty || !aerobic.isEmpty || !economy.isEmpty || !aerobicSpeed.isEmpty }
 
     private func rebuildSeries() {
         threshold = series { $0.chosen?.watts }
         aerobic = series { $0.aerobicWatts }
         let athlete = model.athlete
-        thresholdPerKilogram = points.compactMap { point in
-            guard let watts = point.estimation.chosen?.watts, let mass = athlete.bodyMassKilograms(asOf: point.date)
-            else { return nil }
-            return Point(date: point.date, value: watts / mass)
+        func perKilogram(_ value: (PowerThresholdEstimation) -> Double?) -> [Point] {
+            points.compactMap { point in
+                guard let watts = value(point.estimation), let mass = athlete.bodyMassKilograms(asOf: point.date)
+                else { return nil }
+                return Point(date: point.date, value: watts / mass)
+            }
         }
+        thresholdPerKilogram = perKilogram { $0.chosen?.watts }
+        aerobicPerKilogram = perKilogram { $0.aerobicWatts }
+        economyPerKilogram = sport == .running ? perKilogram { $0.wattsPerMeterPerSecond } : []
+        aerobicSpeed = sport == .running ? series { $0.aerobicSpeed.map { $0 * 3.6 } } : []
     }
 
     private func series(_ value: (PowerThresholdEstimation) -> Double?) -> [Point] {
