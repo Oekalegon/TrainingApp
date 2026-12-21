@@ -2,10 +2,30 @@ import Charts
 import SwiftUI
 import TrainingCore
 
-/// "Other Times" on the planned workout view (IOS-134): the grade-adjusted pace and the average power of each time the
-/// athlete did this workout's template with similar settings, a point on the day it was done. Points only, not a line,
-/// since the runs are days or weeks apart and differ a little in their settings; the run of the plan being shown, when it
-/// is done, is larger and outlined. Faster is higher on the pace graph, as on the other pace graphs.
+/// "Other Times" in the planned workout card of a done activity (IOS-134): the graphs of the template's earlier runs, or the
+/// line saying why there are none, with what the graphs are made of under them.
+struct TemplateProgressSection: View {
+    let result: TemplateProgressResult
+
+    var body: some View {
+        if let charts = result.charts {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Other Times").font(.headline)
+                TemplateProgressChartsCard(charts: charts)
+                Text(charts.basis).font(.caption).foregroundStyle(.secondary)
+            }
+        } else if let hint = result.hint {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Other Times").font(.headline)
+                Text(hint).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// The grade-adjusted pace and the average power of each time the athlete did this activity's template with similar settings,
+/// a point on the day it was done with a line through them (IOS-134). The run being shown has a larger point inside a
+/// gradient halo. Faster is higher on the pace graph, as on the other pace graphs.
 struct TemplateProgressChartsCard: View {
     let charts: TemplateProgressCharts
 
@@ -31,14 +51,22 @@ struct TemplateProgressChartsCard: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline.weight(.semibold))
-            Chart(points) { point in
-                PointMark(x: .value("Date", point.date), y: .value(title, point.value))
-                    .foregroundStyle(color)
-                    .symbolSize(point.isThisRun ? 90 : 36)
-                if point.isThisRun {
+            Chart {
+                // The halo first, so the line and the points lie over it.
+                ForEach(points.filter(\.isThisRun)) { point in
                     PointMark(x: .value("Date", point.date), y: .value(title, point.value))
                         .foregroundStyle(.clear)
-                        .symbol { Circle().strokeBorder(Color.primary, lineWidth: 1.5).frame(width: 12, height: 12) }
+                        .symbol { Self.halo(color) }
+                }
+                ForEach(points) { point in
+                    LineMark(x: .value("Date", point.date), y: .value(title, point.value))
+                        .foregroundStyle(color.opacity(0.45))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                }
+                ForEach(points) { point in
+                    PointMark(x: .value("Date", point.date), y: .value(title, point.value))
+                        .foregroundStyle(color)
+                        .symbolSize(point.isThisRun ? 90 : 36)
                 }
             }
             .chartYScale(domain: domain)
@@ -53,5 +81,12 @@ struct TemplateProgressChartsCard: View {
             .accessibilityLabel(summary)
         }
         .padding(.vertical, 6)
+    }
+
+    /// The glow round this run's point: the colour at its centre fading to nothing at the edge.
+    private static func halo(_ color: Color) -> some View {
+        Circle()
+            .fill(RadialGradient(colors: [color.opacity(0.6), color.opacity(0)], center: .center, startRadius: 0, endRadius: 18))
+            .frame(width: 36, height: 36)
     }
 }

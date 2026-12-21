@@ -45,6 +45,8 @@ struct ActivityDetailView: View {
     var loadOwnTags: () async -> [ActivityTag] = { [] }
     /// Makes a course of the activity's track (IOS-164); no "Save as Course" without it.
     var courses: CoursesViewModel?
+    /// Reads the other times the linked plan's template was done (IOS-134); `nil` when there are none to show.
+    var loadProgression: () async -> TemplateProgressResult? = { nil }
     @Environment(\.dismiss) private var dismiss
     /// The pieces this activity was joined from, loaded once by `.task`; empty for an ordinary one.
     @State private var components: [Activity] = []
@@ -71,6 +73,8 @@ struct ActivityDetailView: View {
     @State private var highlightedStep: Int?
     /// Whether the planned workout detail screen (IOS-126) is pushed.
     @State private var isShowingPlan = false
+    /// The other times the plan's template was done, read by `.task` (IOS-134); `nil` until then and without a template.
+    @State private var progression: TemplateProgressResult?
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
     /// name doesn't jump from one header into the other.
     @State private var hasLookedForRoute = false
@@ -335,6 +339,8 @@ struct ActivityDetailView: View {
                 ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, supply: routeMap.supply)
             }
         }
+        // Read again when the activity is linked to another plan or loses its link.
+        .task(id: viewModel.planLinkContext?.linkedPlan?.id) { progression = await loadProgression() }
         .task {
             components = await loadComponents()
             // The task runs again on the way back from the full-screen map; the map already made is kept.
@@ -407,6 +413,7 @@ struct ActivityDetailView: View {
     private func planLinkSection(_ context: PlanLinkContext) -> some View {
         Section {
             planLinkRows(context, isUnderCard: false)
+            if let progression { TemplateProgressSection(result: progression) }
         } header: {
             Text("Planned Workout")
         }
@@ -492,6 +499,7 @@ struct ActivityDetailView: View {
             // One row, so no list separator or row margins come between the card and its table.
             VStack(alignment: .leading, spacing: Self.planCardSpacing) {
                 ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
+                if let progression { TemplateProgressSection(result: progression) }
                 // The planned steps against what was done, as the splits table is under its chart (IOS-141).
                 if let measure = paceMeasure, viewModel.chartData.hasPace {
                     ActivityStepBars(

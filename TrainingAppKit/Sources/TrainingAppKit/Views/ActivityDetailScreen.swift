@@ -38,7 +38,8 @@ struct ActivityDetailScreen: View {
             onUnlinkPlan: { changed(await viewModel.unlinkActivity(shown)) },
             onEdit: { edit in changed(await viewModel.editActivity(shown, with: edit) != nil) },
             loadOwnTags: { await viewModel.ownActivityTags() },
-            courses: courses
+            courses: courses,
+            loadProgression: { await viewModel.templateProgress(for: shown) }
         )
         .task { if courses == nil { courses = CoursesViewModel(model: viewModel.model) } }
         // A new activity loads its own route, place and parts.
