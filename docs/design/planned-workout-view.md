@@ -145,7 +145,9 @@ Asked for 2026-12-13; the questions were settled the same day:
   compares with a flat one; the grade-adjusted pace uses the cost curve of the run's own day, as everywhere else.
 - Points only, no line: the runs are days or weeks apart and differ a little in their settings. The pace graph has faster
   higher, as the other pace graphs; the run of the plan being shown, when done, is larger and outlined.
-- A graph needs two runs, so a workout done once has no card, and a series without two runs (no power on one of them)
+- A workout made from a template but with no graphs shows the section with one grey line saying how many earlier runs were
+  found and that only runs done as a plan count, so a missing graph can be told from a missing run.
+- A graph needs two runs, so a workout done once has no graphs, and a series without two runs (no power on one of them)
   is left out. `TemplateProgressCharts` holds the series and the VoiceOver summaries; `PlannedWorkoutDetailViewModel.
   loadProgression()` reads them (all plans, whatever the loaded window) and drops a result when the plan has since moved
   to another workout. Not compared: the steps one by one, or pace at the same heart rate; the whole-run average is the
