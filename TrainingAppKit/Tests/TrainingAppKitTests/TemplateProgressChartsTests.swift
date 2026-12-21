@@ -76,26 +76,42 @@ struct TemplateProgressChartsTests {
         #expect(charts.labelIsLeading(charts.pace[3]) && charts.labelIsLeading(charts.pace[4]))
     }
 
-    @Test("the fitted curve: a line through two points, a parabola through four, samples across the dates")
-    func curve() throws {
-        let line = try #require(TemplateProgressCharts.fit(xs: [0, 1], ys: [2, 4], degree: 1))
-        #expect(abs(line[0] - 2) < 1e-9 && abs(line[1] - 2) < 1e-9)
-        let parabola = try #require(TemplateProgressCharts.fit(xs: [0, 0.25, 0.5, 0.75, 1], ys: [1, 0.5625, 0.25, 0.0625, 0], degree: 2))
-        #expect(abs(parabola[0] - 1) < 1e-9 && abs(parabola[1] + 2) < 1e-9 && abs(parabola[2] - 1) < 1e-9, "y = (1 - x)^2")
-        #expect(TemplateProgressCharts.fit(xs: [0.5, 0.5], ys: [1, 2], degree: 1) == nil, "one date has no line")
-        #expect(TemplateProgressCharts.fit(xs: [0], ys: [1], degree: 1) == nil)
-    }
-
-    @Test("the curve starts at the first run's date and ends at the last")
-    func curveSamples() async throws {
+    @Test("two runs: the curve passes through both points, from the first run's date to the last")
+    func curveTwo() async throws {
         let (store, model) = try await makeModel()
         _ = try await addRun(model, store: store, days: 1, watts: nil)
         let plan = try await addRun(model, store: store, days: 5, speed: 3.4, watts: nil)
         let charts = try #require(try await shown(plan, store: store, model: model)?.charts)
-        #expect(charts.curve.count == TemplateProgressCharts.curveSamples)
-        #expect(charts.curve.first?.date == charts.pace.first?.date && charts.curve.last?.date == charts.pace.last?.date)
-        let first = try #require(charts.curve.first), last = try #require(charts.curve.last)
-        #expect(abs(first.value - charts.pace[0].value) < 1e-6 && abs(last.value - charts.pace[1].value) < 1e-6, "two points: the line is through both")
+        #expect(charts.curve.map(\.date) == charts.pace.map(\.date))
+        #expect(charts.curve.map(\.value) == charts.pace.map(\.value), "nothing to average with two runs")
+    }
+
+    @Test("the curve is a moving average over three runs, and the ends keep their own value")
+    func movingAverage() async throws {
+        let (store, model) = try await makeModel()
+        let speeds = [3.0, 3.6, 3.0, 3.6, 3.0]
+        var plan: PlannedActivity?
+        for (index, speed) in speeds.enumerated() { plan = try await addRun(model, store: store, days: Double(index + 1), speed: speed) }
+        let last = try #require(plan)
+        let charts = try #require(try await shown(last, store: store, model: model)?.charts)
+        let values = charts.pace.map(\.value), curve = charts.curve.map(\.value)
+        #expect(curve.count == 5)
+        #expect(curve[0] == values[0] && curve[4] == values[4])
+        #expect(abs(curve[1] - (values[0] + values[1] + values[2]) / 3) < 1e-9)
+        #expect(abs(curve[2] - (values[1] + values[2] + values[3]) / 3) < 1e-9)
+        #expect(abs(curve[3] - (values[2] + values[3] + values[4]) / 3) < 1e-9)
+    }
+
+    @Test("only the slowest, the fastest and the shown run have a label")
+    func labeled() async throws {
+        let (store, model) = try await makeModel()
+        let speeds = [3.0, 3.8, 2.6, 3.2, 3.4]
+        var plan: PlannedActivity?
+        for (index, speed) in speeds.enumerated() { plan = try await addRun(model, store: store, days: Double(index + 1), speed: speed) }
+        let last = try #require(plan)
+        let charts = try #require(try await shown(last, store: store, model: model)?.charts)
+        let expected = [charts.pace[1].id, charts.pace[2].id, charts.pace[4].id]
+        #expect(charts.labeledIDs == Set(expected), "fastest 3.8, slowest 2.6 and the shown last run")
     }
 
     @Test("a graph needs two runs; with one there is a line and no graphs")

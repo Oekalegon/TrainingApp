@@ -33,7 +33,7 @@ struct TemplateProgressSection: View {
 }
 
 /// The grade-adjusted pace of each time the athlete did this activity's template with similar settings (IOS-134): a point on
-/// the day it was done, each with its pace beside it, and a fitted curve through them. The activity being shown has a larger
+/// the day it was done, and a moving average through them. The activity being shown has a larger
 /// point inside a gradient halo. Faster is higher, as on the other pace graphs; there is no value axis, the labels say it.
 struct TemplateProgressChartsCard: View {
     let charts: TemplateProgressCharts
@@ -59,6 +59,11 @@ struct TemplateProgressChartsCard: View {
                     PointMark(x: .value("Date", point.date), y: .value("Pace", point.value))
                         .foregroundStyle(color)
                         .symbolSize(point.isThisRun ? 70 : 28)
+                }
+                // Only the slowest, the fastest and this run have their pace written beside them.
+                ForEach(charts.pace.filter { charts.labeledIDs.contains($0.id) }) { point in
+                    PointMark(x: .value("Date", point.date), y: .value("Pace", point.value))
+                        .foregroundStyle(.clear)
                         .annotation(
                             position: charts.labelIsLeading(point) ? .leading : .trailing, spacing: 4,
                             overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))

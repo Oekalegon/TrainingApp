@@ -148,10 +148,12 @@ shows it (corrected 2026-12-21; the first version put it here by mistake).
   (TrainingKit#215): the same template and every parameter within 20 % of the larger of the two values, so 32 to 50
   minutes match a 40-minute workout, either way round, and 60 does not. The figures cover the whole run, so a hilly run
   compares with a flat one; the grade-adjusted pace uses the cost curve of the run's own day.
-- The graph is small (70 pt) with its title ("Grade-Adjusted Pace (/km)") above it in small grey type, no value axis and no
-  explanation under it. Each point has its pace beside it, on its left unless it is in the first fifth of the graph's width,
-  then on its right; labels are kept inside the graph. A fitted curve runs through the points, in the graph's colour and
-  fainter: a straight line for two or three runs, a least-squares parabola from four. Faster is higher. The activity
+- The graph is small (about 70 pt of plot, over a date axis) with its title ("Grade-Adjusted Pace (/km)") above it in small
+  grey type, no value axis and no explanation under it, in the grade-adjusted pace colour (cyan). Only the slowest run, the
+  fastest and the one shown have their pace beside them, on the left unless the point is in the first fifth of the graph's
+  width, then on the right; labels are kept inside the graph. A moving average runs through the points, fainter: the mean of
+  each run and its neighbours on both sides (three runs, five from ten runs on), the first and last runs keeping their own
+  value, and the points themselves with fewer than three runs. Faster is higher. The activity
   being shown has a larger point inside a gradient halo.
 - Power is not graphed here (asked for 2026-12-21); the kit still has each run's average power.
 - A workout made from a template but with no graph shows one grey line saying how many earlier runs were found and that

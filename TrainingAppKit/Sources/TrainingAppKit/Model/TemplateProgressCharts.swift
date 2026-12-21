@@ -3,7 +3,7 @@ import TrainingCore
 
 /// The progression of a done activity's template as the activity screen's planned workout card draws it (IOS-134): a
 /// point for each time the athlete did the template with similar settings, in grade-adjusted pace, over the date it was
-/// done, with a fitted curve through them.
+/// done, with a moving average through them.
 ///
 /// The figures come from the kit's ``TemplateProgression``, which does the matching (same template, every parameter within
 /// 20 %). The graph needs at least two points to be a progression; with fewer there is no chart at all
@@ -24,18 +24,21 @@ struct TemplateProgressCharts: Equatable {
     /// The fewest points the graph needs.
     static let minimumPoints = 2
 
-    /// How many points the fitted curve is drawn with.
-    static let curveSamples = 25
+    /// How many runs on each side the moving average takes in (a window of three runs).
+    static let averageReach = 1
+
+    /// From this many runs on the moving average takes in one more run on each side (a window of five), to smooth a long history.
+    static let longHistory = 10
 
     /// The share of the graph's width, from its left edge, where a label has no room to its left.
     static let leftMargin = 0.2
 
-    /// One sample of the fitted curve.
+    /// One sample of the moving average.
     struct CurvePoint: Identifiable, Equatable {
         /// The sample's position along the curve.
         let id: Int
         let date: Date
-        /// The fitted value, plotted as the points are.
+        /// The averaged value, plotted as the points are.
         let value: Double
     }
 
@@ -99,41 +102,27 @@ struct TemplateProgressCharts: Equatable {
         return point.date.timeIntervalSince(first) / last.timeIntervalSince(first) >= Self.leftMargin
     }
 
-    /// The fitted curve through the points: a least-squares parabola from four points on, a straight line with fewer,
-    /// sampled at ``curveSamples`` evenly spaced dates from the first run to the last. Empty when all runs are on one date.
+    /// The moving average of the pace along the runs, one sample at each run's date, oldest first: each is the mean of the
+    /// run and its neighbours on both sides (``averageReach`` of them, or fewer near the ends, so the first and last runs
+    /// keep their own value). With fewer than three runs there is nothing to average and the curve passes through the
+    /// points. Empty when all runs are on one date.
     var curve: [CurvePoint] {
         guard let first = pace.first?.date, let last = pace.last?.date, last > first else { return [] }
-        let span = last.timeIntervalSince(first)
-        let xs = pace.map { $0.date.timeIntervalSince(first) / span }
-        guard let coefficients = Self.fit(xs: xs, ys: pace.map(\.value), degree: pace.count >= 4 ? 2 : 1) else { return [] }
-        return (0..<Self.curveSamples).map { index in
-            let x = Double(index) / Double(Self.curveSamples - 1)
-            let y = coefficients.reversed().reduce(0) { $0 * x + $1 }
-            return CurvePoint(id: index, date: first.addingTimeInterval(x * span), value: y)
+        let reach = pace.count >= Self.longHistory ? Self.averageReach + 1 : Self.averageReach
+        return pace.indices.map { index in
+            let half = min(reach, index, pace.count - 1 - index)
+            let window = pace[(index - half)...(index + half)]
+            return CurvePoint(id: index, date: pace[index].date, value: window.reduce(0) { $0 + $1.value } / Double(window.count))
         }
     }
 
-    /// The coefficients, lowest power first, of the least-squares polynomial of `degree` through the points; `nil` when the
-    /// points don't determine one.
-    static func fit(xs: [Double], ys: [Double], degree: Int) -> [Double]? {
-        let size = degree + 1
-        guard xs.count == ys.count, xs.count >= size else { return nil }
-        // The normal equations, a (degree + 1) square system.
-        var matrix = Array(repeating: Array(repeating: 0.0, count: size + 1), count: size)
-        for row in 0..<size {
-            for column in 0..<size { matrix[row][column] = xs.reduce(0) { $0 + pow($1, Double(row + column)) } }
-            matrix[row][size] = zip(xs, ys).reduce(0) { $0 + $1.1 * pow($1.0, Double(row)) }
-        }
-        for pivot in 0..<size {
-            guard let best = (pivot..<size).max(by: { abs(matrix[$0][pivot]) < abs(matrix[$1][pivot]) }),
-                  abs(matrix[best][pivot]) > 1e-12 else { return nil }
-            matrix.swapAt(pivot, best)
-            for row in 0..<size where row != pivot {
-                let factor = matrix[row][pivot] / matrix[pivot][pivot]
-                for column in pivot...size { matrix[row][column] -= factor * matrix[pivot][column] }
-            }
-        }
-        return (0..<size).map { matrix[$0][size] / matrix[$0][$0] }
+    /// The runs whose pace is written beside them: the slowest, the fastest and the one shown. The labels of the rest would
+    /// crowd a graph with many runs, and the curve and the points say the rest.
+    var labeledIDs: Set<UUID> {
+        var ids = Set(pace.filter(\.isThisRun).map(\.id))
+        if let fastest = pace.max(by: { $0.value < $1.value }) { ids.insert(fastest.id) }
+        if let slowest = pace.min(by: { $0.value < $1.value }) { ids.insert(slowest.id) }
+        return ids
     }
 
     /// What VoiceOver says for the graph: how many runs, the first, the latest and the one shown.
