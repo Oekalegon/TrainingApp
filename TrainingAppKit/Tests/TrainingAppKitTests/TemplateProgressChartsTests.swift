@@ -58,8 +58,11 @@ struct TemplateProgressChartsTests {
         #expect(plotted[1] > plotted[0], "faster is higher")
         #expect(charts.runCount == 2)
         #expect(charts.basis.hasPrefix("2 runs of this workout"))
-        #expect(charts.powerSummary == "Average power, 2 runs. First 200 watts, latest 210 watts.")
+        #expect(charts.powerSummary == "Average power, 2 runs. First 200 watts, latest 210 watts. This run 210 watts.")
         #expect(charts.paceSummary?.hasPrefix("Grade-adjusted pace, 2 runs. First ") == true)
+        #expect(charts.paceSummary?.contains(" This run ") == true, "VoiceOver says which run is the shown one")
+        #expect(charts.paceTitle == "Grade-Adjusted Pace (/km)" && charts.powerTitle == "Average Power (W)")
+        #expect(charts.basis.contains("every setting within 10 %"))
     }
 
     @Test("a graph needs two runs; with one there is no card")
@@ -97,6 +100,7 @@ struct TemplateProgressChartsTests {
         await viewModel.loadProgression(distanceSystem: .metric)
         let charts = try #require(viewModel.progressionCharts)
         #expect(charts.power.count == 2 && charts.power.allSatisfy { !$0.isThisRun })
+        #expect(charts.powerSummary?.contains("This run") == false, "a plan not done has no run of its own")
     }
 
     @Test("a workout without a template has no card, and a different length of workout is not counted")

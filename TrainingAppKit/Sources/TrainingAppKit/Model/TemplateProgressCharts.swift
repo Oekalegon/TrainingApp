@@ -64,20 +64,30 @@ struct TemplateProgressCharts: Equatable {
     /// What the footer says the graphs are made of.
     var basis: String {
         let runs = runCount == 1 ? "1 run" : "\(runCount) runs"
-        return "\(runs) of this workout with similar settings, each step within 10 %. The pace is grade-adjusted and the "
-            + "average covers the whole run, so a hilly run compares with a flat one."
+        return "\(runs) of this workout with similar settings: every setting within 10 % of this one. The pace is "
+            + "grade-adjusted, and both figures cover the whole run, so a hilly run can be compared with a flat one."
     }
+
+    /// The pace graph's title, with its unit, as the axis shows only the figures ("Grade-Adjusted Pace (/km)").
+    var paceTitle: String {
+        "Grade-Adjusted Pace" + (measure.map { " (\($0.unitText))" } ?? "")
+    }
+
+    /// The power graph's title, with its unit.
+    let powerTitle = "Average Power (W)"
 
     /// What VoiceOver says for the pace graph: how many runs, the first and the latest.
     var paceSummary: String? {
         guard let measure, let first = pace.first, let last = pace.last else { return nil }
         func spoken(_ point: Point) -> String { measure.text(measure.value(secondsPerKilometer: point.value)) }
         return "Grade-adjusted pace, \(pace.count) runs. First \(spoken(first)), latest \(spoken(last))."
+            + (pace.first(where: \.isThisRun).map { " This run \(spoken($0))." } ?? "")
     }
 
     /// What VoiceOver says for the power graph: how many runs, the first and the latest.
     var powerSummary: String? {
         guard let first = power.first, let last = power.last else { return nil }
         return "Average power, \(power.count) runs. First \(Int(first.value.rounded())) watts, latest \(Int(last.value.rounded())) watts."
+            + (power.first(where: \.isThisRun).map { " This run \(Int($0.value.rounded())) watts." } ?? "")
     }
 }
