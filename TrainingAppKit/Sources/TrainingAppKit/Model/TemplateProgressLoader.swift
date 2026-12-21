@@ -2,10 +2,10 @@ import Foundation
 import os
 import TrainingCore
 
-/// What the activity screen's "Matched Workouts" shows for a done activity (IOS-134): the graph, or, for a workout made from a
-/// template that has none, a line saying why.
+/// What the activity screen's "Matched Workouts" shows for a done activity (IOS-134): the graph, or, for a workout made
+/// from a template that has none, a line saying why.
 struct TemplateProgressResult: Equatable {
-    /// The graphs; `nil` when neither figure has two runs.
+    /// The graph; `nil` when fewer than two runs have a grade-adjusted pace.
     let charts: TemplateProgressCharts?
     /// Why there are no graphs; `nil` when there are, or when the workout has no template.
     let hint: String?
