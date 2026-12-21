@@ -320,7 +320,8 @@ struct WorkoutInspectorView: View {
         let measure = paceMeasure(activity)
         switch shownTab {
         case .summary:
-            CompletedSummaryForm(entry: entry, completed: completed, date: dateText(withTime: true))
+            CompletedSummaryForm(
+                entry: entry, completed: completed, date: dateText(withTime: true), showSteps: { chosenTab = .steps })
         case .heartRate:
             ActivityHeartRateDetailScreen(viewModel: activity)
         case .pace:
@@ -456,6 +457,8 @@ private struct CompletedSummaryForm: View {
     let entry: MonthCalendarViewModel.Entry
     let completed: MonthCalendarViewModel.EntryDetails.Completed
     let date: String
+    /// Shows the Steps tab, which the plan card opens as on the iPhone.
+    var showSteps: () -> Void = {}
 
     var body: some View {
         let activity = completed.activity
@@ -473,7 +476,10 @@ private struct CompletedSummaryForm: View {
             if let notes = activity.activity.notes {
                 Section("Notes") { Text(notes) }
             }
-            if let name = completed.plannedName {
+            // The iPhone's planned workout card: the plan's figures against what was done, and how much was completed.
+            if let comparison = activity.planComparison {
+                Section("Planned Workout") { ActivityPlanCard(comparison: comparison, onSelect: showSteps) }
+            } else if let name = completed.plannedName {
                 Section("Planned Workout") { LabeledContent("Completes", value: name) }
             }
         }
