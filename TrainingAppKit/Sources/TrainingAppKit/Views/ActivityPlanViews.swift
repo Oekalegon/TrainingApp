@@ -265,3 +265,42 @@ private struct AfterPlanRowView: View {
         .accessibilityAddTraits(isHighlighted ? .isSelected : [])
     }
 }
+
+/// The planned workout card of a done activity with its step bars, steps table and Matched Workouts (IOS-126, IOS-134,
+/// IOS-141), as the activity screen has them in one row, so no list separator or margins come between them. The Mac's
+/// Summary tab uses it too.
+struct ActivityPlannedWorkoutBlock: View {
+    let viewModel: ActivityDetailViewModel
+    let comparison: ActivityPlanComparison
+    /// How the sport's pace is measured, or `nil` for a sport without one.
+    let measure: ActivityPaceMeasure?
+    /// The template's earlier runs; `nil` for none.
+    let progression: TemplateProgressResult?
+    /// Opens the plan's detail screen.
+    let onSelect: () -> Void
+    @State private var highlightedStep: Int?
+
+    private static let spacing: CGFloat = 8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            ActivityPlanCard(comparison: comparison, onSelect: onSelect)
+            // The planned steps against what was done, as the splits table is under its chart (IOS-141).
+            if let measure, viewModel.chartData.hasPace {
+                ActivityStepBars(
+                    viewModel: viewModel, comparison: comparison, measure: measure, highlightedStep: highlightedStep,
+                    spacing: Self.spacing)
+            }
+            if !comparison.steps.isEmpty {
+                ActivityIntervalsTable(
+                    steps: comparison.steps, measure: measure,
+                    // Without the bars there is nothing to highlight on.
+                    shownStepIDs: measure != nil && viewModel.chartData.hasPace
+                        ? Set(viewModel.chartData.steps.map(\.id)) : [],
+                    highlighted: $highlightedStep)
+            }
+            // The same workout's earlier times, under the steps (IOS-134).
+            if let progression { TemplateProgressSection(result: progression) }
+        }
+    }
+}

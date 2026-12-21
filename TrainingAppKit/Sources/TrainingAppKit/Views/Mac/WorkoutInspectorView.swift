@@ -12,6 +12,8 @@ struct WorkoutInspectorView: View {
     let entry: MonthCalendarViewModel.Entry
     @State private var details: MonthCalendarViewModel.EntryDetails?
     @State private var hasRead = false
+    /// The template's earlier runs for the Steps tab (IOS-134, APP-76).
+    @State private var progression: TemplateProgressResult?
     @Environment(\.activityRouteSource) private var routeSource
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
@@ -62,6 +64,14 @@ struct WorkoutInspectorView: View {
             routeMap = map
             positions = map.map { ActivityRoutePositions(route: $0.route) }
         }
+        // The template's earlier runs for the Steps tab (IOS-134); read again after a reload or a new plan link, and a read
+        // a newer one cancels never writes its result.
+        .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
+            progression = nil
+            guard let activity = completedActivity else { return }
+            let result = await TemplateProgressLoader.load(forActivity: activity, model: viewModel.model)
+            if !Task.isCancelled { progression = result }
+        }
         // Read again when the plan's course changes, or after a reload (a rename on the Courses side).
         .task(id: CourseKey(courseID: planCourseID, revision: viewModel.revision)) {
             course = await CourseViewModel.loaded(
@@ -110,6 +120,11 @@ struct WorkoutInspectorView: View {
 
     /// The completed workout shown, whose route is put on a map. Reading the route puts the blocks its map lacks
     /// first in line to be built.
+    private var completedActivity: Activity? {
+        guard case .completed(let completed) = details?.content else { return nil }
+        return completed.activity.activity
+    }
+
     private var completedActivityID: UUID? {
         guard case .completed(let completed) = details?.content else { return nil }
         return completed.activity.activity.id
@@ -321,7 +336,7 @@ struct WorkoutInspectorView: View {
         switch shownTab {
         case .summary:
             CompletedSummaryForm(
-                entry: entry, completed: completed, date: dateText(withTime: true), showSteps: { chosenTab = .steps })
+                entry: entry, completed: completed, date: dateText(withTime: true), progression: progression, showSteps: { chosenTab = .steps })
         case .heartRate:
             ActivityHeartRateDetailScreen(viewModel: activity)
         case .pace:
@@ -351,7 +366,7 @@ struct WorkoutInspectorView: View {
             } else {
                 ScrollView {
                     WorkoutStepCardList(blocks: completed.steps, afterPlan: completed.after)
-                        .padding()
+                    .padding()
                 }
             }
         case .dynamics:
@@ -458,6 +473,7 @@ private struct CompletedSummaryForm: View {
     let completed: MonthCalendarViewModel.EntryDetails.Completed
     let date: String
     /// Shows the Steps tab, which the plan card opens as on the iPhone.
+    let progression: TemplateProgressResult?
     var showSteps: () -> Void = {}
 
     var body: some View {
@@ -478,7 +494,12 @@ private struct CompletedSummaryForm: View {
             }
             // The iPhone's planned workout card: the plan's figures against what was done, and how much was completed.
             if let comparison = activity.planComparison {
-                Section("Planned Workout") { ActivityPlanCard(comparison: comparison, onSelect: showSteps) }
+                Section("Planned Workout") {
+                    ActivityPlannedWorkoutBlock(
+                        viewModel: activity, comparison: comparison,
+                        measure: ActivityPaceMeasure(sport: sport, system: .deviceDefault), progression: progression,
+                        onSelect: showSteps)
+                }
             } else if let name = completed.plannedName {
                 Section("Planned Workout") { LabeledContent("Completes", value: name) }
             }

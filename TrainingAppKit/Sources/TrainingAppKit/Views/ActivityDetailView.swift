@@ -69,8 +69,6 @@ struct ActivityDetailView: View {
     @State private var isShowingPower = false
     /// The best effort marked on the pace chart (IOS-140).
     @State private var highlightedEffort: BestEffortDistance?
-    /// The planned step highlighted from the table under the step bars.
-    @State private var highlightedStep: Int?
     /// Whether the planned workout detail screen (IOS-126) is pushed.
     @State private var isShowingPlan = false
     /// The other times the plan's template was done, read by `.task` (IOS-134); `nil` until then and without a template.
@@ -502,25 +500,9 @@ struct ActivityDetailView: View {
     private func plannedWorkoutSection(_ comparison: ActivityPlanComparison) -> some View {
         Section {
             // One row, so no list separator or row margins come between the card and its table.
-            VStack(alignment: .leading, spacing: Self.planCardSpacing) {
-                ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
-                // The planned steps against what was done, as the splits table is under its chart (IOS-141).
-                if let measure = paceMeasure, viewModel.chartData.hasPace {
-                    ActivityStepBars(
-                        viewModel: viewModel, comparison: comparison, measure: measure, highlightedStep: highlightedStep,
-                        spacing: Self.planCardSpacing)
-                }
-                if !comparison.steps.isEmpty {
-                    ActivityIntervalsTable(
-                        steps: comparison.steps, measure: paceMeasure,
-                        // Without the bars there is nothing to highlight on.
-                        shownStepIDs: paceMeasure != nil && viewModel.chartData.hasPace
-                            ? Set(viewModel.chartData.steps.map(\.id)) : [],
-                        highlighted: $highlightedStep)
-                }
-                // The same workout's earlier times, under the steps (IOS-134).
-                if let progression { TemplateProgressSection(result: progression) }
-            }
+            ActivityPlannedWorkoutBlock(
+                viewModel: viewModel, comparison: comparison, measure: paceMeasure, progression: progression,
+                onSelect: { isShowingPlan = true })
             if let planLinkContext = viewModel.planLinkContext {
                 planLinkRows(planLinkContext, isUnderCard: true)
             }
@@ -529,8 +511,6 @@ struct ActivityDetailView: View {
         }
     }
 
-    /// Between the planned workout card, its step bars and their table.
-    private static let planCardSpacing: CGFloat = 8
 
     /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
