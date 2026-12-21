@@ -37,7 +37,7 @@ struct TemplateProgressSection: View {
 /// point inside a gradient halo. Faster is higher, as on the other pace graphs; there is no value axis, the labels say it.
 struct TemplateProgressChartsCard: View {
     let charts: TemplateProgressCharts
-    private let color = Color.blue
+    private let color = Color.cyan  // the grade-adjusted pace colour, as on the activity graph
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
