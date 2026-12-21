@@ -1,11 +1,11 @@
 import Foundation
 import TrainingCore
 
-/// The progression of a planned workout's template as the planned workout view draws it (IOS-134): a point for each time the
-/// athlete did the template with similar settings, in grade-adjusted pace and in average power, over the date it was done.
+/// The progression of a done activity's template as the activity screen's planned workout card draws it (IOS-134): a
+/// point for each time the athlete did the template with similar settings, in grade-adjusted pace and in average power, over the date it was done.
 ///
 /// The figures come from the kit's ``TemplateProgression``, which does the matching (same template, every parameter within
-/// 10 %). Each graph needs at least two points to be a progression; a series with fewer is left out, and with neither there
+/// 20 %). Each graph needs at least two points to be a progression; a series with fewer is left out, and with neither there
 /// are no charts at all (``init(progression:thisActivityID:measure:)`` returns `nil`). When the plan is itself done, its own
 /// run is marked in each graph.
 struct TemplateProgressCharts: Equatable {
@@ -55,15 +55,16 @@ struct TemplateProgressCharts: Equatable {
 
     /// What the Other Times section says when a workout made from a template has no graphs: how many earlier runs were
     /// found and why that is not enough, so a missing graph can be told from a missing run. Only runs linked to a plan can be
-    /// found, which the line says, since a run imported without a plan has no template.
+    /// found, which the line says, since a run imported without a plan has no template. The run being shown is one of them
+    /// when it has altitude or power, so none found means it has neither.
     ///
     /// - Parameter progression: What the kit found for the workout.
     static func hint(for progression: TemplateProgression) -> String {
         let percent = Int((TemplateProgression.defaultTolerance * 100).rounded())
         switch progression.entries.count {
         case 0:
-            return "No earlier runs of this workout with similar settings (every setting within \(percent) %) are linked "
-                + "to a plan. Only runs done as a plan count."
+            return "No run of this workout with similar settings (every setting within \(percent) %) has altitude or power "
+                + "data. Only runs done as a plan count."
         case 1:
             return "1 earlier run of this workout with similar settings found. The graphs start at \(minimumPoints) runs."
         case let count:

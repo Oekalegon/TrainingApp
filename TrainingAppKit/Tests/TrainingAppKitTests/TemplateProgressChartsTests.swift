@@ -43,14 +43,19 @@ struct TemplateProgressChartsTests {
         return plan
     }
 
-    @Test("a plan loads the earlier runs of its template, its own marked, and plots the pace faster-is-higher")
+    /// What the activity screen shows for the activity that completed `plan`.
+    private func shown(_ plan: PlannedActivity, store: InMemoryStore, model: TrainingModel) async throws -> TemplateProgressResult? {
+        let id = try #require(plan.completedActivityID)
+        let activity = try #require(try await store.activities(ids: [id])[id])
+        return await TemplateProgressLoader.load(for: plan, activity: activity, model: model, distanceSystem: .metric)
+    }
+
+    @Test("a done activity loads the earlier runs of its template, its own marked, and plots the pace faster-is-higher")
     func loadsRuns() async throws {
         let (store, model) = try await makeModel()
         _ = try await addRun(model, store: store, days: 1, watts: 200)
-        let shown = try await addRun(model, store: store, days: 3, minutes: 42, speed: 3.2, watts: 210)
-        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: shown, scheduler: nil)
-        await viewModel.loadProgression(distanceSystem: .metric)
-        let charts = try #require(viewModel.progressionCharts)
+        let plan = try await addRun(model, store: store, days: 3, minutes: 42, speed: 3.2, watts: 210)
+        let charts = try #require(try await shown(plan, store: store, model: model)?.charts)
         #expect(charts.power.map(\.value) == [200, 210])
         #expect(charts.pace.count == 2 && charts.pace[1].value < charts.pace[0].value, "the faster run has fewer seconds a km")
         #expect(charts.pace.map(\.isThisRun) == [false, true])
@@ -65,83 +70,92 @@ struct TemplateProgressChartsTests {
         #expect(charts.basis.contains("every setting within 20 %"), "the footer follows the kit's tolerance")
     }
 
-    @Test("a graph needs two runs; with one there is no card")
+    @Test("a graph needs two runs; with one there is a line and no graphs")
     func needsTwo() async throws {
         let (store, model) = try await makeModel()
         let only = try await addRun(model, store: store, days: 1, watts: 200)
-        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: only, scheduler: nil)
-        await viewModel.loadProgression(distanceSystem: .metric)
-        #expect(viewModel.progressionCharts == nil)
-        #expect(viewModel.progressionHint == "1 earlier run of this workout with similar settings found. The graphs start at 2 runs.")
+        let result = try #require(try await shown(only, store: store, model: model))
+        #expect(result.charts == nil)
+        #expect(result.hint == "1 earlier run of this workout with similar settings found. The graphs start at 2 runs.")
     }
 
     @Test("a series without enough runs is left out: power from one run, pace from two")
     func seriesAlone() async throws {
         let (store, model) = try await makeModel()
         _ = try await addRun(model, store: store, days: 1, watts: 200)
-        let shown = try await addRun(model, store: store, days: 2)
-        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: shown, scheduler: nil)
-        await viewModel.loadProgression(distanceSystem: .metric)
-        let charts = try #require(viewModel.progressionCharts)
+        let plan = try await addRun(model, store: store, days: 2)
+        let charts = try #require(try await shown(plan, store: store, model: model)?.charts)
         #expect(charts.pace.count == 2)
         #expect(charts.power.isEmpty, "only one run has power")
         #expect(charts.powerSummary == nil)
     }
 
-    @Test("a plan not done yet shows the earlier runs with none marked")
-    func futurePlan() async throws {
-        let (store, model) = try await makeModel()
-        _ = try await addRun(model, store: store, days: 1, watts: 200)
-        _ = try await addRun(model, store: store, days: 2, watts: 205)
-        let workout = try template.instantiate(values: ["duration": 2400])
-        try await model.add(workout)
-        let future = PlannedActivity(workoutID: workout.id, date: origin.addingTimeInterval(86_400 * 5))
-        try await model.add(future)
-        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: future, scheduler: nil)
-        await viewModel.loadProgression(distanceSystem: .metric)
-        let charts = try #require(viewModel.progressionCharts)
-        #expect(charts.power.count == 2 && charts.power.allSatisfy { !$0.isThisRun })
-        #expect(charts.powerSummary?.contains("This run") == false, "a plan not done has no run of its own")
-    }
-
-    @Test("a workout without a template has no card, and a different length of workout is not counted")
+    @Test("runs of another length are not counted; a workout without a template has nothing to show")
     func otherWorkouts() async throws {
         let (store, model) = try await makeModel()
         _ = try await addRun(model, store: store, days: 1, watts: 200)
-        let shown = try await addRun(model, store: store, days: 2, minutes: 90, watts: 210)
-        let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: shown, scheduler: nil)
-        await viewModel.loadProgression(distanceSystem: .metric)
-        #expect(viewModel.progressionCharts == nil, "the 90-minute run stands alone")
-        #expect(viewModel.progressionHint?.hasPrefix("1 earlier run") == true, "it finds itself only")
+        let long = try await addRun(model, store: store, days: 2, minutes: 90, watts: 210)
+        let result = try #require(try await shown(long, store: store, model: model))
+        #expect(result.charts == nil, "the 90-minute run stands alone")
+        #expect(result.hint?.hasPrefix("1 earlier run") == true, "it finds itself only")
 
         let plain = StructuredWorkout(name: "Plain", sport: .running, blocks: [])
         try await model.add(plain)
-        let plainPlan = PlannedActivity(workoutID: plain.id, date: origin.addingTimeInterval(86_400 * 6))
+        let activity = Activity(source: .manual, sport: .running, start: origin.addingTimeInterval(86_400 * 6), duration: 600)
+        try await store.upsert([activity])
+        let plainPlan = PlannedActivity(workoutID: plain.id, date: activity.start, completedActivityID: activity.id)
         try await model.add(plainPlan)
-        let plainModel = PlannedWorkoutDetailViewModel(model: model, plan: plainPlan, scheduler: nil)
-        await plainModel.loadProgression(distanceSystem: .metric)
-        #expect(plainModel.progressionCharts == nil)
-        #expect(plainModel.progressionHint == nil, "a workout without a template says nothing")
+        let plainResult = try await shown(plainPlan, store: store, model: model)
+        #expect(plainResult == nil, "a workout without a template says nothing")
     }
 
-    @Test("a template never done as a plan says only linked runs count; with graphs there is no hint")
+    @Test("a run with no altitude or power and no others says so; with graphs there is no hint")
     func hints() async throws {
         let (store, model) = try await makeModel()
         let workout = try template.instantiate(values: ["duration": 2700])
         try await model.add(workout)
-        let plan = PlannedActivity(workoutID: workout.id, date: origin.addingTimeInterval(86_400 * 4))
+        let bare = Activity(source: .manual, sport: .running, start: origin.addingTimeInterval(86_400), duration: 600)
+        try await store.upsert([bare])
+        let plan = PlannedActivity(workoutID: workout.id, date: bare.start, completedActivityID: bare.id)
         try await model.add(plan)
-        let none = PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil)
-        await none.loadProgression(distanceSystem: .metric)
-        #expect(none.progressionCharts == nil)
-        #expect(none.progressionHint?.contains("linked to a plan") == true)
-        #expect(none.progressionHint?.contains("20 %") == true)
+        let none = try #require(try await shown(plan, store: store, model: model))
+        #expect(none.charts == nil)
+        #expect(none.hint?.contains("altitude or power") == true)
+        #expect(none.hint?.contains("20 %") == true)
 
-        _ = try await addRun(model, store: store, days: 1, minutes: 45, watts: 200)
-        let shown = try await addRun(model, store: store, days: 2, minutes: 45, watts: 210)
-        let two = PlannedWorkoutDetailViewModel(model: model, plan: shown, scheduler: nil)
-        await two.loadProgression(distanceSystem: .metric)
-        #expect(two.progressionCharts != nil && two.progressionHint == nil)
+        _ = try await addRun(model, store: store, days: 2, minutes: 45, watts: 200)
+        let plan2 = try await addRun(model, store: store, days: 3, minutes: 45, watts: 210)
+        let two = try #require(try await shown(plan2, store: store, model: model))
+        #expect(two.charts != nil && two.hint == nil)
+    }
+
+    @Test("the activity screen finds the plan through the activity's link, and an unlinked activity has nothing")
+    func throughTheLink() async throws {
+        let (store, model) = try await makeModel()
+        _ = try await addRun(model, store: store, days: 1, watts: 200)
+        let plan = try await addRun(model, store: store, days: 2, watts: 210)
+        let id = try #require(plan.completedActivityID)
+        var activity = try #require(try await store.activities(ids: [id])[id])
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: origin)
+        let unlinked = await viewModel.templateProgress(for: activity)
+        #expect(unlinked == nil, "no linked plan, no template")
+        activity.linkedPlanID = plan.id
+        let linked = await viewModel.templateProgress(for: activity)
+        #expect(linked?.charts?.power.map(\.value) == [200, 210])
+    }
+
+    @Test("a plan outside the loaded window is read from the store")
+    func outsideTheWindow() async throws {
+        let (store, model) = try await makeModel()
+        _ = try await addRun(model, store: store, days: -400, watts: 200)
+        let plan = try await addRun(model, store: store, days: -399, watts: 210)
+        let id = try #require(plan.completedActivityID)
+        var activity = try #require(try await store.activities(ids: [id])[id])
+        activity.linkedPlanID = plan.id
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: origin)
+        #expect(!model.plans.contains { $0.id == plan.id }, "the plan lies before the loaded range")
+        let result = await viewModel.templateProgress(for: activity)
+        #expect(result?.charts?.power.map(\.value) == [200, 210])
     }
 
     @Test("a sport without a pace has only the power graph")
