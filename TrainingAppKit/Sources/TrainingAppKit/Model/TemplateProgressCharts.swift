@@ -64,7 +64,8 @@ struct TemplateProgressCharts: Equatable {
     /// What the footer says the graphs are made of.
     var basis: String {
         let runs = runCount == 1 ? "1 run" : "\(runCount) runs"
-        return "\(runs) of this workout with similar settings: every setting within 10 % of this one. The pace is "
+        let percent = Int((TemplateProgression.defaultTolerance * 100).rounded())
+        return "\(runs) of this workout with similar settings: every setting within \(percent) % of this one. The pace is "
             + "grade-adjusted, and both figures cover the whole run, so a hilly run can be compared with a flat one."
     }
 

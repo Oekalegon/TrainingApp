@@ -62,7 +62,7 @@ struct TemplateProgressChartsTests {
         #expect(charts.paceSummary?.hasPrefix("Grade-adjusted pace, 2 runs. First ") == true)
         #expect(charts.paceSummary?.contains(" This run ") == true, "VoiceOver says which run is the shown one")
         #expect(charts.paceTitle == "Grade-Adjusted Pace (/km)" && charts.powerTitle == "Average Power (W)")
-        #expect(charts.basis.contains("every setting within 10 %"))
+        #expect(charts.basis.contains("every setting within 20 %"), "the footer follows the kit's tolerance")
     }
 
     @Test("a graph needs two runs; with one there is no card")

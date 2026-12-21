@@ -140,8 +140,8 @@ Asked for 2026-12-13; the questions were settled the same day:
 
 - **Other Times**, after the zones: for a workout made from a template, a graph of the grade-adjusted pace and one of the
   average power of each earlier time it was done with similar settings, a point on the day. The matching is the kit's
-  `TemplateProgression` (TrainingKit#215): the same template and every parameter within 10 % of the larger of the two
-  values, so 36 and 40 minutes match either way and 60 does not. The figures cover the whole run, so a hilly run
+  `TemplateProgression` (TrainingKit#215): the same template and every parameter within 20 % of the larger of the two
+  values, so 32 to 50 minutes match a 40-minute workout, either way round, and 60 does not. The figures cover the whole run, so a hilly run
   compares with a flat one; the grade-adjusted pace uses the cost curve of the run's own day, as everywhere else.
 - Points only, no line: the runs are days or weeks apart and differ a little in their settings. The pace graph has faster
   higher, as the other pace graphs; the run of the plan being shown, when done, is larger and outlined.
