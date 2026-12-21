@@ -53,6 +53,24 @@ struct TemplateProgressCharts: Equatable {
         guard !pace.isEmpty || !power.isEmpty else { return nil }
     }
 
+    /// What the Other Times section says when a workout made from a template has no graphs: how many earlier runs were
+    /// found and why that is not enough, so a missing graph can be told from a missing run. Only runs linked to a plan can be
+    /// found, which the line says, since a run imported without a plan has no template.
+    ///
+    /// - Parameter progression: What the kit found for the workout.
+    static func hint(for progression: TemplateProgression) -> String {
+        let percent = Int((TemplateProgression.defaultTolerance * 100).rounded())
+        switch progression.entries.count {
+        case 0:
+            return "No earlier runs of this workout with similar settings (every setting within \(percent) %) are linked "
+                + "to a plan. Only runs done as a plan count."
+        case 1:
+            return "1 earlier run of this workout with similar settings found. The graphs start at \(minimumPoints) runs."
+        case let count:
+            return "\(count) earlier runs found, but not \(minimumPoints) with altitude or power, which the graphs need."
+        }
+    }
+
     /// The pace points as plotted: faster is higher, so a pace in seconds is negated, as the other pace graphs do.
     var plottedPace: [Point] {
         guard let measure else { return [] }
@@ -64,20 +82,31 @@ struct TemplateProgressCharts: Equatable {
     /// What the footer says the graphs are made of.
     var basis: String {
         let runs = runCount == 1 ? "1 run" : "\(runCount) runs"
-        return "\(runs) of this workout with similar settings, each step within 10 %. The pace is grade-adjusted and the "
-            + "average covers the whole run, so a hilly run compares with a flat one."
+        let percent = Int((TemplateProgression.defaultTolerance * 100).rounded())
+        return "\(runs) of this workout with similar settings: every setting within \(percent) % of this one. The pace is "
+            + "grade-adjusted, and both figures cover the whole run, so a hilly run can be compared with a flat one."
     }
+
+    /// The pace graph's title, with its unit, as the axis shows only the figures ("Grade-Adjusted Pace (/km)").
+    var paceTitle: String {
+        "Grade-Adjusted Pace" + (measure.map { " (\($0.unitText))" } ?? "")
+    }
+
+    /// The power graph's title, with its unit.
+    let powerTitle = "Average Power (W)"
 
     /// What VoiceOver says for the pace graph: how many runs, the first and the latest.
     var paceSummary: String? {
         guard let measure, let first = pace.first, let last = pace.last else { return nil }
         func spoken(_ point: Point) -> String { measure.text(measure.value(secondsPerKilometer: point.value)) }
         return "Grade-adjusted pace, \(pace.count) runs. First \(spoken(first)), latest \(spoken(last))."
+            + (pace.first(where: \.isThisRun).map { " This run \(spoken($0))." } ?? "")
     }
 
     /// What VoiceOver says for the power graph: how many runs, the first and the latest.
     var powerSummary: String? {
         guard let first = power.first, let last = power.last else { return nil }
         return "Average power, \(power.count) runs. First \(Int(first.value.rounded())) watts, latest \(Int(last.value.rounded())) watts."
+            + (power.first(where: \.isThisRun).map { " This run \(Int($0.value.rounded())) watts." } ?? "")
     }
 }

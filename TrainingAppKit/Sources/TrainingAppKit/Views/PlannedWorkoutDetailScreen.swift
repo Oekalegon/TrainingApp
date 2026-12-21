@@ -121,6 +121,12 @@ struct PlannedWorkoutDetailScreen: View {
                 } footer: {
                     Text(charts.basis)
                 }
+            } else if let hint = viewModel.progressionHint {
+                Section {
+                    Text(hint).foregroundStyle(.secondary)
+                } header: {
+                    Text("Other Times")
+                }
             }
 
             // Apple asks for its mark and a link to the forecast's sources wherever its forecast is shown.
@@ -145,7 +151,7 @@ struct PlannedWorkoutDetailScreen: View {
         // The course as the plan has it now: read again after the edit sheet picks another.
         .task(id: viewModel.courseID) { await loadCourse() }
         // The runs of the same template, read again when the plan is done or moved to another workout.
-        .task(id: "\(viewModel.plan.workoutID)-\(String(describing: viewModel.plan.completedActivityID))") {
+        .task(id: ProgressionKey(workoutID: viewModel.plan.workoutID, activityID: viewModel.plan.completedActivityID)) {
             await viewModel.loadProgression()
         }
         // The forecast, asked again when the plan moves to another day, course or venue. The place isn't in the key: finding
@@ -246,6 +252,12 @@ struct PlannedWorkoutDetailScreen: View {
                 }
             }
         }
+    }
+
+    /// What the runs of the template depend on: the plan moving to another workout, or being done, asks for them again.
+    private struct ProgressionKey: Equatable {
+        let workoutID: UUID
+        let activityID: UUID?
     }
 
     /// What the forecast depends on: a change asks for it again.

@@ -13,13 +13,13 @@ struct TemplateProgressChartsCard: View {
         if let measure = charts.measure, !charts.pace.isEmpty, let summary = charts.paceSummary {
             let plotted = charts.plottedPace
             graph(
-                title: "Grade-Adjusted Pace", points: plotted, color: .blue, summary: summary,
+                title: charts.paceTitle, points: plotted, color: .blue, summary: summary,
                 domain: PowerProgressViewModel.domain(plotted.map { PowerProgressViewModel.Point(date: $0.date, value: $0.value) }),
                 axis: { Text(measure.figureText(-$0)) })
         }
         if !charts.power.isEmpty, let summary = charts.powerSummary {
             graph(
-                title: "Average Power", points: charts.power, color: WorkoutColors.power, summary: summary,
+                title: charts.powerTitle, points: charts.power, color: WorkoutColors.power, summary: summary,
                 domain: PowerProgressViewModel.domain(charts.power.map { PowerProgressViewModel.Point(date: $0.date, value: $0.value) }),
                 axis: { Text("\(Int($0.rounded()))") })
         }

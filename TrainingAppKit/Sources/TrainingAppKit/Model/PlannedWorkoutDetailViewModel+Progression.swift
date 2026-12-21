@@ -13,6 +13,7 @@ extension PlannedWorkoutDetailViewModel {
         let requested = plan
         guard let workout else {
             progressionCharts = nil
+            progressionHint = nil
             return
         }
         do {
@@ -21,9 +22,12 @@ extension PlannedWorkoutDetailViewModel {
             progressionCharts = TemplateProgressCharts(
                 progression: progression, thisActivityID: requested.completedActivityID,
                 measure: ActivityPaceMeasure(sport: workout.sport, system: distanceSystem))
+            progressionHint = progressionCharts == nil && workout.templateID != nil
+                ? TemplateProgressCharts.hint(for: progression) : nil
         } catch {
             Self.logger.error("Template progression failed: \(error.localizedDescription, privacy: .public)")
             progressionCharts = nil
+            progressionHint = nil
         }
     }
 }
