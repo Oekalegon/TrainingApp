@@ -66,7 +66,9 @@ struct WorkoutInspectorView: View {
         }
         // The template's earlier runs for the Steps tab (IOS-134); read again after a reload or a new plan link, and a read
         // a newer one cancels never writes its result.
-        .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
+        // Keyed on the activity read, not the entry: the entry changes before `details` holds the new workout, and a
+        // task started then would find no activity and never run again.
+        .task(id: ProgressionKey(activityID: completedActivityID, revision: viewModel.revision)) {
             progression = nil
             guard let activity = completedActivity else { return }
             let result = await TemplateProgressLoader.load(forActivity: activity, model: viewModel.model)
@@ -678,3 +680,9 @@ private struct MacRouteMapSheet: View {
     }
 }
 #endif
+
+/// What the Matched Workouts read depends on: the done workout shown, and the store's revision.
+private struct ProgressionKey: Equatable {
+    let activityID: UUID?
+    let revision: Int
+}
