@@ -136,6 +136,21 @@ Asked for 2026-12-13; the questions were settled the same day:
   The footer says the zones are today's, and when distance or open steps are forecast.
 - Left out when no step has a target.
 
+## As built (IOS-134)
+
+- **Other Times**, after the zones: for a workout made from a template, a graph of the grade-adjusted pace and one of the
+  average power of each earlier time it was done with similar settings, a point on the day. The matching is the kit's
+  `TemplateProgression` (TrainingKit#215): the same template and every parameter within 10 % of the larger of the two
+  values, so 36 and 40 minutes match either way and 60 does not. The figures cover the whole run, so a hilly run
+  compares with a flat one; the grade-adjusted pace uses the cost curve of the run's own day, as everywhere else.
+- Points only, no line: the runs are days or weeks apart and differ a little in their settings. The pace graph has faster
+  higher, as the other pace graphs; the run of the plan being shown, when done, is larger and outlined.
+- A graph needs two runs, so a workout done once has no card, and a series without two runs (no power on one of them)
+  is left out. `TemplateProgressCharts` holds the series and the VoiceOver summaries; `PlannedWorkoutDetailViewModel.
+  loadProgression()` reads them (all plans, whatever the loaded window) and drops a result when the plan has since moved
+  to another workout. Not compared: the steps one by one, or pace at the same heart rate; the whole-run average is the
+  first version.
+
 ## As built (IOS-169)
 
 - `ForecastPlace.place(for:…)` decides where: the plan's course (a race's on its day), or else the start of the last
@@ -187,4 +202,5 @@ zone 2, the heart rate sometimes goes higher). Decided 2026-12-13: both of the h
 | IOS-166 | App | The new Planned Workout screen: the course map or sport picture at the top, title, tags, the Watch banner, the Expected details grid with climb, the Elevation card in the activity's style, the ⋯ menu with Edit… and Delete |
 | IOS-167 | App | The Steps card (intensity profile and step table) and its detail screen with a row per step and a highlighted step |
 | IOS-168 | App | Expected time in heart-rate zones, from the steps |
+| IOS-134 | App | Other times you did this template: grade-adjusted pace and power as points over time |
 | IOS-169 | App | The weather forecast line: decide source and place, then fetch and show it |
