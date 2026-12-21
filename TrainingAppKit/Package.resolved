@@ -1,5 +1,5 @@
 {
-  "originHash" : "906d4e75911e730459527e5f9eed6e571ef6f45a574320eb32cd1c055b98e66f",
+  "originHash" : "5c7a0b01e20741940729ce3542ab547216f297dfc9e4d89060425011ff4f88d6",
   "pins" : [
     {
       "identity" : "geomapkit",
@@ -8,15 +8,6 @@
       "state" : {
         "branch" : "develop",
         "revision" : "4936fadd77705bea6356c25d18e46b6b52891143"
-      }
-    },
-    {
-      "identity" : "trainingkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Oekalegon/TrainingKit.git",
-      "state" : {
-        "branch" : "develop",
-        "revision" : "e3c3498bdc849e59fe8a150b4dee56bfd6247ca8"
       }
     }
   ],

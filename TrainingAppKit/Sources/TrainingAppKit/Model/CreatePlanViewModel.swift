@@ -532,7 +532,9 @@ public final class CreatePlanViewModel {
             preferences: preferences, athlete: model.athlete, today: today, start: startDate,
             templates: BuiltInWorkoutTemplates.all + model.templates.filter { !$0.isArchived },
             startingVolume: startTarget, peakVolume: peakTarget, currentVolume: currentTarget,
-            hardSessionsPerMicro: hard, longRunsPerMicro: 1, activities: model.activities
+            hardSessionsPerMicro: hard, longRunsPerMicro: 1, activities: model.activities,
+            // The titles of the planned workouts carry distances ("23 km Long Run") in the device's system.
+            distanceSystem: .deviceDefault
         )
     }
 
