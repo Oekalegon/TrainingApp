@@ -504,7 +504,6 @@ struct ActivityDetailView: View {
             // One row, so no list separator or row margins come between the card and its table.
             VStack(alignment: .leading, spacing: Self.planCardSpacing) {
                 ActivityPlanCard(comparison: comparison) { isShowingPlan = true }
-                if let progression { TemplateProgressSection(result: progression) }
                 // The planned steps against what was done, as the splits table is under its chart (IOS-141).
                 if let measure = paceMeasure, viewModel.chartData.hasPace {
                     ActivityStepBars(
@@ -519,6 +518,8 @@ struct ActivityDetailView: View {
                             ? Set(viewModel.chartData.steps.map(\.id)) : [],
                         highlighted: $highlightedStep)
                 }
+                // The same workout's earlier times, under the steps (IOS-134).
+                if let progression { TemplateProgressSection(result: progression) }
             }
             if let planLinkContext = viewModel.planLinkContext {
                 planLinkRows(planLinkContext, isUnderCard: true)

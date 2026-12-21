@@ -56,18 +56,46 @@ struct TemplateProgressChartsTests {
         _ = try await addRun(model, store: store, days: 1, watts: 200)
         let plan = try await addRun(model, store: store, days: 3, minutes: 42, speed: 3.2, watts: 210)
         let charts = try #require(try await shown(plan, store: store, model: model)?.charts)
-        #expect(charts.power.map(\.value) == [200, 210])
-        #expect(charts.pace.count == 2 && charts.pace[1].value < charts.pace[0].value, "the faster run has fewer seconds a km")
+        #expect(charts.pace.count == 2 && charts.pace[1].value > charts.pace[0].value, "the faster run is higher")
         #expect(charts.pace.map(\.isThisRun) == [false, true])
-        let plotted = charts.plottedPace.map(\.value)
-        #expect(plotted[1] > plotted[0], "faster is higher")
         #expect(charts.runCount == 2)
-        #expect(charts.basis.hasPrefix("2 runs of this workout"))
-        #expect(charts.powerSummary == "Average power, 2 runs. First 200 watts, latest 210 watts. This run 210 watts.")
-        #expect(charts.paceSummary?.hasPrefix("Grade-adjusted pace, 2 runs. First ") == true)
-        #expect(charts.paceSummary?.contains(" This run ") == true, "VoiceOver says which run is the shown one")
-        #expect(charts.paceTitle == "Grade-Adjusted Pace (/km)" && charts.powerTitle == "Average Power (W)")
-        #expect(charts.basis.contains("every setting within 20 %"), "the footer follows the kit's tolerance")
+        #expect(charts.title == "Grade-Adjusted Pace (/km)")
+        #expect(charts.summary.hasPrefix("Grade-adjusted pace, 2 runs. First "))
+        #expect(charts.summary.contains(" This run "), "VoiceOver says which run is the shown one")
+        #expect(charts.label(for: charts.pace[0]).contains(":"), "a pace such as 5:12")
+    }
+
+    @Test("labels go on the left unless the point is near the graph's left edge")
+    func labelSides() async throws {
+        let (store, model) = try await makeModel()
+        for day in [1.0, 2, 3, 10] { _ = try await addRun(model, store: store, days: day, watts: nil) }
+        let plan = try await addRun(model, store: store, days: 11, watts: nil)
+        let charts = try #require(try await shown(plan, store: store, model: model)?.charts)
+        #expect(charts.labelIsLeading(charts.pace[0]) == false, "the first point has no room on its left")
+        #expect(charts.labelIsLeading(charts.pace[1]) == false, "1 day in 10 is still near the edge")
+        #expect(charts.labelIsLeading(charts.pace[3]) && charts.labelIsLeading(charts.pace[4]))
+    }
+
+    @Test("the fitted curve: a line through two points, a parabola through four, samples across the dates")
+    func curve() throws {
+        let line = try #require(TemplateProgressCharts.fit(xs: [0, 1], ys: [2, 4], degree: 1))
+        #expect(abs(line[0] - 2) < 1e-9 && abs(line[1] - 2) < 1e-9)
+        let parabola = try #require(TemplateProgressCharts.fit(xs: [0, 0.25, 0.5, 0.75, 1], ys: [1, 0.5625, 0.25, 0.0625, 0], degree: 2))
+        #expect(abs(parabola[0] - 1) < 1e-9 && abs(parabola[1] + 2) < 1e-9 && abs(parabola[2] - 1) < 1e-9, "y = (1 - x)^2")
+        #expect(TemplateProgressCharts.fit(xs: [0.5, 0.5], ys: [1, 2], degree: 1) == nil, "one date has no line")
+        #expect(TemplateProgressCharts.fit(xs: [0], ys: [1], degree: 1) == nil)
+    }
+
+    @Test("the curve starts at the first run's date and ends at the last")
+    func curveSamples() async throws {
+        let (store, model) = try await makeModel()
+        _ = try await addRun(model, store: store, days: 1, watts: nil)
+        let plan = try await addRun(model, store: store, days: 5, speed: 3.4, watts: nil)
+        let charts = try #require(try await shown(plan, store: store, model: model)?.charts)
+        #expect(charts.curve.count == TemplateProgressCharts.curveSamples)
+        #expect(charts.curve.first?.date == charts.pace.first?.date && charts.curve.last?.date == charts.pace.last?.date)
+        let first = try #require(charts.curve.first), last = try #require(charts.curve.last)
+        #expect(abs(first.value - charts.pace[0].value) < 1e-6 && abs(last.value - charts.pace[1].value) < 1e-6, "two points: the line is through both")
     }
 
     @Test("a graph needs two runs; with one there is a line and no graphs")
@@ -76,18 +104,25 @@ struct TemplateProgressChartsTests {
         let only = try await addRun(model, store: store, days: 1, watts: 200)
         let result = try #require(try await shown(only, store: store, model: model))
         #expect(result.charts == nil)
-        #expect(result.hint == "1 earlier run of this workout with similar settings found. The graphs start at 2 runs.")
+        #expect(result.hint == "1 earlier run of this workout with similar settings found. The graph starts at 2 runs.")
     }
 
-    @Test("a series without enough runs is left out: power from one run, pace from two")
-    func seriesAlone() async throws {
+    @Test("runs without altitude have no pace, so they make no graph")
+    func noAltitude() async throws {
         let (store, model) = try await makeModel()
-        _ = try await addRun(model, store: store, days: 1, watts: 200)
-        let plan = try await addRun(model, store: store, days: 2)
-        let charts = try #require(try await shown(plan, store: store, model: model)?.charts)
-        #expect(charts.pace.count == 2)
-        #expect(charts.power.isEmpty, "only one run has power")
-        #expect(charts.powerSummary == nil)
+        let workout = try template.instantiate(values: ["duration": 2400])
+        try await model.add(workout)
+        var plans: [PlannedActivity] = []
+        for day in 1...2 {
+            let activity = Activity(source: .manual, sport: .running, start: origin.addingTimeInterval(Double(day) * 86_400), duration: 600)
+            try await store.upsert([activity])
+            let plan = PlannedActivity(workoutID: workout.id, date: activity.start, completedActivityID: activity.id)
+            try await model.add(plan)
+            plans.append(plan)
+        }
+        let result = try #require(try await shown(plans[1], store: store, model: model))
+        #expect(result.charts == nil)
+        #expect(result.hint?.contains("altitude") == true)
     }
 
     @Test("runs of another length are not counted; a workout without a template has nothing to show")
@@ -120,7 +155,7 @@ struct TemplateProgressChartsTests {
         try await model.add(plan)
         let none = try #require(try await shown(plan, store: store, model: model))
         #expect(none.charts == nil)
-        #expect(none.hint?.contains("altitude or power") == true)
+        #expect(none.hint?.contains("altitude") == true)
         #expect(none.hint?.contains("20 %") == true)
 
         _ = try await addRun(model, store: store, days: 2, minutes: 45, watts: 200)
@@ -141,7 +176,7 @@ struct TemplateProgressChartsTests {
         #expect(unlinked == nil, "no linked plan, no template")
         activity.linkedPlanID = plan.id
         let linked = await viewModel.templateProgress(for: activity)
-        #expect(linked?.charts?.power.map(\.value) == [200, 210])
+        #expect(linked?.charts?.pace.count == 2)
     }
 
     @Test("a plan outside the loaded window is read from the store")
@@ -155,17 +190,15 @@ struct TemplateProgressChartsTests {
         let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: origin)
         #expect(!model.plans.contains { $0.id == plan.id }, "the plan lies before the loaded range")
         let result = await viewModel.templateProgress(for: activity)
-        #expect(result?.charts?.power.map(\.value) == [200, 210])
+        #expect(result?.charts?.pace.count == 2)
     }
 
-    @Test("a sport without a pace has only the power graph")
+    @Test("a sport without a pace has no graph")
     func noPaceMeasure() async throws {
         let (store, model) = try await makeModel()
         _ = try await addRun(model, store: store, days: 1, watts: 200)
-        let shown = try await addRun(model, store: store, days: 2, watts: 210)
-        let progression = try await model.templateProgression(for: shown)
-        let charts = try #require(TemplateProgressCharts(progression: progression, thisActivityID: nil, measure: nil))
-        #expect(charts.pace.isEmpty && charts.plottedPace.isEmpty && charts.paceSummary == nil)
-        #expect(charts.power.count == 2)
+        let shownPlan = try await addRun(model, store: store, days: 2, watts: 210)
+        let progression = try await model.templateProgression(for: shownPlan)
+        #expect(TemplateProgressCharts(progression: progression, thisActivityID: nil, measure: nil) == nil)
     }
 }

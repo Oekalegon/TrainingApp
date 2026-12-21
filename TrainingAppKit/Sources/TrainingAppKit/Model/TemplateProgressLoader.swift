@@ -2,7 +2,7 @@ import Foundation
 import os
 import TrainingCore
 
-/// What the activity screen's "Other Times" shows for a done activity (IOS-134): the graphs, or, for a workout made from a
+/// What the activity screen's "Matched Workouts" shows for a done activity (IOS-134): the graph, or, for a workout made from a
 /// template that has none, a line saying why.
 struct TemplateProgressResult: Equatable {
     /// The graphs; `nil` when neither figure has two runs.
