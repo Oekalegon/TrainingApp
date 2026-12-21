@@ -77,14 +77,15 @@ struct TemplateProgressChartsCard: View {
             // Dates along the bottom; the height leaves the plot about 70 pt over the axis labels.
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                    AxisGridLine()
-                    AxisTick()
+                    AxisGridLine().foregroundStyle(Color.gray.opacity(0.25))
+                    AxisTick().foregroundStyle(Color.gray.opacity(0.6))
                     AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                        .foregroundStyle(Color.gray)
                 }
             }
             // A custom set of axis marks draws no axis line, so the plot area gets its own baseline.
             .chartPlotStyle { plot in
-                plot.overlay(alignment: .bottom) { Rectangle().fill(.secondary.opacity(0.6)).frame(height: 1) }
+                plot.overlay(alignment: .bottom) { Rectangle().fill(Color.gray.opacity(0.6)).frame(height: 1) }
             }
             .frame(height: 96)
             .accessibilityElement()
