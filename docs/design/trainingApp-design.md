@@ -671,7 +671,7 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   `ActivityPlanComparison`), with the rows that confirm or switch the plan under it (the unlink button is on the detail screen); there is no separate "Planned
   Workout" section (IOS-138). For a plan whose workout is gone there is no card, and those rows, unlink included, are a "Planned Workout" section of
   their own. Last in the card, under the steps, "Matched Workouts" (IOS-134) graphs the grade-adjusted pace of each earlier
-time the plan's template was done with similar settings, a labelled point each with a fitted curve through them and a halo
+time the plan's template was done with similar settings, a point each, the slowest, fastest and shown run labelled, with a moving average through them and a halo
 on this run (see "As built (IOS-134)" in `planned-workout-view.md`). The card shows the plan's duration and distance planned against done, with the signed
   difference and its share of the plan ("+6 %"). A figure the steps do not fix is forecast from the athlete's paces (TrainingKit's
   `StatisticsCalculator.projection`) and written in a quieter color; a workout with an open step has neither figure, and the distance
