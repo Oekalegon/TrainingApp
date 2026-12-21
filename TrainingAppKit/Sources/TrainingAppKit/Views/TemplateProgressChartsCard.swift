@@ -76,24 +76,20 @@ struct TemplateProgressChartsCard: View {
             .chartYAxis(.hidden)
             // Dates along the bottom; the height leaves the plot about 70 pt over the axis labels.
             .chartXAxis {
-                AxisMarks(values: axisDates) { _ in
+                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated), anchor: .top)
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
                 }
             }
-            .chartXAxisStyle { $0.foregroundStyle(.secondary) }
+            // A custom set of axis marks draws no axis line, so the plot area gets its own baseline.
+            .chartPlotStyle { plot in
+                plot.overlay(alignment: .bottom) { Rectangle().fill(.secondary.opacity(0.6)).frame(height: 1) }
+            }
             .frame(height: 96)
             .accessibilityElement()
             .accessibilityLabel(charts.summary)
         }
-    }
-
-    /// Where the axis is marked: the first and the last run, so the span is readable without crowding the labels.
-    private var axisDates: [Date] {
-        let dates = charts.pace.map(\.date).sorted()
-        guard let first = dates.first, let last = dates.last, first != last else { return dates }
-        return [first, last]
     }
 
     /// The glow round this run's point: the colour at its centre fading to nothing at the edge.
