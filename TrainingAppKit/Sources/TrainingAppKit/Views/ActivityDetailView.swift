@@ -340,7 +340,12 @@ struct ActivityDetailView: View {
             }
         }
         // Read again when the activity is linked to another plan or loses its link.
-        .task(id: viewModel.planLinkContext?.linkedPlan?.id) { progression = await loadProgression() }
+        .task(id: viewModel.planLinkContext?.linkedPlan?.id) {
+            // The old plan's graphs go at once, and a read cancelled by a newer link never writes its result.
+            progression = nil
+            let result = await loadProgression()
+            if !Task.isCancelled { progression = result }
+        }
         .task {
             components = await loadComponents()
             // The task runs again on the way back from the full-screen map; the map already made is kept.

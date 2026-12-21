@@ -1,8 +1,8 @@
 import Foundation
 import TrainingCore
 
-/// The progression of a done activity's template as the activity screen's planned workout card draws it (IOS-134): a point for each time the
-/// athlete did the template with similar settings, in grade-adjusted pace and in average power, over the date it was done.
+/// The progression of a done activity's template as the activity screen's planned workout card draws it (IOS-134): a
+/// point for each time the athlete did the template with similar settings, in grade-adjusted pace and in average power, over the date it was done.
 ///
 /// The figures come from the kit's ``TemplateProgression``, which does the matching (same template, every parameter within
 /// 20 %). Each graph needs at least two points to be a progression; a series with fewer is left out, and with neither there

@@ -144,6 +144,20 @@ struct TemplateProgressChartsTests {
         #expect(linked?.charts?.power.map(\.value) == [200, 210])
     }
 
+    @Test("a plan outside the loaded window is read from the store")
+    func outsideTheWindow() async throws {
+        let (store, model) = try await makeModel()
+        _ = try await addRun(model, store: store, days: -400, watts: 200)
+        let plan = try await addRun(model, store: store, days: -399, watts: 210)
+        let id = try #require(plan.completedActivityID)
+        var activity = try #require(try await store.activities(ids: [id])[id])
+        activity.linkedPlanID = plan.id
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: origin)
+        #expect(!model.plans.contains { $0.id == plan.id }, "the plan lies before the loaded range")
+        let result = await viewModel.templateProgress(for: activity)
+        #expect(result?.charts?.power.map(\.value) == [200, 210])
+    }
+
     @Test("a sport without a pace has only the power graph")
     func noPaceMeasure() async throws {
         let (store, model) = try await makeModel()

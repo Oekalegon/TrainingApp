@@ -10,13 +10,13 @@ struct TemplateProgressSection: View {
     var body: some View {
         if let charts = result.charts {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Other Times").font(.headline)
+                Text("Other Times").font(.headline).accessibilityAddTraits(.isHeader)
                 TemplateProgressChartsCard(charts: charts)
                 Text(charts.basis).font(.caption).foregroundStyle(.secondary)
             }
         } else if let hint = result.hint {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Other Times").font(.headline)
+                Text("Other Times").font(.headline).accessibilityAddTraits(.isHeader)
                 Text(hint).font(.caption).foregroundStyle(.secondary)
             }
         }
