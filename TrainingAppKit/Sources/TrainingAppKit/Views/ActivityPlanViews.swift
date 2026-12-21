@@ -79,6 +79,8 @@ struct ActivityPlanDetailScreen: View {
     let measure: ActivityPaceMeasure?
     /// Unlinks the activity from the plan; `nil` when it is not linked to one.
     var onUnlink: (() -> Void)? = nil
+    /// The template's earlier runs, under the steps (IOS-134), for the Mac's info panel; `nil` for none.
+    var progression: TemplateProgressResult? = nil
     @State private var highlightedStepID: Int?
 
     var body: some View {
@@ -106,6 +108,9 @@ struct ActivityPlanDetailScreen: View {
                         .onTapGesture { toggle(after.recordedStepID) }
                         .modifier(HighlightsStep(isEnabled: true))
                 }
+            }
+            if let progression {
+                Section { TemplateProgressSection(result: progression) }
             }
             if let onUnlink {
                 Section {

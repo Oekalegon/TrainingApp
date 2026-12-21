@@ -12,6 +12,8 @@ struct WorkoutInspectorView: View {
     let entry: MonthCalendarViewModel.Entry
     @State private var details: MonthCalendarViewModel.EntryDetails?
     @State private var hasRead = false
+    /// The template's earlier runs for the Steps tab (IOS-134, APP-76).
+    @State private var progression: TemplateProgressResult?
     @Environment(\.activityRouteSource) private var routeSource
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
@@ -62,6 +64,14 @@ struct WorkoutInspectorView: View {
             routeMap = map
             positions = map.map { ActivityRoutePositions(route: $0.route) }
         }
+        // The template's earlier runs for the Steps tab (IOS-134); read again after a reload or a new plan link, and a read
+        // a newer one cancels never writes its result.
+        .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
+            progression = nil
+            guard let activity = completedActivity else { return }
+            let result = await TemplateProgressLoader.load(forActivity: activity, model: viewModel.model)
+            if !Task.isCancelled { progression = result }
+        }
         // Read again when the plan's course changes, or after a reload (a rename on the Courses side).
         .task(id: CourseKey(courseID: planCourseID, revision: viewModel.revision)) {
             course = await CourseViewModel.loaded(
@@ -110,6 +120,11 @@ struct WorkoutInspectorView: View {
 
     /// The completed workout shown, whose route is put on a map. Reading the route puts the blocks its map lacks
     /// first in line to be built.
+    private var completedActivity: Activity? {
+        guard case .completed(let completed) = details?.content else { return nil }
+        return completed.activity.activity
+    }
+
     private var completedActivityID: UUID? {
         guard case .completed(let completed) = details?.content else { return nil }
         return completed.activity.activity.id
@@ -346,11 +361,14 @@ struct WorkoutInspectorView: View {
             }
         case .steps:
             if let comparison = activity.planComparison {
-                ActivityPlanDetailScreen(viewModel: activity, comparison: comparison, measure: measure)
+                ActivityPlanDetailScreen(viewModel: activity, comparison: comparison, measure: measure, progression: progression)
             } else {
                 ScrollView {
-                    WorkoutStepCardList(blocks: completed.steps, afterPlan: completed.after)
-                        .padding()
+                    VStack(alignment: .leading) {
+                        WorkoutStepCardList(blocks: completed.steps, afterPlan: completed.after)
+                        if let progression { TemplateProgressSection(result: progression) }
+                    }
+                    .padding()
                 }
             }
         case .dynamics:

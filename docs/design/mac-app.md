@@ -364,6 +364,9 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   it completes), Heart Rate, Pace or Speed (with the best efforts, as the iPhone's pace card; the splits are on their own
   tab, in the iPhone card's graph), Splits, Power (IOS-131), Elevation, Steps (the plan against what was done),
   Running Dynamics or Cadence; each tab is there only when the workout has something for it. View-only, as before.
+- **Matched Workouts** (APP-76, IOS-134): a done workout linked to a plan made from a template shows the template's earlier runs
+  at the end of its Steps tab, as on the iPhone (`TemplateProgressLoader.load(forActivity:)`, read again after a reload or a
+  new plan link). Without a plan or a template there is nothing, and so no section.
 - **A plan:** Summary (name, sport, day, tags, the Expected grid, then the sheet's fields, each change saved as before),
   Steps, Elevation (with a course) and Expected Time in Zones. A plan done and not uploaded shows no fields.
 - The tab chosen stays chosen from one workout to the next (`workoutInfoTab`), and falls back to Summary where the workout
