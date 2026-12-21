@@ -13,11 +13,13 @@ struct TemplateProgressSection: View {
                 header
                 TemplateProgressChartsCard(charts: charts)
             }
+            .padding(.top, 16)
         } else if let hint = result.hint {
             VStack(alignment: .leading, spacing: 4) {
                 header
                 Text(hint).font(.caption).foregroundStyle(.secondary)
             }
+            .padding(.top, 16)
         }
     }
 
@@ -72,7 +74,15 @@ struct TemplateProgressChartsCard: View {
                 charts.pace.map { PowerProgressViewModel.Point(date: $0.date, value: $0.value) }
                     + charts.curve.map { PowerProgressViewModel.Point(date: $0.date, value: $0.value) }))
             .chartYAxis(.hidden)
-            .frame(height: 70)
+            // Dates along the bottom; the height leaves the plot about 70 pt over the axis labels.
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                }
+            }
+            .frame(height: 96)
             .accessibilityElement()
             .accessibilityLabel(charts.summary)
         }
