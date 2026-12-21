@@ -209,7 +209,8 @@ struct MoreView: View {
                 isResyncing: isResyncing, onResync: onResync,
                 isDeduplicating: isDeduplicating, onDeduplicate: onDeduplicate,
                 workoutInspector: workoutInspector,
-                mapLibrary: mapLibrary
+                mapLibrary: mapLibrary,
+                model: microCycleViewModel.model
             )
         }
     }

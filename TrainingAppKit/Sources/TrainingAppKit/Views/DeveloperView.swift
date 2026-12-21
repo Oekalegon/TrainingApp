@@ -1,5 +1,6 @@
 import MapLibrary
 import SwiftUI
+import TrainingCore
 
 /// Developer (MVP2-123, design doc §2.3): the two recovery actions that used to sit at the bottom of
 /// the More screen. Force Full Resync re-imports every activity from HealthKit from scratch, for a
@@ -15,6 +16,8 @@ struct DeveloperView: View {
     var workoutInspector: (any WorkoutInspecting)?
     /// The maps on the phone, to delete one or see a GPX route on them (IOS-113); `nil` hides the row.
     var mapLibrary: MapLibrary?
+    /// For the template matches (APP-76); `nil` hides the row.
+    var model: TrainingModel?
     @State private var isConfirmingResync = false
     @State private var isConfirmingDeduplicate = false
 
@@ -54,6 +57,13 @@ struct DeveloperView: View {
                     NavigationLink(MapsView.title) { MapsView(library: mapLibrary) }
                 } footer: {
                     Text("Deletes maps from this phone and shows a GPX file's route on them. New maps come from your Mac.")
+                }
+            }
+            if let model {
+                Section {
+                    NavigationLink("Template Matches") { TemplateMatchesView(model: model) }
+                } footer: {
+                    Text("Lists done workouts with their template and parameter values, and says why two do or don't count as matches in Matched Workouts (APP-76). It changes nothing.")
                 }
             }
             if let workoutInspector {
