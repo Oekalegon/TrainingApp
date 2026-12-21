@@ -33,13 +33,16 @@ struct TemplateProgressSection: View {
 }
 
 /// The grade-adjusted pace of each time the athlete did this activity's template with similar settings (IOS-134): a point on
-/// the day it was done, and a moving average through them. The activity being shown has a larger
-/// point inside a gradient halo. Faster is higher, as on the other pace graphs; there is no value axis, the labels say it.
+/// the day it was done, and a moving average through them. The activity being shown has a larger point inside a gradient
+/// halo. Faster is higher, as on the other pace graphs; there is no value axis, the labels say it.
 struct TemplateProgressChartsCard: View {
     let charts: TemplateProgressCharts
     private let color = Color.cyan  // the grade-adjusted pace colour, as on the activity graph
 
     var body: some View {
+        // Worked out once per render, not for every mark.
+        let curve = charts.curve
+        let labeled = charts.labeledIDs
         VStack(alignment: .leading, spacing: 4) {
             Text(charts.title).font(.caption).foregroundStyle(.secondary)
             Chart {
@@ -49,7 +52,7 @@ struct TemplateProgressChartsCard: View {
                         .foregroundStyle(.clear)
                         .symbol { halo }
                 }
-                ForEach(charts.curve) { sample in
+                ForEach(curve) { sample in
                     LineMark(x: .value("Date", sample.date), y: .value("Pace", sample.value))
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(color.opacity(0.45))
@@ -61,7 +64,7 @@ struct TemplateProgressChartsCard: View {
                         .symbolSize(point.isThisRun ? 70 : 28)
                 }
                 // Only the slowest, the fastest and this run have their pace written beside them.
-                ForEach(charts.pace.filter { charts.labeledIDs.contains($0.id) }) { point in
+                ForEach(charts.pace.filter { labeled.contains($0.id) }) { point in
                     PointMark(x: .value("Date", point.date), y: .value("Pace", point.value))
                         .foregroundStyle(.clear)
                         .annotation(
@@ -77,7 +80,7 @@ struct TemplateProgressChartsCard: View {
             // The curve can run past the points, so the range holds both.
             .chartYScale(domain: PowerProgressViewModel.domain(
                 charts.pace.map { PowerProgressViewModel.Point(date: $0.date, value: $0.value) }
-                    + charts.curve.map { PowerProgressViewModel.Point(date: $0.date, value: $0.value) }))
+                    + curve.map { PowerProgressViewModel.Point(date: $0.date, value: $0.value) }))
             .chartYAxis(.hidden)
             // Dates along the bottom; the height leaves the plot about 70 pt over the axis labels.
             .chartXAxis {

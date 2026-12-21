@@ -27,7 +27,8 @@ struct TemplateProgressCharts: Equatable {
     /// How many runs on each side the moving average takes in (a window of three runs).
     static let averageReach = 1
 
-    /// From this many runs on the moving average takes in one more run on each side (a window of five), to smooth a long history.
+    /// From this many runs on the moving average takes in one more run on each side (a window of five), to smooth a long
+    /// history.
     static let longHistory = 10
 
     /// The share of the graph's width, from its left edge, where a label has no room to its left.
