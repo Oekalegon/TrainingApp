@@ -72,6 +72,7 @@ struct TemplateProgressChartsTests {
         let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: only, scheduler: nil)
         await viewModel.loadProgression(distanceSystem: .metric)
         #expect(viewModel.progressionCharts == nil)
+        #expect(viewModel.progressionHint == "1 earlier run of this workout with similar settings found. The graphs start at 2 runs.")
     }
 
     @Test("a series without enough runs is left out: power from one run, pace from two")
@@ -111,6 +112,7 @@ struct TemplateProgressChartsTests {
         let viewModel = PlannedWorkoutDetailViewModel(model: model, plan: shown, scheduler: nil)
         await viewModel.loadProgression(distanceSystem: .metric)
         #expect(viewModel.progressionCharts == nil, "the 90-minute run stands alone")
+        #expect(viewModel.progressionHint?.hasPrefix("1 earlier run") == true, "it finds itself only")
 
         let plain = StructuredWorkout(name: "Plain", sport: .running, blocks: [])
         try await model.add(plain)
@@ -119,6 +121,27 @@ struct TemplateProgressChartsTests {
         let plainModel = PlannedWorkoutDetailViewModel(model: model, plan: plainPlan, scheduler: nil)
         await plainModel.loadProgression(distanceSystem: .metric)
         #expect(plainModel.progressionCharts == nil)
+        #expect(plainModel.progressionHint == nil, "a workout without a template says nothing")
+    }
+
+    @Test("a template never done as a plan says only linked runs count; with graphs there is no hint")
+    func hints() async throws {
+        let (store, model) = try await makeModel()
+        let workout = try template.instantiate(values: ["duration": 2700])
+        try await model.add(workout)
+        let plan = PlannedActivity(workoutID: workout.id, date: origin.addingTimeInterval(86_400 * 4))
+        try await model.add(plan)
+        let none = PlannedWorkoutDetailViewModel(model: model, plan: plan, scheduler: nil)
+        await none.loadProgression(distanceSystem: .metric)
+        #expect(none.progressionCharts == nil)
+        #expect(none.progressionHint?.contains("linked to a plan") == true)
+        #expect(none.progressionHint?.contains("20 %") == true)
+
+        _ = try await addRun(model, store: store, days: 1, minutes: 45, watts: 200)
+        let shown = try await addRun(model, store: store, days: 2, minutes: 45, watts: 210)
+        let two = PlannedWorkoutDetailViewModel(model: model, plan: shown, scheduler: nil)
+        await two.loadProgression(distanceSystem: .metric)
+        #expect(two.progressionCharts != nil && two.progressionHint == nil)
     }
 
     @Test("a sport without a pace has only the power graph")

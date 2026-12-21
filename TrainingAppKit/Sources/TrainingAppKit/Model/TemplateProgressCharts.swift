@@ -53,6 +53,24 @@ struct TemplateProgressCharts: Equatable {
         guard !pace.isEmpty || !power.isEmpty else { return nil }
     }
 
+    /// What the Other Times section says when a workout made from a template has no graphs: how many earlier runs were
+    /// found and why that is not enough, so a missing graph can be told from a missing run. Only runs linked to a plan can be
+    /// found, which the line says, since a run imported without a plan has no template.
+    ///
+    /// - Parameter progression: What the kit found for the workout.
+    static func hint(for progression: TemplateProgression) -> String {
+        let percent = Int((TemplateProgression.defaultTolerance * 100).rounded())
+        switch progression.entries.count {
+        case 0:
+            return "No earlier runs of this workout with similar settings (every setting within \(percent) %) are linked "
+                + "to a plan. Only runs done as a plan count."
+        case 1:
+            return "1 earlier run of this workout with similar settings found. The graphs start at \(minimumPoints) runs."
+        case let count:
+            return "\(count) earlier runs found, but not \(minimumPoints) with altitude or power, which the graphs need."
+        }
+    }
+
     /// The pace points as plotted: faster is higher, so a pace in seconds is negated, as the other pace graphs do.
     var plottedPace: [Point] {
         guard let measure else { return [] }

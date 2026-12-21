@@ -121,6 +121,12 @@ struct PlannedWorkoutDetailScreen: View {
                 } footer: {
                     Text(charts.basis)
                 }
+            } else if let hint = viewModel.progressionHint {
+                Section {
+                    Text(hint).foregroundStyle(.secondary)
+                } header: {
+                    Text("Other Times")
+                }
             }
 
             // Apple asks for its mark and a link to the forecast's sources wherever its forecast is shown.

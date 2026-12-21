@@ -28,9 +28,11 @@ public final class PlannedWorkoutDetailViewModel {
     public var watchStatus: (@MainActor (PlannedActivity) -> MicroCycleViewModel.PlannedWatchStatus?)?
     private let statisticsCalculator: StatisticsCalculator
 
-    /// The other times the athlete did this plan's template (IOS-134), once ``loadProgression()`` has read them; `nil`
+    /// The other times the athlete did this plan's template (IOS-134), once ``loadProgression(distanceSystem:)`` has read them; `nil`
     /// while reading, when there are fewer than two or the read failed.
     internal(set) var progressionCharts: TemplateProgressCharts?
+    /// Why there are no graphs for a workout made from a template, once ``loadProgression(distanceSystem:)`` has read them.
+    internal(set) var progressionHint: String?
     static let logger = Logger(subsystem: "TrainingApp", category: "TemplateProgression")
 
     /// Set when ``delete()`` fails; the sheet shows it as an alert.
