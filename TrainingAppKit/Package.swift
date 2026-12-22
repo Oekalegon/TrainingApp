@@ -24,6 +24,9 @@ let package = Package(
                 .product(name: "TrainingHealthKit", package: "TrainingKit"),
                 .product(name: "TrainingPersistence", package: "TrainingKit"),
                 .product(name: "TrainingWorkoutKit", package: "TrainingKit"),
+                // The Mac serves the training data to Claude from inside the app (KIT-14).
+                .product(name: "TrainingTools", package: "TrainingKit", condition: .when(platforms: [.macOS])),
+                .product(name: "TrainingToolsMCP", package: "TrainingKit", condition: .when(platforms: [.macOS])),
                 .product(name: "TrainingWatchKit", package: "TrainingWatchKit"),
                 .product(name: "GeoCore", package: "GeoMapKit"),
                 .product(name: "FeatureStore", package: "GeoMapKit"),
