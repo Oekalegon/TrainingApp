@@ -12,9 +12,14 @@ enum MacLayout {
     /// The lowest the charts get, compact, and can still be read; on a shorter window the weeks give way.
     static let graphsMinHeight: CGFloat = 100
     static let graphsMaxHeight: CGFloat = 600
+    /// The most of the window the graphs take, with their figures and names.
+    static let graphsShare: CGFloat = 0.25
+    /// What of that is not the charts themselves: the figures, the charts' names and the space around them.
+    static let panelChromeHeight: CGFloat = 125
+    static let compactPanelChromeHeight: CGFloat = 50
     /// Below this the three charts are too low to read, and the compact pair is shown.
-    static let fullGraphsMinHeight: CGFloat = 220
-    /// What is above the weeks besides the charts: the figures, the charts' names and the weekdays.
+    static let fullGraphsMinHeight: CGFloat = 150
+    /// What is above the weeks besides the charts: the panel's own, and the weekdays.
     static let calendarChromeHeight: CGFloat = 170
     /// The same for the compact charts, which have no names.
     static let compactChromeHeight: CGFloat = 115
@@ -26,14 +31,19 @@ enum MacLayout {
         let isCompact: Bool
     }
 
-    /// The charts get what the weeks leave over, but no more than a bit under half the window. Where that is
-    /// too little for all three, monotony's chart makes way; its figure stays above the others.
+    /// The graphs take a quarter of the window, and less when the weeks need more. Where that is too little for
+    /// all three charts, monotony's makes way; its figure stays above the others.
     static func graphs(window: CGFloat, weeks: Int, textScale: CGFloat = 1) -> Graphs {
         let weeksHeight = CGFloat(weeks) * (weekHeight + cycleBandHeight)
-        let full = min(window - (weeksHeight + calendarChromeHeight) * textScale, window * 0.46, graphsMaxHeight)
+        let panel = window * graphsShare
+        let full = min(
+            panel - panelChromeHeight * textScale,
+            window - (weeksHeight + calendarChromeHeight) * textScale, graphsMaxHeight)
         if full >= fullGraphsMinHeight { return Graphs(height: full, isCompact: false) }
-        let compact = window - (weeksHeight + compactChromeHeight) * textScale
-        return Graphs(height: max(graphsMinHeight, min(compact, fullGraphsMinHeight)), isCompact: true)
+        let compact = min(
+            panel - compactPanelChromeHeight * textScale,
+            window - (weeksHeight + compactChromeHeight) * textScale, graphsMaxHeight)
+        return Graphs(height: max(graphsMinHeight, compact), isCompact: true)
     }
 
     /// The height of the inspector's route map, with or without the elevation profile over its bottom.

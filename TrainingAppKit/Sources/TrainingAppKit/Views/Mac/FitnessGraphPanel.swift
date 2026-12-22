@@ -313,7 +313,7 @@ struct FitnessGraphPanel: View {
 
     /// Whether the zones' names fit under each other: a low chart is left with its colours only.
     private func hasRoom(_ plotArea: CGRect, forLabels count: Int) -> Bool {
-        plotArea.height >= CGFloat(count) * 11 * textScale
+        plotArea.height >= CGFloat(count) * 10 * textScale
     }
 
     private func zoneLabel(_ label: String, at y: CGFloat, in plotArea: CGRect) -> some View {

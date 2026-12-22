@@ -3,19 +3,20 @@ import Testing
 @testable import TrainingAppKit
 
 struct MacLayoutTests {
-    @Test func theGraphsShrinkToLeaveTheWeeksTheirHeight() {
-        // What 5 × 126 and the chrome leave over.
-        #expect(MacLayout.graphs(window: 1117, weeks: 5) == .init(height: 317, isCompact: false))
+    @Test func theGraphsTakeAQuarterOfTheWindow() {
+        // A quarter, less the figures and names.
+        #expect(MacLayout.graphs(window: 1100, weeks: 5) == .init(height: 150, isCompact: false))
+        #expect(MacLayout.graphs(window: 1300, weeks: 4) == .init(height: 200, isCompact: false))
     }
 
     @Test func aLaptopsWindowHasTheCompactCharts() {
         #expect(MacLayout.graphs(window: 897, weeks: 5) == .init(height: 152, isCompact: true))
+        #expect(MacLayout.graphs(window: 897, weeks: 4) == .init(height: 174.25, isCompact: true))
         #expect(MacLayout.graphs(window: 748, weeks: 5) == .init(height: MacLayout.graphsMinHeight, isCompact: true))
     }
 
-    @Test func aTallWindowsGraphsStopGrowing() {
-        #expect(MacLayout.graphs(window: 1300, weeks: 4).height == 598)
-        #expect(MacLayout.graphs(window: 2000, weeks: 6).height == MacLayout.graphsMaxHeight)
+    @Test func aVeryTallWindowsGraphsStopGrowing() {
+        #expect(MacLayout.graphs(window: 3200, weeks: 6).height == MacLayout.graphsMaxHeight)
     }
 
     @Test func largerTextLeavesTheGraphsLess() {

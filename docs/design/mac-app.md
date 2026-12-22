@@ -628,8 +628,8 @@ tooltip, selection by VoiceOver, light appearance, a window at its smallest.
 The window fits a laptop's screen (about 1500 × 950 points) without giving up the calendar on a large one. The rules
 are in `MacLayout`:
 
-- The calendar always fills the window and never scrolls. The graphs do the resizing: they get what is left after each
-  week's date and a three-line workout card, up to 600 points and never more than 46% of the height. Below 220 points
+- The calendar always fills the window and never scrolls. The graphs do the resizing: with their figures and names
+  they take a quarter of the height, and less when the weeks need more. Where the charts would be under 150 points,
   monotony's chart and the charts' names make way, and form and load shrink down to 100 points.
 - The calendar is at least 700 points wide, so seven days stay readable. The library and inspector give way first.
 - The inspector's map and charts follow the inspector's height, up to the sizes they had before.

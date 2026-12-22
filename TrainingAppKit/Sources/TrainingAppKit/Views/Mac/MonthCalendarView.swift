@@ -452,6 +452,7 @@ private struct PlanDropDelegate: DropDelegate {
 
 /// A race on a day: its priority and name. Selected, and dragged to move it, like a workout.
 private struct MonthRaceView: View {
+    @Environment(\.textScale) private var textScale
     let viewModel: MonthCalendarViewModel
     let race: Race
     let day: Date
@@ -461,7 +462,7 @@ private struct MonthRaceView: View {
 
     var body: some View {
         HStack(spacing: MonthCard.badgeSpacing) {
-            SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize)
+            SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize * textScale)
             Text(race.name).appFont(.body.bold()).lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
@@ -502,6 +503,7 @@ private struct MonthRaceView: View {
 
 /// One workout on a day.
 private struct MonthEntryView: View {
+    @Environment(\.textScale) private var textScale
     let viewModel: MonthCalendarViewModel
     let entry: MonthCalendarViewModel.Entry
     let day: Date
@@ -533,7 +535,7 @@ private struct MonthEntryView: View {
             if !entry.cardFigures.isEmpty {
                 WorkoutFigures(
                     figures: entry.cardFigures, planned: entry.plannedCardFigures,
-                    isColored: entry.status.isFigureColored, indent: MonthCard.badgeSize + MonthCard.badgeSpacing,
+                    isColored: entry.status.isFigureColored, indent: MonthCard.badgeSize * textScale + MonthCard.badgeSpacing,
                     size: .compact
                 )
                 .foregroundStyle(.secondary)
@@ -562,7 +564,7 @@ private struct MonthEntryView: View {
     private var badge: some View {
         SportBadge(
             symbolName: entry.symbolName, kind: entry.status.badgeKind, tint: entry.intensity?.tint,
-            diameter: MonthCard.badgeSize
+            diameter: MonthCard.badgeSize * textScale
         )
     }
 
