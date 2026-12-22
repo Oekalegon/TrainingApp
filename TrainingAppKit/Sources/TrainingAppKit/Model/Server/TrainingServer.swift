@@ -10,7 +10,8 @@ import TrainingToolsMCP
 /// `docs/design/training-mcp-server.md`): TrainingKit's listener on `127.0.0.1`, with the read tools on the app's
 /// own model.
 ///
-/// Off unless ``enabledKey`` is set in the app's defaults; the preference that sets it is KIT-18.
+/// Off unless switched on in the app's Settings (KIT-18, ``ServerSettingsView``). Changes are applied one at a time, in
+/// the order they were asked for, so switching quickly cannot leave a listener behind.
 @Observable
 @MainActor
 final class TrainingServer {
@@ -22,20 +23,32 @@ final class TrainingServer {
 
     /// The default that switches the server on.
     static let enabledKey = "trainingServerEnabled"
+    /// The default that records that the athlete has read what switching on means.
+    static let consentKey = "trainingServerConsented"
+
+    typealias ModelProvider = @MainActor @Sendable () -> TrainingModel?
 
     private(set) var state = State.off
+    /// Whether the server is switched on; it is listening only once ``state`` says so.
+    private(set) var isEnabled: Bool
+    /// Whether switching on still has to be explained.
+    private(set) var needsConsent: Bool
+    private(set) var listener: LocalMCPServer?
     private let secrets: any LinkSecretStoring
     private let port: UInt16
-    private let isEnabled: () -> Bool
-    private(set) var listener: LocalMCPServer?
-    private var isStarting = false
+    private let defaults: UserDefaults
+    /// The model the app shows; `nil` until the stores are open, and nothing listens before that.
+    private var model: ModelProvider?
+    private var lastChange: Task<Void, Never>?
 
     private static let logger = Logger(subsystem: "TrainingApp", category: "Server")
 
-    init(secrets: any LinkSecretStoring, port: UInt16, isEnabled: @escaping () -> Bool) {
+    init(secrets: any LinkSecretStoring, port: UInt16, defaults: UserDefaults) {
         self.secrets = secrets
         self.port = port
-        self.isEnabled = isEnabled
+        self.defaults = defaults
+        isEnabled = defaults.bool(forKey: Self.enabledKey)
+        needsConsent = !defaults.bool(forKey: Self.consentKey)
     }
 
     /// The app's server: its token in the Keychain, on the port the shim looks for.
@@ -43,17 +56,67 @@ final class TrainingServer {
         TrainingServer(
             secrets: KeychainLinkSecrets(account: "mcp", service: "org.oekalegon.trainingapp.server"),
             port: LocalMCPServer.defaultPort,
-            isEnabled: { UserDefaults.standard.bool(forKey: enabledKey) }
+            defaults: .standard
         )
     }
 
     /// Starts listening if the server is switched on and not running yet. A failure is kept in ``state``.
     ///
     /// - Parameter model: The model the app shows now, asked at every tool call; `nil` while there is none.
-    func startIfEnabled(model: @escaping @MainActor @Sendable () -> TrainingModel?) async {
-        guard isEnabled(), listener == nil, !isStarting else { return }
-        isStarting = true
-        defer { isStarting = false }
+    func startIfEnabled(model: @escaping ModelProvider) async {
+        self.model = model
+        await change { await $0.start() }
+    }
+
+    /// Switches the server on or off and remembers it. Off drops the open connections.
+    func setEnabled(_ enabled: Bool) async {
+        isEnabled = enabled
+        defaults.set(enabled, forKey: Self.enabledKey)
+        if enabled {
+            needsConsent = false
+            defaults.set(true, forKey: Self.consentKey)
+        }
+        await change { server in
+            if server.isEnabled {
+                await server.start()
+            } else {
+                await server.stopListening()
+            }
+        }
+    }
+
+    /// Stops listening and drops open connections, leaving the switch as it is.
+    func stop() async {
+        await change { await $0.stopListening() }
+    }
+
+    /// Replaces the token. A running server restarts, so clients with the old one are disconnected and refused.
+    ///
+    /// - Returns: The new token.
+    /// - Throws: When the Keychain can't be written; the old token then stays in use.
+    @discardableResult
+    func regenerateToken() async throws -> String {
+        let token = try newToken()
+        await change { server in
+            guard server.listener != nil else { return }
+            await server.stopListening()
+            await server.start()
+        }
+        return token
+    }
+
+    private func change(_ apply: @escaping @MainActor (TrainingServer) async -> Void) async {
+        let previous = lastChange
+        let next = Task {
+            await previous?.value
+            await apply(self)
+        }
+        lastChange = next
+        await next.value
+    }
+
+    private func start() async {
+        guard isEnabled, listener == nil, let model else { return }
         do {
             let handler = MCPHTTPHandler(server: Self.mcpServer(model: model), token: try token())
             let listener = LocalMCPServer(handler: handler, port: port)
@@ -71,7 +134,7 @@ final class TrainingServer {
         }
     }
 
-    /// Records that the system ended `stopped` after it started; the next ``startIfEnabled(model:)`` starts afresh.
+    /// Records that the system ended `stopped` after it started; switching off and on again starts afresh.
     func listenerStopped(_ stopped: LocalMCPServer, _ error: any Error) {
         guard listener === stopped else { return }
         listener = nil
@@ -79,8 +142,7 @@ final class TrainingServer {
         state = .failed(error.localizedDescription)
     }
 
-    /// Stops listening and drops open connections.
-    func stop() async {
+    private func stopListening() async {
         await listener?.stop()
         listener = nil
         state = .off
@@ -91,6 +153,10 @@ final class TrainingServer {
         if let stored = try secrets.read(), let token = String(data: stored, encoding: .utf8), !token.isEmpty {
             return token
         }
+        return try newToken()
+    }
+
+    private func newToken() throws -> String {
         var generator = SystemRandomNumberGenerator()
         let bytes = (0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
         // Base64 without the characters a shell or a config file would need quoting for.

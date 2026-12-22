@@ -13,6 +13,10 @@ struct TrainingMacApp: App {
         }
         // Hill Shading and Contour Lines in the View menu (IOS-165).
         .commands { MapTerrainCommands() }
+        // The server for Claude (KIT-18).
+        Settings {
+            ServerSettingsView(session: session)
+        }
     }
 
     /// The app's own stores; in a debug build, `-sampleData` runs on made-up plans in memory instead,
