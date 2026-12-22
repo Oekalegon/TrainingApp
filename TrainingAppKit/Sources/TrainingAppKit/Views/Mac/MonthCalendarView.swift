@@ -22,8 +22,12 @@ struct MonthCalendarView: View {
     var heights: HeightsProgress?
     @State private var showsLink = false
     @AppStorage("showsFitnessGraph") private var showsGraph = true
+    /// The charts' height dragged to; zero while it follows the window.
+    @AppStorage("fitnessGraphHeight") private var graphHeight = 0.0
     @AppStorage("showsWorkoutInspector") private var showsInspector = true
     @AppStorage("showsWorkoutLibrary") private var showsLibrary = true
+    @State private var main = MainContent()
+    @Environment(\.activityRouteSource) private var routeSource
     /// Whether the download has lasted long enough to mention: most take a moment.
     @State private var showsDownload = false
     @Environment(\.scenePhase) private var scenePhase
@@ -52,16 +56,24 @@ struct MonthCalendarView: View {
         ResizableLeadingPanel(isShown: showsLibrary, contentMinWidth: Self.calendarMinWidth) {
             LibraryPanel(viewModel: viewModel, drag: $drag)
         } content: {
-            // The graphs take what the weeks can spare; the weeks fill the rest.
-            GeometryReader { window in
-                calendar(
-                    weeks,
-                    graphs: MacLayout.graphs(window: window.size.height, weeks: weeks.count, textScale: textScale))
+            switch main.kind {
+            case .plan:
+                // The graphs take what the weeks can spare; the weeks fill the rest.
+                GeometryReader { window in
+                    calendar(
+                        weeks,
+                        graphs: MacLayout.graphs(
+                            window: window.size.height, weeks: weeks.count, textScale: textScale,
+                            chosen: graphHeight > 0 ? graphHeight : nil),
+                        window: window.size.height)
+                }
+                .focusable()
+                .focusEffectDisabled()
+                .focused($isCalendarFocused)
+                .onDeleteCommand { Task { await viewModel.deleteSelected() } }
+            case .map:
+                mapContent
             }
-            .focusable()
-            .focusEffectDisabled()
-            .focused($isCalendarFocused)
-            .onDeleteCommand { Task { await viewModel.deleteSelected() } }
         }
         // Low enough for a laptop's screen: the graphs give way to the weeks.
         .frame(minHeight: 600)
@@ -130,6 +142,8 @@ struct MonthCalendarView: View {
             .opacity(0)
             .accessibilityHidden(true)
         }
+        // After the inspector, which tells it the route.
+        .environment(\.mainContent, main)
         .navigationTitle(viewModel.title)
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -137,23 +151,45 @@ struct MonthCalendarView: View {
                     .keyboardShortcut("l", modifiers: [.command, .option])
                     .help("Show the plans and workouts")
             }
+            ToolbarItem(placement: .principal) {
+                Picker("View", selection: Binding(get: { main.kind }, set: { kind in
+                    // The map shows what the panel does: a selected course, or a workout's route.
+                    if kind == .map, let course = viewModel.selectedCourse {
+                        main.show(courseID: course.id)
+                    } else {
+                        main.choose(kind)
+                    }
+                })) {
+                    ForEach(MainContent.Kind.allCases) { kind in
+                        Label(kind.title, systemImage: kind.symbolName).tag(kind)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .help("Show the plan or the map")
+                .disabled(main.isEditingCourse)
+            }
             ToolbarItemGroup {
                 Button("Previous Month", systemImage: "chevron.left") {
                     Task { await viewModel.showMonth(offset: -1) }
                 }
                 .keyboardShortcut(.leftArrow)
+                .disabled(main.kind != .plan)
                 Button("Today") { Task { await viewModel.showToday() } }
                     .keyboardShortcut("t")
+                    .disabled(main.kind != .plan)
                 Button("Next Month", systemImage: "chevron.right") {
                     Task { await viewModel.showMonth(offset: 1) }
                 }
                 .keyboardShortcut(.rightArrow)
+                .disabled(main.kind != .plan)
                 Button("Reload", systemImage: "arrow.clockwise") { reload() }
                     .keyboardShortcut("r")
             }
             ToolbarItem {
-                Toggle("Load and Form", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
+                Toggle("Graphs", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
                     .keyboardShortcut("g")
+                    .help("Show or hide the load and form graphs (⌘G)")
+                    .disabled(main.kind != .plan)
             }
             ToolbarItem {
                 Toggle("Inspector", systemImage: "sidebar.trailing", isOn: $showsInspector)
@@ -179,6 +215,26 @@ struct MonthCalendarView: View {
         // Also when the app comes back to the front, for a change no import event announced.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reload() }
+        }
+    }
+
+    /// The map: a workout's route or a course when one was opened, else the athlete's maps alone.
+    @ViewBuilder private var mapContent: some View {
+        switch main.shown {
+        case .workout(let track):
+            MainRouteMapView(track: track)
+                // Another workout's route is another map.
+                .id(ObjectIdentifier(track.map))
+        case .course(let id) where viewModel.courses.courses.contains { $0.id == id }:
+            MainCourseMapView(courseID: id, viewModel: viewModel, main: main)
+                .id(id)
+        case .nothing, .course:
+            if let routeSource {
+                MacMapView(library: routeSource.library, model: viewModel.model)
+            } else {
+                ContentUnavailableView("No Map", systemImage: "map", description: Text("Maps are not available."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
     }
 
@@ -223,14 +279,22 @@ struct MonthCalendarView: View {
     }
 
     /// The graphs, the grid and the status bar.
-    private func calendar(_ weeks: [MonthCalendarViewModel.Week], graphs: MacLayout.Graphs) -> some View {
+    private func calendar(
+        _ weeks: [MonthCalendarViewModel.Week], graphs: MacLayout.Graphs, window: CGFloat
+    ) -> some View {
         VStack(spacing: 0) {
             if showsGraph, let graph = viewModel.graph {
                 FitnessGraphPanel(
                     viewModel: viewModel, graph: graph, figuresDate: viewModel.graphFiguresDate,
                     note: viewModel.graphNote, chartsHeight: graphs.height, isCompact: graphs.isCompact
                 )
-                Divider()
+                GraphResizeHandle(height: graphs.height) { height in
+                    // What fits now is kept, so a drag past the end doesn't have to be dragged back first.
+                    graphHeight = MacLayout.graphs(
+                        window: window, weeks: weeks.count, textScale: textScale, chosen: height).height
+                } reset: {
+                    graphHeight = 0
+                }
             }
             HStack(spacing: 0) {
                 ForEach(viewModel.weekdaySymbols, id: \.self) { symbol in

@@ -94,11 +94,6 @@ struct ActivityBestEffortsView: View {
                     startPoint: .leading, endPoint: .trailing))
             .clipShape(ArrowBar())
             .opacity(highlighted == nil || highlighted == row.id ? 1 : 0.35)
-            .annotation(position: .trailing, alignment: .center, spacing: 4) {
-                Text(measure.figureText(row.value))
-                    .appFont(.subheadline).monospacedDigit().foregroundStyle(Color.blue)
-                    .fixedSize()
-            }
         }
         .chartXScale(domain: domain, range: .plotDimension(startPadding: barsStart, endPadding: paceRoom))
         .chartYScale(domain: titles)
@@ -112,6 +107,28 @@ struct ActivityBestEffortsView: View {
             }
         }
         .chartYAxis(.hidden)
+        // The paces after the arrows are placed here, not as the bars' annotations: the Mac's info panel didn't show
+        // those.
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let anchor = proxy.plotFrame {
+                    let plot = geometry[anchor]
+                    ForEach(rows) { row in
+                        if let x = proxy.position(forX: measure.plotted(row.value)),
+                           let y = proxy.position(forY: row.id.title) {
+                            Text(measure.figureText(row.value))
+                                .appFont(.subheadline).monospacedDigit().foregroundStyle(Color.blue)
+                                .fixedSize()
+                                .opacity(highlighted == nil || highlighted == row.id ? 1 : 0.35)
+                                // Starting just past the tip.
+                                .frame(width: 0, alignment: .leading)
+                                .position(x: plot.minX + x + 4, y: plot.minY + y)
+                        }
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+        }
         // The whole row is the target, labels included.
         .chartOverlay { proxy in
             GeometryReader { geometry in

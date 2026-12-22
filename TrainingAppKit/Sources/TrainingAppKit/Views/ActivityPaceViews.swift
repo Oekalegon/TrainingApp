@@ -121,12 +121,13 @@ struct ActivityPaceCard: View {
 
 /// The splits card of the activity screen (IOS-138), a section of its own under the pace card: the fastest and the
 /// slowest whole split above the splits as bars on the pace chart's axis. Tapping it pushes ``ActivityPaceDetailScreen``
-/// (through `onSelect`), where the splits are listed.
+/// (through `onSelect`), where the splits are listed. Without `onSelect`, as on the Mac's Splits tab, a click on a bar
+/// highlights its split, as one on its table row does.
 struct ActivitySplitsCard: View {
     let viewModel: ActivityDetailViewModel
     let measure: ActivityPaceMeasure
     var system: DistanceSystem = .deviceDefault
-    var onSelect: () -> Void
+    var onSelect: (() -> Void)? = nil
 
     private static let spacing: CGFloat = 10
     @State private var highlightedSplit: Int?
@@ -136,14 +137,26 @@ struct ActivitySplitsCard: View {
         let splits = rows.map(\.split)
         // The table is outside the button: a tap on one of its rows highlights the split on the chart.
         return VStack(alignment: .leading, spacing: Self.spacing) {
-          Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: Self.spacing) {
-                if let fastest = measure.fastestSplit(in: splits), let slowest = measure.slowestSplit(in: splits) {
-                    ActivityFigureColumns {
-                        figure("Fastest Split", measure.text(fastest.value))
-                        figure("Slowest Split", measure.text(slowest.value))
-                    }
+            if let onSelect {
+                Button(action: onSelect) {
+                    charts(rows: rows, splits: splits).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
+            } else {
+                charts(rows: rows, splits: splits)
+            }
+          ActivitySplitsTable(rows: rows, measure: measure, system: system, highlighted: $highlightedSplit)
+        }
+        .padding(.vertical, 4)
+        .reportsPanelHighlight(rows.first { $0.id == highlightedSplit }?.span)
+    }
+
+    /// The fastest and slowest figures over the bars.
+    private func charts(rows: [ActivitySplitRow], splits: [ActivitySplit]) -> some View {
+        // A click picks a split only where the card leads nowhere.
+        let onBar: ((Int) -> Void)? = onSelect == nil ? { highlightedSplit = highlightedSplit == $0 ? nil : $0 } : nil
+        return VStack(alignment: .leading, spacing: Self.spacing) {
                 let highlight = rows.first { $0.id == highlightedSplit }.flatMap { row in
                     row.span.map { (row.id, $0, "split \(row.id)") }
                 }
@@ -154,7 +167,8 @@ struct ActivitySplitsCard: View {
                     viewModel: viewModel, bars: ActivityBar.make(splits: rows, measure: measure, axis: axis), measure: measure,
                     label: "Splits",
                     spokenValue: rows.map { "\($0.id): \(measure.text($0.split.value))" }.joined(separator: ", "),
-                    system: system, stackSpacing: Self.spacing, highlight: highlight, isLast: adjustedBars.isEmpty)
+                    system: system, stackSpacing: Self.spacing, highlight: highlight, isLast: adjustedBars.isEmpty,
+                    onSelectBar: onBar)
                 // The grade-adjusted pace of each split on the same axis (IOS-133), for a hilly run.
                 if viewModel.gradeAdjusted != nil, !adjustedBars.isEmpty {
                     Text("Grade-Adjusted \(measure.style == .pace ? "Pace" : "Speed")")
@@ -165,17 +179,9 @@ struct ActivitySplitsCard: View {
                             row.gradeAdjustedValue.map { "\(row.id): \(measure.text($0))" }
                         }.joined(separator: ", "),
                         system: system, stackSpacing: Self.spacing, highlight: highlight,
-                        tint: .cyan)
+                        tint: .cyan, onSelectBar: onBar)
                 }
-            }
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityHint("Shows the \(measure.style == .pace ? "pace" : "speed") in large, its splits and histogram")
-          ActivitySplitsTable(rows: rows, measure: measure, system: system, highlighted: $highlightedSplit)
         }
-        .padding(.vertical, 4)
-        .reportsPanelHighlight(rows.first { $0.id == highlightedSplit }?.span)
     }
 
     private func figure(_ label: String, _ text: String) -> some View {
@@ -244,7 +250,9 @@ struct ActivityPaceDetailScreen: View {
             }
             if let gradeAdjusted = viewModel.gradeAdjusted {
                 Section("Grade-Adjusted \(title)") {
-                    ActivityGradeAdjustedChart(viewModel: viewModel, gradeAdjusted: gradeAdjusted, measure: measure, system: system)
+                    ActivityGradeAdjustedChart(
+                        viewModel: viewModel, gradeAdjusted: gradeAdjusted, measure: measure, system: system,
+                        selection: $selectedElapsed)
                 }
             }
             if showsSplits, !splits.isEmpty {
@@ -260,6 +268,8 @@ struct ActivityPaceDetailScreen: View {
         }
         .detailScreenTitle(title)
         .reportsPanelHighlight(highlightedSpan)
+        // On the screen, not a graph: either graph sets it, and one scrolled away must not take it back.
+        .reportsPanelHover(selectedElapsed)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -309,27 +319,14 @@ struct ActivityPaceDetailScreen: View {
         .chartXAxis { activityTimeAxis(duration: data.duration, distance: viewModel.distanceTrack) }
         .activityTimeAxisLine()
         .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
-        .chartYAxis { valueAxis(position: .leading) }
+        .chartYAxis { paceValueAxis(domain: data.plottedPaceDomain(in: measure) ?? 0...1, measure: measure) }
         .chartXSelection(value: $selectedElapsed)
-        .reportsPanelHover(selectedElapsed)
         .activityChartSizing(height: 240)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) over time")
         .accessibilityValue(measure.spokenSummary(of: data) + viewModel.spokenDistance(in: system))
     }
 
-    /// An axis of the measure's figures, undoing the negation of a pace, at round values.
-    private func valueAxis(position: AxisMarkPosition) -> some AxisContent {
-        let domain = data.plottedPaceDomain(in: measure) ?? 0...1
-        let figures = measure.style == .pace ? (-domain.upperBound)...(-domain.lowerBound) : domain
-        let ticks = ActivityChartData.niceTicks(in: figures, steps: measure.tickSteps).map { measure.plotted($0) }
-        return AxisMarks(position: position, values: ticks) { value in
-            AxisGridLine()
-            AxisValueLabel {
-                if let plotted = value.as(Double.self) { Text(measure.figureText(measure.plotted(plotted))) }
-            }
-        }
-    }
 
     private var splitsSection: some View {
         Section {
@@ -381,5 +378,18 @@ struct ActivityPaceDetailScreen: View {
         .padding(.horizontal)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) histogram")
+    }
+}
+
+/// A pace or speed axis on the leading edge: the measure's figures at round values, undoing the negation of a pace.
+@MainActor
+func paceValueAxis(domain: ClosedRange<Double>, measure: ActivityPaceMeasure) -> some AxisContent {
+    let figures = measure.style == .pace ? (-domain.upperBound)...(-domain.lowerBound) : domain
+    let ticks = ActivityChartData.niceTicks(in: figures, steps: measure.tickSteps).map { measure.plotted($0) }
+    return AxisMarks(position: .leading, values: ticks) { value in
+        AxisGridLine()
+        AxisValueLabel {
+            if let plotted = value.as(Double.self) { Text(measure.figureText(measure.plotted(plotted))) }
+        }
     }
 }

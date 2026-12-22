@@ -46,17 +46,17 @@ enum WorkoutInfoTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// The row of icon tabs over the info panel's contents, like the sidebar's (MAC-106), with the shown tab's name under it,
-/// and the workout's ⋯ menu at its end.
+/// The row of icon tabs at the top of the info panel, like the sidebar's (MAC-106), at its leading edge, with the
+/// workout's ⋯ menu at its end.
 struct WorkoutInfoTabBar<MoreMenu: View>: View {
     let tabs: [WorkoutInfoTab]
     @Binding var selection: WorkoutInfoTab
-    /// The name of each tab, as the workout's sport calls it.
+    /// The name of each tab, as the workout's sport calls it: its tooltip.
     let title: (WorkoutInfoTab) -> String
     @ViewBuilder let menu: () -> MoreMenu
 
     var body: some View {
-        VStack(spacing: 6) {
+        HStack {
             if tabs.count > 1 {
                 Picker("Show", selection: $selection) {
                     ForEach(tabs) { tab in
@@ -70,14 +70,10 @@ struct WorkoutInfoTabBar<MoreMenu: View>: View {
                 .labelsHidden()
                 .fixedSize()
             }
-            Text(title(selection))
-                .appFont(.headline)
-                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            menu()
         }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .topTrailing) {
-            menu().padding(.trailing, 12)
-        }
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
 }

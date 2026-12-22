@@ -7,6 +7,8 @@ enum MacLayout {
     /// The height a week of the calendar asks for, at normal text: its date and a workout's card. The graphs
     /// shrink to leave it that; the weeks share whatever they don't take.
     static let weekHeight: CGFloat = 106
+    /// The lowest a week gets when the graphs are dragged tall: its date and a card of two lines.
+    static let weekMinHeight: CGFloat = 86
     /// The band of cycles above a week.
     static let cycleBandHeight: CGFloat = 20
     /// The lowest the charts get, compact, and can still be read; on a shorter window the weeks give way.
@@ -33,7 +35,14 @@ enum MacLayout {
 
     /// The graphs take a quarter of the window, and less when the weeks need more. Where that is too little for
     /// all three charts, monotony's makes way; its figure stays above the others.
-    static func graphs(window: CGFloat, weeks: Int, textScale: CGFloat = 1) -> Graphs {
+    ///
+    /// A height `chosen` by dragging is kept instead, as far as the window lets the weeks stay readable.
+    static func graphs(window: CGFloat, weeks: Int, textScale: CGFloat = 1, chosen: CGFloat? = nil) -> Graphs {
+        if let chosen {
+            let most = window - (CGFloat(weeks) * (weekMinHeight + cycleBandHeight) + compactChromeHeight) * textScale
+            let height = max(graphsMinHeight, min(chosen, most))
+            return Graphs(height: height, isCompact: height < fullGraphsMinHeight)
+        }
         let weeksHeight = CGFloat(weeks) * (weekHeight + cycleBandHeight)
         let panel = window * graphsShare
         let full = min(
@@ -61,9 +70,10 @@ enum MacLayout {
     static let mapMinSide: CGFloat = 150
 
     /// How much of the map is scrolled away after a scroll of `delta` points, negative when the content moves up. It grows
-    /// again only when the content under the pointer is at its top.
-    static func mapCollapse(_ collapse: CGFloat, delta: CGFloat, mapSide: CGFloat, atTop: Bool) -> CGFloat {
-        let most = max(0, mapSide - mapMinSide)
+    /// again only when the content under the pointer is at its top. `spare` is how much of the content doesn't fit under
+    /// the whole map: it shrinks no further than that, and not at all when everything fits.
+    static func mapCollapse(_ collapse: CGFloat, delta: CGFloat, mapSide: CGFloat, atTop: Bool, spare: CGFloat) -> CGFloat {
+        let most = max(0, min(mapSide - mapMinSide, spare))
         let now = min(collapse, most)
         if delta > 0, !atTop { return now }
         return min(max(now - delta, 0), most)

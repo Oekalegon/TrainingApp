@@ -31,11 +31,22 @@ struct MacLayoutTests {
     }
 
     @Test func scrollingShrinksTheMapAndGrowsItOnlyFromTheTop() {
-        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 420, atTop: true) == 40)
-        #expect(MacLayout.mapCollapse(260, delta: -40, mapSide: 420, atTop: true) == 270)
-        #expect(MacLayout.mapCollapse(100, delta: 30, mapSide: 420, atTop: false) == 100)
-        #expect(MacLayout.mapCollapse(20, delta: 30, mapSide: 420, atTop: true) == 0)
-        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 140, atTop: true) == 0)
+        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 420, atTop: true, spare: 1000) == 40)
+        #expect(MacLayout.mapCollapse(260, delta: -40, mapSide: 420, atTop: true, spare: 1000) == 270)
+        #expect(MacLayout.mapCollapse(100, delta: 30, mapSide: 420, atTop: false, spare: 1000) == 100)
+        #expect(MacLayout.mapCollapse(20, delta: 30, mapSide: 420, atTop: true, spare: 1000) == 0)
+        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 140, atTop: true, spare: 1000) == 0)
+    }
+
+    @Test func theMapShrinksOnlyByWhatDoesNotFit() {
+        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 420, atTop: true, spare: 0) == 0)
+        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 420, atTop: true, spare: 25) == 25)
+    }
+
+    @Test func aDraggedGraphHeightIsKeptWhileTheWeeksFit() {
+        #expect(MacLayout.graphs(window: 1000, weeks: 5, chosen: 300) == .init(height: 300, isCompact: false))
+        #expect(MacLayout.graphs(window: 1000, weeks: 5, chosen: 900) == .init(height: 355, isCompact: false))
+        #expect(MacLayout.graphs(window: 1000, weeks: 5, chosen: 20) == .init(height: 100, isCompact: true))
     }
 
     @Test func theChartsFollowTheInspector() {

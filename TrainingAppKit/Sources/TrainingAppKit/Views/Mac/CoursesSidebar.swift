@@ -6,6 +6,7 @@ import TrainingCore
 /// in the inspector; GPX files dropped here are added, as with the panel's add button.
 struct CoursesSidebar: View {
     let viewModel: MonthCalendarViewModel
+    @Environment(\.mainContent) private var mainContent
     @State private var query = ""
     @State private var isDropTargeted = false
 
@@ -50,6 +51,12 @@ struct CoursesSidebar: View {
         }
     }
 
+    /// Shows the course's details, and the course itself on the map.
+    private func open(_ course: CourseSummary) {
+        viewModel.select(courseID: course.id)
+        mainContent?.show(courseID: course.id)
+    }
+
     private func row(_ course: CourseSummary) -> some View {
         let isSelected = viewModel.selectedCourseID == course.id
         return VStack(alignment: .leading, spacing: 2) {
@@ -63,7 +70,7 @@ struct CoursesSidebar: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(isSelected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 5))
         .contentShape(Rectangle())
-        .onTapGesture { viewModel.select(courseID: course.id) }
+        .onTapGesture { open(course) }
         .contextMenu {
             Button("Show Details") { viewModel.select(courseID: course.id) }
             Button("Rename…") {
@@ -76,7 +83,7 @@ struct CoursesSidebar: View {
         .help(course.name)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { viewModel.select(courseID: course.id) }
+        .accessibilityAction { open(course) }
     }
 }
 #endif

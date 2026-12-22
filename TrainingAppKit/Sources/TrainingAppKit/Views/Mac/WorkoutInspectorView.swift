@@ -12,12 +12,12 @@ struct WorkoutInspectorView: View {
     let entry: MonthCalendarViewModel.Entry
     @State private var details: MonthCalendarViewModel.EntryDetails?
     @State private var hasRead = false
+    @State private var hasReadRoute = false
     /// The template's earlier runs for the Steps tab (IOS-134, APP-76).
     @State private var progression: TemplateProgressResult?
     @Environment(\.activityRouteSource) private var routeSource
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
-    @State private var isShowingRouteMap = false
     /// The course of a plan not yet done (IOS-159): its own, else its race day's; `nil` without one.
     @State private var course: CourseViewModel?
     @State private var courseDestination: CourseCardDestination?
@@ -31,11 +31,15 @@ struct WorkoutInspectorView: View {
     @State private var stretch: [Coordinate] = []
     @Environment(\.activityMapTypes) private var activityMapTypes
     /// The panel's size, which its map and charts are sized to.
+    @Environment(\.mainContent) private var mainContent
     @State private var panelHeight: CGFloat = 900
     @State private var panelWidth: CGFloat = 420
     /// How much of the map is scrolled away.
     @State private var mapCollapse: CGFloat = 0
-    /// The height of the tab bar, which the map starts under.
+    /// The height of the tabs' content now, and under the whole map.
+    @State private var contentHeight: CGFloat = 0
+    @State private var expandedContentHeight: CGFloat = 0
+    /// The height of the tab bar, which the map runs behind.
     @State private var tabBarHeight: CGFloat = 60
     /// The step card picked on the Steps tab of a workout without a comparison.
     @State private var pickedStep: Int?
@@ -43,12 +47,18 @@ struct WorkoutInspectorView: View {
     var body: some View {
         VStack(spacing: 0) {
             WorkoutInfoTabBar(tabs: tabs, selection: tabSelection, title: tabTitle) { moreMenu }
+                // The map shows through it.
+                .background(.ultraThinMaterial)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
             pinnedTop
             // Without a map the tabs' content is set off by a line; with one it lies on the map's fade.
             if panelMap == nil { Divider() }
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    contentHeight = $0
+                    if mapCollapse == 0 { expandedContentHeight = $0 }
+                }
                 // The lists and forms let the map show through behind their cards.
                 .scrollContentBackground(.hidden)
                 // The tab bar names the tab: the iPhone screens' titles would become the window's.
@@ -56,11 +66,20 @@ struct WorkoutInspectorView: View {
                 .environment(\.workoutPanelHighlight, highlight)
         }
         .environment(\.activityChartMaxHeight, MacLayout.chartMaxHeight(inspector: panelHeight))
-        // The map starts under the tab bar.
-        .background(alignment: .top) { backdrop.padding(.top, tabBarHeight) }
-        .background(ScrollCollapseMonitor { delta, atTop in
-            guard panelMap != nil else { return false }
-            let collapse = MacLayout.mapCollapse(mapCollapse, delta: delta, mapSide: mapSide, atTop: atTop)
+        .background(alignment: .top) { backdrop }
+        // A taller window has room for more of what was scrolled away.
+        .onChange(of: panelHeight - mapSide) { old, new in
+            guard mapCollapse > 0 else { return }
+            expandedContentHeight += new - old
+            if new > old { mapCollapse = max(0, mapCollapse - (new - old)) }
+        }
+        // Another tab starts under the whole map: its content may fit.
+        .onChange(of: shownTab) { mapCollapse = 0 }
+        .background(ScrollCollapseMonitor { delta, atTop, overflow in
+            guard panelMap != nil else { return nil }
+            // The content has already grown by what was scrolled away when it was laid out last.
+            let spare = overflow + max(0, contentHeight - expandedContentHeight)
+            let collapse = MacLayout.mapCollapse(mapCollapse, delta: delta, mapSide: mapSide, atTop: atTop, spare: spare)
             guard collapse != mapCollapse else { return false }
             mapCollapse = collapse
             return true
@@ -81,14 +100,20 @@ struct WorkoutInspectorView: View {
         .task(id: completedActivityID) {
             routeMap = nil
             positions = nil
+            hasReadRoute = false
             pickedStep = nil
             mapCollapse = 0
-            guard let id = completedActivityID, let routeSource else { return }
+            guard let id = completedActivityID else { return }
+            guard let routeSource else {
+                hasReadRoute = true
+                return
+            }
             let parts = (try? await viewModel.model.components(ofJoinedActivity: id))?.map(\.id) ?? []
             let map = await routeSource.map(activityID: id, parts: parts)
             guard !Task.isCancelled else { return }
             routeMap = map
             positions = map.map { ActivityRoutePositions(route: $0.route) }
+            hasReadRoute = true
         }
         // The template's earlier runs for the Steps tab (IOS-134); read again after a reload or a new plan link, and a read
         // a newer one cancels never writes its result.
@@ -109,12 +134,12 @@ struct WorkoutInspectorView: View {
         .onChange(of: StretchKey(span: highlight.span, hasPositions: positions != nil, course: shownCourse?.map.map(ObjectIdentifier.init)), initial: true) {
             stretch = currentStretch()
         }
-        .courseCardDestinations($courseDestination, viewModel: shownCourse)
-        .sheet(isPresented: $isShowingRouteMap) {
-            if let routeMap {
-                MacRouteMapSheet(title: entry.title, map: routeMap)
-            }
+        // The main map shows this route too, with what arrives after it: positions and courses.
+        .onChange(of: TrackKey(map: panelMap.map(ObjectIdentifier.init), hasPositions: positions != nil, isRead: isRouteRead), initial: true) {
+            reportTrack()
         }
+        .onDisappear { mainContent?.panelClosed(panelMap) }
+        .courseCardDestinations($courseDestination, viewModel: shownCourse)
     }
 
     /// What the picked stretch on the map depends on.
@@ -122,6 +147,12 @@ struct WorkoutInspectorView: View {
         let span: ClosedRange<Double>?
         let hasPositions: Bool
         let course: ObjectIdentifier?
+    }
+
+    private struct TrackKey: Equatable {
+        let map: ObjectIdentifier?
+        let hasPositions: Bool
+        let isRead: Bool
     }
 
     private struct ReadKey: Equatable {
@@ -225,7 +256,7 @@ struct WorkoutInspectorView: View {
             .buttonStyle(.plain)
             .frame(height: shownMapSide)
             .accessibilityLabel("Map of the route")
-            .accessibilityHint("Opens the map larger.")
+            .accessibilityHint("Shows the map in the main view.")
         }
         switch details?.content {
         case .completed(let completed):
@@ -280,12 +311,41 @@ struct WorkoutInspectorView: View {
         hasProfile ? profileHeight + 30 : 0
     }
 
+    /// Shows the route on the main map.
     private func openMap() {
-        if case .planned = details?.content {
-            courseDestination = .map
-        } else {
-            isShowingRouteMap = true
+        if let track { mainContent?.show(track) }
+    }
+
+    /// Whether what the map would show has been read, so that no map means there is no route.
+    private var isRouteRead: Bool {
+        switch details?.content {
+        case .completed: hasReadRoute
+        case .planned: planCourseID == nil || shownCourse?.state == .loaded
+        case nil: hasRead
         }
+    }
+
+    private func reportTrack() {
+        if let track {
+            mainContent?.panelShows(track)
+        } else if isRouteRead {
+            mainContent?.panelShowsNoRoute()
+        }
+    }
+
+    /// The route as the main map shows it: with the look it has here, and what is picked here.
+    private var track: MainContent.Track? {
+        guard let panelMap else { return nil }
+        var isNight = MapType.isNight(at: .now)
+        var mapType = MapType.automatic
+        if case .completed(let completed) = details?.content {
+            let activity = completed.activity.activity
+            isNight = completed.activity.startedAtNight
+            mapType = activityMapTypes.type(for: activity.id, saved: activity.mapType)
+        }
+        return MainContent.Track(
+            map: panelMap, isNight: isNight, mapType: mapType, highlight: highlight, stretch: stretchOfSpan,
+            marker: marker(on: panelMap))
     }
 
     /// The map behind the panel: clear in its square, then fading into the background under the profile and the tabs'
@@ -293,10 +353,11 @@ struct WorkoutInspectorView: View {
     @ViewBuilder
     private var backdrop: some View {
         if let panelMap {
-            let height = min(panelHeight - tabBarHeight, shownMapSide + belowMap + MacLayout.mapTailHeight)
+            let height = min(panelHeight, tabBarHeight + shownMapSide + belowMap + MacLayout.mapTailHeight)
             let map = WorkoutPanelMap(
                 map: panelMap, highlight: stretch, hover: highlight, marker: marker(on: panelMap),
-                side: shownMapSide, below: belowMap, height: height)
+                zoomsIn: mainContent?.kind != .map,
+                top: tabBarHeight, side: shownMapSide, below: belowMap, height: height)
             if case .completed(let completed) = details?.content {
                 let activity = completed.activity.activity
                 // The look the athlete chose for this workout on the iPhone, which came with it (IOS-149).
@@ -332,18 +393,27 @@ struct WorkoutInspectorView: View {
 
     /// The picked stretch on the route of a done workout or a plan's course; empty when nothing is picked.
     private func currentStretch() -> [Coordinate] {
-        guard let span = highlight.span else { return [] }
+        highlight.span.map(stretchOfSpan) ?? []
+    }
+
+    /// The part of the route that `span` covers. It keeps what it needs, so the main map can ask later.
+    private var stretchOfSpan: (ClosedRange<Double>) -> [Coordinate] {
         switch details?.content {
         case .completed(let completed):
             let start = completed.activity.activity.start
-            return positions?.coordinates(
-                from: start.addingTimeInterval(span.lowerBound), to: start.addingTimeInterval(span.upperBound)) ?? []
+            return { [positions] span in
+                positions?.coordinates(
+                    from: start.addingTimeInterval(span.lowerBound), to: start.addingTimeInterval(span.upperBound)) ?? []
+            }
         case .planned:
-            guard let route = shownCourse?.map?.route else { return [] }
-            return CourseRouteLine.coordinates(
-                fromDistance: span.lowerBound, to: span.upperBound, ofCourseLength: courseLength(route), on: route)
+            guard let route = shownCourse?.map?.route else { return { _ in [] } }
+            let length = courseLength(route)
+            return {
+                CourseRouteLine.coordinates(
+                    fromDistance: $0.lowerBound, to: $0.upperBound, ofCourseLength: length, on: route)
+            }
         case nil:
-            return []
+            return { _ in [] }
         }
     }
 
@@ -436,7 +506,7 @@ struct WorkoutInspectorView: View {
             if let measure {
                 List {
                     Section {
-                        ActivitySplitsCard(viewModel: activity, measure: measure) { chosenTab = .pace }
+                        ActivitySplitsCard(viewModel: activity, measure: measure)
                     }
                 }
             }
@@ -715,6 +785,10 @@ private struct WorkoutPanelMap: View {
     let hover: WorkoutPanelHighlight
     /// Where the route is at a moment the pointer is on in a tab's chart (MAC-112).
     let marker: (Double) -> Coordinate?
+    /// Whether the map zooms in on a pick; not while the main map does.
+    let zoomsIn: Bool
+    /// The tab bar, which the map runs behind and the route stays clear of.
+    let top: CGFloat
     /// The side of the square the route stays in.
     let side: CGFloat
     /// The profile, under the square.
@@ -727,16 +801,16 @@ private struct WorkoutPanelMap: View {
 
     var body: some View {
         RouteMapView(
-            viewModel: map, topInset: 8, bottomInset: max(8, height - side), showsCredit: false,
+            viewModel: map, topInset: top + 8, bottomInset: max(8, height - top - side), showsCredit: false,
             sketchesWithoutMap: true, marker: hover.hovered.flatMap(marker), highlight: highlight, zoomsToHighlight: true,
-            showsLabels: false)
+            showsLabels: false, locksGestures: true, zoomsIn: zoomsIn)
             .frame(height: height)
             .overlay { LinearGradient(stops: fadeStops, startPoint: .top, endPoint: .bottom) }
             .clipped()
             .allowsHitTesting(false)
             .overlay(alignment: .topTrailing) {
                 if case .ready = map.state {
-                    MapCredit().padding(8)
+                    MapCredit().padding(8).padding(.top, top)
                 }
             }
     }
@@ -748,30 +822,12 @@ private struct WorkoutPanelMap: View {
         // Without a profile the fade still takes some way.
         let below = max(below, 60)
         let stops: [(opacity: Double, at: CGFloat)] = [
-            (0, 0), (0, side - 70), (0.45, side), (0.75, side + below * 0.6), (0.85, side + below), (1, total),
+            (0, 0), (0, top + side - 70), (0.45, top + side), (0.75, top + side + below * 0.6), (0.85, top + side + below),
+            (1, total),
         ]
         return stops.map {
             .init(color: Self.background.opacity($0.opacity), location: min(max($0.at / total, 0), 1))
         }
-    }
-}
-
-/// A workout's route on a map to pan and zoom, opened from the inspector.
-private struct MacRouteMapSheet: View {
-    let title: String
-    let map: RouteMapViewModel
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ActivityRouteMapScreen(line: map.route, library: map.library, supply: map.supply, title: title)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
-        }
-        .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
     }
 }
 

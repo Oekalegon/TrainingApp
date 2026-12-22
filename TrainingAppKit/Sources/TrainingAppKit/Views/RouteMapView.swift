@@ -24,6 +24,10 @@ public struct RouteMapView: View {
     private let highlight: [Coordinate]
     /// Whether the map moves to the highlighted stretch, and back to the whole route when it is gone (MAC-112).
     private let zoomsToHighlight: Bool
+    /// Whether the map can't be panned or zoomed: a picture that only moves to what is picked.
+    private let locksGestures: Bool
+    /// Whether a map that follows the highlight zooms in on it; else it only marks it, on the whole route.
+    private let zoomsIn: Bool
     /// Whether the map writes the names of places, roads and water. A picture in a screen (the activity's header and its
     /// small maps) has none, since nobody can read it there and the route is the point; only the map that is panned and
     /// zoomed has them (IOS-149).
@@ -45,7 +49,8 @@ public struct RouteMapView: View {
     ///   - showsLabels: `false` for a map that is only a picture, which has no names on it.
     init(
         viewModel: RouteMapViewModel, topInset: Double, bottomInset: Double, showsCredit: Bool,
-        sketchesWithoutMap: Bool = false, marker: Coordinate? = nil, highlight: [Coordinate] = [], zoomsToHighlight: Bool = false, showsLabels: Bool = true
+        sketchesWithoutMap: Bool = false, marker: Coordinate? = nil, highlight: [Coordinate] = [], zoomsToHighlight: Bool = false, showsLabels: Bool = true,
+        locksGestures: Bool = false, zoomsIn: Bool = true
     ) {
         self.viewModel = viewModel
         self.topInset = topInset
@@ -56,6 +61,8 @@ public struct RouteMapView: View {
         self.highlight = highlight
         self.zoomsToHighlight = zoomsToHighlight
         self.showsLabels = showsLabels
+        self.locksGestures = locksGestures
+        self.zoomsIn = zoomsIn
     }
 
     /// The style of the route's map: of the athlete's map type, with or without the data credit (the caller shows it itself) and with or
@@ -105,10 +112,11 @@ public struct RouteMapView: View {
             RouteMapReadyView(
                 ready: ready, showsCredit: showsCredit, showsLabels: showsLabels, mapType: mapType, isNight: isNight, marker: marker,
                 highlight: highlight,
-                focus: zoomsToHighlight ? RouteMapFocus(size: size, topInset: topInset, bottomInset: bottomInset) : nil
+                focus: zoomsToHighlight ? RouteMapFocus(size: size, topInset: topInset, bottomInset: bottomInset, zoomsIn: zoomsIn) : nil,
+                locksGestures: locksGestures
             ) { center, zoom in
                 // A map that follows the highlight isn't moved by the athlete: it opens on the whole route again.
-                if !zoomsToHighlight { viewModel.keep(center: center, zoom: zoom) }
+                if !locksGestures { viewModel.keep(center: center, zoom: zoom) }
             }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 // The look is part of the view as well: the kit reads the style when it makes the map.
@@ -143,16 +151,19 @@ private struct RouteMapReadyView: View {
     let highlight: [Coordinate]
     /// Where the map moves to show the highlight; `nil` for a map that stays where it is.
     let focus: RouteMapFocus?
+    /// Whether what gestures write is dropped.
+    let locksGestures: Bool
     /// Told where the athlete moved the map, so a new map view opens there.
     let onMove: (Coordinate, Double) -> Void
     @State private var center: Coordinate
     @State private var zoom: Double
-    /// The highlight the map last moved to.
-    @State private var flownHighlight: [Coordinate] = []
+    /// What the map last moved to show: the highlight, and whether it zoomed in on it.
+    @State private var flown = Flown(highlight: [], zoomsIn: true)
 
     init(
         ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, mapType: MapType, isNight: Bool, marker: Coordinate?,
-        highlight: [Coordinate], focus: RouteMapFocus? = nil, onMove: @escaping (Coordinate, Double) -> Void
+        highlight: [Coordinate], focus: RouteMapFocus? = nil, locksGestures: Bool = false,
+        onMove: @escaping (Coordinate, Double) -> Void
     ) {
         self.ready = ready
         self.showsCredit = showsCredit
@@ -162,6 +173,7 @@ private struct RouteMapReadyView: View {
         self.marker = marker
         self.highlight = highlight
         self.focus = focus
+        self.locksGestures = locksGestures
         self.onMove = onMove
         _center = State(initialValue: ready.center)
         _zoom = State(initialValue: ready.zoom)
@@ -170,10 +182,10 @@ private struct RouteMapReadyView: View {
     var body: some View {
         MapView(
             source: ready.source, style: style,
-            // A map that follows the highlight is moved by it alone: what a drag, a pinch or a scroll writes is dropped.
+            // A locked map is moved by the highlight alone: what a drag, a pinch or a scroll writes is dropped.
             // Hit testing can't do this, since the map reads the scroll wheel from the window.
-            center: focus == nil ? $center : Binding(get: { center }, set: { _ in }),
-            zoom: focus == nil ? $zoom : Binding(get: { zoom }, set: { _ in }), bearing: .constant(0), overlays: [mapType.resolved(isNight: isNight) == .dark ? ready.darkOverlay : ready.overlay])
+            center: !locksGestures ? $center : Binding(get: { center }, set: { _ in }),
+            zoom: !locksGestures ? $zoom : Binding(get: { zoom }, set: { _ in }), bearing: .constant(0), overlays: [mapType.resolved(isNight: isNight) == .dark ? ready.darkOverlay : ready.overlay])
             .appMapTerrain()
             // A view of another size puts the route elsewhere.
             .onChange(of: [ready.center.latitude, ready.center.longitude, ready.zoom]) {
@@ -185,18 +197,20 @@ private struct RouteMapReadyView: View {
             // Again when the view changes size, so the stretch keeps fitting.
             .task(id: focus.map { FocusKey(focus: $0, highlight: highlight, whole: [ready.center.latitude, ready.center.longitude, ready.zoom]) }) {
                 guard let focus else { return }
-                let target = focus.view(of: highlight) ?? (ready.center, ready.zoom)
-                // Only the size changed, as when the map is scrolled away: it follows at once.
-                if flownHighlight == highlight {
+                let target = (focus.zoomsIn ? focus.view(of: highlight) : nil) ?? (ready.center, ready.zoom)
+                let shown = Flown(highlight: highlight, zoomsIn: focus.zoomsIn)
+                // Only the size changed, as when the map is scrolled away: it follows at once. Another stretch, or zooming
+                // back out because the main map takes over, is flown to.
+                if flown == shown {
                     center = target.center
                     zoom = target.zoom
                 } else {
                     await fly(to: target.center, zoom: target.zoom)
-                    if !Task.isCancelled { flownHighlight = highlight }
+                    if !Task.isCancelled { flown = shown }
                 }
             }
             .accessibilityLabel("Map of the route")
-            .accessibilityHint(focus == nil ? "Pan and pinch to look around." : "")
+            .accessibilityHint(locksGestures ? "" : "Pan and pinch to look around.")
             // Over the map, not an overlay of it: those are part of the map's cached image, which a moving marker
             // would draw again at every step.
             .overlay {
@@ -223,6 +237,11 @@ private struct RouteMapReadyView: View {
                     .allowsHitTesting(false)
                 }
             }
+    }
+
+    private struct Flown: Equatable {
+        let highlight: [Coordinate]
+        let zoomsIn: Bool
     }
 
     /// What the map's view of the highlight depends on.
@@ -261,6 +280,7 @@ struct RouteMapFocus: Equatable {
     let size: CGSize
     let topInset: Double
     let bottomInset: Double
+    var zoomsIn = true
 
     /// The centre and zoom that show `stretch`; `nil` for one too short to show.
     func view(of stretch: [Coordinate]) -> (center: Coordinate, zoom: Double)? {

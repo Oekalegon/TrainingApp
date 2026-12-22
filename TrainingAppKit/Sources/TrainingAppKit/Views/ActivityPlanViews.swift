@@ -280,6 +280,7 @@ struct ActivityPlannedWorkoutBlock: View {
     /// Opens the plan's detail screen.
     let onSelect: () -> Void
     @State private var highlightedStep: Int?
+    @Environment(\.isInWorkoutInfoPanel) private var isInWorkoutInfoPanel
 
     private static let spacing: CGFloat = 8
 
@@ -290,7 +291,9 @@ struct ActivityPlannedWorkoutBlock: View {
             if let measure, viewModel.chartData.hasPace {
                 ActivityStepBars(
                     viewModel: viewModel, comparison: comparison, measure: measure, highlightedStep: highlightedStep,
-                    spacing: Self.spacing)
+                    spacing: Self.spacing,
+                    onSelectStep: isInWorkoutInfoPanel
+                        ? { highlightedStep = highlightedStep == $0 ? nil : $0 } : nil)
             }
             if !comparison.steps.isEmpty {
                 ActivityIntervalsTable(

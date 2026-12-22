@@ -339,14 +339,26 @@ a session and asks above that.
 - The Mac still builds the whole history by itself (decided 2026-12-08). Asking from the Mac, by opening a workout there,
   waits until the Mac shows a workout's map.
 
+**The main view** (2026-12-22): the toolbar switches the middle of the window between Plan (graphs and calendar) and
+Map. The map shows the route of the workout, or the course, in the inspector, also after another is picked there.
+With nothing to show it has no track: it opens where a map was last seen (`MapCamera`), else where the Mac is, else
+where the latest workout with a route started, with a dot for the Mac and a button to centre on it. A click on the
+inspector's map or on a course in the sidebar switches to it. While the main map is up, only it zooms in on a pick;
+the inspector's small map marks the pick and the pointer on the whole route. The
+main map goes to what is picked in the inspector (a split, step, climb or best effort) and marks where the pointer is in
+its graphs, as the inspector's small map does; it can still be panned and zoomed. A course is changed there too (Edit
+Course, then Cancel or Save under the map), so the course panel has no map of its own, only the name, the elevation
+profile, climbs and grade zones, and Delete. The library and inspector stay; the month buttons and Graphs are off in the
+Map view.
+
 **Built 2026-12-13, the workout info panel** (MAC-112, choices made 2026-12-13): the inspector on a workout is the iPhone's
 activity view (IOS-117 to IOS-141) or Planned Workout view (IOS-166 to IOS-169), one icon tab per section, in a segmented row
-like the sidebar's, with the tab's name under it and as its tooltip:
+like the sidebar's, at the leading edge, with the tab's name as its tooltip:
 
 - **Above the tabs' content, on every tab:** the tab bar, and under it the map and the elevation profile (a click shows
   the Elevation tab): a done workout's route, or a plan's course. The map is a picture in the workout's chosen or
   automatic look (by the clock for a plan), without labels, with the short "© OpenStreetMap" credit that leaves after a
-  few seconds; a click opens it to pan and zoom. It fades into the background under the profile and the first cards
+  few seconds; a click shows it in the main view. It fades into the background under the profile and the first cards
   (changed 2026-12-22; its size and scrolling are under "Laptop screens and text size").
 - **What is picked in a tab shows above it too** (2026-12-13): a step, a climb or descent, a split or a best effort is
   marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. A step
@@ -630,10 +642,13 @@ are in `MacLayout`:
 - The calendar always fills the window and never scrolls. The graphs do the resizing: with their figures and names
   they take a quarter of the height, and less when the weeks need more. Where the charts would be under 150 points,
   monotony's chart and the charts' names make way, and form and load shrink down to 100 points.
+- The graphs and the calendar are a split view: the bar with a grip between them is dragged to share the height between them and the calendar; the height is remembered, and
+  a double-click goes back to the quarter. The weeks keep at least 86 points each. The toolbar's Graphs button (⌘G)
+  hides them.
 - The calendar is at least 700 points wide, so seven days stay readable. The library and inspector give way first.
-- The inspector's tab bar is at its top. Under it the map is a square as wide as the inspector (less where the tabs
+- The inspector's tab bar is at its top, see-through, with the map behind it. Under it the map is a square as wide as the inspector (less where the tabs
   would keep under 200 points), with the profile under it. The map runs on behind the profile and the first cards, fading into the background. It can't be panned or
-  zoomed. Scrolling up in the inspector first shrinks it to 150 points, zooming out to keep the route in view, and
+  zoomed. Scrolling up in the inspector first shrinks it, by no more than what doesn't fit and to 150 points at the least,, zooming out to keep the route in view, and
   scrolling down at the top of a tab grows it again. It otherwise moves only to a picked split, climb, best effort or step. A step of a plan with a course is placed by its
   share of the expected time, so that stretch is an estimate.
 - The inspector's charts follow its height, up to the sizes they had before.

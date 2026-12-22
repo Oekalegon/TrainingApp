@@ -125,6 +125,13 @@ public final class RouteMapViewModel {
         }
     }
 
+    /// Where the map looks now, as far as this model knows; `nil` before it shows.
+    var camera: MapCamera? {
+        if let moved { return MapCamera(center: moved.center, zoom: moved.zoom) }
+        guard case .ready(let ready) = state else { return nil }
+        return MapCamera(center: ready.center, zoom: ready.zoom)
+    }
+
     /// Remembers where the athlete moved the map, so that the next ``load(viewSize:topInset:bottomInset:)`` in a view of
     /// the same size opens there.
     func keep(center: Coordinate, zoom: Double) {
