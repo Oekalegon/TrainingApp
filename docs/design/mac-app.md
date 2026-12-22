@@ -628,9 +628,10 @@ tooltip, selection by VoiceOver, light appearance, a window at its smallest.
 The window fits a laptop's screen (about 1500 × 950 points) without giving up the calendar on a large one. The rules
 are in `MacLayout`:
 
-- The weeks come first. Each has a lowest height (date and one workout card), and the graphs get what is left, between
-  220 and 600 points and never more than 46% of the height. When the weeks still don't fit, the grid scrolls.
-- The calendar is at least 760 points wide, so seven days stay readable. The library and inspector give way first.
+- The calendar always fills the window and never scrolls. The graphs do the resizing: they get what is left after each
+  week's date and a three-line workout card, up to 600 points and never more than 46% of the height. Below 220 points
+  monotony's chart and the charts' names make way, and form and load shrink down to 100 points.
+- The calendar is at least 700 points wide, so seven days stay readable. The library and inspector give way first.
 - The inspector's map and charts follow the inspector's height, up to the sizes they had before.
 
 View ▸ Make Text Bigger (⌘+), Make Text Smaller (⌘−) and Actual Size (⌘0) set the app's text from 80% to 150%,

@@ -19,6 +19,8 @@ struct FitnessGraphPanel: View {
 
     /// The height of the three charts together.
     let chartsHeight: CGFloat
+    /// For a short window: form and load only, without their names.
+    let isCompact: Bool
 
     /// What the calendar's selection and the picked issue mark on the charts.
     private struct Marked {
@@ -28,6 +30,7 @@ struct FitnessGraphPanel: View {
 
     @Environment(\.textScale) private var textScale
 
+    private static let compactFormShare = 0.4
     private static let formShare = 0.34
     private static let monotonyShare = 0.24
     private static let trainingShare = 0.42
@@ -57,19 +60,26 @@ struct FitnessGraphPanel: View {
                 }
             }
             .appFont(.caption.weight(.semibold))
-            title("Form")
-            formChart(split, marked)
-                .frame(height: chartsHeight * Self.formShare)
-            title("Monotony")
-            monotonyChart(marked)
-                .frame(height: chartsHeight * Self.monotonyShare)
-            HStack {
-                title("Daily load (TRIMP)")
-                Spacer()
-                title("Fitness and fatigue")
+            if isCompact {
+                formChart(split, marked)
+                    .frame(height: chartsHeight * Self.compactFormShare)
+                trainingChart(split, marked)
+                    .frame(height: chartsHeight * (1 - Self.compactFormShare))
+            } else {
+                title("Form")
+                formChart(split, marked)
+                    .frame(height: chartsHeight * Self.formShare)
+                title("Monotony")
+                monotonyChart(marked)
+                    .frame(height: chartsHeight * Self.monotonyShare)
+                HStack {
+                    title("Daily load (TRIMP)")
+                    Spacer()
+                    title("Fitness and fatigue")
+                }
+                trainingChart(split, marked)
+                    .frame(height: chartsHeight * Self.trainingShare)
             }
-            trainingChart(split, marked)
-                .frame(height: chartsHeight * Self.trainingShare)
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
@@ -218,7 +228,8 @@ struct FitnessGraphPanel: View {
                     let plotArea = geometry[plotFrame]
                     RaceChartMarkers(races: graph.races, proxy: proxy, plotArea: plotArea)
                     ForEach(TSBZoneBand.all, id: \.label) { band in
-                        if let y = proxy.position(forY: (band.lowerBound + band.upperBound) / 2) {
+                        if hasRoom(plotArea, forLabels: TSBZoneBand.all.count),
+                           let y = proxy.position(forY: (band.lowerBound + band.upperBound) / 2) {
                             zoneLabel(band.label, at: y, in: plotArea)
                         }
                     }
@@ -289,7 +300,8 @@ struct FitnessGraphPanel: View {
                 if let plotFrame = proxy.plotFrame {
                     ForEach(MonotonyZone.allCases, id: \.self) { zone in
                         let range = zone.range(upTo: top)
-                        if let y = proxy.position(forY: (range.lowerBound + range.upperBound) / 2) {
+                        if hasRoom(geometry[plotFrame], forLabels: MonotonyZone.allCases.count),
+                           let y = proxy.position(forY: (range.lowerBound + range.upperBound) / 2) {
                             zoneLabel(zone.label, at: y, in: geometry[plotFrame])
                         }
                     }
@@ -297,6 +309,11 @@ struct FitnessGraphPanel: View {
             }
         }
         .chartLegend(.hidden)
+    }
+
+    /// Whether the zones' names fit under each other: a low chart is left with its colours only.
+    private func hasRoom(_ plotArea: CGRect, forLabels count: Int) -> Bool {
+        plotArea.height >= CGFloat(count) * 11 * textScale
     }
 
     private func zoneLabel(_ label: String, at y: CGFloat, in plotArea: CGRect) -> some View {

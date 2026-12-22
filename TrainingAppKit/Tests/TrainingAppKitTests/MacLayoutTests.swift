@@ -3,20 +3,24 @@ import Testing
 @testable import TrainingAppKit
 
 struct MacLayoutTests {
-    @Test func aLaptopsWindowLeavesTheWeeksTheirHeight() {
-        // 840 points: five weeks at their lowest and the chrome leave less than the graphs' least.
-        #expect(MacLayout.graphsHeight(window: 840, weeks: 5) == MacLayout.graphsMinHeight)
-        #expect(MacLayout.graphsHeight(window: 1000, weeks: 5) == 330)
+    @Test func theGraphsShrinkToLeaveTheWeeksTheirHeight() {
+        // What 5 × 126 and the chrome leave over.
+        #expect(MacLayout.graphs(window: 1117, weeks: 5) == .init(height: 317, isCompact: false))
     }
 
-    @Test func aLargeScreenKeepsItsGraphs() {
-        #expect(MacLayout.graphsHeight(window: 1300, weeks: 5) == 598)
-        #expect(MacLayout.graphsHeight(window: 2000, weeks: 6) == MacLayout.graphsMaxHeight)
+    @Test func aLaptopsWindowHasTheCompactCharts() {
+        #expect(MacLayout.graphs(window: 897, weeks: 5) == .init(height: 152, isCompact: true))
+        #expect(MacLayout.graphs(window: 748, weeks: 5) == .init(height: MacLayout.graphsMinHeight, isCompact: true))
+    }
+
+    @Test func aTallWindowsGraphsStopGrowing() {
+        #expect(MacLayout.graphs(window: 1300, weeks: 4).height == 598)
+        #expect(MacLayout.graphs(window: 2000, weeks: 6).height == MacLayout.graphsMaxHeight)
     }
 
     @Test func largerTextLeavesTheGraphsLess() {
-        #expect(MacLayout.graphsHeight(window: 1200, weeks: 5, textScale: 1.2)
-            < MacLayout.graphsHeight(window: 1200, weeks: 5))
+        #expect(MacLayout.graphs(window: 1200, weeks: 5, textScale: 1.2).height
+            < MacLayout.graphs(window: 1200, weeks: 5).height)
     }
 
     @Test func theMapAndChartsFollowTheInspector() {

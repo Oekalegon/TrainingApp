@@ -36,7 +36,7 @@ struct MonthCalendarView: View {
 
     private static let totalsWidth: CGFloat = 150
     /// Seven days wide enough to read a workout's name in, and the week's totals.
-    private static let calendarMinWidth: CGFloat = 760
+    private static let calendarMinWidth: CGFloat = 700
     private static let inspectorMinWidth: CGFloat = 320
     @Environment(\.textScale) private var textScale
 
@@ -52,19 +52,18 @@ struct MonthCalendarView: View {
         ResizableLeadingPanel(isShown: showsLibrary, contentMinWidth: Self.calendarMinWidth) {
             LibraryPanel(viewModel: viewModel, drag: $drag)
         } content: {
-            // The graphs grow with the window, after the weeks have what they need.
+            // The graphs take what the weeks can spare; the weeks fill the rest.
             GeometryReader { window in
                 calendar(
                     weeks,
-                    graphsHeight: MacLayout.graphsHeight(
-                        window: window.size.height, weeks: weeks.count, textScale: textScale))
+                    graphs: MacLayout.graphs(window: window.size.height, weeks: weeks.count, textScale: textScale))
             }
             .focusable()
             .focusEffectDisabled()
             .focused($isCalendarFocused)
             .onDeleteCommand { Task { await viewModel.deleteSelected() } }
         }
-        // Low enough for a laptop's screen: the grid scrolls when the weeks don't fit.
+        // Low enough for a laptop's screen: the graphs give way to the weeks.
         .frame(minHeight: 600)
         .onExitCommand { viewModel.deselect() }
         .inspector(isPresented: $showsInspector) {
@@ -224,12 +223,12 @@ struct MonthCalendarView: View {
     }
 
     /// The graphs, the grid and the status bar.
-    private func calendar(_ weeks: [MonthCalendarViewModel.Week], graphsHeight: CGFloat) -> some View {
+    private func calendar(_ weeks: [MonthCalendarViewModel.Week], graphs: MacLayout.Graphs) -> some View {
         VStack(spacing: 0) {
             if showsGraph, let graph = viewModel.graph {
                 FitnessGraphPanel(
                     viewModel: viewModel, graph: graph, figuresDate: viewModel.graphFiguresDate,
-                    note: viewModel.graphNote, chartsHeight: graphsHeight
+                    note: viewModel.graphNote, chartsHeight: graphs.height, isCompact: graphs.isCompact
                 )
                 Divider()
             }
@@ -243,14 +242,7 @@ struct MonthCalendarView: View {
             .foregroundStyle(.secondary)
             .padding(.vertical, 6)
             Divider()
-            // Fills the room there is; scrolls when the weeks at their lowest don't fit it.
-            GeometryReader { room in
-                ScrollView {
-                    weekRows(weeks)
-                        .frame(minHeight: room.size.height)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-            }
+            weekRows(weeks)
             CalendarStatusBar(
                 isDownloading: showsDownload, receiving: link?.receiving, sentMapBlocks: link?.sentMapBlocks ?? 0,
                 errorMessage: viewModel.statusError,
@@ -262,9 +254,8 @@ struct MonthCalendarView: View {
 
     private var totalsWidth: CGFloat { Self.totalsWidth * textScale }
 
-    /// The weeks, each with its cycles above it.
-    private func weekRows(_ weeks: [MonthCalendarViewModel.Week]) -> some View {
-        VStack(spacing: 0) {
+    /// The weeks, each with its cycles above it, sharing the height the graphs leave.
+    @ViewBuilder private func weekRows(_ weeks: [MonthCalendarViewModel.Week]) -> some View {
         // In every week once one has cycles, so that the days stay level.
         let showsCycles = weeks.contains { !$0.cycles.isEmpty }
         ForEach(weeks) { week in
@@ -286,9 +277,8 @@ struct MonthCalendarView: View {
                 }
                 .frame(width: totalsWidth)
             }
-            .frame(minHeight: MacLayout.weekMinHeight * textScale, maxHeight: .infinity)
+            .frame(maxHeight: .infinity)
             Divider()
-        }
         }
     }
 
@@ -367,7 +357,6 @@ private struct MonthDayCell: View {
                 }
             }
             .scrollIndicators(.never)
-            .scrollBounceBehavior(.basedOnSize)
         }
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
