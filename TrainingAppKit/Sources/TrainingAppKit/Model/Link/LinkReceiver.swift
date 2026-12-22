@@ -12,6 +12,8 @@ struct LinkReceiver: Sendable {
         var received = 0
         var removed = 0
         var profileChanged = false
+        /// Whether the joins or dismissed warnings changed (APP-78).
+        var annotationsChanged = false
         /// Routes stored (MAC-108).
         var routes = 0
         /// Courses stored or deleted here (MAC-108). They change no workout, so not ``changedSomething``.
@@ -20,7 +22,7 @@ struct LinkReceiver: Sendable {
         var sentMapBlocks = 0
         /// Map blocks the iPhone asked to have built first (MVP4-107). They change no data.
         var wantedBlocks: Set<MapBlockPlace> = []
-        var changedSomething: Bool { received > 0 || removed > 0 || profileChanged || routes > 0 }
+        var changedSomething: Bool { received > 0 || removed > 0 || profileChanged || annotationsChanged || routes > 0 }
         /// Whether the calendar shows something new: what changed, or the courses.
         var changesWhatIsShown: Bool { changedSomething || courses > 0 }
     }
@@ -49,7 +51,7 @@ struct LinkReceiver: Sendable {
         guard case .hello(let version) = try await channel.receiveMessage() else { throw LinkError.unexpectedMessage }
         try await channel.send(.manifest(
             version: LinkMessage.version, activities: try await manifest(), profile: await inbox.profile(),
-            routes: try await routeManifest(), courses: try await courseManifest()
+            routes: try await routeManifest(), courses: try await courseManifest(), annotations: await inbox.annotations()
         ))
         guard version == LinkMessage.version else { throw LinkError.versionMismatch }
         var summary = Summary()
@@ -59,6 +61,11 @@ struct LinkReceiver: Sendable {
                 try await store.upsert(linked.map(\.activity))
                 try await inbox.record(linked)
                 summary.received += linked.count
+            case .annotations(let annotations):
+                // Into the store, so that the model's overlap warnings leave them out; there is no taking one back.
+                for dismissed in annotations.dismissedOverlaps { try await store.dismissOverlap(dismissed) }
+                try await inbox.save(annotations)
+                summary.annotationsChanged = true
             case .remove(let ids):
                 for id in ids {
                     try await store.deleteActivity(id: id)

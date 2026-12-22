@@ -214,7 +214,7 @@ struct ActivityDetailView: View {
         // The parts a joined activity was made from, after the planned workout card; undoing the join is in Edit.
         if !components.isEmpty {
             Section {
-                ActivityJoinedCard(components: components, timeZone: viewModel.timeZone)
+                ActivityJoinedCard(components: components.map(JoinedPart.init), timeZone: viewModel.timeZone)
             }
         }
         // The elevation card (IOS-130), left out without elevation samples.

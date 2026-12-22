@@ -193,7 +193,11 @@ Built 2026-12-03 in TrainingAppKit (`Model/Link`), which both apps share; it nee
   message as it stores it, so a broken transfer goes on where it stopped.
 - Removing more than 20 workouts is asked about even with "Upload Without Asking" on.
 - The Mac mirrors the workouts the iPhone shows. A deleted workout, and the pieces of a joined one, leave the Mac; separating a
-  join brings the pieces back. So joins and deletion records need not be sent. An iPhone with no workouts at all removes nothing.
+  join brings the pieces back. So join and deletion records need not be sent.
+- What the Mac can't work out from the workouts is sent beside them (APP-78, protocol 7): the start and duration of each
+  joined workout's pieces, and the overlap warnings the athlete dismissed. They are sent whole whenever they differ from
+  what the Mac has, without asking, and a dismissal looks for the Mac at once. The Mac stores the dismissals in its own
+  local store, so its warnings leave them out; a dismissal can't be taken back. An iPhone with no workouts at all removes nothing.
 - Workouts of the last 90 days are compared in full. Older ones are compared by sport, venue, start, duration, distance, linked
   plan and whether it is a calendar import, so that opening the app doesn't read years of samples: a change to an old workout's
   samples alone is not noticed.
@@ -369,6 +373,10 @@ like the sidebar's, with the tab's name under it and as its tooltip:
   steps table and Matched Workouts, the template's earlier runs (`ActivityPlannedWorkoutBlock`,
   `TemplateProgressLoader.load(forActivity:)`, read again after a reload or a new plan link). A click on the card opens the
   Steps tab. Without the plan's steps it keeps the one line naming the workout.
+- **Overlap, plan suggestion and joined** (APP-78): a done workout's Summary tab also says what the iPhone's cards say, to
+  read only: that it overlaps another workout (left out when dismissed on the iPhone), that a plan of its day may be the
+  one it was done for (when it is linked to none), and the parts a joined workout was made from. Resolving, linking and
+  undoing a join stay on the iPhone.
 - **A plan:** Summary (name, sport, day, tags, the Expected grid, then the sheet's fields, each change saved as before),
   Steps, Elevation (with a course) and Expected Time in Zones. A plan done and not uploaded shows no fields.
 - The tab chosen stays chosen from one workout to the next (`workoutInfoTab`), and falls back to Summary where the workout

@@ -491,6 +491,21 @@ private struct CompletedSummaryForm: View {
                     sportTint: activity.intensity?.tint, date: date, note: entry.status.note, tags: activity.tags,
                     weather: activity.weatherLine(sport: sport, venue: venue))
             }
+            // The iPhone's overlap card, to read: it is resolved there (APP-78).
+            if let overlap = completed.overlap {
+                Section("Overlap") {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            overlap.message(timeZone: activity.timeZone)
+                            if overlap.recommendation != .possibleMultisport {
+                                Text("Resolve it on your iPhone.").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.yellow).accessibilityHidden(true)
+                    }
+                }
+            }
             ActivityDetailsGrid(
                 figures: activity.figures(sport: sport), footnote: activity.loadFootnote, shoeName: activity.shoeName)
             if let notes = activity.activity.notes {
@@ -506,6 +521,18 @@ private struct CompletedSummaryForm: View {
                 }
             } else if let name = completed.plannedName {
                 Section("Planned Workout") { LabeledContent("Completes", value: name) }
+            } else if let suggested = completed.suggestedPlanName {
+                Section("Planned Workout") {
+                    LabeledContent("Was this your planned workout?", value: suggested)
+                    Text("Link it on your iPhone.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if !completed.parts.isEmpty {
+                Section {
+                    ActivityJoinedCard(
+                        components: completed.parts, timeZone: activity.timeZone,
+                        footnote: "You can undo this on your iPhone.")
+                }
             }
         }
         .formStyle(.grouped)

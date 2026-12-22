@@ -26,6 +26,11 @@ final class MacStores {
         try await TrainingAppEnvironment.model(on: try await store(), athlete: await inbox.profile())
     }
 
+    /// The pieces of the joined workout `id`, as the iPhone sent them (APP-78); empty for an ordinary one.
+    var joinedParts: @Sendable (UUID) async -> [JoinedPart] {
+        { [inbox] id in await inbox.annotations().joins[id] ?? [] }
+    }
+
     func link(onChange: @escaping @MainActor (LinkReceiver.Summary) async -> Void) async throws -> MacLinkViewModel {
         let store = try await store()
         return MacLinkViewModel(

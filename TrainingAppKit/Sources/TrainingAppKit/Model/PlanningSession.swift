@@ -53,6 +53,8 @@ public final class PlanningSession {
     ) -> ActivityRouteSource
     private let makeRouteSource: MakeRouteSource?
     private var isOpening = false
+    /// The pieces of a joined workout, from what the iPhone sent (APP-78); `nil` without the link's files.
+    private var joinedParts: (@Sendable (UUID) async -> [JoinedPart])?
 
     /// A session on the app's own stores, synced through iCloud, with the link to the iPhone.
     public convenience init() {
@@ -68,6 +70,7 @@ public final class PlanningSession {
             makeModel: { try await stores.model() }, makeLink: { try await stores.link(onChange: $0) }, makeMaps: makeMaps,
             makeRouteSource: makeRouteSource
         )
+        joinedParts = stores.joinedParts
     }
 
     /// A session on a model of the caller's making (tests, sample data).
@@ -85,6 +88,12 @@ public final class PlanningSession {
         self.makeRouteSource = makeRouteSource
     }
 
+    private func calendarViewModel(on model: TrainingModel, today: Date) -> MonthCalendarViewModel {
+        let viewModel = MonthCalendarViewModel(model: model, today: today)
+        if let joinedParts { viewModel.joinedParts = joinedParts }
+        return viewModel
+    }
+
     /// Opens the stores. Does nothing once open, or while another call is opening them; after a failure
     /// it tries again.
     public func open(asOf today: Date = .now) async {
@@ -94,7 +103,7 @@ public final class PlanningSession {
         defer { isOpening = false }
         state = .opening
         do {
-            let viewModel = MonthCalendarViewModel(model: try await makeModel(), today: today)
+            let viewModel = calendarViewModel(on: try await makeModel(), today: today)
             await viewModel.load(asOf: today)
             state = .ready(viewModel)
         } catch {
@@ -183,7 +192,7 @@ public final class PlanningSession {
             await viewModel.load(asOf: today)
             return
         }
-        let next = MonthCalendarViewModel(model: model, today: today)
+        let next = calendarViewModel(on: model, today: today)
         await next.show(monthOf: viewModel, asOf: today)
         state = .ready(next)
     }

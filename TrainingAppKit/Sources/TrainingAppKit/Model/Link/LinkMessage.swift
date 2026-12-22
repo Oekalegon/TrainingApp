@@ -12,7 +12,9 @@ enum LinkMessage: Codable, Sendable {
     /// two don't match.
     case manifest(
         version: Int, activities: [UUID: ActivityDigest], profile: AthleteProfile?, routes: Set<UUID>?,
-        courses: CourseSync.Manifest?)
+        courses: CourseSync.Manifest?, annotations: LinkAnnotations?)
+    /// iPhone: the joined workouts' pieces and the dismissed overlap warnings (APP-78), all of them.
+    case annotations(LinkAnnotations)
     /// iPhone: completed workouts the Mac should store.
     case activities([LinkedActivity])
     /// iPhone: workouts that are gone from the iPhone.
@@ -55,8 +57,8 @@ enum LinkMessage: Codable, Sendable {
     case done
 
     /// 2 since routes (MAC-108), 3 since map blocks (MVP4-106), 4 since asking for blocks (MVP4-107), 5 since courses
-    /// (MAC-108), 6 since heights (IOS-163).
-    static let version = 6
+    /// (MAC-108), 6 since heights (IOS-163), 7 since annotations (APP-78).
+    static let version = 7
     /// A block can be larger than one message may be, so its file goes in parts.
     static let mapBlockChunkBytes = 4 * 1024 * 1024
 }

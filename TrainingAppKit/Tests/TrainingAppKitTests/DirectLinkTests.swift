@@ -248,7 +248,7 @@ struct DirectLinkTests {
         // A route found later for a workout the Mac already has goes on its own.
         try await phone.saveRoute(route(of: without))
         let later = try await check(sender, against: receiver)
-        #expect(later.isOnlyRoutes)
+        #expect(later.isOnlyExtras)
         #expect(later.routeIDs == [without.id])
         try await upload(sender, to: receiver)
         #expect(try await mac.activityIDsWithRoute() == [withRoute.id, without.id])
@@ -258,15 +258,41 @@ struct DirectLinkTests {
         #expect(try await mac.activityIDsWithRoute() == [without.id])
     }
 
+    @Test("A join's pieces and a dismissed overlap warning reach the Mac, and only when they changed (APP-78)")
+    func annotations() async throws {
+        let phone = InMemoryStore(), mac = InMemoryStore()
+        let receiver = LinkReceiver(inbox: inbox(), store: mac)
+        let first = activity(daysAgo: 1), second = activity(daysAgo: 1.02)
+        let other = activity(daysAgo: 3), double = activity(daysAgo: 3)
+        try await phone.upsert([first, second, other, double])
+        let joined = try #require(Activity.joined(second, first))
+        try await phone.saveJoin(joined, components: [second.id, first.id], replacing: [])
+        try await phone.dismissOverlap(DismissedOverlap(other, double))
+        let sender = sender(phone)
+
+        try await upload(sender, to: receiver)
+
+        #expect(await receiver.inbox.annotations().joins == [joined.id: [JoinedPart(second), JoinedPart(first)]])
+        #expect(try await mac.dismissedOverlaps() == [DismissedOverlap(other, double)])
+        #expect(try await check(sender, against: receiver).isEmpty, "nothing changed, nothing to send")
+
+        // Splitting the join takes its pieces off the Mac's list.
+        try await phone.unjoinActivity(id: joined.id)
+        let later = try await check(sender, against: receiver)
+        #expect(later.sendsAnnotations)
+        try await upload(sender, to: receiver)
+        #expect(await receiver.inbox.annotations().joins.isEmpty)
+    }
+
     @Test("An older Mac's answer, without routes, reads as a version mismatch (MAC-108)")
     func olderMac() async throws {
         // What a version 1 Mac sends: the manifest without its `routes`.
         var json = try #require(try JSONSerialization.jsonObject(
-            with: JSONEncoder().encode(LinkMessage.manifest(version: 1, activities: [:], profile: nil, routes: [], courses: nil))
+            with: JSONEncoder().encode(LinkMessage.manifest(version: 1, activities: [:], profile: nil, routes: [], courses: nil, annotations: nil))
         ) as? [String: [String: Any]])
         json["manifest"]?["routes"] = nil
         let old = try JSONSerialization.data(withJSONObject: json)
-        guard case .manifest(let version, _, _, let routes, _) = try JSONDecoder().decode(LinkMessage.self, from: old) else {
+        guard case .manifest(let version, _, _, let routes, _, _) = try JSONDecoder().decode(LinkMessage.self, from: old) else {
             Issue.record("not a manifest")
             return
         }

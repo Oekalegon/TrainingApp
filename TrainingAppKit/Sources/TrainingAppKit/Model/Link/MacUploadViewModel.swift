@@ -401,7 +401,7 @@ public final class MacUploadViewModel {
         if pending.isEmpty {
             status = .upToDate(today)
             await offerMaps(asOf: today)
-        } else if pending.isOnlyRoutes || (uploadsWithoutAsking && pending.removedIDs.count <= Self.removalsWithoutAsking) {
+        } else if pending.isOnlyExtras || (uploadsWithoutAsking && pending.removedIDs.count <= Self.removalsWithoutAsking) {
             await upload(asOf: today)
         } else {
             status = .idle

@@ -43,16 +43,8 @@ extension MicroCycleViewModel {
     /// the detail sheet is where all four recommendation types are meant to surface distinctly
     /// (MVP1-29), even the ones that don't need a delete action.
     public func overlapContext(for activity: Activity) -> OverlapContext? {
-        var best: OverlapContext?
-        for advice in model.overlapAdvice where advice.first == activity.id || advice.second == activity.id {
-            let otherID = advice.first == activity.id ? advice.second : advice.first
-            guard let other = model.activities.first(where: { $0.id == otherID }) else { continue }
-            // Highest-priority pair wins, so a real issue (or a join) is never hidden behind a
-            // possibleMultisport pairing that merely sorted earlier.
-            if let best, best.recommendation.priority <= advice.recommendation.priority { continue }
-            best = OverlapContext(recommendation: advice.recommendation, otherActivity: other, otherActivityTitle: activityTitle(for: other))
-        }
-        return best
+        OverlapContext.best(
+            for: activity, advice: model.overlapAdvice, activities: model.activities, title: { activityTitle(for: $0) })
     }
 
     /// One row per activity worth reviewing for an overlap issue (MVP1-63) — every activity named
@@ -121,6 +113,8 @@ extension MicroCycleViewModel {
         } catch {
             return false
         }
+        // The Mac leaves the warning out too (APP-78).
+        noteActivityChanged()
         return true
     }
 
