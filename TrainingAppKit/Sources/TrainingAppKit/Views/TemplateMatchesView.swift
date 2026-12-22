@@ -19,7 +19,9 @@ struct TemplateMatchesView: View {
     @State private var isLoading = true
 
     var body: some View {
-        List {
+        // Filtered once per render, not again for the empty text and the rows.
+        let shown = self.shown
+        return List {
             Section {
                 TextField("Name contains", text: $filter)
                     #if os(iOS)

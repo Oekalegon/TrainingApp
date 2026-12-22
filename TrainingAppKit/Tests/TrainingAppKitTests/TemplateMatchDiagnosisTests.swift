@@ -39,4 +39,12 @@ struct TemplateMatchDiagnosisTests {
         bare.parameterValues = nil
         #expect(TemplateMatchDiagnosis.diagnose(bare, against: try run(45)) == .noParameterValues)
     }
+
+    @Test("workouts with other parameter keys can't be compared, and a value exactly 20 % apart still matches")
+    func keysAndBoundary() throws {
+        var other = try run(45)
+        other.parameterValues = ["distance": 5000]
+        #expect(TemplateMatchDiagnosis.diagnose(other, against: try run(45)) == .otherParameters)
+        #expect(TemplateMatchDiagnosis.diagnose(try run(36), against: try run(45)) == .matches, "36 is 20 % under 45")
+    }
 }

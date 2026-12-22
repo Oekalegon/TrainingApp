@@ -997,6 +997,7 @@ The screens:
   drops the cycles peeked from the previous plan, re-resolves the displayed period, refreshes the caches and
   requests a Watch sync. The Library's counts still read every plan, so a template used only by a draft
   can't be deleted unnoticed.
+- **Developer ▸ Template Matches** (APP-76, `TemplateMatchesView`, `TemplateMatchDiagnosis`): the done workouts whose planned workout's name contains a text ("easy" at first), each with its template and parameter values; a tap on one compares the others with it and says whether Matched Workouts counts them as the same (the same test as TrainingKit's, within 20 %) or why not: no template, another template, other parameters, or which value is how far apart. It changes nothing and reads no health data. iPhone only.
 - **Developer** (`DeveloperView`): **Inspect Recent Workouts** (MVP2-146 spike, `WorkoutInspectionView`):
   a read-only text report of what HealthKit recorded for the 30 most recent workouts: whether each was
   started from a plan (`workout.workoutPlan`), its events (laps, segments, pauses, markers), its
