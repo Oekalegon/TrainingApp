@@ -33,16 +33,18 @@ struct WorkoutInspectorView: View {
     /// The panel's size, which its map and charts are sized to.
     @State private var panelHeight: CGFloat = 900
     @State private var panelWidth: CGFloat = 420
-    /// The height of the tab bar, which the map runs behind.
+    /// How much of the map is scrolled away.
+    @State private var mapCollapse: CGFloat = 0
+    /// The height of the tab bar, which the map starts under.
     @State private var tabBarHeight: CGFloat = 60
     /// The step card picked on the Steps tab of a workout without a comparison.
     @State private var pickedStep: Int?
 
     var body: some View {
         VStack(spacing: 0) {
-            pinnedTop
             WorkoutInfoTabBar(tabs: tabs, selection: tabSelection, title: tabTitle) { moreMenu }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
+            pinnedTop
             // Without a map the tabs' content is set off by a line; with one it lies on the map's fade.
             if panelMap == nil { Divider() }
             tabContent
@@ -54,7 +56,15 @@ struct WorkoutInspectorView: View {
                 .environment(\.workoutPanelHighlight, highlight)
         }
         .environment(\.activityChartMaxHeight, MacLayout.chartMaxHeight(inspector: panelHeight))
-        .background(alignment: .top) { backdrop }
+        // The map starts under the tab bar.
+        .background(alignment: .top) { backdrop.padding(.top, tabBarHeight) }
+        .background(ScrollCollapseMonitor { delta, atTop in
+            guard panelMap != nil else { return false }
+            let collapse = MacLayout.mapCollapse(mapCollapse, delta: delta, mapSide: mapSide, atTop: atTop)
+            guard collapse != mapCollapse else { return false }
+            mapCollapse = collapse
+            return true
+        })
         .background(WorkoutPanelMap.background)
         .onGeometryChange(for: CGSize.self) { $0.size } action: {
             panelWidth = $0.width
@@ -72,6 +82,7 @@ struct WorkoutInspectorView: View {
             routeMap = nil
             positions = nil
             pickedStep = nil
+            mapCollapse = 0
             guard let id = completedActivityID, let routeSource else { return }
             let parts = (try? await viewModel.model.components(ofJoinedActivity: id))?.map(\.id) ?? []
             let map = await routeSource.map(activityID: id, parts: parts)
@@ -212,7 +223,7 @@ struct WorkoutInspectorView: View {
                 Color.clear.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(height: mapSide)
+            .frame(height: shownMapSide)
             .accessibilityLabel("Map of the route")
             .accessibilityHint("Opens the map larger.")
         }
@@ -256,12 +267,17 @@ struct WorkoutInspectorView: View {
 
     /// The side of the square of bare map.
     private var mapSide: CGFloat {
-        MacLayout.mapSide(width: panelWidth, height: panelHeight, below: belowMap)
+        MacLayout.mapSide(width: panelWidth, height: panelHeight, below: belowMap + tabBarHeight)
     }
 
-    /// The profile, with its axis, and the tab bar.
+    /// The square as it is shown: shorter once it is scrolled, and the route zooms out to stay in it.
+    private var shownMapSide: CGFloat {
+        max(min(mapSide, MacLayout.mapMinSide), mapSide - mapCollapse)
+    }
+
+    /// The profile, with its axis.
     private var belowMap: CGFloat {
-        (hasProfile ? profileHeight + 30 : 0) + tabBarHeight
+        hasProfile ? profileHeight + 30 : 0
     }
 
     private func openMap() {
@@ -272,15 +288,15 @@ struct WorkoutInspectorView: View {
         }
     }
 
-    /// The map behind the panel: clear in its square, then fading into the background under the profile, the tab bar and
-    /// the tabs' first cards.
+    /// The map behind the panel: clear in its square, then fading into the background under the profile and the tabs'
+    /// first cards.
     @ViewBuilder
     private var backdrop: some View {
         if let panelMap {
-            let height = min(panelHeight, mapSide + belowMap + MacLayout.mapTailHeight)
+            let height = min(panelHeight - tabBarHeight, shownMapSide + belowMap + MacLayout.mapTailHeight)
             let map = WorkoutPanelMap(
                 map: panelMap, highlight: stretch, hover: highlight, marker: marker(on: panelMap),
-                side: mapSide, below: belowMap, height: height)
+                side: shownMapSide, below: belowMap, height: height)
             if case .completed(let completed) = details?.content {
                 let activity = completed.activity.activity
                 // The look the athlete chose for this workout on the iPhone, which came with it (IOS-149).
@@ -701,7 +717,7 @@ private struct WorkoutPanelMap: View {
     let marker: (Double) -> Coordinate?
     /// The side of the square the route stays in.
     let side: CGFloat
-    /// The profile and the tab bar, under the square.
+    /// The profile, under the square.
     let below: CGFloat
     /// The height of the whole picture.
     let height: CGFloat
@@ -725,10 +741,12 @@ private struct WorkoutPanelMap: View {
             }
     }
 
-    /// Clear over the square but for its lowest part, half faded at its bottom edge, and nearly opaque under the tab
-    /// bar, so the cards read over it and the map still shows faintly through.
+    /// Clear over the square but for its lowest part, half faded at its bottom edge, and nearly opaque under the
+    /// profile, so the cards read over it and the map still shows faintly through.
     private var fadeStops: [Gradient.Stop] {
         let total = max(height, 1)
+        // Without a profile the fade still takes some way.
+        let below = max(below, 60)
         let stops: [(opacity: Double, at: CGFloat)] = [
             (0, 0), (0, side - 70), (0.45, side), (0.75, side + below * 0.6), (0.85, side + below), (1, total),
         ]

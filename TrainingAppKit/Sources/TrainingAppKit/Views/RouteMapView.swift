@@ -147,6 +147,8 @@ private struct RouteMapReadyView: View {
     let onMove: (Coordinate, Double) -> Void
     @State private var center: Coordinate
     @State private var zoom: Double
+    /// The highlight the map last moved to.
+    @State private var flownHighlight: [Coordinate] = []
 
     init(
         ready: RouteMapViewModel.Ready, showsCredit: Bool, showsLabels: Bool, mapType: MapType, isNight: Bool, marker: Coordinate?,
@@ -181,10 +183,17 @@ private struct RouteMapReadyView: View {
             .onChange(of: [center.latitude, center.longitude, zoom]) { onMove(center, zoom) }
             // The picked stretch fills the map, and with nothing picked the whole route does again (MAC-112).
             // Again when the view changes size, so the stretch keeps fitting.
-            .task(id: focus.map { FocusKey(focus: $0, highlight: highlight) }) {
+            .task(id: focus.map { FocusKey(focus: $0, highlight: highlight, whole: [ready.center.latitude, ready.center.longitude, ready.zoom]) }) {
                 guard let focus else { return }
                 let target = focus.view(of: highlight) ?? (ready.center, ready.zoom)
-                await fly(to: target.center, zoom: target.zoom)
+                // Only the size changed, as when the map is scrolled away: it follows at once.
+                if flownHighlight == highlight {
+                    center = target.center
+                    zoom = target.zoom
+                } else {
+                    await fly(to: target.center, zoom: target.zoom)
+                    if !Task.isCancelled { flownHighlight = highlight }
+                }
             }
             .accessibilityLabel("Map of the route")
             .accessibilityHint(focus == nil ? "Pan and pinch to look around." : "")
@@ -220,6 +229,8 @@ private struct RouteMapReadyView: View {
     private struct FocusKey: Equatable {
         let focus: RouteMapFocus
         let highlight: [Coordinate]
+        /// Where the whole route shows, which changes a moment after the size does.
+        let whole: [Double]
     }
 
     /// Moves the map to `target` in steps, easing in and out; a new target cancels the task and starts from where it is.

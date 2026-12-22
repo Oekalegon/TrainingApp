@@ -30,6 +30,14 @@ struct MacLayoutTests {
         #expect(MacLayout.mapSide(width: 420, height: 400, below: 180) == 200)
     }
 
+    @Test func scrollingShrinksTheMapAndGrowsItOnlyFromTheTop() {
+        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 420, atTop: true) == 40)
+        #expect(MacLayout.mapCollapse(260, delta: -40, mapSide: 420, atTop: true) == 270)
+        #expect(MacLayout.mapCollapse(100, delta: 30, mapSide: 420, atTop: false) == 100)
+        #expect(MacLayout.mapCollapse(20, delta: 30, mapSide: 420, atTop: true) == 0)
+        #expect(MacLayout.mapCollapse(0, delta: -40, mapSide: 140, atTop: true) == 0)
+    }
+
     @Test func theChartsFollowTheInspector() {
         #expect(MacLayout.chartMaxHeight(inspector: 850) == 170)
         #expect(MacLayout.chartMaxHeight(inspector: 1400) == 240)

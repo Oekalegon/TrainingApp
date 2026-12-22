@@ -57,6 +57,18 @@ enum MacLayout {
         max(200, min(width, height - below - tabContentMinHeight))
     }
 
+    /// The smallest the map gets when it is scrolled away.
+    static let mapMinSide: CGFloat = 150
+
+    /// How much of the map is scrolled away after a scroll of `delta` points, negative when the content moves up. It grows
+    /// again only when the content under the pointer is at its top.
+    static func mapCollapse(_ collapse: CGFloat, delta: CGFloat, mapSide: CGFloat, atTop: Bool) -> CGFloat {
+        let most = max(0, mapSide - mapMinSide)
+        let now = min(collapse, most)
+        if delta > 0, !atTop { return now }
+        return min(max(now - delta, 0), most)
+    }
+
     /// The most a chart in the inspector's tabs is high.
     static func chartMaxHeight(inspector: CGFloat) -> CGFloat {
         max(140, min(inspector * 0.2, 240))

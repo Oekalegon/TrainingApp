@@ -343,15 +343,14 @@ a session and asks above that.
 activity view (IOS-117 to IOS-141) or Planned Workout view (IOS-166 to IOS-169), one icon tab per section, in a segmented row
 like the sidebar's, with the tab's name under it and as its tooltip:
 
-- **Above the tabs, on every tab:** the map and the elevation profile (120 points; a click shows the Elevation tab): a done
-  workout's route, or a plan's course. They stay put; only the tab scrolls. The map is drawn as the iPhone's header
-  draws it (changed 2026-12-13; 400 points and a longer, gradual fade on 2026-12-14): 400 points high, in the workout's chosen or automatic look (by the clock for a plan),
-  without labels, fading into the background at the bottom, with the short "© OpenStreetMap" credit that leaves after a
-  few seconds; a click opens it to pan and zoom. The profile is drawn over the map's bottom, where the fade is nearly
-  opaque, and the map, profile and tab bar share one background, so there is no edge between them.
+- **Above the tabs' content, on every tab:** the tab bar, and under it the map and the elevation profile (a click shows
+  the Elevation tab): a done workout's route, or a plan's course. The map is a picture in the workout's chosen or
+  automatic look (by the clock for a plan), without labels, with the short "© OpenStreetMap" credit that leaves after a
+  few seconds; a click opens it to pan and zoom. It fades into the background under the profile and the first cards
+  (changed 2026-12-22; its size and scrolling are under "Laptop screens and text size").
 - **What is picked in a tab shows above it too** (2026-12-13): a step, a climb or descent, a split or a best effort is
-  marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. Not
-  yet: a step of a plan, whose times are expected rather than places on the course. The map moves to the picked stretch, easing
+  marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. A step
+  of a plan is placed by its expected time (2026-12-22). The map moves to the picked stretch, easing
   in and out over half a second (`RouteMapFocus`), and back to the whole route when nothing is picked. The moment under
   the pointer in a tab's heart rate, pace, power, elevation or running dynamics chart shows as a dot on the map and a line on the
   profile; on the Running Dynamics tab the line and the value show in all its charts at once. The stretch on the map is
@@ -632,9 +631,10 @@ are in `MacLayout`:
   they take a quarter of the height, and less when the weeks need more. Where the charts would be under 150 points,
   monotony's chart and the charts' names make way, and form and load shrink down to 100 points.
 - The calendar is at least 700 points wide, so seven days stay readable. The library and inspector give way first.
-- The inspector's map is a square as wide as the inspector (less where the tabs would keep under 200 points), with the
-  profile under it. It runs on behind the tab bar and the first cards, fading into the background. It can't be panned or
-  zoomed: it moves only to a picked split, climb, best effort or step. A step of a plan with a course is placed by its
+- The inspector's tab bar is at its top. Under it the map is a square as wide as the inspector (less where the tabs
+  would keep under 200 points), with the profile under it. The map runs on behind the profile and the first cards, fading into the background. It can't be panned or
+  zoomed. Scrolling up in the inspector first shrinks it to 150 points, zooming out to keep the route in view, and
+  scrolling down at the top of a tab grows it again. It otherwise moves only to a picked split, climb, best effort or step. A step of a plan with a course is placed by its
   share of the expected time, so that stretch is an estimate.
 - The inspector's charts follow its height, up to the sizes they had before.
 
