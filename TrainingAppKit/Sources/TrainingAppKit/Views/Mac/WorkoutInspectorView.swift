@@ -679,10 +679,10 @@ private struct MacRouteMapSheet: View {
         .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
     }
 }
-#endif
 
 /// What the Matched Workouts read depends on: the done workout shown, and the store's revision.
 private struct ProgressionKey: Equatable {
     let activityID: UUID?
     let revision: Int
 }
+#endif
