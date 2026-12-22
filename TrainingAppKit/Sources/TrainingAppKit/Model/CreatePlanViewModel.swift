@@ -137,6 +137,9 @@ public final class CreatePlanViewModel {
     @ObservationIgnored private var isPrefilling = false
     /// The plan's name; ``reviewName`` offers one while this is empty.
     public var name = ""
+    /// The measurement system the planned workouts' titles are written in ("23 km Long Run" or "14.3 mi Long Run"):
+    /// the device's by default, settable so a test can plan in either.
+    public var distanceSystem: DistanceSystem = .deviceDefault
 
     // MARK: State
 
@@ -532,7 +535,8 @@ public final class CreatePlanViewModel {
             preferences: preferences, athlete: model.athlete, today: today, start: startDate,
             templates: BuiltInWorkoutTemplates.all + model.templates.filter { !$0.isArchived },
             startingVolume: startTarget, peakVolume: peakTarget, currentVolume: currentTarget,
-            hardSessionsPerMicro: hard, longRunsPerMicro: 1, activities: model.activities
+            hardSessionsPerMicro: hard, longRunsPerMicro: 1, activities: model.activities,
+            distanceSystem: distanceSystem
         )
     }
 

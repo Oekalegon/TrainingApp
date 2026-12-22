@@ -308,6 +308,18 @@ struct CreatePlanViewModelTests {
         #expect(request.startingVolume.amount <= 60_000)
     }
 
+    @Test("the request carries the measurement system, so the planned workouts' titles use km or miles")
+    func requestCarriesDistanceSystem() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+        viewModel.peak = PeakVolumeDraft(measure: .duration, text: "6")
+        viewModel.startVolume = PeakVolumeDraft(measure: .duration, text: "2.5")
+
+        viewModel.distanceSystem = .imperial
+        #expect(try #require(viewModel.makeRequest()).distanceSystem == .imperial)
+        viewModel.distanceSystem = .metric
+        #expect(try #require(viewModel.makeRequest()).distanceSystem == .metric)
+    }
+
     @Test("the peak is required: empty blocks the step, and a TRIMP peak, which the generator can't use, does too")
     func peakRequired() async throws {
         let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
