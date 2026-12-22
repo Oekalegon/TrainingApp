@@ -27,7 +27,7 @@ final class TrainingServer {
     private let secrets: any LinkSecretStoring
     private let port: UInt16
     private let isEnabled: () -> Bool
-    private var listener: LocalMCPServer?
+    private(set) var listener: LocalMCPServer?
     private var isStarting = false
 
     private static let logger = Logger(subsystem: "TrainingApp", category: "Server")
@@ -57,13 +57,26 @@ final class TrainingServer {
         do {
             let handler = MCPHTTPHandler(server: Self.mcpServer(model: model), token: try token())
             let listener = LocalMCPServer(handler: handler, port: port)
-            let port = try await listener.start()
+            // Set before starting, so that a failure reported straight away is known to be this listener's.
             self.listener = listener
+            let port = try await listener.start { [weak self] error in
+                Task { @MainActor in self?.listenerStopped(listener, error) }
+            }
+            guard self.listener === listener else { return }
             state = .running(port: port)
         } catch {
+            listener = nil
             Self.logger.error("The Training server didn't start: \(error.localizedDescription, privacy: .public)")
             state = .failed(error.localizedDescription)
         }
+    }
+
+    /// Records that the system ended `stopped` after it started; the next ``startIfEnabled(model:)`` starts afresh.
+    func listenerStopped(_ stopped: LocalMCPServer, _ error: any Error) {
+        guard listener === stopped else { return }
+        listener = nil
+        Self.logger.error("The Training server stopped: \(error.localizedDescription, privacy: .public)")
+        state = .failed(error.localizedDescription)
     }
 
     /// Stops listening and drops open connections.

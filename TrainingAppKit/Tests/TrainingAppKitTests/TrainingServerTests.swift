@@ -48,6 +48,23 @@ struct TrainingServerTests {
         #expect(server.state == .off)
     }
 
+    @Test("a listener the system ends shows as failed, and can be started again")
+    func listenerStopped() async throws {
+        let model = try await model()
+        let server = TrainingServer(secrets: MemorySecrets(), port: 0, isEnabled: { true })
+        await server.startIfEnabled { model }
+        let listener = try #require(server.listener)
+        server.listenerStopped(listener, LocalMCPServer.StartError.stoppedListening(port: 1, reason: "gone"))
+        #expect(server.state == .failed("The server on port 1 stopped: gone"))
+        await listener.stop()
+        await server.startIfEnabled { model }
+        guard case .running = server.state else {
+            Issue.record("not running: \(server.state)")
+            return
+        }
+        await server.stop()
+    }
+
     @Test("the token is long, random and kept")
     func token() throws {
         let server = TrainingServer(secrets: MemorySecrets(), port: 0, isEnabled: { true })
