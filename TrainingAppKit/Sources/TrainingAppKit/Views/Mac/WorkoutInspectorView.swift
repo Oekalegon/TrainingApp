@@ -12,6 +12,8 @@ struct WorkoutInspectorView: View {
     let entry: MonthCalendarViewModel.Entry
     @State private var details: MonthCalendarViewModel.EntryDetails?
     @State private var hasRead = false
+    /// The template's earlier runs for the Steps tab (IOS-134, APP-76).
+    @State private var progression: TemplateProgressResult?
     @Environment(\.activityRouteSource) private var routeSource
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
@@ -62,6 +64,16 @@ struct WorkoutInspectorView: View {
             routeMap = map
             positions = map.map { ActivityRoutePositions(route: $0.route) }
         }
+        // The template's earlier runs for the Steps tab (IOS-134); read again after a reload or a new plan link, and a read
+        // a newer one cancels never writes its result.
+        // Keyed on the activity read, not the entry: the entry changes before `details` holds the new workout, and a
+        // task started then would find no activity and never run again.
+        .task(id: ProgressionKey(activityID: completedActivityID, revision: viewModel.revision)) {
+            progression = nil
+            guard let activity = completedActivity else { return }
+            let result = await TemplateProgressLoader.load(forActivity: activity, model: viewModel.model)
+            if !Task.isCancelled { progression = result }
+        }
         // Read again when the plan's course changes, or after a reload (a rename on the Courses side).
         .task(id: CourseKey(courseID: planCourseID, revision: viewModel.revision)) {
             course = await CourseViewModel.loaded(
@@ -106,6 +118,12 @@ struct WorkoutInspectorView: View {
     private var shownCourse: CourseViewModel? {
         guard let course, course.courseID == planCourseID else { return nil }
         return course
+    }
+
+    /// The completed workout shown, whose Matched Workouts are read; `nil` for a plan or before the details are read.
+    private var completedActivity: Activity? {
+        guard case .completed(let completed) = details?.content else { return nil }
+        return completed.activity.activity
     }
 
     /// The completed workout shown, whose route is put on a map. Reading the route puts the blocks its map lacks
@@ -320,7 +338,8 @@ struct WorkoutInspectorView: View {
         let measure = paceMeasure(activity)
         switch shownTab {
         case .summary:
-            CompletedSummaryForm(entry: entry, completed: completed, date: dateText(withTime: true))
+            CompletedSummaryForm(
+                entry: entry, completed: completed, date: dateText(withTime: true), progression: progression, showSteps: { chosenTab = .steps })
         case .heartRate:
             ActivityHeartRateDetailScreen(viewModel: activity)
         case .pace:
@@ -456,6 +475,10 @@ private struct CompletedSummaryForm: View {
     let entry: MonthCalendarViewModel.Entry
     let completed: MonthCalendarViewModel.EntryDetails.Completed
     let date: String
+    /// The template's earlier runs, shown under the planned workout card; `nil` for none.
+    let progression: TemplateProgressResult?
+    /// Shows the Steps tab, which the plan card opens as on the iPhone.
+    var showSteps: () -> Void = {}
 
     var body: some View {
         let activity = completed.activity
@@ -473,7 +496,15 @@ private struct CompletedSummaryForm: View {
             if let notes = activity.activity.notes {
                 Section("Notes") { Text(notes) }
             }
-            if let name = completed.plannedName {
+            // The iPhone's planned workout card: the plan's figures against what was done, and how much was completed.
+            if let comparison = activity.planComparison {
+                Section("Planned Workout") {
+                    ActivityPlannedWorkoutBlock(
+                        viewModel: activity, comparison: comparison,
+                        measure: ActivityPaceMeasure(sport: sport, system: .deviceDefault), progression: progression,
+                        onSelect: showSteps)
+                }
+            } else if let name = completed.plannedName {
                 Section("Planned Workout") { LabeledContent("Completes", value: name) }
             }
         }
@@ -649,5 +680,11 @@ private struct MacRouteMapSheet: View {
         }
         .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
     }
+}
+
+/// What the Matched Workouts read depends on: the done workout shown, and the store's revision.
+private struct ProgressionKey: Equatable {
+    let activityID: UUID?
+    let revision: Int
 }
 #endif

@@ -15,6 +15,25 @@ struct TemplateProgressResult: Equatable {
 enum TemplateProgressLoader {
     private static let logger = Logger(subsystem: "TrainingApp", category: "TemplateProgression")
 
+    /// The graphs for a done `activity`, finding the plan it completed itself; `nil` when it is linked to no plan.
+    ///
+    /// The loaded window holds only the weeks around today, but an older activity is as good a subject, so a plan outside
+    /// it is read from the store. Shared by the iPhone's activity screen and the Mac's info panel.
+    ///
+    /// - Parameters:
+    ///   - activity: The done activity.
+    ///   - model: Where the plans and runs are read from.
+    @MainActor
+    static func load(forActivity activity: Activity, model: TrainingModel) async -> TemplateProgressResult? {
+        guard let planID = activity.linkedPlanID else { return nil }
+        var found = model.plans.first { $0.id == planID }
+        if found == nil {
+            found = (try? await model.stores.planStore.plans(in: .distantPast ... .distantFuture))?.first { $0.id == planID }
+        }
+        guard let plan = found else { return nil }
+        return await load(for: plan, activity: activity, model: model)
+    }
+
     /// The graphs for `activity`, the run of `plan`, or `nil` for nothing to show.
     ///
     /// `nil` for a workout without a template (the kit returns at once) and when the read fails, which is logged; the
