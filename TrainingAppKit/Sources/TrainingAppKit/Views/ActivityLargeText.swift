@@ -90,7 +90,7 @@ struct ActivityFigure: View {
     /// `text` with its unit small after the value, in the font of the surroundings: for the cells of a table.
     static func textWithSmallUnit(_ text: String, unitWeight: Font.Weight = .semibold) -> Text {
         let parts = split(text)
-        return Text("\(Text(parts.value))\(Text(parts.unit.map { " \($0)" } ?? "").appFont(.caption.weight(unitWeight)))")
+        return Text("\(Text(parts.value))\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(unitWeight)))")
     }
 
     /// `text` as a value and its unit, for the formats the activity screen writes today: the unit is what follows the first
@@ -118,13 +118,20 @@ struct ActivityFigure: View {
     var alignment: HorizontalAlignment = .leading
     /// The colour of the value; the surroundings' when nil.
     var valueColor: Color? = nil
+    @Environment(\.textScale) private var textScale
+
+    private func scaled(_ font: Font) -> Font {
+        textScale == 1 ? font : font.scaled(by: textScale)
+    }
 
     var body: some View {
         let parts = unit.map { (value: value, unit: Optional($0)) } ?? Self.split(value)
         VStack(alignment: alignment, spacing: 0) {
             Text(label).appFont(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(Text(parts.value).appFont(font.weight(.semibold)).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").appFont(.caption.weight(.semibold)))")
+            // `.font`, not `.appFont`: only a `Text` can go inside another. A view there is written out as its
+            // description.
+            Text("\(Text(parts.value).font(scaled(font.weight(.semibold))).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").font(scaled(.caption.weight(.semibold))))")
                 .foregroundStyle(valueColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

@@ -19,6 +19,15 @@ extension EnvironmentValues {
     @Entry var textScale: CGFloat = 1
 }
 
+extension LocalizedStringKey.StringInterpolation {
+    /// Catches a styled view inside a `Text`, which shows as its description on screen. `Text` itself has an
+    /// interpolation of its own, which wins over this one; style it with `.font`, which keeps it a `Text`.
+    @available(*, deprecated, message: "A view inside a Text shows its description; use .font, not .appFont")
+    mutating func appendInterpolation<V: View>(_ view: V) {
+        appendInterpolation(String(describing: view))
+    }
+}
+
 private struct AppFont: ViewModifier {
     let font: Font
     @Environment(\.textScale) private var scale
