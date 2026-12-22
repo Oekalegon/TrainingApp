@@ -133,7 +133,7 @@ struct HeartRateHistogramChartView: View {
         VStack(alignment: .leading, spacing: 4) {
             if showsCaption {
                 Text("Heart Rate Histogram")
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal)
             }
@@ -228,14 +228,14 @@ struct HeartRateHistogramChartView: View {
                         let midValue = (band.lowerBound + band.upperBound) / 2
                         if let x = proxy.position(forX: midValue) {
                             Text(band.label)
-                                .font(.caption2)
+                                .appFont(.caption2)
                                 .foregroundStyle(.secondary)
                                 .position(x: plotArea.minX + x, y: plotArea.minY + 10)
                         }
                     }
                     if let eightyPercentileBPM, let x = proxy.position(forX: eightyPercentileBPM) {
                         Text("80")
-                            .font(.caption2)
+                            .appFont(.caption2)
                             .foregroundStyle(.white)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)

@@ -11,13 +11,13 @@ struct WeatherAttributionView: View {
             AsyncImage(url: colorScheme == .dark ? attribution.darkMarkURL : attribution.lightMarkURL) { image in
                 image.resizable().scaledToFit()
             } placeholder: {
-                Text("Apple Weather").font(.caption)
+                Text("Apple Weather").appFont(.caption)
             }
             .frame(height: 14)
             .accessibilityLabel("Apple Weather")
             Spacer(minLength: 0)
             Link("Data Sources", destination: attribution.legalPageURL)
-                .font(.caption)
+                .appFont(.caption)
         }
     }
 }

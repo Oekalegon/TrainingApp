@@ -28,7 +28,7 @@ struct PlannedZonesCard: View {
                         .foregroundStyle(zones.isForecast || row.zone == nil || row.seconds == 0 ? Color.secondary : WorkoutColors.duration)
                     Text(row.percentText).foregroundStyle(.secondary)
                 }
-                .font(.subheadline).monospacedDigit().lineLimit(1)
+                .appFont(.subheadline).monospacedDigit().lineLimit(1)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(row.zone.map { "Zone \($0.rawValue), \($0.displayName)" } ?? "No target")
                 .accessibilityValue(spoken(row))

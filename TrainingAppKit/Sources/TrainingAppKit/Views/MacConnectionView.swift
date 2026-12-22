@@ -24,7 +24,7 @@ struct MacConnectionView: View {
     @ViewBuilder private var pairing: some View {
         Section {
             TextField("Pairing Code", text: $code)
-                .font(.body.monospaced())
+                .appFont(.body.monospaced())
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.characters)

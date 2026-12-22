@@ -18,7 +18,7 @@ struct CourseInspectorView: View {
     var body: some View {
         Form {
             Section {
-                Label(course.name, systemImage: MoreRoute.courses.systemImage).font(.headline)
+                Label(course.name, systemImage: MoreRoute.courses.systemImage).appFont(.headline)
                 TextField("Name", text: $name)
                     .focused($isNameFocused)
                     .onSubmit { save() }

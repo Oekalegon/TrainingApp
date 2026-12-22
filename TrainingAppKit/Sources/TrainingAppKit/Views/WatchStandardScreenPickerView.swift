@@ -83,11 +83,11 @@ struct WatchStandardScreenPickerView: View {
                 preview(items)
                 VStack(alignment: .leading, spacing: 2) {
                     if let title, !title.trimmingCharacters(in: .whitespaces).isEmpty {
-                        Text(title).foregroundStyle(.primary).font(.subheadline.weight(.semibold)).padding(.bottom, 2)
+                        Text(title).foregroundStyle(.primary).appFont(.subheadline.weight(.semibold)).padding(.bottom, 2)
                     }
                     WatchScreenItemBullets(items: items)
                     if isOnlyInWorkouts {
-                        Text("Planned workouts only.").font(.caption2).foregroundStyle(.secondary).padding(.top, 2)
+                        Text("Planned workouts only.").appFont(.caption2).foregroundStyle(.secondary).padding(.top, 2)
                     }
                 }
             }

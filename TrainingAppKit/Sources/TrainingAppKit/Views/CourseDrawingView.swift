@@ -198,7 +198,7 @@ private struct CourseDrawingBar: View {
             }
             .labelStyle(.iconOnly)
             Text(CourseDrawingPlan.hint(anchorCount: drawing.anchors.count, selected: drawing.selected))
-                .font(.footnote)
+                .appFont(.footnote)
                 .foregroundStyle(.secondary)
         }
         .padding()
@@ -207,8 +207,8 @@ private struct CourseDrawingBar: View {
 
     private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.headline).monospacedDigit()
+            Text(title).appFont(.caption).foregroundStyle(.secondary)
+            Text(value).appFont(.headline).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }

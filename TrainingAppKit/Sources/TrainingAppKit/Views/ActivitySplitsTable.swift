@@ -27,7 +27,7 @@ struct ActivitySplitsTable: View {
                 if showsGradeAdjusted { Text("GAP").accessibilityLabel("Grade-adjusted pace") }
                 Text("Heart Rate")
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .appFont(.caption).foregroundStyle(.secondary)
             ForEach(rows) { row in
                 // A line above every row, the first under the header; in a Grid a view that is no row spans the columns.
                 Divider()
@@ -48,7 +48,7 @@ struct ActivitySplitsTable: View {
                     }
                     .accessibilityHidden(true)
                 }
-                .font(.subheadline).monospacedDigit()
+                .appFont(.subheadline).monospacedDigit()
                 .highlightsStretch(row.id, of: $highlighted, isEnabled: row.span != nil)
             }
         }

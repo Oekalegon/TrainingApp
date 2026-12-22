@@ -28,7 +28,7 @@ struct RunningAvailabilitySections: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(weekday.displayName)
-                        Text(shown.summary(on: weekday)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(shown.summary(on: weekday)).appFont(.subheadline).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
                 }

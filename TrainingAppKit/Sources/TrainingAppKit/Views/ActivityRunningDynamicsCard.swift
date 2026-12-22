@@ -40,7 +40,7 @@ struct ActivityRunningDynamicsCard: View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(metrics) { metric in
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(metric.kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(metric.kind.color)
+                    Text(metric.kind.title).appFont(.subheadline.weight(.semibold)).foregroundStyle(metric.kind.color)
                     ActivityFigureColumns(columns: 3) {
                         ActivityFigure(label: "Median", value: metric.medianText(in: system))
                         ActivityFigure(label: "10th–90th Percentile", value: metric.rangeText(in: system))
@@ -56,7 +56,7 @@ struct ActivityRunningDynamicsCard: View {
                     }
                     ActivityRunningMetricChart(viewModel: viewModel, metric: metric, system: system)
                     if let note = metric.speedCheck?.note {
-                        Text(note).font(.caption).foregroundStyle(.secondary)
+                        Text(note).appFont(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -119,7 +119,7 @@ struct ActivityRunningMetricChart: View {
                         .foregroundStyle(metric.kind.color)
                         .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit, y: .fit)) {
                             Text(metric.text(point.value, in: system))
-                                .font(.caption.weight(.semibold)).monospacedDigit()
+                                .appFont(.caption.weight(.semibold)).monospacedDigit()
                                 .padding(.horizontal, 4)
                                 .background(.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 4))
                         }
@@ -190,7 +190,7 @@ struct ActivityPaceBandsTable: View {
                         Text("Time")
                         if metric.rating != nil { Text("Rating") }
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .appFont(.caption).foregroundStyle(.secondary)
                     ForEach(bands) { band in
                         Divider()
                         GridRow {
@@ -202,7 +202,7 @@ struct ActivityPaceBandsTable: View {
                                 Text(rating.rawValue).foregroundStyle(rating.color(good: metric.kind.color))
                             }
                         }
-                        .font(.subheadline).monospacedDigit()
+                        .appFont(.subheadline).monospacedDigit()
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Pace \(Self.paceRange(band, in: system))")
                         .accessibilityValue(
@@ -243,7 +243,7 @@ struct ActivityGradeBandsTable: View {
                         Text("Time")
                         if metric.rating != nil { Text("Rating") }
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .appFont(.caption).foregroundStyle(.secondary)
                     ForEach(bands) { band in
                         Divider()
                         GridRow {
@@ -255,7 +255,7 @@ struct ActivityGradeBandsTable: View {
                                 Text(rating.rawValue).foregroundStyle(rating.color(good: metric.kind.color))
                             }
                         }
-                        .font(.subheadline).monospacedDigit()
+                        .appFont(.subheadline).monospacedDigit()
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(band.zone.name), grade \(band.zone.rangeText)")
                         .accessibilityValue(

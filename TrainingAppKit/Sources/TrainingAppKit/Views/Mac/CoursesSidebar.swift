@@ -55,7 +55,7 @@ struct CoursesSidebar: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text(course.name).lineLimit(1)
             Text(viewModel.courses.detailText(course))
-                .font(.callout)
+                .appFont(.callout)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)

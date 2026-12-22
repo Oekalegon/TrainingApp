@@ -25,10 +25,16 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// The most an activity's chart is high: set by the Mac's info panel, which has less room on a laptop.
+    @Entry var activityChartMaxHeight: CGFloat = .infinity
+}
+
 /// A modifier of its own, so the height follows the capped text size and not the screen's.
 private struct ActivityChartHeight: ViewModifier {
     private let least: CGFloat
     @ScaledMetric private var height: CGFloat
+    @Environment(\.activityChartMaxHeight) private var most
 
     init(height: CGFloat) {
         least = height
@@ -36,7 +42,7 @@ private struct ActivityChartHeight: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.frame(height: max(height, least))
+        content.frame(height: min(max(height, least), most))
     }
 }
 
@@ -84,7 +90,7 @@ struct ActivityFigure: View {
     /// `text` with its unit small after the value, in the font of the surroundings: for the cells of a table.
     static func textWithSmallUnit(_ text: String, unitWeight: Font.Weight = .semibold) -> Text {
         let parts = split(text)
-        return Text("\(Text(parts.value))\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(unitWeight)))")
+        return Text("\(Text(parts.value))\(Text(parts.unit.map { " \($0)" } ?? "").appFont(.caption.weight(unitWeight)))")
     }
 
     /// `text` as a value and its unit, for the formats the activity screen writes today: the unit is what follows the first
@@ -116,9 +122,9 @@ struct ActivityFigure: View {
     var body: some View {
         let parts = unit.map { (value: value, unit: Optional($0)) } ?? Self.split(value)
         VStack(alignment: alignment, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).appFont(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(Text(parts.value).font(font.weight(.semibold)).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))")
+            Text("\(Text(parts.value).appFont(font.weight(.semibold)).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").appFont(.caption.weight(.semibold)))")
                 .foregroundStyle(valueColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

@@ -622,3 +622,17 @@ tooltip, selection by VoiceOver, light appearance, a window at its smallest.
 - When routes, courses and maps are built relative to the planning tools.
 - Whether routes and courses on the iPhone must be kept out of the iCloud device backup (check how the local-only store is
   treated now).
+
+## Laptop screens and text size
+
+The window fits a laptop's screen (about 1500 × 950 points) without giving up the calendar on a large one. The rules
+are in `MacLayout`:
+
+- The weeks come first. Each has a lowest height (date and one workout card), and the graphs get what is left, between
+  220 and 600 points and never more than 46% of the height. When the weeks still don't fit, the grid scrolls.
+- The calendar is at least 760 points wide, so seven days stay readable. The library and inspector give way first.
+- The inspector's map and charts follow the inspector's height, up to the sizes they had before.
+
+View ▸ Make Text Bigger (⌘+), Make Text Smaller (⌘−) and Actual Size (⌘0) set the app's text from 80% to 150%,
+remembered on that Mac. macOS has no Dynamic Type, so views use `appFont(_:)` rather than `font(_:)`; on the iPhone it
+is the plain font. Toolbar, menus and system controls keep their own size.

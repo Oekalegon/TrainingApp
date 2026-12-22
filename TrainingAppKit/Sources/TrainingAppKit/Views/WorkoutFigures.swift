@@ -142,7 +142,7 @@ struct WorkoutFigures: View {
                 }
             }
         }
-        .font(.system(style).bold().monospacedDigit())
+        .appFont(.system(style).bold().monospacedDigit())
         .lineLimit(1)
     }
 

@@ -62,8 +62,8 @@ struct MapsView: View {
     private func row(_ map: MapItem) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(map.name)
-            Text(Self.detail(map)).font(.caption).foregroundStyle(.secondary)
-            if let reason = broken[map.id] { Text(reason).font(.caption).foregroundStyle(.red) }
+            Text(Self.detail(map)).appFont(.caption).foregroundStyle(.secondary)
+            if let reason = broken[map.id] { Text(reason).appFont(.caption).foregroundStyle(.red) }
         }
         .accessibilityElement(children: .combine)
     }

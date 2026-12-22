@@ -132,7 +132,7 @@ struct LibraryPanel: View {
                 .help("Add a course from a GPX file or a done workout, or draw one on the map")
             case .issues:
                 Text(viewModel.issueSummary)
-                    .font(.callout)
+                    .appFont(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }

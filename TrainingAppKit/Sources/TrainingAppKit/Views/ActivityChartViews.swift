@@ -215,7 +215,7 @@ struct ActivityStepLegend: View {
                     grid(kinds: kinds, hasAfterPlan: hasAfterPlan)
                 }
             }
-            .font(.caption)
+            .appFont(.caption)
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
         }
@@ -315,7 +315,7 @@ private struct ActivityDistanceRow: ViewModifier {
                                 .frame(width: 1, height: rowOffset)
                                 .offset(x: plot.minX + x, y: plot.maxY)
                             Text(text)
-                                .font(.caption)
+                                .appFont(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize()
                                 .offset(x: plot.minX + x + 4, y: plot.maxY + rowOffset)

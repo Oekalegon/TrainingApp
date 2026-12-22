@@ -15,7 +15,7 @@ struct WorkoutChooserView: View {
         let sections = viewModel.librarySections(matching: query)
         VStack(alignment: .leading, spacing: 8) {
             Text("New Workout")
-                .font(.headline)
+                .appFont(.headline)
                 .accessibilityAddTraits(.isHeader)
             DatePicker(
                 "Date", selection: Binding(get: { day }, set: { viewModel.startPlanning(on: $0) }),

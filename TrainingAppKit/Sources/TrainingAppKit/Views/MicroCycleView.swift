@@ -395,7 +395,7 @@ public struct MicroCycleView: View {
             )
                 .padding(.bottom, 24)
             Text("Workouts")
-                .font(.title2.bold())
+                .appFont(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 12)
             ForEach(days) { day in
@@ -428,11 +428,11 @@ public struct MicroCycleView: View {
     private func periodHeader(periodStart: Date) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(viewModel.periodDateRangeDescription(for: periodStart))
-                .font(.subheadline.weight(.semibold))
+                .appFont(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             if let context = viewModel.cycleContext(for: periodStart) {
                 Text(context.planLine)
-                    .font(.footnote)
+                    .appFont(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(context.spokenPlanLine)
             }

@@ -71,7 +71,7 @@ struct WorkoutInfoTabBar<MoreMenu: View>: View {
                 .fixedSize()
             }
             Text(title(selection))
-                .font(.headline)
+                .appFont(.headline)
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: .infinity)

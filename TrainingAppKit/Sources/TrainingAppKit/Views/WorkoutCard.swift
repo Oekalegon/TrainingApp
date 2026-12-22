@@ -41,7 +41,7 @@ struct WorkoutCard: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                     }
-                    .font(WorkoutCardStyle.detailFont)
+                    .appFont(WorkoutCardStyle.detailFont)
                     .padding(.leading, WorkoutCardStyle.secondLineIndent)
                 }
             }
@@ -80,7 +80,7 @@ struct WorkoutCard: View {
                 timeOfDay
             }
         }
-        .font(WorkoutCardStyle.titleFont)
+        .appFont(WorkoutCardStyle.titleFont)
     }
 
     /// The name, and a done activity's overlap warning.
@@ -97,7 +97,7 @@ struct WorkoutCard: View {
     @ViewBuilder private var timeOfDay: some View {
         if let timeOfDay = model.timeOfDay {
             Text(timeOfDay)
-                .font(WorkoutCardStyle.detailFont.monospacedDigit())
+                .appFont(WorkoutCardStyle.detailFont.monospacedDigit())
                 .foregroundStyle(.secondary)
                 // At large text sizes the name wraps, not this.
                 .lineLimit(1)
@@ -111,7 +111,7 @@ struct WorkoutCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if model.isOnWatch {
                 Image(systemName: "applewatch")
-                    .font(WorkoutCardStyle.detailFont)
+                    .appFont(WorkoutCardStyle.detailFont)
                     .foregroundStyle(.secondary)
                     // Takes no height beside figures: they close up under the name, and a taller mark would hold
                     // them down.

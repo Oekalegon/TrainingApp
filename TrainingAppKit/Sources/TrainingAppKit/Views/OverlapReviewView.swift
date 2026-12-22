@@ -25,11 +25,11 @@ struct OverlapWarningBanner: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                 Text(message)
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.tertiary)
             }
         }
@@ -71,15 +71,15 @@ struct OverlapReviewView: View {
                                 Text(item.title)
                                     .foregroundStyle(.primary)
                                 Text(item.activity.start, format: Self.dateFormat(timeZone: timeZone))
-                                    .font(.caption)
+                                    .appFont(.caption)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(item.recommendation.reviewLabel)
-                                .font(.caption)
+                                .appFont(.caption)
                                 .foregroundStyle(.secondary)
                             Image(systemName: "chevron.right")
-                                .font(.caption)
+                                .appFont(.caption)
                                 .foregroundStyle(.tertiary)
                         }
                     }

@@ -19,7 +19,7 @@ struct ActivityPlanCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(comparison.workoutName).font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
+                Text(comparison.workoutName).appFont(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
                 if !comparison.figures.isEmpty { figures }
                 if comparison.isScored { scores }
             }
@@ -90,7 +90,7 @@ struct ActivityPlanDetailScreen: View {
                 }
                 if !comparison.isScored {
                     Text("The Watch recorded no steps for this workout, so there is nothing to score.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .appFont(.caption).foregroundStyle(.secondary)
                 }
             }
             Section("Steps") {
@@ -110,7 +110,7 @@ struct ActivityPlanDetailScreen: View {
             if let onUnlink {
                 Section {
                     Button(role: .destructive, action: onUnlink) {
-                        Label("Unlink from Planned Workout", systemImage: "link").font(.subheadline)
+                        Label("Unlink from Planned Workout", systemImage: "link").appFont(.subheadline)
                     }
                 }
             }
@@ -204,20 +204,20 @@ private struct StepRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(step.title).font(.headline)
+                Text(step.title).appFont(.headline)
                 if let repeatText = step.repeatText {
-                    Text(repeatText).font(.caption).foregroundStyle(.secondary)
+                    Text(repeatText).appFont(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Text(step.goal).monospacedDigit().foregroundStyle(.secondary)
             }
             if let target = step.target {
-                Label(target, systemImage: step.targetSymbol ?? "target").font(.subheadline).foregroundStyle(.secondary)
+                Label(target, systemImage: step.targetSymbol ?? "target").appFont(.subheadline).foregroundStyle(.secondary)
             }
             if step.isSkipped {
-                Text("Skipped").font(.subheadline).foregroundStyle(.orange)
+                Text("Skipped").appFont(.subheadline).foregroundStyle(.orange)
             } else if let actual = step.actual {
-                Text(Self.doneText(actual, measure: measure)).font(.subheadline).monospacedDigit()
+                Text(Self.doneText(actual, measure: measure)).appFont(.subheadline).monospacedDigit()
             }
             if step.completed != nil || step.onTarget != nil {
                 HStack(spacing: 16) {
@@ -228,7 +228,7 @@ private struct StepRowView: View {
                         Text("On target \(ActivityPlanComparison.percentText(onTarget))")
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .appFont(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .padding(.vertical, 2)
@@ -253,11 +253,11 @@ private struct AfterPlanRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("After the Plan").font(.headline)
+                Text("After the Plan").appFont(.headline)
                 Spacer()
-                Text("not scored").font(.caption).foregroundStyle(.secondary)
+                Text("not scored").appFont(.caption).foregroundStyle(.secondary)
             }
-            Text(StepRowView.doneText(after.actual, measure: measure)).font(.subheadline).monospacedDigit()
+            Text(StepRowView.doneText(after.actual, measure: measure)).appFont(.subheadline).monospacedDigit()
         }
         .padding(.vertical, 2)
         .listRowBackground(isHighlighted ? Color.accentColor.opacity(0.18) : nil)

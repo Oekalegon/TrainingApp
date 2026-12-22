@@ -30,6 +30,8 @@ struct WorkoutInspectorView: View {
     /// The picked stretch on the map, worked out when the pick changes rather than as the pointer moves.
     @State private var stretch: [Coordinate] = []
     @Environment(\.activityMapTypes) private var activityMapTypes
+    /// The panel's height, which its map and charts are sized to.
+    @State private var panelHeight: CGFloat = 900
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,6 +41,8 @@ struct WorkoutInspectorView: View {
             }
             // One colour behind the map's fade, the profile and the tab bar, so the map ends without an edge.
             .background(WorkoutPanelMap<EmptyView>.background)
+            .environment(\.activityChartMaxHeight, MacLayout.chartMaxHeight(inspector: panelHeight))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
             Divider()
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -195,7 +199,7 @@ struct WorkoutInspectorView: View {
             let profile = activity.elevation.map { elevation in
                 profileButton {
                     ActivityElevationChart(
-                        viewModel: activity, elevation: elevation, span: highlight.span, height: Self.profileHeight)
+                        viewModel: activity, elevation: elevation, span: highlight.span, height: profileHeight)
                     .panelHoverLine(highlight)
                 }
             }
@@ -206,6 +210,8 @@ struct WorkoutInspectorView: View {
                         positions?.coordinate(at: activity.activity.start.addingTimeInterval(hovered))
                     },
                     hasProfile: profile != nil,
+                    height: MacLayout.mapHeight(inspector: panelHeight, hasProfile: profile != nil),
+                    profileRoom: profileHeight + 30,
                     onOpen: { isShowingRouteMap = true }
                 ) { profile }
                 // The look the athlete chose for this workout on the iPhone, which came with it (IOS-149).
@@ -218,7 +224,7 @@ struct WorkoutInspectorView: View {
             let profile = shownCourse?.elevation.map { elevation in
                 profileButton {
                     CourseElevationChart(
-                        elevation: elevation, span: highlight.span, height: Self.profileHeight)
+                        elevation: elevation, span: highlight.span, height: profileHeight)
                     .panelHoverLine(highlight)
                 }
             }
@@ -229,6 +235,8 @@ struct WorkoutInspectorView: View {
                         CourseRouteLine.coordinate(atDistance: $0, ofCourseLength: length, on: map.route)
                     },
                     hasProfile: profile != nil,
+                    height: MacLayout.mapHeight(inspector: panelHeight, hasProfile: profile != nil),
+                    profileRoom: profileHeight + 30,
                     onOpen: { courseDestination = .map }
                 ) { profile }
                 // Not of an activity: automatic by the clock, as the iPhone's Planned Workout view.
@@ -241,7 +249,9 @@ struct WorkoutInspectorView: View {
         }
     }
 
-    private static let profileHeight: CGFloat = 120
+    private var profileHeight: CGFloat {
+        min(120, max(70, MacLayout.mapHeight(inspector: panelHeight, hasProfile: true) * 0.24))
+    }
 
     /// The course's length as its profile measures it, which the map's line measures a little differently.
     private func courseLength(_ route: Route) -> Double {
@@ -433,23 +443,23 @@ private struct WorkoutInfoTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
-                .font(.title2.bold())
+                .appFont(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
             if let sport {
                 Text(sport)
-                    .font(.title3)
+                    .appFont(.title3)
                     .foregroundStyle(sportTint ?? .secondary)
             }
             Text(date)
                 .foregroundStyle(.secondary)
             if let note {
-                Text(note).font(.callout.weight(.semibold))
+                Text(note).appFont(.callout.weight(.semibold))
             }
             if !tags.isEmpty {
                 TagFlowLayout {
                     ForEach(tags, id: \.self) { tag in
                         Text(tag.displayName)
-                            .font(.footnote.weight(.semibold))
+                            .appFont(.footnote.weight(.semibold))
                             .lineLimit(1)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -498,7 +508,7 @@ private struct CompletedSummaryForm: View {
                         VStack(alignment: .leading, spacing: 4) {
                             overlap.message(timeZone: activity.timeZone)
                             if overlap.recommendation != .possibleMultisport {
-                                Text("Resolve it on your iPhone.").font(.caption).foregroundStyle(.secondary)
+                                Text("Resolve it on your iPhone.").appFont(.caption).foregroundStyle(.secondary)
                             }
                         }
                     } icon: {
@@ -524,7 +534,7 @@ private struct CompletedSummaryForm: View {
             } else if let suggested = completed.suggestedPlanName {
                 Section("Planned Workout") {
                     LabeledContent("Was this your planned workout?", value: suggested)
-                    Text("Link it on your iPhone.").font(.caption).foregroundStyle(.secondary)
+                    Text("Link it on your iPhone.").appFont(.caption).foregroundStyle(.secondary)
                 }
             }
             if !completed.parts.isEmpty {
@@ -611,7 +621,7 @@ private struct PlannedSummaryForm: View {
             } else if course.course?.source == .drawn, course.elevation != nil {
                 // A drawn course's heights are the elevation model's (IOS-163), whose licence asks for the credit.
                 Section {
-                    Text(CourseHeightsCredit.text).font(.footnote).foregroundStyle(.secondary)
+                    Text(CourseHeightsCredit.text).appFont(.footnote).foregroundStyle(.secondary)
                 }
             }
         case .loading:
@@ -635,16 +645,16 @@ private struct WorkoutPanelMap<Profile: View>: View {
     let marker: (Double) -> Coordinate?
     /// Whether a profile is drawn over the map's bottom, which makes the map and its fade taller.
     let hasProfile: Bool
+    let height: Double
+    /// The room the profile takes over the map's bottom, with its axis.
+    let profileRoom: Double
     let onOpen: () -> Void
     @ViewBuilder let profile: () -> Profile
 
-    /// The room the profile takes over the map's bottom, with its axis.
-    private static var profileRoom: Double { 150 }
-    private var height: Double { hasProfile ? 400 + Self.profileRoom - 40 : 400 }
     /// How high the fade into the background is: over the profile it is nearly opaque.
-    private var fadeHeight: Double { hasProfile ? Self.profileRoom + 260 : 180 }
+    private var fadeHeight: Double { height * (hasProfile ? 0.8 : 0.45) }
     /// Where the route stays above.
-    private var routeInset: Double { hasProfile ? Self.profileRoom + 16 : 66 }
+    private var routeInset: Double { hasProfile ? profileRoom + 16 : 66 }
 
     var body: some View {
         ZStack(alignment: .bottom) {

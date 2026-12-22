@@ -11,33 +11,33 @@ struct CurrentPlanCardView: View {
             switch state {
             case .plan(let plan):
                 Text(plan.name)
-                    .font(.title3.bold())
+                    .appFont(.title3.bold())
                 Text(plan.context.planLine)
-                    .font(.footnote)
+                    .appFont(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(plan.context.spokenPlanLine)
                 Text(plan.positionText)
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
                 ProgressBarView(fraction: plan.progress)
                     .accessibilityHidden(true)
             case .loading:
                 Text("Current plan")
-                    .font(.title3.bold())
+                    .appFont(.title3.bold())
                 ProgressBarView(fraction: nil)
                     .accessibilityHidden(true)
             case .none:
                 Text("No current plan")
-                    .font(.title3.bold())
+                    .appFont(.title3.bold())
                 Text("Create one under More ▸ Plans.")
-                    .font(.footnote)
+                    .appFont(.footnote)
                     .foregroundStyle(.secondary)
             case .failed:
                 Text("Current plan")
-                    .font(.title3.bold())
+                    .appFont(.title3.bold())
                 Text("The plan couldn't be loaded.")
-                    .font(.footnote)
+                    .appFont(.footnote)
                     .foregroundStyle(.secondary)
             }
         }

@@ -85,7 +85,7 @@ public struct CourseElevationDetailScreen: View {
                     ActivityElevationFigure(label: "Elevation", meters: selectedPoint?.meters, system: system, font: .title2)
                     Spacer()
                     Text(ActivityDistanceTrack.axisText(meters: selectedDistance, in: system))
-                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .appFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 }
                 // The second row of the figures it replaces, so the chart under it doesn't move.
                 ActivityElevationFigure(label: " ", meters: nil, system: system, font: .title2).hidden()

@@ -36,7 +36,7 @@ struct ActivityBestEffortsView: View {
                     Text(selected.spanText).monospacedDigit().lineLimit(1).accessibilityHidden(true)
                 }
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .appFont(.caption).foregroundStyle(.secondary)
             chart
                 // A chart's bars can't be pressed with VoiceOver, so it gets a button per distance instead.
                 .accessibilityRepresentation { buttons }
@@ -74,7 +74,7 @@ struct ActivityBestEffortsView: View {
                             .foregroundStyle(WorkoutColors.duration)
                             .frame(width: timeWidth, alignment: .leading)
                     }
-                    .font(.subheadline).monospacedDigit()
+                    .appFont(.subheadline).monospacedDigit()
                     .lineLimit(1)
                     // The text grows a bit faster than the widths do.
                     .minimumScaleFactor(0.8)
@@ -96,7 +96,7 @@ struct ActivityBestEffortsView: View {
             .opacity(highlighted == nil || highlighted == row.id ? 1 : 0.35)
             .annotation(position: .trailing, alignment: .center, spacing: 4) {
                 Text(measure.figureText(row.value))
-                    .font(.subheadline).monospacedDigit().foregroundStyle(Color.blue)
+                    .appFont(.subheadline).monospacedDigit().foregroundStyle(Color.blue)
                     .fixedSize()
             }
         }

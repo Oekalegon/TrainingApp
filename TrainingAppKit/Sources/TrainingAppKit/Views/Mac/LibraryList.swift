@@ -24,7 +24,7 @@ struct LibraryList<Row: View>: View {
             LazyVStack(alignment: .leading, spacing: 2) {
                 ForEach(sections) { section in
                     Text(section.sport.displayName)
-                        .font(.caption.weight(.semibold))
+                        .appFont(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.top, 8)
@@ -74,7 +74,7 @@ struct LibraryList<Row: View>: View {
         let open = isOpen(id)
         return HStack(spacing: 6) {
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .appFont(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(open ? 90 : 0))
                 .frame(width: 10)

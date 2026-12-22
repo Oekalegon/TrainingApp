@@ -71,7 +71,7 @@ struct MoreView: View {
                     VStack(spacing: 8) {
                         AvatarView(initials: viewModel.initials, imageData: viewModel.avatarImageData)
                         Text(viewModel.displayName)
-                            .font(.title3.weight(.semibold))
+                            .appFont(.title3.weight(.semibold))
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
@@ -247,7 +247,7 @@ struct AvatarView: View {
                     .scaledToFill()
             } else {
                 Text(initials)
-                    .font(.title.bold())
+                    .appFont(.title.bold())
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.blue)

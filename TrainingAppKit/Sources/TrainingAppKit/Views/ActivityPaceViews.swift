@@ -158,7 +158,7 @@ struct ActivitySplitsCard: View {
                 // The grade-adjusted pace of each split on the same axis (IOS-133), for a hilly run.
                 if viewModel.gradeAdjusted != nil, !adjustedBars.isEmpty {
                     Text("Grade-Adjusted \(measure.style == .pace ? "Pace" : "Speed")")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .appFont(.caption).foregroundStyle(.secondary)
                     ActivityBarsTimeChart(
                         viewModel: viewModel, bars: adjustedBars, measure: measure, label: "Grade-adjusted splits",
                         spokenValue: rows.compactMap { row in
@@ -273,7 +273,7 @@ struct ActivityPaceDetailScreen: View {
                 figure(measure.style == .pace ? "Pace" : "Speed", measure.text(selectedValue))
                 Spacer()
                 Text(Duration.seconds(selectedPoint.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
-                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                    .appFont(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
                 ActivityFigureColumns {
                     if let averageText { figure("Average", averageText) }

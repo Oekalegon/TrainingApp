@@ -93,7 +93,7 @@ struct PlanPreviewSection: View {
                 .accessibilityLabel("Projected form chart")
                 .accessibilityValue(summaryText(preview))
             }
-            Text(summaryText(preview)).font(.subheadline).foregroundStyle(.secondary)
+            Text(summaryText(preview)).appFont(.subheadline).foregroundStyle(.secondary)
             FindingsList(title: "This plan", findings: preview.draftFindings)
             if preview.hasActivePlan, comparesToActive {
                 FindingsList(title: "Active plan", findings: preview.activeFindings)
@@ -121,13 +121,13 @@ private struct FindingsList: View {
         let byRule = Dictionary(grouping: findings, by: \.rule)
         if byRule.isEmpty {
             Label("\(title): no guardrail findings", systemImage: "checkmark.seal")
-                .font(.subheadline)
+                .appFont(.subheadline)
         } else {
             ForEach(Array(byRule.keys.sorted { "\($0)" < "\($1)" }), id: \.self) { rule in
                 let items = byRule[rule] ?? []
                 let worst = items.map(\.severity).max { rank($0) < rank($1) } ?? .info
                 Label("\(title): \(rule.displayName) on \(items.count) day\(items.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle")
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(worst.tintColor)
             }
         }

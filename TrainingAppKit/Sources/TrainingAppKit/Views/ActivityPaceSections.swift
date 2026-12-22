@@ -74,7 +74,7 @@ struct ActivityDetailSectionTitle: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(title)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            Image(systemName: "chevron.right").appFont(.caption.weight(.semibold)).accessibilityHidden(true)
         }
     }
 }

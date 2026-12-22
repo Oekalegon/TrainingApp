@@ -201,7 +201,7 @@ struct WorkoutTemplateEditorSheet: View {
     private func editor(_ summary: WorkoutTemplateEditorViewModel.Summary) -> some View {
         VStack(spacing: 0) {
             Text(viewModel.title)
-                .font(.headline)
+                .appFont(.headline)
                 .padding(12)
                 .accessibilityAddTraits(.isHeader)
             Divider()
@@ -213,12 +213,12 @@ struct WorkoutTemplateEditorSheet: View {
                         footnote(viewModel.draft.purpose.explanation)
                     }
                     Text("Tags")
-                        .font(.subheadline.weight(.semibold))
+                        .appFont(.subheadline.weight(.semibold))
                         .padding(.top, 4)
                         .accessibilityAddTraits(.isHeader)
                     tagFields
                     Text("Steps")
-                        .font(.subheadline.weight(.semibold))
+                        .appFont(.subheadline.weight(.semibold))
                         .padding(.top, 4)
                         .accessibilityAddTraits(.isHeader)
                     VStack(spacing: 10) { stepCards }
@@ -226,7 +226,7 @@ struct WorkoutTemplateEditorSheet: View {
                     footnote("Drag a step or repeat to reorder it; the warm-up stays first and the cool-down last, if you have them. Control-click one for its move and remove options. A duration, distance or repeat count can be a parameter: it becomes a slider when you plan the workout.")
                     if !summary.issues.isEmpty {
                         Text("To Fix")
-                            .font(.subheadline.weight(.semibold))
+                            .appFont(.subheadline.weight(.semibold))
                             .accessibilityAddTraits(.isHeader)
                         ForEach(summary.issues, id: \.self) { issue in
                             Label(issue, systemImage: "exclamationmark.circle")
@@ -265,7 +265,7 @@ struct WorkoutTemplateEditorSheet: View {
 
     private func footnote(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .appFont(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }

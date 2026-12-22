@@ -51,7 +51,7 @@ struct CalendarStatusBar: View {
             }
             Spacer(minLength: 0)
         }
-        .font(.callout)
+        .appFont(.callout)
         .lineLimit(1)
         .padding(.horizontal, 8)
         .frame(height: Self.height)

@@ -71,8 +71,8 @@ struct PlannedWorkoutDetailScreen: View {
                 Section {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Not on Apple Watch").font(.headline)
-                            Text(reason).font(.subheadline)
+                            Text("Not on Apple Watch").appFont(.headline)
+                            Text(reason).appFont(.subheadline)
                         }
                     } icon: {
                         Image(systemName: "applewatch.slash").foregroundStyle(.orange)
@@ -92,7 +92,7 @@ struct PlannedWorkoutDetailScreen: View {
                 } header: {
                     HStack(spacing: 4) {
                         Text("Steps")
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                        Image(systemName: "chevron.right").appFont(.caption.weight(.semibold)).accessibilityHidden(true)
                     }
                 }
             }
@@ -218,7 +218,7 @@ struct PlannedWorkoutDetailScreen: View {
                 if course.elevation != nil {
                     HStack(spacing: 4) {
                         Text("Elevation")
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                        Image(systemName: "chevron.right").appFont(.caption.weight(.semibold)).accessibilityHidden(true)
                     }
                 } else {
                     Text("Elevation")

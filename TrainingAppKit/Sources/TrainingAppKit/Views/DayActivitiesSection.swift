@@ -85,11 +85,11 @@ struct DayHeaderTitle: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(Self.nameText(date, timeZone: timeZone))
-                .font(.title3.bold())
+                .appFont(.title3.bold())
                 .foregroundStyle(isToday ? Color.accentColor : Color.primary)
             Spacer()
             Text(Self.dateText(date, timeZone: timeZone))
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .lineLimit(1)

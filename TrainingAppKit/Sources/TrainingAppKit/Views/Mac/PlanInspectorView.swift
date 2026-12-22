@@ -23,7 +23,7 @@ struct PlanInspectorView: View {
     private func form(_ entry: PlansViewModel.Entry) -> some View {
         Form {
             Section {
-                Label(entry.plan.name, systemImage: "list.bullet.rectangle").font(.headline)
+                Label(entry.plan.name, systemImage: "list.bullet.rectangle").appFont(.headline)
                 TextField("Name", text: $name)
                     .focused($isNameFocused)
                     .onSubmit { save() }

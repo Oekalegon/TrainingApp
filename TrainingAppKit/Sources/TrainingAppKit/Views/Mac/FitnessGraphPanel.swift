@@ -26,6 +26,8 @@ struct FitnessGraphPanel: View {
         let workout: MonthCalendarViewModel.WorkoutDot?
     }
 
+    @Environment(\.textScale) private var textScale
+
     private static let formShare = 0.34
     private static let monotonyShare = 0.24
     private static let trainingShare = 0.42
@@ -54,7 +56,7 @@ struct FitnessGraphPanel: View {
                     Label(note, systemImage: "arrow.up.circle.badge.clock")
                 }
             }
-            .font(.caption.weight(.semibold))
+            .appFont(.caption.weight(.semibold))
             title("Form")
             formChart(split, marked)
                 .frame(height: chartsHeight * Self.formShare)
@@ -75,7 +77,7 @@ struct FitnessGraphPanel: View {
 
     private func title(_ text: String) -> some View {
         Text(text)
-            .font(.caption2)
+            .appFont(.caption2)
             .foregroundStyle(.secondary)
     }
 
@@ -276,7 +278,8 @@ struct FitnessGraphPanel: View {
                 AxisGridLine()
                 AxisValueLabel {
                     Text(value.as(Double.self).map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "")
-                        .frame(width: Self.axisWidth, alignment: .leading)
+                        .appFont(.caption2)
+                        .frame(width: Self.axisWidth * textScale, alignment: .leading)
                 }
             }
         }
@@ -298,10 +301,10 @@ struct FitnessGraphPanel: View {
 
     private func zoneLabel(_ label: String, at y: CGFloat, in plotArea: CGRect) -> some View {
         Text(label)
-            .font(.caption2)
+            .appFont(.caption2)
             .foregroundStyle(.secondary)
-            .frame(width: 80, alignment: .trailing)
-            .position(x: plotArea.maxX - 43, y: plotArea.minY + y)
+            .frame(width: 80 * textScale, alignment: .trailing)
+            .position(x: plotArea.maxX - 40 * textScale - 3, y: plotArea.minY + y)
     }
 
     /// This week, the incomplete days and the marked ones, the same on every chart.
@@ -338,7 +341,8 @@ struct FitnessGraphPanel: View {
 
     private func axisText(_ value: Double?, alignment: Alignment) -> some View {
         Text(value.map { "\(Int($0.rounded()))" } ?? "")
-            .frame(width: Self.axisWidth, alignment: alignment)
+            .appFont(.caption2)
+            .frame(width: Self.axisWidth * textScale, alignment: alignment)
     }
 
     /// The selected workout's day on one series, ringed to stand out from its line or bar. Nothing without a

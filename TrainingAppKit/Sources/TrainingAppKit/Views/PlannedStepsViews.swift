@@ -81,7 +81,7 @@ private struct PlannedStepsGrid: View {
                 Text("Goal").gridColumnAlignment(.trailing)
                 Text("Target")
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .appFont(.caption).foregroundStyle(.secondary)
             .accessibilityHidden(true)
             ForEach(groups) { group in
                 if let header = group.headerText {
@@ -92,7 +92,7 @@ private struct PlannedStepsGrid: View {
                             Image(systemName: "repeat").imageScale(.small)
                             Text(header)
                         }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .appFont(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                             .gridCellColumns(3)
                     }
                     .accessibilityElement(children: .ignore)
@@ -116,9 +116,9 @@ private struct PlannedStepsGrid: View {
             }
             .padding(.leading, indented ? Self.repeatIndent : 0)
             Text(row.goal).fixedSize().foregroundStyle(row.end.tint)
-            PlannedStepTarget(row: row).font(.subheadline)
+            PlannedStepTarget(row: row).appFont(.subheadline)
         }
-        .font(.subheadline).monospacedDigit().lineLimit(1)
+        .appFont(.subheadline).monospacedDigit().lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(PlannedStepTable.spokenText(of: row))
     }
@@ -225,15 +225,15 @@ private struct PlannedStepDetailRow: View {
             PlannedStepZoneMark(zone: row.zone)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(row.title).font(.headline)
+                    Text(row.title).appFont(.headline)
                     if let repeatText = row.repeatText {
-                        Text(repeatText).font(.caption).foregroundStyle(.secondary)
+                        Text(repeatText).appFont(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text(row.goal).monospacedDigit().foregroundStyle(row.end.tint)
                 }
                 if row.target != nil {
-                    PlannedStepTarget(row: row).font(.subheadline)
+                    PlannedStepTarget(row: row).appFont(.subheadline)
                 }
             }
         }
