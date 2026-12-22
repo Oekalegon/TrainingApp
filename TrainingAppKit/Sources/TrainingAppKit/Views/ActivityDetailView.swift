@@ -511,7 +511,6 @@ struct ActivityDetailView: View {
         }
     }
 
-
     /// How the pace card measures the sport shown (IOS-124); `nil` for a sport without a pace.
     private var paceMeasure: ActivityPaceMeasure? { ActivityPaceMeasure(sport: currentSport, system: .deviceDefault) }
 

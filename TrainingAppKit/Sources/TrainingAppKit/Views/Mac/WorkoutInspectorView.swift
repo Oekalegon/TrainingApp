@@ -120,13 +120,14 @@ struct WorkoutInspectorView: View {
         return course
     }
 
-    /// The completed workout shown, whose route is put on a map. Reading the route puts the blocks its map lacks
-    /// first in line to be built.
+    /// The completed workout shown, whose Matched Workouts are read; `nil` for a plan or before the details are read.
     private var completedActivity: Activity? {
         guard case .completed(let completed) = details?.content else { return nil }
         return completed.activity.activity
     }
 
+    /// The completed workout shown, whose route is put on a map. Reading the route puts the blocks its map lacks
+    /// first in line to be built.
     private var completedActivityID: UUID? {
         guard case .completed(let completed) = details?.content else { return nil }
         return completed.activity.activity.id
@@ -368,7 +369,7 @@ struct WorkoutInspectorView: View {
             } else {
                 ScrollView {
                     WorkoutStepCardList(blocks: completed.steps, afterPlan: completed.after)
-                    .padding()
+                        .padding()
                 }
             }
         case .dynamics:
@@ -474,8 +475,9 @@ private struct CompletedSummaryForm: View {
     let entry: MonthCalendarViewModel.Entry
     let completed: MonthCalendarViewModel.EntryDetails.Completed
     let date: String
-    /// Shows the Steps tab, which the plan card opens as on the iPhone.
+    /// The template's earlier runs, shown under the planned workout card; `nil` for none.
     let progression: TemplateProgressResult?
+    /// Shows the Steps tab, which the plan card opens as on the iPhone.
     var showSteps: () -> Void = {}
 
     var body: some View {
