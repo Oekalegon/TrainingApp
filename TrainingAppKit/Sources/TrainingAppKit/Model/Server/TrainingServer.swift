@@ -17,6 +17,7 @@ import TrainingToolsMCP
 final class TrainingServer {
     enum State: Equatable {
         case off
+        case starting
         case running(port: UInt16)
         case failed(String)
     }
@@ -85,6 +86,20 @@ final class TrainingServer {
         }
     }
 
+    /// What Settings says about the server.
+    ///
+    /// - Parameter dataFailed: Whether the app couldn't open its data, so that nothing will start the server.
+    func statusText(dataFailed: Bool) -> String {
+        switch state {
+        case .off where !isEnabled: "Off"
+        case .off where dataFailed: "Not running: Training couldn't open its data"
+        case .off: "Starts once Training has opened its data"
+        case .starting: "Starting…"
+        case .running(let port): "On, at 127.0.0.1 port \(port)"
+        case .failed(let message): message
+        }
+    }
+
     /// Stops listening and drops open connections, leaving the switch as it is.
     func stop() async {
         await change { await $0.stopListening() }
@@ -117,6 +132,7 @@ final class TrainingServer {
 
     private func start() async {
         guard isEnabled, listener == nil, let model else { return }
+        state = .starting
         do {
             let handler = MCPHTTPHandler(server: Self.mcpServer(model: model), token: try token())
             let listener = LocalMCPServer(handler: handler, port: port)

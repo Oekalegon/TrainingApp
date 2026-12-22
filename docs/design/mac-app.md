@@ -616,7 +616,7 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
 - Read tools only, on the model the window shows, with the athlete profile the iPhone sent. Without a profile, a call says to
   link the iPhone, instead of answering with the placeholder's thresholds.
 - The token is made on first use and kept in the Keychain.
-- A failed start (the port taken), or a listener the system ends later, is kept in the server's state for KIT-18 to show,
+- A failed start (the port taken), or a listener the system ends later, is kept in the server's state, which Settings shows,
   and logged.
 
 **Seen working** (debug build on sample data, 2026-12-22): the sandboxed app listens on `127.0.0.1:8765`; requests without the

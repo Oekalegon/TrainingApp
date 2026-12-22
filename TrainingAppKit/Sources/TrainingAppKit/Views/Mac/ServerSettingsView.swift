@@ -11,9 +11,13 @@ public struct ServerSettingsView: View {
         self.session = session
     }
 
+    private var dataFailed: Bool {
+        if case .failed = session.state { true } else { false }
+    }
+
     public var body: some View {
         if let server = session.server {
-            ServerSettingsForm(server: server)
+            ServerSettingsForm(server: server, dataFailed: dataFailed)
         } else {
             Text("The server is not available here.")
                 .padding()
@@ -23,8 +27,12 @@ public struct ServerSettingsView: View {
 
 private struct ServerSettingsForm: View {
     let server: TrainingServer
+    let dataFailed: Bool
 
+    /// Whether this window is the one in front.
+    @Environment(\.appearsActive) private var appearsActive
     @State private var token = ""
+    @State private var justCopied = false
     @State private var showsToken = false
     @State private var asksConsent = false
     @State private var asksNewToken = false
@@ -52,6 +60,10 @@ private struct ServerSettingsForm: View {
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
         .task(id: server.isEnabled) { loadToken() }
+        // A shown token is not left on screen once the window is closed or another one is in front.
+        .onChange(of: appearsActive) { _, isActive in
+            if !isActive { showsToken = false }
+        }
         .confirmationDialog("Let Claude read your training data?", isPresented: $asksConsent) {
             Button("Switch On") {
                 Task { await server.setEnabled(true) }
@@ -84,11 +96,11 @@ private struct ServerSettingsForm: View {
     }
 
     @ViewBuilder private var status: some View {
-        switch server.state {
-        case .off where server.isEnabled: Text("Starts once Training has opened its data")
-        case .off: Text("Off")
-        case .running(let port): Text("On, at 127.0.0.1 port \(String(port))")
-        case .failed(let message): Label(message, systemImage: "exclamationmark.triangle")
+        let text = server.statusText(dataFailed: dataFailed)
+        if case .failed = server.state {
+            Label(text, systemImage: "exclamationmark.triangle")
+        } else {
+            Text(text)
         }
     }
 
@@ -102,7 +114,7 @@ private struct ServerSettingsForm: View {
             }
             HStack {
                 Button(showsToken ? "Hide" : "Show") { showsToken.toggle() }
-                Button("Copy") { copy(token) }
+                Button(justCopied ? "Copied" : "Copy") { copy(token) }
                 Spacer()
                 Button("New Token…") { asksNewToken = true }
             }
@@ -143,6 +155,12 @@ private struct ServerSettingsForm: View {
         pasteboard.setString(token, forType: .string)
         // Asks clipboard histories not to keep it (nspasteboard.org).
         pasteboard.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        justCopied = true
+        AccessibilityNotification.Announcement("Token copied").post()
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            justCopied = false
+        }
     }
 }
 #endif

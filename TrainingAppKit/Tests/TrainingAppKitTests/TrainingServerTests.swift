@@ -102,7 +102,7 @@ struct TrainingServerTests {
         async let on: Void = server.setEnabled(true)
         async let off: Void = server.setEnabled(false)
         _ = await (on, off)
-        await server.setEnabled(server.isEnabled)
+        // Whichever was asked for last, nothing may be left over from the other.
         #expect((server.listener != nil) == server.isEnabled)
         await server.setEnabled(false)
         #expect(server.state == .off && server.listener == nil)
@@ -126,6 +126,19 @@ struct TrainingServerTests {
         }
         #expect(try await call(server, tool: "get_athlete_profile", port: port).contains(#""isError":false"#))
         await server.stop()
+    }
+
+    @Test("the status says whether it is off, waiting for data, or never getting any")
+    func status() async throws {
+        let off = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: false))
+        #expect(off.statusText(dataFailed: true) == "Off")
+        let waiting = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: true))
+        #expect(waiting.statusText(dataFailed: false) == "Starts once Training has opened its data")
+        #expect(waiting.statusText(dataFailed: true) == "Not running: Training couldn't open its data")
+        let model = try await model()
+        await waiting.startIfEnabled { model }
+        #expect(waiting.statusText(dataFailed: false).hasPrefix("On, at 127.0.0.1 port "))
+        await waiting.stop()
     }
 
     @Test("the token is long, random and kept")
