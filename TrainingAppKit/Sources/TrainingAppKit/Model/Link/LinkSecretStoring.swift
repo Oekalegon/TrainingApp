@@ -19,11 +19,13 @@ struct LinkKeychainError: LocalizedError {
 struct KeychainLinkSecrets: LinkSecretStoring {
     /// Which end's pairing: "mac" or "phone".
     let account: String
+    /// What the item is filed under; the link's own unless it keeps another secret (the Training server's token).
+    var service = "org.oekalegon.trainingapp.link"
 
     private var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "org.oekalegon.trainingapp.link",
+            kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecUseDataProtectionKeychain as String: true
         ]

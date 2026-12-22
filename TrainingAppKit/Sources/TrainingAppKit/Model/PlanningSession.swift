@@ -46,6 +46,10 @@ public final class PlanningSession {
     private let heightLookup = HeightLookup.app
     private let makeModel: @MainActor () async throws -> TrainingModel
     private let makeLink: MakeLink?
+    #if os(macOS)
+    /// The server Claude reads the training data from (KIT-14); `nil` for tests. Listens only when switched on.
+    var server: TrainingServer?
+    #endif
     private let makeMaps: (@MainActor () async throws -> MacMapsModel)?
     /// Makes the inspector's route maps on the blocks the maps model builds, given how to read a workout's route.
     typealias MakeRouteSource = @MainActor (
@@ -71,6 +75,9 @@ public final class PlanningSession {
             makeRouteSource: makeRouteSource
         )
         joinedParts = stores.joinedParts
+        #if os(macOS)
+        server = .app()
+        #endif
     }
 
     /// A session on a model of the caller's making (tests, sample data).
@@ -110,6 +117,13 @@ public final class PlanningSession {
             state = .failed(error.localizedDescription)
             return
         }
+        #if os(macOS)
+        // The model of the moment: a new athlete profile replaces it (``received(_:asOf:)``).
+        await server?.startIfEnabled { [weak self] in
+            guard case .ready(let viewModel) = self?.state else { return nil }
+            return viewModel.model
+        }
+        #endif
         // After the calendar: the Keychain and the network mustn't hold it up.
         if let makeLink, link == nil {
             link = try? await makeLink { [weak self] summary in await self?.received(summary) }

@@ -6,7 +6,7 @@ extension PlanningSession {
     /// A session on made-up data in memory, for trying the Mac app without iCloud: two months of runs,
     /// and plans around today, one of them missed and one done but not yet uploaded.
     public static func sample(today: Date = .now) -> PlanningSession {
-        PlanningSession {
+        let session = PlanningSession {
             let (model, _) = try await TrainingAppEnvironment.openModel(cloudKitDatabase: .none, isStoredInMemoryOnly: true)
             let easy = StructuredWorkout(
                 name: "Easy run", sport: .running,
@@ -92,6 +92,10 @@ extension PlanningSession {
             )
             return model
         }
+        #if os(macOS)
+        session.server = .app()
+        #endif
+        return session
     }
 }
 #endif
