@@ -15,6 +15,8 @@ struct LinkSender: Sendable {
         var sendsProfile = false
         /// Whether the Mac's joins and dismissed warnings are out of date (APP-78).
         var sendsAnnotations = false
+        /// Every workout the iPhone shows, whose joins the annotations are about.
+        var shownIDs: Set<UUID> = []
         /// Workouts whose route the Mac lacks, newest first (MAC-108).
         var routeIDs: [UUID] = []
         /// The map blocks the Mac has built (MVP4-106), as ``check(_:)`` found them. Not something to upload, so it
@@ -226,8 +228,7 @@ struct LinkSender: Sendable {
         let profile = try await profile()
         var pending = try await pending(onMac: onMac, routesOnMac: macRoutes ?? [])
         pending.sendsProfile = profile != nil && profile != macProfile
-        let shown = Set(try await store.activityListItems(in: Date.distantPast...Date.distantFuture).map(\.id))
-        let annotations = try await LinkAnnotations.read(from: store, shown: shown)
+        let annotations = try await LinkAnnotations.read(from: store, shown: pending.shownIDs)
         pending.sendsAnnotations = annotations != (macAnnotations ?? LinkAnnotations())
         return (pending, profile, macCourses, annotations)
     }
@@ -293,6 +294,7 @@ struct LinkSender: Sendable {
             activityIDs: items.map(\.id).filter(changed.contains),
             // An iPhone without any workout (just set up, nothing imported yet) removes nothing.
             removedIDs: items.isEmpty ? [] : onMac.keys.filter { !here.contains($0) }.sorted { $0.uuidString < $1.uuidString },
+            shownIDs: here,
             routeIDs: items.map(\.id).filter { withRoute.contains($0) && !routesOnMac.contains($0) }
         )
     }

@@ -39,12 +39,15 @@ extension MonthCalendarViewModel {
         let content: Content
     }
 
-    /// What another activity is called: the athlete's own name, else its plan's workout, else its sport.
+    /// What a done activity is called: the athlete's own name, else its plan's workout, else its sport.
+    static func title(of activity: Activity, workout: StructuredWorkout?) -> String {
+        activity.title ?? workout?.name ?? activity.sport.displayName
+    }
+
+    /// What another activity is called on the overlap card: as its calendar entry is.
     private func title(of activity: Activity) -> String {
-        if let title = activity.title { return title }
         let plan = activity.linkedPlanID.flatMap { id in model.plans.first { $0.id == id } }
-        let name = plan.flatMap { plan in model.workouts.first { $0.id == plan.workoutID } }?.name
-        return name.flatMap { $0.isEmpty ? nil : $0 } ?? activity.sport.displayName
+        return Self.title(of: activity, workout: plan.flatMap { plan in model.workouts.first { $0.id == plan.workoutID } })
     }
 
     /// The name of the plan of the activity's day it may have been (``PlanSuggestion``), if any.

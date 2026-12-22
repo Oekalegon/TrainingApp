@@ -351,7 +351,7 @@ public final class MonthCalendarViewModel {
             let workout = plan.flatMap { workouts[$0.workoutID] }
             var entry = Entry(
                 id: activity.id, planID: plan?.id, status: .completed,
-                title: activity.title ?? workout?.name ?? activity.sport.displayName,
+                title: Self.title(of: activity, workout: workout),
                 symbolName: activity.sport.symbolName(venue: activity.venue),
                 duration: activity.duration, distanceMeters: activity.distanceMeters, isEstimated: false
             )

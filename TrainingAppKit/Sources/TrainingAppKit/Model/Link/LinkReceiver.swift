@@ -12,7 +12,7 @@ struct LinkReceiver: Sendable {
         var received = 0
         var removed = 0
         var profileChanged = false
-        /// Whether the joins or dismissed warnings changed (APP-78).
+        /// Whether the joins or dismissed warnings changed (APP-78). They change no workout, so not ``changedSomething``.
         var annotationsChanged = false
         /// Routes stored (MAC-108).
         var routes = 0
@@ -22,9 +22,9 @@ struct LinkReceiver: Sendable {
         var sentMapBlocks = 0
         /// Map blocks the iPhone asked to have built first (MVP4-107). They change no data.
         var wantedBlocks: Set<MapBlockPlace> = []
-        var changedSomething: Bool { received > 0 || removed > 0 || profileChanged || annotationsChanged || routes > 0 }
+        var changedSomething: Bool { received > 0 || removed > 0 || profileChanged || routes > 0 }
         /// Whether the calendar shows something new: what changed, or the courses.
-        var changesWhatIsShown: Bool { changedSomething || courses > 0 }
+        var changesWhatIsShown: Bool { changedSomething || annotationsChanged || courses > 0 }
     }
 
     let inbox: LinkInbox
