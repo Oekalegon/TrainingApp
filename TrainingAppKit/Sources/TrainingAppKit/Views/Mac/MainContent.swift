@@ -39,10 +39,17 @@ final class MainContent {
     private(set) var kind = Kind.plan
     private(set) var shown = Shown.nothing
     /// A course is being changed on the map; nothing else takes its place until that ends.
-    var isEditingCourse = false
+    var isEditingCourse = false {
+        didSet {
+            // Another course may have come to the panel meanwhile, as one imported then.
+            if oldValue, !isEditingCourse, kind == .map, let panelCourseID { shown = .course(panelCourseID) }
+        }
+    }
     /// What is picked in the course's panel, for the course on the map.
     let courseHighlight = WorkoutPanelHighlight()
     @ObservationIgnored private var highlightedCourseID: UUID?
+    /// The course in the panel beside the main view; `nil` while the panel shows something else.
+    @ObservationIgnored private var panelCourseID: UUID?
 
     /// The route of the workout in the panel beside the main view, for the map to show when it is switched to.
     @ObservationIgnored private var panel: Track?
@@ -66,6 +73,25 @@ final class MainContent {
         if case .workout = shown { shown = .nothing }
     }
 
+    /// The panel shows a course: the map shows it too, while it is up. What was picked on another one goes here,
+    /// before anything can be picked on this one.
+    func panelShows(courseID: UUID) {
+        panelCourseID = courseID
+        forgetPick(unlessOn: courseID)
+        if kind == .map, !isEditingCourse { shown = .course(courseID) }
+    }
+
+    /// The panel with the course `id` is gone.
+    func panelClosed(courseID id: UUID) {
+        if panelCourseID == id { panelCourseID = nil }
+    }
+
+    /// Whether `id` is the course being changed on the map.
+    func isEditing(courseID id: UUID) -> Bool {
+        guard isEditingCourse, case .course(let shownID) = shown else { return false }
+        return shownID == id
+    }
+
     /// The panel that had `map` is gone. A route it put on the map stays there.
     func panelClosed(_ map: RouteMapViewModel?) {
         if panel?.map === map { panel = nil }
@@ -81,11 +107,15 @@ final class MainContent {
     /// The map with a course on it.
     func show(courseID: UUID) {
         guard !isEditingCourse else { return }
-        // What was picked on another course means nothing on this one.
-        if courseID != highlightedCourseID { courseHighlight.span = nil }
-        highlightedCourseID = courseID
+        forgetPick(unlessOn: courseID)
         shown = .course(courseID)
         kind = .map
+    }
+
+    /// What was picked on another course means nothing on `courseID`.
+    private func forgetPick(unlessOn courseID: UUID) {
+        if courseID != highlightedCourseID { courseHighlight.span = nil }
+        highlightedCourseID = courseID
     }
 }
 

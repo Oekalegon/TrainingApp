@@ -115,8 +115,12 @@ public struct RouteMapView: View {
                 focus: zoomsToHighlight ? RouteMapFocus(size: size, topInset: topInset, bottomInset: bottomInset, zoomsIn: zoomsIn) : nil,
                 locksGestures: locksGestures
             ) { center, zoom in
-                // A map that follows the highlight isn't moved by the athlete: it opens on the whole route again.
-                if !locksGestures { viewModel.keep(center: center, zoom: zoom) }
+                // A map that follows the highlight opens on the whole route again; where it looks is only noted.
+                if zoomsToHighlight {
+                    if !locksGestures { viewModel.see(center: center, zoom: zoom) }
+                } else {
+                    viewModel.keep(center: center, zoom: zoom)
+                }
             }
                 // A new map (or a new route position) is a new view: the kit reads its source once, when the view is made.
                 // The look is part of the view as well: the kit reads the style when it makes the map.

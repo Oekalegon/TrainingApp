@@ -347,7 +347,8 @@ inspector's map or on a course in the sidebar switches to it. While the main map
 the inspector's small map marks the pick and the pointer on the whole route. The
 main map goes to what is picked in the inspector (a split, step, climb or best effort) and marks where the pointer is in
 its graphs, as the inspector's small map does; it can still be panned and zoomed. A course is changed there too (Edit
-Course, then Cancel or Save under the map), so the course panel has no map of its own, only the name, the elevation
+Course, then Cancel or Save under the map; meanwhile no other course is opened from the sidebar and the course can’t
+be deleted), so the course panel has no map of its own, only the name, the elevation
 profile, climbs and grade zones, and Delete. The library and inspector stay; the month buttons and Graphs are off in the
 Map view.
 

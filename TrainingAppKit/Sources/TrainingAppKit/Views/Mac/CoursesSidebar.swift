@@ -84,6 +84,8 @@ struct CoursesSidebar: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { open(course) }
+        // While a course is changed on the map, no other is opened, renamed or deleted from here.
+        .disabled(mainContent?.isEditingCourse == true)
     }
 }
 #endif
