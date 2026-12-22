@@ -632,7 +632,11 @@ are in `MacLayout`:
   they take a quarter of the height, and less when the weeks need more. Where the charts would be under 150 points,
   monotony's chart and the charts' names make way, and form and load shrink down to 100 points.
 - The calendar is at least 700 points wide, so seven days stay readable. The library and inspector give way first.
-- The inspector's map and charts follow the inspector's height, up to the sizes they had before.
+- The inspector's map is a square as wide as the inspector (less where the tabs would keep under 200 points), with the
+  profile under it. It runs on behind the tab bar and the first cards, fading into the background. It can't be panned or
+  zoomed: it moves only to a picked split, climb, best effort or step. A step of a plan with a course is placed by its
+  share of the expected time, so that stretch is an estimate.
+- The inspector's charts follow its height, up to the sizes they had before.
 
 View ▸ Make Text Bigger (⌘+), Make Text Smaller (⌘−) and Actual Size (⌘0) set the app's text from 80% to 150%,
 remembered on that Mac. macOS has no Dynamic Type, so views use `appFont(_:)` rather than `font(_:)`; on the iPhone it

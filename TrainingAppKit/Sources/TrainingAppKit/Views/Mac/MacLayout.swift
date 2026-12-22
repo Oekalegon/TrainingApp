@@ -46,10 +46,15 @@ enum MacLayout {
         return Graphs(height: max(graphsMinHeight, compact), isCompact: true)
     }
 
-    /// The height of the inspector's route map, with or without the elevation profile over its bottom.
-    static func mapHeight(inspector: CGFloat, hasProfile: Bool) -> CGFloat {
-        let most: CGFloat = hasProfile ? 510 : 400
-        return max(230, min(inspector * (hasProfile ? 0.42 : 0.34), most))
+    /// How far the inspector's map runs on under the tab bar, behind the tabs' first cards.
+    static let mapTailHeight: CGFloat = 320
+    /// What the tabs' content keeps of the panel, at least.
+    static let tabContentMinHeight: CGFloat = 200
+
+    /// The side of the square of bare map at the top of the inspector: its width, or less where a short window would
+    /// leave the tabs too little. `below` is what is between the square and the tabs' content.
+    static func mapSide(width: CGFloat, height: CGFloat, below: CGFloat) -> CGFloat {
+        max(200, min(width, height - below - tabContentMinHeight))
     }
 
     /// The most a chart in the inspector's tabs is high.

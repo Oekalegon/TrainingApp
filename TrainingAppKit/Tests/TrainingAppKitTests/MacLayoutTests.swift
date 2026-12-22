@@ -24,11 +24,13 @@ struct MacLayoutTests {
             < MacLayout.graphs(window: 1200, weeks: 5).height)
     }
 
-    @Test func theMapAndChartsFollowTheInspector() {
-        #expect(MacLayout.mapHeight(inspector: 850, hasProfile: true) == 357)
-        #expect(MacLayout.mapHeight(inspector: 1400, hasProfile: true) == 510)
-        #expect(MacLayout.mapHeight(inspector: 1400, hasProfile: false) == 400)
-        #expect(MacLayout.mapHeight(inspector: 400, hasProfile: false) == 230)
+    @Test func theMapIsSquareUnlessTheTabsWouldHaveNoRoom() {
+        #expect(MacLayout.mapSide(width: 420, height: 897, below: 180) == 420)
+        #expect(MacLayout.mapSide(width: 640, height: 897, below: 180) == 517)
+        #expect(MacLayout.mapSide(width: 420, height: 400, below: 180) == 200)
+    }
+
+    @Test func theChartsFollowTheInspector() {
         #expect(MacLayout.chartMaxHeight(inspector: 850) == 170)
         #expect(MacLayout.chartMaxHeight(inspector: 1400) == 240)
     }

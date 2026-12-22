@@ -166,7 +166,12 @@ private struct RouteMapReadyView: View {
     }
 
     var body: some View {
-        MapView(source: ready.source, style: style, center: $center, zoom: $zoom, bearing: .constant(0), overlays: [mapType.resolved(isNight: isNight) == .dark ? ready.darkOverlay : ready.overlay])
+        MapView(
+            source: ready.source, style: style,
+            // A map that follows the highlight is moved by it alone: what a drag, a pinch or a scroll writes is dropped.
+            // Hit testing can't do this, since the map reads the scroll wheel from the window.
+            center: focus == nil ? $center : Binding(get: { center }, set: { _ in }),
+            zoom: focus == nil ? $zoom : Binding(get: { zoom }, set: { _ in }), bearing: .constant(0), overlays: [mapType.resolved(isNight: isNight) == .dark ? ready.darkOverlay : ready.overlay])
             .appMapTerrain()
             // A view of another size puts the route elsewhere.
             .onChange(of: [ready.center.latitude, ready.center.longitude, ready.zoom]) {
@@ -182,7 +187,7 @@ private struct RouteMapReadyView: View {
                 await fly(to: target.center, zoom: target.zoom)
             }
             .accessibilityLabel("Map of the route")
-            .accessibilityHint("Pan and pinch to look around.")
+            .accessibilityHint(focus == nil ? "Pan and pinch to look around." : "")
             // Over the map, not an overlay of it: those are part of the map's cached image, which a moving marker
             // would draw again at every step.
             .overlay {

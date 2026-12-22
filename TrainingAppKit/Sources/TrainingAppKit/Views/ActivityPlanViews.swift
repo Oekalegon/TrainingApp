@@ -117,7 +117,8 @@ struct ActivityPlanDetailScreen: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { pinnedCharts }
         .detailScreenTitle("Planned Workout")
-        .reportsPanelHighlight(highlightedStepID.flatMap { comparison.span(ofStep: $0, in: viewModel.chartData.steps) })
+        // The picked id is the recorded step's, the after-plan row's included.
+        .reportsPanelHighlight(viewModel.chartData.steps.first { $0.id == highlightedStepID }.map { $0.start...max($0.start, $0.end) })
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -302,5 +303,9 @@ struct ActivityPlannedWorkoutBlock: View {
             // The same workout's earlier times, under the steps (IOS-134).
             if let progression { TemplateProgressSection(result: progression) }
         }
+        // Another workout starts with nothing picked.
+        .onChange(of: viewModel.activity.id) { highlightedStep = nil }
+        // The Mac's map above the tabs shows the picked step too.
+        .reportsPanelHighlight(highlightedStep.flatMap { comparison.span(ofStep: $0, in: viewModel.chartData.steps) })
     }
 }

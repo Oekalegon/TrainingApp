@@ -30,25 +30,35 @@ struct WorkoutInspectorView: View {
     /// The picked stretch on the map, worked out when the pick changes rather than as the pointer moves.
     @State private var stretch: [Coordinate] = []
     @Environment(\.activityMapTypes) private var activityMapTypes
-    /// The panel's height, which its map and charts are sized to.
+    /// The panel's size, which its map and charts are sized to.
     @State private var panelHeight: CGFloat = 900
+    @State private var panelWidth: CGFloat = 420
+    /// The height of the tab bar, which the map runs behind.
+    @State private var tabBarHeight: CGFloat = 60
+    /// The step card picked on the Steps tab of a workout without a comparison.
+    @State private var pickedStep: Int?
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                pinnedTop
-                WorkoutInfoTabBar(tabs: tabs, selection: tabSelection, title: tabTitle) { moreMenu }
-            }
-            // One colour behind the map's fade, the profile and the tab bar, so the map ends without an edge.
-            .background(WorkoutPanelMap<EmptyView>.background)
-            .environment(\.activityChartMaxHeight, MacLayout.chartMaxHeight(inspector: panelHeight))
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
-            Divider()
+            pinnedTop
+            WorkoutInfoTabBar(tabs: tabs, selection: tabSelection, title: tabTitle) { moreMenu }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
+            // Without a map the tabs' content is set off by a line; with one it lies on the map's fade.
+            if panelMap == nil { Divider() }
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // The lists and forms let the map show through behind their cards.
+                .scrollContentBackground(.hidden)
                 // The tab bar names the tab: the iPhone screens' titles would become the window's.
                 .environment(\.isInWorkoutInfoPanel, true)
                 .environment(\.workoutPanelHighlight, highlight)
+        }
+        .environment(\.activityChartMaxHeight, MacLayout.chartMaxHeight(inspector: panelHeight))
+        .background(alignment: .top) { backdrop }
+        .background(WorkoutPanelMap.background)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: {
+            panelWidth = $0.width
+            panelHeight = $0.height
         }
         // Read again after a reload or a change: the iPhone's can arrive while the workout is shown.
         .task(id: ReadKey(entry: entry, revision: viewModel.revision)) {
@@ -61,6 +71,7 @@ struct WorkoutInspectorView: View {
         .task(id: completedActivityID) {
             routeMap = nil
             positions = nil
+            pickedStep = nil
             guard let id = completedActivityID, let routeSource else { return }
             let parts = (try? await viewModel.model.components(ofJoinedActivity: id))?.map(\.id) ?? []
             let map = await routeSource.map(activityID: id, parts: parts)
@@ -189,68 +200,113 @@ struct WorkoutInspectorView: View {
 
     // MARK: - Above the tabs
 
-    /// The map and the elevation profile, on every tab, with what is picked in the tab marked on both. A click on the map
-    /// opens it larger; one on the profile shows the Elevation tab.
+    /// The elevation profile under the square of bare map, on every tab, with what is picked in the tab marked on both.
+    /// A click on the map opens it larger; one on the profile shows the Elevation tab.
     @ViewBuilder
     private var pinnedTop: some View {
+        if panelMap != nil {
+            // The map itself is behind the whole panel.
+            Button {
+                openMap()
+            } label: {
+                Color.clear.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(height: mapSide)
+            .accessibilityLabel("Map of the route")
+            .accessibilityHint("Opens the map larger.")
+        }
         switch details?.content {
         case .completed(let completed):
-            let activity = completed.activity
-            let profile = activity.elevation.map { elevation in
+            if let elevation = completed.activity.elevation {
                 profileButton {
                     ActivityElevationChart(
-                        viewModel: activity, elevation: elevation, span: highlight.span, height: profileHeight)
+                        viewModel: completed.activity, elevation: elevation, span: highlight.span, height: profileHeight)
                     .panelHoverLine(highlight)
                 }
-            }
-            if let routeMap {
-                WorkoutPanelMap(
-                    map: routeMap, highlight: stretch, hover: highlight,
-                    marker: { [positions] hovered in
-                        positions?.coordinate(at: activity.activity.start.addingTimeInterval(hovered))
-                    },
-                    hasProfile: profile != nil,
-                    height: MacLayout.mapHeight(inspector: panelHeight, hasProfile: profile != nil),
-                    profileRoom: profileHeight + 30,
-                    onOpen: { isShowingRouteMap = true }
-                ) { profile }
-                // The look the athlete chose for this workout on the iPhone, which came with it (IOS-149).
-                .environment(\.mapIsNight, activity.startedAtNight)
-                .environment(\.activityMapType, activityMapTypes.type(for: activity.activity.id, saved: activity.activity.mapType))
-            } else {
-                profile
             }
         case .planned:
-            let profile = shownCourse?.elevation.map { elevation in
+            if let elevation = shownCourse?.elevation {
                 profileButton {
-                    CourseElevationChart(
-                        elevation: elevation, span: highlight.span, height: profileHeight)
-                    .panelHoverLine(highlight)
+                    CourseElevationChart(elevation: elevation, span: highlight.span, height: profileHeight)
+                        .panelHoverLine(highlight)
                 }
-            }
-            if let map = shownCourse?.map {
-                WorkoutPanelMap(
-                    map: map, highlight: stretch, hover: highlight,
-                    marker: { [length = courseLength(map.route)] in
-                        CourseRouteLine.coordinate(atDistance: $0, ofCourseLength: length, on: map.route)
-                    },
-                    hasProfile: profile != nil,
-                    height: MacLayout.mapHeight(inspector: panelHeight, hasProfile: profile != nil),
-                    profileRoom: profileHeight + 30,
-                    onOpen: { courseDestination = .map }
-                ) { profile }
-                // Not of an activity: automatic by the clock, as the iPhone's Planned Workout view.
-                .environment(\.mapIsNight, MapType.isNight(at: .now))
-            } else {
-                profile
             }
         case nil:
             EmptyView()
         }
     }
 
+    /// The route map of the done workout, or else of the plan's course.
+    private var panelMap: RouteMapViewModel? {
+        switch details?.content {
+        case .completed: routeMap
+        case .planned: shownCourse?.map
+        case nil: nil
+        }
+    }
+
+    private var hasProfile: Bool {
+        switch details?.content {
+        case .completed(let completed): completed.activity.elevation != nil
+        case .planned: shownCourse?.elevation != nil
+        case nil: false
+        }
+    }
+
+    /// The side of the square of bare map.
+    private var mapSide: CGFloat {
+        MacLayout.mapSide(width: panelWidth, height: panelHeight, below: belowMap)
+    }
+
+    /// The profile, with its axis, and the tab bar.
+    private var belowMap: CGFloat {
+        (hasProfile ? profileHeight + 30 : 0) + tabBarHeight
+    }
+
+    private func openMap() {
+        if case .planned = details?.content {
+            courseDestination = .map
+        } else {
+            isShowingRouteMap = true
+        }
+    }
+
+    /// The map behind the panel: clear in its square, then fading into the background under the profile, the tab bar and
+    /// the tabs' first cards.
+    @ViewBuilder
+    private var backdrop: some View {
+        if let panelMap {
+            let height = min(panelHeight, mapSide + belowMap + MacLayout.mapTailHeight)
+            let map = WorkoutPanelMap(
+                map: panelMap, highlight: stretch, hover: highlight, marker: marker(on: panelMap),
+                side: mapSide, below: belowMap, height: height)
+            if case .completed(let completed) = details?.content {
+                let activity = completed.activity.activity
+                // The look the athlete chose for this workout on the iPhone, which came with it (IOS-149).
+                map
+                    .environment(\.mapIsNight, completed.activity.startedAtNight)
+                    .environment(\.activityMapType, activityMapTypes.type(for: activity.id, saved: activity.mapType))
+            } else {
+                // Not of an activity: automatic by the clock, as the iPhone's Planned Workout view.
+                map.environment(\.mapIsNight, MapType.isNight(at: .now))
+            }
+        }
+    }
+
+    /// Where the route is at a moment the pointer is on in a tab's chart (MAC-112).
+    private func marker(on map: RouteMapViewModel) -> (Double) -> Coordinate? {
+        if case .completed(let completed) = details?.content {
+            let start = completed.activity.activity.start
+            return { [positions] hovered in positions?.coordinate(at: start.addingTimeInterval(hovered)) }
+        }
+        return { [length = courseLength(map.route)] in
+            CourseRouteLine.coordinate(atDistance: $0, ofCourseLength: length, on: map.route)
+        }
+    }
+
     private var profileHeight: CGFloat {
-        min(120, max(70, MacLayout.mapHeight(inspector: panelHeight, hasProfile: true) * 0.24))
+        min(120, max(70, panelHeight * 0.1))
     }
 
     /// The course's length as its profile measures it, which the map's line measures a little differently.
@@ -378,9 +434,10 @@ struct WorkoutInspectorView: View {
                 ActivityPlanDetailScreen(viewModel: activity, comparison: comparison, measure: measure)
             } else {
                 ScrollView {
-                    WorkoutStepCardList(blocks: completed.steps, afterPlan: completed.after)
+                    WorkoutStepCardList(blocks: completed.steps, selection: $pickedStep, afterPlan: completed.after)
                         .padding()
                 }
+                .reportsPanelHighlight(activity.chartData.steps.first { $0.id == pickedStep }.map { $0.start...max($0.start, $0.end) })
             }
         case .dynamics:
             ActivityRunningDynamicsDetailScreen(viewModel: activity, metrics: activity.runningMetrics)
@@ -399,7 +456,8 @@ struct WorkoutInspectorView: View {
                 viewModel: viewModel, entry: entry, planned: planned, edit: viewModel.edit(for: entry),
                 course: shownCourse)
         case .steps:
-            PlannedStepsDetailScreen(viewModel: planned.detail)
+            PlannedStepsDetailScreen(
+                viewModel: planned.detail, courseLength: shownCourse?.map.map { courseLength($0.route) })
         case .elevation:
             if let elevation = shownCourse?.elevation {
                 // The map is above the tabs already.
@@ -630,11 +688,9 @@ private struct PlannedSummaryForm: View {
     }
 }
 
-/// The map at the top of the info panel, as the iPhone's header draws it (IOS-118, IOS-149): in the workout's chosen or
-/// automatic look, without labels, fading into the background at the bottom, with the short credit that leaves. The
-/// elevation profile is drawn over the bottom of the map, where the fade has nearly covered it. Still, so a drag doesn't
-/// move it; a click opens it larger.
-private struct WorkoutPanelMap<Profile: View>: View {
+/// The route map behind the info panel. It is a picture: it can't be panned or zoomed, and moves only to what is picked
+/// in the tabs. Its top is a square the route stays in; below that it fades into the panel's background.
+private struct WorkoutPanelMap: View {
     let map: RouteMapViewModel
     /// The stretch picked in a tab (MAC-112).
     let highlight: [Coordinate]
@@ -643,61 +699,43 @@ private struct WorkoutPanelMap<Profile: View>: View {
     let hover: WorkoutPanelHighlight
     /// Where the route is at a moment the pointer is on in a tab's chart (MAC-112).
     let marker: (Double) -> Coordinate?
-    /// Whether a profile is drawn over the map's bottom, which makes the map and its fade taller.
-    let hasProfile: Bool
-    let height: Double
-    /// The room the profile takes over the map's bottom, with its axis.
-    let profileRoom: Double
-    let onOpen: () -> Void
-    @ViewBuilder let profile: () -> Profile
+    /// The side of the square the route stays in.
+    let side: CGFloat
+    /// The profile and the tab bar, under the square.
+    let below: CGFloat
+    /// The height of the whole picture.
+    let height: CGFloat
 
-    /// How high the fade into the background is: over the profile it is nearly opaque.
-    private var fadeHeight: Double { height * (hasProfile ? 0.8 : 0.45) }
-    /// Where the route stays above.
-    private var routeInset: Double { hasProfile ? profileRoom + 16 : 66 }
+    /// The colour of the panel, which the map fades into.
+    static var background: Color { Color(nsColor: .windowBackgroundColor) }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Button(action: onOpen) {
-                RouteMapView(
-                    viewModel: map, topInset: 8, bottomInset: routeInset, showsCredit: false,
-                    sketchesWithoutMap: true, marker: hover.hovered.flatMap(marker), highlight: highlight, zoomsToHighlight: true,
-                    showsLabels: false)
-                    .allowsHitTesting(false)
-                    .frame(height: height)
-                    .overlay(alignment: .bottom) {
-                        LinearGradient(stops: fadeStops, startPoint: .top, endPoint: .bottom)
-                            .frame(height: fadeHeight)
-                            .allowsHitTesting(false)
-                    }
-                    .clipped()
-                    .contentShape(Rectangle())
+        RouteMapView(
+            viewModel: map, topInset: 8, bottomInset: max(8, height - side), showsCredit: false,
+            sketchesWithoutMap: true, marker: hover.hovered.flatMap(marker), highlight: highlight, zoomsToHighlight: true,
+            showsLabels: false)
+            .frame(height: height)
+            .overlay { LinearGradient(stops: fadeStops, startPoint: .top, endPoint: .bottom) }
+            .clipped()
+            .allowsHitTesting(false)
+            .overlay(alignment: .topTrailing) {
+                if case .ready = map.state {
+                    MapCredit().padding(8)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Map of the route")
-            .accessibilityHint("Opens the map larger.")
-            profile()
-        }
-        .overlay(alignment: .topTrailing) {
-            if case .ready = map.state {
-                MapCredit().padding(8)
-            }
-        }
     }
 
-    /// The iPhone header's fade, or with a profile a long, gradual one that is nearly opaque by the profile's top
-    /// (about 0.63 down), so the profile's lines read over it and the map still shows faintly through.
+    /// Clear over the square but for its lowest part, half faded at its bottom edge, and nearly opaque under the tab
+    /// bar, so the cards read over it and the map still shows faintly through.
     private var fadeStops: [Gradient.Stop] {
-        let stops: [(opacity: Double, location: Double)] = hasProfile
-            ? [(0, 0), (0.08, 0.12), (0.22, 0.25), (0.42, 0.4), (0.65, 0.52), (0.88, 0.63), (0.95, 0.8), (1, 1)]
-            : ActivityHeaderBackdrop.fade.map { ($0.opacity, $0.location) }
-        return stops.map { .init(color: WorkoutPanelMap<EmptyView>.background.opacity($0.opacity), location: $0.location) }
+        let total = max(height, 1)
+        let stops: [(opacity: Double, at: CGFloat)] = [
+            (0, 0), (0, side - 70), (0.45, side), (0.75, side + below * 0.6), (0.85, side + below), (1, total),
+        ]
+        return stops.map {
+            .init(color: Self.background.opacity($0.opacity), location: min(max($0.at / total, 0), 1))
+        }
     }
-}
-
-extension WorkoutPanelMap where Profile == EmptyView {
-    /// The colour of the top of the panel, which the map fades into.
-    static var background: Color { Color(nsColor: .windowBackgroundColor) }
 }
 
 /// A workout's route on a map to pan and zoom, opened from the inspector.

@@ -164,6 +164,8 @@ private struct PlannedStepTarget: View {
 /// planned workout detail does (IOS-126).
 struct PlannedStepsDetailScreen: View {
     let viewModel: PlannedWorkoutDetailViewModel
+    /// The plan's course, for the Mac's map above the tabs to show the picked step on; `nil` without one.
+    var courseLength: Double? = nil
     @State private var highlighted: Int?
 
     var body: some View {
@@ -198,6 +200,10 @@ struct PlannedStepsDetailScreen: View {
         }
         // An edit that changes the steps leaves no other step lit under the old one's number.
         .onChange(of: table?.rows) { highlighted = nil }
+        // A step's share of the expected time, taken as its share of the course: an estimate.
+        .reportsPanelHighlight(courseLength.flatMap { length in
+            highlightedSpan(in: table).map { ($0.lowerBound * length)...($0.upperBound * length) }
+        })
         .detailScreenTitle("Steps")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
