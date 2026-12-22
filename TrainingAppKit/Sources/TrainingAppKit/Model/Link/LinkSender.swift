@@ -13,6 +13,10 @@ struct LinkSender: Sendable {
         /// Workouts the Mac has and the iPhone no longer shows.
         var removedIDs: [UUID] = []
         var sendsProfile = false
+        /// Whether the Mac's joins and dismissed warnings are out of date (APP-78).
+        var sendsAnnotations = false
+        /// Every workout the iPhone shows, whose joins the annotations are about.
+        var shownIDs: Set<UUID> = []
         /// Workouts whose route the Mac lacks, newest first (MAC-108).
         var routeIDs: [UUID] = []
         /// The map blocks the Mac has built (MVP4-106), as ``check(_:)`` found them. Not something to upload, so it
@@ -23,9 +27,11 @@ struct LinkSender: Sendable {
         var coursesChangedHere = 0
         /// The height grids the Mac has made (IOS-163), as ``check(_:)`` found them. Not something to upload.
         var heights: [HeightFile] = []
-        var isEmpty: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && routeIDs.isEmpty }
-        /// Whether only routes are to be sent: of workouts the athlete already sent, so not asked about.
-        var isOnlyRoutes: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && !routeIDs.isEmpty }
+        var isEmpty: Bool { activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && !sendsAnnotations && routeIDs.isEmpty }
+        /// Whether only routes or annotations are to be sent: about workouts the athlete already sent, so not asked about.
+        var isOnlyExtras: Bool {
+            activityIDs.isEmpty && removedIDs.isEmpty && !sendsProfile && (!routeIDs.isEmpty || sendsAnnotations)
+        }
     }
 
     /// Workouts from this long ago on are compared in full; older ones only by what a list shows, so
@@ -104,6 +110,9 @@ struct LinkSender: Sendable {
             sent += ids.count
             await progress(sent, total)
         }
+        if pending.sendsAnnotations, let annotations = opened.annotations {
+            try await send(.annotations(annotations), on: channel)
+        }
         // After the workouts, which the routes belong to. Not counted in `progress`, which is of workouts.
         if let routes {
             for start in stride(from: 0, to: pending.routeIDs.count, by: Self.routeBatchSize) {
@@ -134,7 +143,7 @@ struct LinkSender: Sendable {
         progress: @Sendable (Int64) async -> Void = { _ in }, added: @Sendable (Int64) async -> Void = { _ in }
     ) async throws {
         try await channel.send(.hello(version: LinkMessage.version))
-        guard case .manifest(let version, _, _, _, _) = try await channel.receiveMessage() else {
+        guard case .manifest(let version, _, _, _, _, _) = try await channel.receiveMessage() else {
             throw LinkError.unexpectedMessage
         }
         guard version == LinkMessage.version else { throw LinkError.versionMismatch }
@@ -206,9 +215,12 @@ struct LinkSender: Sendable {
 
     private func open(
         _ channel: any LinkChannel
-    ) async throws -> (pending: Pending, profile: AthleteProfile?, macCourses: CourseSync.Manifest?) {
+    ) async throws -> (
+        pending: Pending, profile: AthleteProfile?, macCourses: CourseSync.Manifest?, annotations: LinkAnnotations?
+    ) {
         try await channel.send(.hello(version: LinkMessage.version))
-        guard case .manifest(let version, let onMac, let macProfile, let macRoutes, let macCourses) = try await channel.receiveMessage()
+        guard case .manifest(let version, let onMac, let macProfile, let macRoutes, let macCourses, let macAnnotations) =
+            try await channel.receiveMessage()
         else {
             throw LinkError.unexpectedMessage
         }
@@ -216,7 +228,9 @@ struct LinkSender: Sendable {
         let profile = try await profile()
         var pending = try await pending(onMac: onMac, routesOnMac: macRoutes ?? [])
         pending.sendsProfile = profile != nil && profile != macProfile
-        return (pending, profile, macCourses)
+        let annotations = try await LinkAnnotations.read(from: store, shown: pending.shownIDs)
+        pending.sendsAnnotations = annotations != (macAnnotations ?? LinkAnnotations())
+        return (pending, profile, macCourses, annotations)
     }
 
     /// Brings the courses here and on the Mac together (MAC-108): sends what is newer here, fetches what is newer
@@ -280,6 +294,7 @@ struct LinkSender: Sendable {
             activityIDs: items.map(\.id).filter(changed.contains),
             // An iPhone without any workout (just set up, nothing imported yet) removes nothing.
             removedIDs: items.isEmpty ? [] : onMac.keys.filter { !here.contains($0) }.sorted { $0.uuidString < $1.uuidString },
+            shownIDs: here,
             routeIDs: items.map(\.id).filter { withRoute.contains($0) && !routesOnMac.contains($0) }
         )
     }

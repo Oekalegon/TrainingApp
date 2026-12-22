@@ -4,8 +4,10 @@ import TrainingCore
 /// On a joined activity's screen, after the planned workout card: the parts it was made from. Undoing the join is in the Edit
 /// screen, which the card says (IOS-121, MVP1-80).
 struct ActivityJoinedCard: View {
-    let components: [Activity]
+    let components: [JoinedPart]
     let timeZone: TimeZone
+    /// What the card says about undoing it.
+    var footnote = "You can undo this in Edit."
 
     private var timeFormat: Date.FormatStyle {
         var format = Date.FormatStyle.dateTime.hour().minute()
@@ -23,7 +25,7 @@ struct ActivityJoinedCard: View {
                 )
                 .foregroundStyle(.secondary)
             }
-            Text("You can undo this in Edit.")
+            Text(footnote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

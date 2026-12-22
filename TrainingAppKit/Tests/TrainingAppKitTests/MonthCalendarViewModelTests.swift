@@ -246,6 +246,23 @@ struct MonthCalendarViewModelTests {
         #expect(missing.detail.summary.load == nil)
     }
 
+    @Test("The inspector on a done workout says what it overlaps, what it was joined from and the plan it may have been")
+    func doneDetailCards() async throws {
+        let first = Activity(source: .manual, sport: .running, start: day(0), duration: 3600)
+        let twin = Activity(source: .manual, sport: .running, start: day(0), duration: 3600)
+        let (_, viewModel) = try await makeViewModel(plans: [plan(0)], activities: [first, twin])
+        let part = JoinedPart(id: UUID(), start: day(0), duration: 1800)
+        viewModel.joinedParts = { id in id == first.id ? [part] : [] }
+        let entry = try #require(entries(viewModel).first { $0.id == first.id })
+
+        let details = try #require(await viewModel.details(of: entry))
+
+        guard case .completed(let completed) = details.content else { Issue.record("not done"); return }
+        #expect(completed.overlap?.otherActivity.id == twin.id)
+        #expect(completed.parts == [part])
+        #expect(completed.suggestedPlanName == "Steady")
+    }
+
     @Test("A completed workout's figures are written the same for the sheet and the inspector")
     func detailTexts() {
         let activity = Activity(source: .manual, sport: .running, start: day(-1), duration: 1800, perceivedExertion: 5)

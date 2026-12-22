@@ -13,6 +13,12 @@ extension MonthCalendarViewModel {
             /// Whether ``steps`` carry what was done in each.
             let stepsAreRecorded: Bool
             let after: WorkoutAfterPlanCard?
+            /// Another activity it overlaps, unless the athlete dismissed the warning on the iPhone (APP-78).
+            let overlap: OverlapContext?
+            /// The pieces it was joined from, earliest first; empty for an ordinary one.
+            let parts: [JoinedPart]
+            /// The name of a plan of the day it may have been, when it is linked to none.
+            let suggestedPlanName: String?
         }
 
         /// A plan without its completed workout here: still to do, missed, or done and not uploaded.
@@ -31,6 +37,24 @@ extension MonthCalendarViewModel {
         /// When it was done, or the day it is planned for.
         let date: Date
         let content: Content
+    }
+
+    /// What a done activity is called: the athlete's own name, else its plan's workout, else its sport.
+    static func title(of activity: Activity, workout: StructuredWorkout?) -> String {
+        activity.title ?? workout?.name ?? activity.sport.displayName
+    }
+
+    /// What another activity is called on the overlap card: as its calendar entry is.
+    private func title(of activity: Activity) -> String {
+        let plan = activity.linkedPlanID.flatMap { id in model.plans.first { $0.id == id } }
+        return Self.title(of: activity, workout: plan.flatMap { plan in model.workouts.first { $0.id == plan.workoutID } })
+    }
+
+    /// The name of the plan of the activity's day it may have been (``PlanSuggestion``), if any.
+    private func suggestedPlanName(for activity: Activity) -> String? {
+        let day = model.plans.filter { calendar.isDate($0.date, inSameDayAs: activity.start) }
+        guard let plan = PlanSuggestion.best(for: activity, among: day, workouts: model.workouts) else { return nil }
+        return model.workouts.first { $0.id == plan.workoutID }?.name
     }
 
     /// Reads what the inspector shows about `entry`.
@@ -62,7 +86,11 @@ extension MonthCalendarViewModel {
                     title: entry.title, intensity: intensity(of: activity), tags: model.tags(for: activity),
                     shoes: model.shoes
                 ),
-                plannedName: workout?.name, steps: steps.blocks, stepsAreRecorded: steps.areRecorded, after: steps.after
+                plannedName: workout?.name, steps: steps.blocks, stepsAreRecorded: steps.areRecorded, after: steps.after,
+                overlap: OverlapContext.best(
+                    for: activity, advice: model.overlapAdvice, activities: model.activities, title: title(of:)),
+                parts: await joinedParts(activity.id),
+                suggestedPlanName: activity.linkedPlanID == nil ? suggestedPlanName(for: activity) : nil
             )))
         }
 

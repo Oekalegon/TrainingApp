@@ -47,6 +47,17 @@ actor LinkInbox {
         try? JSONDecoder().decode(AthleteProfile.self, from: Data(contentsOf: profileURL))
     }
 
+    private var annotationsURL: URL { directory.appending(path: "annotations.json") }
+
+    /// The joins and dismissed warnings the iPhone sent last (APP-78); empty before it sent any.
+    func annotations() -> LinkAnnotations {
+        (try? JSONDecoder().decode(LinkAnnotations.self, from: Data(contentsOf: annotationsURL))) ?? LinkAnnotations()
+    }
+
+    func save(_ annotations: LinkAnnotations) throws {
+        try write(JSONEncoder().encode(annotations), to: annotationsURL)
+    }
+
     func save(_ profile: AthleteProfile) throws {
         try write(JSONEncoder().encode(profile), to: profileURL)
     }
