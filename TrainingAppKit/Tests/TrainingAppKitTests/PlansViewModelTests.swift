@@ -107,6 +107,22 @@ struct PlansViewModelTests {
         #expect(viewModel.entries.first?.plan.name == "Live")
     }
 
+    @Test("what deleting a plan is said to remove counts its workouts in plain words")
+    func deleteMessage() async throws {
+        let (store, model) = try await makeModel()
+        try await addPlan("None", status: .draft, workouts: 0, to: model, store: store)
+        try await addPlan("One", status: .draft, workouts: 1, to: model, store: store)
+        try await addPlan("Two", status: .draft, workouts: 2, to: model, store: store)
+        let viewModel = makeViewModel(model)
+        await viewModel.reload()
+
+        let messages = Dictionary(uniqueKeysWithValues: viewModel.entries.map { ($0.plan.name, PlanText.deleteMessage(for: $0)) })
+
+        #expect(messages["None"] == "“None” is removed from your account. This can't be undone.")
+        #expect(messages["One"] == "“One” and its planned workout are removed from your account. This can't be undone.")
+        #expect(messages["Two"] == "“Two” and its 2 planned workouts are removed from your account. This can't be undone.")
+    }
+
     @Test("archiving the active plan leaves none active and nothing in the model")
     func archiveActive() async throws {
         let (store, model) = try await makeModel()

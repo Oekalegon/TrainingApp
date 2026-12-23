@@ -80,14 +80,16 @@ private struct PlansListView: View {
         #endif
         .refreshable { await viewModel.reload() }
         .modifier(ArchivePlanConfirmation(pending: $pendingArchive) { await viewModel.archive($0) })
-        .confirmationDialog(
+        // An alert for the reason ``ArchivePlanConfirmation`` is one.
+        .alert(
             "Delete this plan?",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible, presenting: pendingDelete
+            presenting: pendingDelete
         ) { entry in
+            Button("Cancel", role: .cancel) {}
             Button("Delete Plan", role: .destructive) { Task { await viewModel.delete(entry) } }
         } message: { entry in
-            Text("“\(entry.plan.name)” and its \(entry.workoutCount) planned workouts are removed from your account. This can't be undone.")
+            Text(PlanText.deleteMessage(for: entry))
         }
         .alert("Rename Plan", isPresented: Binding(
             get: { renaming != nil }, set: { if !$0 { renaming = nil } }
@@ -205,9 +207,12 @@ struct PlansView: View {
         }
         .sheet(item: $creatingPlan) { creating in
             CreatePlanView(viewModel: creating.viewModel) { plan in
+                // Read before the wait: the athlete may go elsewhere while the plan is taken in, and it
+                // must not then open on top of what they went to.
+                let depth = path.count
                 Task {
                     await viewModel.planWasCreated(plan)
-                    path.append(Destination.plan(plan.id))
+                    if path.count == depth { path.append(Destination.plan(plan.id)) }
                 }
             }
         }
@@ -287,6 +292,16 @@ private struct PlanRow: View {
 
 /// Text shared by the plan list and its detail screen.
 enum PlanText {
+    /// What deleting the plan removes, said before it is done.
+    static func deleteMessage(for entry: PlansViewModel.Entry) -> String {
+        let removed = switch entry.workoutCount {
+        case 0: "“\(entry.plan.name)” is removed from your account."
+        case 1: "“\(entry.plan.name)” and its planned workout are removed from your account."
+        default: "“\(entry.plan.name)” and its \(entry.workoutCount) planned workouts are removed from your account."
+        }
+        return removed + " This can't be undone."
+    }
+
     /// What archiving the plan does, said before it is done; for the active plan, what goes with it.
     static func archiveMessage(for entry: PlansViewModel.Entry) -> String {
         let kept = "The plan is kept, and you can activate it again later."
