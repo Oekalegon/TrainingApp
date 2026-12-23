@@ -28,7 +28,7 @@ struct PlanIssuesPanel: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if viewModel.issueFailure == nil, let note = viewModel.issueNote {
                 Label(note, systemImage: "icloud.and.arrow.up")
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
@@ -62,7 +62,7 @@ struct PlanIssuesPanel: View {
                 ForEach(issues) { row($0) }
             } header: {
                 Text("\(title) (\(issues.count))")
-                    .font(.title3.weight(.semibold))
+                    .appFont(.title3.weight(.semibold))
                     .foregroundStyle(.primary)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -75,7 +75,7 @@ struct PlanIssuesPanel: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(days).fontWeight(.semibold)
                 Text(issue.title)
-                Text(issue.detail).font(.caption).foregroundStyle(.secondary)
+                Text(issue.detail).appFont(.caption).foregroundStyle(.secondary)
             }
             // Wrapped, not cut off: a source list gives its rows one line.
             .lineLimit(3)

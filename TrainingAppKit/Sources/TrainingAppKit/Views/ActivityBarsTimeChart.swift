@@ -22,6 +22,8 @@ struct ActivityBarsTimeChart: View {
     var isLast = true
     /// The bars' colour: the pace chart's blue, or the grade-adjusted pace's cyan (IOS-133).
     var tint: Color = .blue
+    /// Told the bar that was clicked; `nil` for a chart whose clicks aren't its own.
+    var onSelectBar: ((Int) -> Void)? = nil
 
     /// From a chart down to what is listed under it, the same in the splits, planned workout and pace cards.
     static let gapToTable: CGFloat = 24
@@ -48,11 +50,31 @@ struct ActivityBarsTimeChart: View {
             .activityTimeAxisLine()
             .activityDistanceRow(viewModel.distanceTicks(in: system), system: system)
             .chartYAxis(.hidden)
+            .chartOverlay { proxy in
+                if let onSelectBar {
+                    GeometryReader { geometry in
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { location in
+                                guard let frame = proxy.plotFrame,
+                                      let elapsed: Double = proxy.value(atX: location.x - geometry[frame].minX),
+                                      let id = Self.bar(at: elapsed, in: bars)
+                                else { return }
+                                onSelectBar(id)
+                            }
+                    }
+                }
+            }
             .activityChartSizing(height: 90)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(spokenValue + (highlight.map { ", \($0.name) highlighted" } ?? ""))
             .padding(.bottom, isLast ? Self.gapToTable - stackSpacing : 0)
+    }
+
+    /// The bar over the moment `elapsed`, however low it is; `nil` between them.
+    static func bar(at elapsed: Double, in bars: [ActivityBar]) -> Int? {
+        bars.first { $0.span.contains(elapsed) }?.id
     }
 
     /// The pace chart's domain, so a bar is as high as its pace is on the line. Only where a bar is at or under the bottom

@@ -36,7 +36,7 @@ struct WorkoutSuggestionsView: View {
                     }
                 case .failed(let message):
                     Section {
-                        Label(message, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.red)
+                        Label(message, systemImage: "exclamationmark.triangle.fill").appFont(.subheadline).foregroundStyle(.red)
                     }
                 case .ranked:
                     let rows = viewModel.filteredRows
@@ -75,8 +75,8 @@ struct WorkoutSuggestionsView: View {
             // sheet closes.
             .safeAreaInset(edge: .top) {
                 VStack(spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(dayText).font(.subheadline).foregroundStyle(.secondary)
+                    Text(title).appFont(.headline)
+                    Text(dayText).appFont(.subheadline).foregroundStyle(.secondary)
                 }
                 .padding(8)
                 .frame(maxWidth: .infinity)
@@ -102,16 +102,16 @@ private struct RowContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(row.title).font(.headline)
-            Text(row.detail).font(.subheadline).foregroundStyle(.secondary)
-            ForEach(row.effects, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+            Text(row.title).appFont(.headline)
+            Text(row.detail).appFont(.subheadline).foregroundStyle(.secondary)
+            ForEach(row.effects, id: \.self) { Text($0).appFont(.footnote).foregroundStyle(.secondary) }
             ForEach(row.reasons, id: \.self) { reason in
                 // The icon is decoration; the words say it, and VoiceOver is told what they are.
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                     Text(reason)
                 }
-                .font(.footnote).foregroundStyle(.orange)
+                .appFont(.footnote).foregroundStyle(.orange)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Ranks lower: \(reason)")
             }

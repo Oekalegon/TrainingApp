@@ -26,19 +26,19 @@ struct ActivitySplitsChart: View {
                 // A short last split says how long it was, inside its bar.
                 if split.isPartial {
                     Text(ActivityDistanceTrack.axisText(meters: split.meters, in: system))
-                        .font(.caption.weight(.medium)).monospacedDigit()
+                        .appFont(.caption.weight(.medium)).monospacedDigit()
                         .foregroundStyle(.white)
                         .padding(.leading, 8)
                 }
             }
             .annotation(position: .leading, spacing: 6) {
                 Text("\(split.id)")
-                    .font(.caption.weight(.medium)).monospacedDigit()
+                    .appFont(.caption.weight(.medium)).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             .annotation(position: .trailing, spacing: 6) {
                 Text(measure.figureText(split.value))
-                    .font(.caption.weight(.semibold)).monospacedDigit()
+                    .appFont(.caption.weight(.semibold)).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
         }

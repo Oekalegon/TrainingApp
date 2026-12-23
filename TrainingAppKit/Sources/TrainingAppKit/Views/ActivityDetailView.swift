@@ -406,7 +406,7 @@ struct ActivityDetailView: View {
     private func detailTitle(_ title: LocalizedStringKey) -> some View {
         HStack(spacing: 4) {
             Text(title)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            Image(systemName: "chevron.right").appFont(.caption.weight(.semibold)).accessibilityHidden(true)
         }
     }
 
@@ -449,7 +449,7 @@ struct ActivityDetailView: View {
             Button(role: .destructive) {
                 changePlanLink { await onUnlinkPlan() }
             } label: {
-                Label("Unlink from Planned Workout", systemImage: "link").font(.subheadline)
+                Label("Unlink from Planned Workout", systemImage: "link").appFont(.subheadline)
             }
         }
         if let planLinkFailureMessage {

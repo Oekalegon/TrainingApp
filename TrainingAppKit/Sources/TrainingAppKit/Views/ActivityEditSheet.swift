@@ -85,7 +85,7 @@ struct ActivityEditSheet: View {
                                     Text("Map Type")
                                     Spacer()
                                     Text(mapTypes.type(for: activityID).title).foregroundStyle(.secondary)
-                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").appFont(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                                 }
                             }
                             .foregroundStyle(.primary)
@@ -322,7 +322,7 @@ private struct ToggleButton: View {
         Button(action: action) {
             Text(title)
                 // Small enough for the longest, "Treadmill", at the standard text size, so the four read alike.
-                .font(.footnote.weight(.semibold))
+                .appFont(.footnote.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -376,7 +376,7 @@ private struct RelativeEffortSlider: View {
                 }
                 Text("Max Effort").frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .font(.caption)
+            .appFont(.caption)
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
         }

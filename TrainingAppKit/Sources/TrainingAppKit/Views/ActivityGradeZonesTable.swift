@@ -21,7 +21,7 @@ struct ActivityGradeZonesTable: View {
                 Text("Distance")
                 if showsTime { Text("Time") }
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .appFont(.caption).foregroundStyle(.secondary)
             ForEach(zones) { total in
                 Divider()
                 GridRow {
@@ -43,7 +43,7 @@ struct ActivityGradeZonesTable: View {
                     .lineLimit(1)
                     .accessibilityHidden(true)
                 }
-                .font(.footnote).monospacedDigit()
+                .appFont(.footnote).monospacedDigit()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

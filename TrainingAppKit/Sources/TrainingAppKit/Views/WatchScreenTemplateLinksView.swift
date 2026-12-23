@@ -26,7 +26,7 @@ struct WatchScreenTemplateLinksView: View {
                         if current == setID {
                             Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                         } else if current != nil {
-                            Text("Other set").font(.caption).foregroundStyle(.secondary)
+                            Text("Other set").appFont(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }

@@ -16,7 +16,7 @@ struct ActivityOverlapCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Overlap").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+            Text("Overlap").appFont(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
             context.message(timeZone: timeZone)
             // Dismiss sits at the bottom right: beside the actions, or under them where there is no room.
             ViewThatFits(in: .horizontal) {

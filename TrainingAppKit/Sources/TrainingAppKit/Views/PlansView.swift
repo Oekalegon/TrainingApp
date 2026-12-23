@@ -269,7 +269,7 @@ private struct PlanRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(entry.plan.name).font(.body)
+                Text(entry.plan.name).appFont(.body)
                 if entry.isActive {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
@@ -277,7 +277,7 @@ private struct PlanRow: View {
                 }
             }
             Text(PlanText.summary(of: entry))
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)

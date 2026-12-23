@@ -118,26 +118,26 @@ struct WorkoutTemplateRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: entry.template.sport.symbolName(venue: entry.template.venue))
-                .font(.title3)
+                .appFont(.title3)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.template.name)
-                    .font(.body)
+                    .appFont(.body)
                 Text(entry.defaultTitle)
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 if entry.isCustom {
                     Text("Custom")
-                        .font(.caption2.weight(.medium))
+                        .appFont(.caption2.weight(.medium))
                         .foregroundStyle(.tint)
                 }
                 if entry.planCount > 0 {
                     Text(WorkoutTemplateDetailView.planCountText(entry.planCount))
-                        .font(.caption)
+                        .appFont(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -191,14 +191,14 @@ struct WorkoutTemplateDetailView: View {
                 Section {
                     HStack(spacing: 12) {
                         Image(systemName: entry.template.sport.symbolName(venue: entry.template.venue))
-                            .font(.title2)
+                            .appFont(.title2)
                             .frame(width: 32)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.template.name)
-                                .font(.headline)
+                                .appFont(.headline)
                             Text(entry.template.sport.displayName(venue: entry.template.venue))
-                                .font(.subheadline)
+                                .appFont(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -214,7 +214,7 @@ struct WorkoutTemplateDetailView: View {
                                         let low = parameter.formatted(range.lowerBound)
                                         let high = parameter.formatted(range.upperBound)
                                         Text("\(low) – \(high)")
-                                            .font(.caption2)
+                                            .appFont(.caption2)
                                             .foregroundStyle(.secondary)
                                             // Read as a range, not as two clock times.
                                             .accessibilityLabel("from \(low) to \(high)")

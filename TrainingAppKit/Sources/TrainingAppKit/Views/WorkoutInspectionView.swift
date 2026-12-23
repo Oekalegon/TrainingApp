@@ -14,7 +14,7 @@ struct WorkoutInspectionView: View {
             if let report {
                 ScrollView {
                     Text(report)
-                        .font(.system(.caption, design: .monospaced))
+                        .appFont(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()

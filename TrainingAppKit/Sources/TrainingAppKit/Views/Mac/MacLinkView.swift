@@ -8,15 +8,15 @@ struct MacLinkView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let code = link.code {
-                Text("Pair Your iPhone").font(.headline)
+                Text("Pair Your iPhone").appFont(.headline)
                 Text("On your iPhone, open Training and go to More ▸ Integrations ▸ Mac. Type this code:")
                 Text(code)
-                    .font(.title.monospaced().weight(.semibold))
+                    .appFont(.title.monospaced().weight(.semibold))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(code.filter { $0 != "-" }.map(String.init).joined(separator: " "))
             } else if link.isPaired {
-                Text("iPhone Paired").font(.headline)
+                Text("iPhone Paired").appFont(.headline)
                 Text("Completed workouts arrive when Training is opened on your iPhone while this app is open, on the same network.")
                 if let date = link.lastUpload {
                     Text("Last upload: \(date.formatted(date: .abbreviated, time: .shortened))")

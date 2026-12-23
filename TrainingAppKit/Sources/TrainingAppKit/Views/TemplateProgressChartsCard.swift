@@ -17,7 +17,7 @@ struct TemplateProgressSection: View {
         } else if let hint = result.hint {
             VStack(alignment: .leading, spacing: 4) {
                 header
-                Text(hint).font(.caption).foregroundStyle(.secondary)
+                Text(hint).appFont(.caption).foregroundStyle(.secondary)
             }
             .padding(.top, 16)
         }
@@ -25,9 +25,9 @@ struct TemplateProgressSection: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Matched Workouts").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Matched Workouts").appFont(.headline).accessibilityAddTraits(.isHeader)
             Text("Same type of workout and settings, whatever the route.")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                .appFont(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 }
@@ -44,7 +44,7 @@ struct TemplateProgressChartsCard: View {
         let curve = charts.curve
         let labeled = charts.labeledIDs
         VStack(alignment: .leading, spacing: 4) {
-            Text(charts.title).font(.caption).foregroundStyle(.secondary)
+            Text(charts.title).appFont(.caption).foregroundStyle(.secondary)
             Chart {
                 // The halo first, so the curve and the points lie over it.
                 ForEach(charts.pace.filter(\.isThisRun)) { point in

@@ -25,10 +25,16 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// The most an activity's chart is high: set by the Mac's info panel, which has less room on a laptop.
+    @Entry var activityChartMaxHeight: CGFloat = .infinity
+}
+
 /// A modifier of its own, so the height follows the capped text size and not the screen's.
 private struct ActivityChartHeight: ViewModifier {
     private let least: CGFloat
     @ScaledMetric private var height: CGFloat
+    @Environment(\.activityChartMaxHeight) private var most
 
     init(height: CGFloat) {
         least = height
@@ -36,7 +42,7 @@ private struct ActivityChartHeight: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.frame(height: max(height, least))
+        content.frame(height: min(max(height, least), most))
     }
 }
 
@@ -112,13 +118,20 @@ struct ActivityFigure: View {
     var alignment: HorizontalAlignment = .leading
     /// The colour of the value; the surroundings' when nil.
     var valueColor: Color? = nil
+    @Environment(\.textScale) private var textScale
+
+    private func scaled(_ font: Font) -> Font {
+        textScale == 1 ? font : font.scaled(by: textScale)
+    }
 
     var body: some View {
         let parts = unit.map { (value: value, unit: Optional($0)) } ?? Self.split(value)
         VStack(alignment: alignment, spacing: 0) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).appFont(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(Text(parts.value).font(font.weight(.semibold)).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").font(.caption.weight(.semibold)))")
+            // `.font`, not `.appFont`: only a `Text` can go inside another. A view there is written out as its
+            // description.
+            Text("\(Text(parts.value).font(scaled(font.weight(.semibold))).monospacedDigit())\(Text(parts.unit.map { " \($0)" } ?? "").font(scaled(.caption.weight(.semibold))))")
                 .foregroundStyle(valueColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

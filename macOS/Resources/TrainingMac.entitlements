@@ -20,6 +20,8 @@
 	<true/>
 	<key>com.apple.security.files.user-selected.read-only</key>
 	<true/>
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
 	<!-- The Training server for Claude listens on 127.0.0.1 when switched on (KIT-14). -->

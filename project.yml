@@ -84,6 +84,8 @@ targets:
       properties:
         CFBundleDisplayName: Training
         LSApplicationCategoryType: public.app-category.healthcare-fitness
+        NSLocationUsageDescription: "The map shows where you are and can be centred on you."
+        NSLocationWhenInUseUsageDescription: "The map shows where you are and can be centred on you."
         # The direct link with the iPhone app (MAC-102).
         NSLocalNetworkUsageDescription: "Training receives your completed workouts from Training on your iPhone over your network."
         NSBonjourServices:

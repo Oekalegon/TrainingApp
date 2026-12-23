@@ -23,7 +23,7 @@ struct TemplateGroupRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbolName)
-                .font(.title3)
+                .appFont(.title3)
                 .foregroundStyle(.tint)
                 .frame(width: 28)
                 .accessibilityHidden(true)
@@ -202,7 +202,7 @@ struct MoveToFolderSheet: View {
                 }
                 if !entry.isCustom {
                     Text("Built-in workouts are filed on this device only.")
-                        .font(.footnote)
+                        .appFont(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }

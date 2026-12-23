@@ -2,50 +2,64 @@
 import SwiftUI
 import TrainingCore
 
-/// The inspector on a course (IOS-159): its name, saved on Return or leaving the field, its map and Elevation cards,
-/// which open larger in a sheet, Edit Course on the map (IOS-162), and Delete.
+/// The inspector on a course (IOS-159): its name, saved on Return or leaving the field, its elevation profile and
+/// climbs, and Delete. The course itself is on the main map, where it is changed too; what is picked here shows there.
 struct CourseInspectorView: View {
     let viewModel: MonthCalendarViewModel
     let course: CourseSummary
     @Environment(\.activityRouteSource) private var routeSource
+    @Environment(\.mainContent) private var mainContent
     @State private var courseViewModel: CourseViewModel?
-    @State private var destination: CourseCardDestination?
     @State private var name = ""
     @FocusState private var isNameFocused: Bool
-    /// The course is being changed on the map (IOS-162).
-    @State private var isEditing = false
 
     var body: some View {
-        Form {
-            Section {
-                Label(course.name, systemImage: MoreRoute.courses.systemImage).font(.headline)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(course.name, systemImage: MoreRoute.courses.systemImage).appFont(.headline)
                 TextField("Name", text: $name)
                     .focused($isNameFocused)
                     .onSubmit { save() }
-            }
-            if let courseViewModel {
-                CourseCardsSection(viewModel: courseViewModel, destination: $destination, showsName: false)
-            }
-            if routeSource != nil, courseViewModel?.course != nil {
-                Section {
-                    Button("Edit Course on Map…") { isEditing = true }
+                if let loaded = courseViewModel?.course {
+                    LabeledContent(
+                        "Distance",
+                        value: ActivityDistanceTrack.axisText(meters: loaded.distanceMeters, in: .deviceDefault))
                 }
             }
-            Section {
+            .padding()
+            Divider()
+            if let elevation = courseViewModel?.elevation {
+                CourseElevationDetailScreen(elevation: elevation, routeMap: nil)
+                    .environment(\.isInWorkoutInfoPanel, true)
+                    .environment(\.workoutPanelHighlight, mainContent?.courseHighlight)
+                    // Another course starts with nothing picked.
+                    .id(courseViewModel?.courseID)
+                // A drawn course's heights are the elevation model's (IOS-163), whose licence asks for the credit.
+                if courseViewModel?.course?.source == .drawn {
+                    Text(CourseHeightsCredit.text).appFont(.caption2).foregroundStyle(.secondary).padding(.horizontal)
+                }
+            } else {
+                Text(courseViewModel?.noElevationText ?? "")
+                    .foregroundStyle(.secondary)
+                    .padding()
+                Spacer(minLength: 0)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 4) {
                 Button("Delete Course…", role: .destructive) { viewModel.askToDelete(courseID: course.id) }
-            } footer: {
+                    // Not under the hands that change it: what isn't saved would go with it.
+                    .disabled(mainContent?.isEditing(courseID: course.id) == true)
                 Text("A deleted course comes off the planned workouts and races that have it.")
+                    .appFont(.caption).foregroundStyle(.secondary)
             }
+            .padding()
         }
-        .formStyle(.grouped)
-        .courseCardDestinations($destination, viewModel: courseViewModel)
-        .courseDrawing(isPresented: $isEditing) {
-            if let routeSource, let edited = courseViewModel?.course {
-                CourseDrawingView(library: routeSource.library, courses: viewModel.courses, editing: edited) { _ in
-                    // The course's summary changes with it, which reads it again (the task below).
-                    isEditing = false
-                }
-            }
+        // The map follows the course in the panel, however it was selected.
+        .onAppear { mainContent?.panelShows(courseID: course.id) }
+        .onDisappear { mainContent?.panelClosed(courseID: course.id) }
+        // A climb picked shows on the map, also after the map was switched to something else.
+        .onChange(of: mainContent?.courseHighlight.span) { _, span in
+            if span != nil, mainContent?.kind == .map { mainContent?.show(courseID: course.id) }
         }
         // Again after a rename: the map and elevation stay, as the points haven't changed.
         .task(id: course) {

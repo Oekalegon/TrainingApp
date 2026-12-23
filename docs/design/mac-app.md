@@ -339,19 +339,31 @@ a session and asks above that.
 - The Mac still builds the whole history by itself (decided 2026-12-08). Asking from the Mac, by opening a workout there,
   waits until the Mac shows a workout's map.
 
+**The main view** (2026-12-22): the toolbar switches the middle of the window between Plan (graphs and calendar) and
+Map. The map shows the route of the workout, or the course, in the inspector, also after another is picked there.
+With nothing to show it has no track: it opens where a map was last seen (`MapCamera`), else where the Mac is, else
+where the latest workout with a route started, with a dot for the Mac and a button to centre on it. A click on the
+inspector's map or on a course in the sidebar switches to it. While the main map is up, only it zooms in on a pick;
+the inspector's small map marks the pick and the pointer on the whole route. The
+main map goes to what is picked in the inspector (a split, step, climb or best effort) and marks where the pointer is in
+its graphs, as the inspector's small map does; it can still be panned and zoomed. A course is changed there too (Edit
+Course, then Cancel or Save under the map; meanwhile no other course is opened from the sidebar and the course can’t
+be deleted), so the course panel has no map of its own, only the name, the elevation
+profile, climbs and grade zones, and Delete. The library and inspector stay; the month buttons and Graphs are off in the
+Map view.
+
 **Built 2026-12-13, the workout info panel** (MAC-112, choices made 2026-12-13): the inspector on a workout is the iPhone's
 activity view (IOS-117 to IOS-141) or Planned Workout view (IOS-166 to IOS-169), one icon tab per section, in a segmented row
-like the sidebar's, with the tab's name under it and as its tooltip:
+like the sidebar's, at the leading edge, with the tab's name as its tooltip:
 
-- **Above the tabs, on every tab:** the map and the elevation profile (120 points; a click shows the Elevation tab): a done
-  workout's route, or a plan's course. They stay put; only the tab scrolls. The map is drawn as the iPhone's header
-  draws it (changed 2026-12-13; 400 points and a longer, gradual fade on 2026-12-14): 400 points high, in the workout's chosen or automatic look (by the clock for a plan),
-  without labels, fading into the background at the bottom, with the short "© OpenStreetMap" credit that leaves after a
-  few seconds; a click opens it to pan and zoom. The profile is drawn over the map's bottom, where the fade is nearly
-  opaque, and the map, profile and tab bar share one background, so there is no edge between them.
+- **Above the tabs' content, on every tab:** the tab bar, and under it the map and the elevation profile (a click shows
+  the Elevation tab): a done workout's route, or a plan's course. The map is a picture in the workout's chosen or
+  automatic look (by the clock for a plan), without labels, with the short "© OpenStreetMap" credit that leaves after a
+  few seconds; a click shows it in the main view. It fades into the background under the profile and the first cards
+  (changed 2026-12-22; its size and scrolling are under "Laptop screens and text size").
 - **What is picked in a tab shows above it too** (2026-12-13): a step, a climb or descent, a split or a best effort is
-  marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. Not
-  yet: a step of a plan, whose times are expected rather than places on the course. The map moves to the picked stretch, easing
+  marked on the profile and as a blue stretch on the map (`WorkoutPanelHighlight`); leaving the tab takes it away. A step
+  of a plan is placed by its expected time (2026-12-22). The map moves to the picked stretch, easing
   in and out over half a second (`RouteMapFocus`), and back to the whole route when nothing is picked. The moment under
   the pointer in a tab's heart rate, pace, power, elevation or running dynamics chart shows as a dot on the map and a line on the
   profile; on the Running Dynamics tab the line and the value show in all its charts at once. The stretch on the map is
@@ -639,3 +651,26 @@ is covered by tests only, since the token is not shown yet.
 - When routes, courses and maps are built relative to the planning tools.
 - Whether routes and courses on the iPhone must be kept out of the iCloud device backup (check how the local-only store is
   treated now).
+
+## Laptop screens and text size
+
+The window fits a laptop's screen (about 1500 × 950 points) without giving up the calendar on a large one. The rules
+are in `MacLayout`:
+
+- The calendar always fills the window and never scrolls. The graphs do the resizing: with their figures and names
+  they take a quarter of the height, and less when the weeks need more. Where the charts would be under 150 points,
+  monotony's chart and the charts' names make way, and form and load shrink down to 100 points.
+- The graphs and the calendar are a split view: the bar with a grip between them is dragged to share the height between them and the calendar; the height is remembered, and
+  a double-click goes back to the quarter. The weeks keep at least 86 points each. The toolbar's Graphs button (⌘G)
+  hides them.
+- The calendar is at least 700 points wide, so seven days stay readable. The library and inspector give way first.
+- The inspector's tab bar is at its top, see-through, with the map behind it. Under it the map is a square as wide as the inspector (less where the tabs
+  would keep under 200 points), with the profile under it. The map runs on behind the profile and the first cards, fading into the background. It can't be panned or
+  zoomed. Scrolling up in the inspector first shrinks it, by no more than what doesn't fit and to 150 points at the least,, zooming out to keep the route in view, and
+  scrolling down at the top of a tab grows it again. It otherwise moves only to a picked split, climb, best effort or step. A step of a plan with a course is placed by its
+  share of the expected time, so that stretch is an estimate.
+- The inspector's charts follow its height, up to the sizes they had before.
+
+View ▸ Make Text Bigger (⌘+), Make Text Smaller (⌘−) and Actual Size (⌘0) set the app's text from 80% to 150%,
+remembered on that Mac. macOS has no Dynamic Type, so views use `appFont(_:)` rather than `font(_:)`; on the iPhone it
+is the plain font. Toolbar, menus and system controls keep their own size.

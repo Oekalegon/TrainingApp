@@ -36,7 +36,7 @@ public struct CourseMapCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .allowsHitTesting(false)
                 ActivityFigure.textWithSmallUnit(ActivityDistanceTrack.axisText(meters: distanceMeters, in: system))
-                    .font(.headline).monospacedDigit()
+                    .appFont(.headline).monospacedDigit()
                     .foregroundStyle(WorkoutColors.distance)
             }
             .contentShape(Rectangle())

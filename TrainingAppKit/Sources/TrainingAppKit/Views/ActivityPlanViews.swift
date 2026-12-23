@@ -19,7 +19,7 @@ struct ActivityPlanCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(comparison.workoutName).font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
+                Text(comparison.workoutName).appFont(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
                 if !comparison.figures.isEmpty { figures }
                 if comparison.isScored { scores }
             }
@@ -90,7 +90,7 @@ struct ActivityPlanDetailScreen: View {
                 }
                 if !comparison.isScored {
                     Text("The Watch recorded no steps for this workout, so there is nothing to score.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .appFont(.caption).foregroundStyle(.secondary)
                 }
             }
             Section("Steps") {
@@ -110,14 +110,15 @@ struct ActivityPlanDetailScreen: View {
             if let onUnlink {
                 Section {
                     Button(role: .destructive, action: onUnlink) {
-                        Label("Unlink from Planned Workout", systemImage: "link").font(.subheadline)
+                        Label("Unlink from Planned Workout", systemImage: "link").appFont(.subheadline)
                     }
                 }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { pinnedCharts }
         .detailScreenTitle("Planned Workout")
-        .reportsPanelHighlight(highlightedStepID.flatMap { comparison.span(ofStep: $0, in: viewModel.chartData.steps) })
+        // The picked id is the recorded step's, the after-plan row's included.
+        .reportsPanelHighlight(viewModel.chartData.steps.first { $0.id == highlightedStepID }.map { $0.start...max($0.start, $0.end) })
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -204,20 +205,20 @@ private struct StepRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(step.title).font(.headline)
+                Text(step.title).appFont(.headline)
                 if let repeatText = step.repeatText {
-                    Text(repeatText).font(.caption).foregroundStyle(.secondary)
+                    Text(repeatText).appFont(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Text(step.goal).monospacedDigit().foregroundStyle(.secondary)
             }
             if let target = step.target {
-                Label(target, systemImage: step.targetSymbol ?? "target").font(.subheadline).foregroundStyle(.secondary)
+                Label(target, systemImage: step.targetSymbol ?? "target").appFont(.subheadline).foregroundStyle(.secondary)
             }
             if step.isSkipped {
-                Text("Skipped").font(.subheadline).foregroundStyle(.orange)
+                Text("Skipped").appFont(.subheadline).foregroundStyle(.orange)
             } else if let actual = step.actual {
-                Text(Self.doneText(actual, measure: measure)).font(.subheadline).monospacedDigit()
+                Text(Self.doneText(actual, measure: measure)).appFont(.subheadline).monospacedDigit()
             }
             if step.completed != nil || step.onTarget != nil {
                 HStack(spacing: 16) {
@@ -228,7 +229,7 @@ private struct StepRowView: View {
                         Text("On target \(ActivityPlanComparison.percentText(onTarget))")
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .appFont(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .padding(.vertical, 2)
@@ -253,11 +254,11 @@ private struct AfterPlanRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("After the Plan").font(.headline)
+                Text("After the Plan").appFont(.headline)
                 Spacer()
-                Text("not scored").font(.caption).foregroundStyle(.secondary)
+                Text("not scored").appFont(.caption).foregroundStyle(.secondary)
             }
-            Text(StepRowView.doneText(after.actual, measure: measure)).font(.subheadline).monospacedDigit()
+            Text(StepRowView.doneText(after.actual, measure: measure)).appFont(.subheadline).monospacedDigit()
         }
         .padding(.vertical, 2)
         .listRowBackground(isHighlighted ? Color.accentColor.opacity(0.18) : nil)
@@ -279,6 +280,7 @@ struct ActivityPlannedWorkoutBlock: View {
     /// Opens the plan's detail screen.
     let onSelect: () -> Void
     @State private var highlightedStep: Int?
+    @Environment(\.isInWorkoutInfoPanel) private var isInWorkoutInfoPanel
 
     private static let spacing: CGFloat = 8
 
@@ -289,7 +291,9 @@ struct ActivityPlannedWorkoutBlock: View {
             if let measure, viewModel.chartData.hasPace {
                 ActivityStepBars(
                     viewModel: viewModel, comparison: comparison, measure: measure, highlightedStep: highlightedStep,
-                    spacing: Self.spacing)
+                    spacing: Self.spacing,
+                    onSelectStep: isInWorkoutInfoPanel
+                        ? { highlightedStep = highlightedStep == $0 ? nil : $0 } : nil)
             }
             if !comparison.steps.isEmpty {
                 ActivityIntervalsTable(
@@ -302,5 +306,9 @@ struct ActivityPlannedWorkoutBlock: View {
             // The same workout's earlier times, under the steps (IOS-134).
             if let progression { TemplateProgressSection(result: progression) }
         }
+        // Another workout starts with nothing picked.
+        .onChange(of: viewModel.activity.id) { highlightedStep = nil }
+        // The Mac's map above the tabs shows the picked step too.
+        .reportsPanelHighlight(highlightedStep.flatMap { comparison.span(ofStep: $0, in: viewModel.chartData.steps) })
     }
 }

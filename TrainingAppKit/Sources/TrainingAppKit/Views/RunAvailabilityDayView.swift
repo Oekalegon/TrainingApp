@@ -30,9 +30,9 @@ struct RunAvailabilityDayView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(weekday.displayName).font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                    Text(weekday.displayName).appFont(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                     Text("Say whether you could run on a \(weekday.displayName), when, and what kind of runs you want.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .appFont(.subheadline).foregroundStyle(.secondary)
                 }
                 Toggle("Can run on \(weekday.displayName)", isOn: Binding(
                     get: { shown.isAvailable(on: weekday) },
@@ -46,7 +46,7 @@ struct RunAvailabilityDayView: View {
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                             : AnyLayout(HStackLayout(spacing: 12))
                         layout {
-                            Text("Maximum number of runs").font(.headline)
+                            Text("Maximum number of runs").appFont(.headline)
                             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                             Picker("Maximum number of runs", selection: Binding(
                                 get: { shown.runs(on: weekday) },
@@ -62,7 +62,7 @@ struct RunAvailabilityDayView: View {
                             .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : CGFloat(maxRuns) * segmentWidth)
                         }
                         Text("The most runs you want this day, one in each part of the day. The plan decides the actual number.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .appFont(.subheadline).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -146,7 +146,7 @@ struct RunAvailabilityDayView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(.primary)
-                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+                    if let detail { Text(detail).appFont(.subheadline).foregroundStyle(.secondary) }
                 }
                 Spacer()
                 Image(systemName: "checkmark").foregroundStyle(Color.accentColor).fontWeight(.semibold).opacity(selected ? 1 : 0)

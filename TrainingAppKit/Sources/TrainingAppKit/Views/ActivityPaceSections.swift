@@ -74,7 +74,7 @@ struct ActivityDetailSectionTitle: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(title)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            Image(systemName: "chevron.right").appFont(.caption.weight(.semibold)).accessibilityHidden(true)
         }
     }
 }
@@ -89,6 +89,8 @@ struct ActivityStepBars: View {
     let highlightedStep: Int?
     /// Between the planned workout card, its step bars and their table.
     let spacing: CGFloat
+    /// Told the step whose bar was clicked; `nil` where the bars aren't clicked.
+    var onSelectStep: ((Int) -> Void)? = nil
 
     var body: some View {
         let bars = ActivityBar.make(
@@ -105,7 +107,8 @@ struct ActivityStepBars: View {
                 stackSpacing: spacing,
                 highlight: highlightedStep.flatMap { id in
                     comparison.span(ofStep: id, in: viewModel.chartData.steps).map { (id, $0, titles[id] ?? "step") }
-                })
+                },
+                onSelectBar: onSelectStep)
         }
     }
 }

@@ -26,7 +26,7 @@ struct ActivityWeatherView: View {
             }
             if let caption = weather.caption {
                 Text(caption)
-                    .font(.caption2)
+                    .appFont(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
@@ -60,17 +60,17 @@ struct ActivityWeatherView: View {
         Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 0) {
             GridRow {
                 symbol(Image(systemName: figure.symbolName))
-                    .font(valueFont)
+                    .appFont(valueFont)
                     .gridColumnAlignment(.center)
                 Text(figure.value)
-                    .font(valueFont)
+                    .appFont(valueFont)
                     .foregroundStyle(.primary)
             }
             GridRow {
                 Color.clear
                     .gridCellUnsizedAxes([.horizontal, .vertical])
                 Text(figure.label)
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.secondary)
             }
         }

@@ -18,7 +18,7 @@ struct RaceCard: View {
                 .foregroundStyle(.primary)
                 .accessibilityHidden(true)
         }
-        .font(WorkoutCardStyle.titleFont)
+        .appFont(WorkoutCardStyle.titleFont)
         .cardStyle(.filled)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(race.priority.displayName) race: \(race.name)")

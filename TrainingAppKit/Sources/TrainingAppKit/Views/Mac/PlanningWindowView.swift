@@ -18,6 +18,7 @@ public struct PlanningWindowView: View {
         // The inspector's route maps (MVP4-107, part b).
         .environment(\.activityRouteSource, session.routeSource)
         .frame(minWidth: 760, minHeight: 600)
+        .modifier(TextScaled())
     }
 }
 

@@ -32,7 +32,7 @@ struct ActivityIntervalsTable: View {
                 if let measure { Text(measure.style == .pace ? "Pace" : "Speed").fixedSize() }
                 Text("HR").fixedSize()
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .appFont(.caption).foregroundStyle(.secondary)
             ForEach(steps) { step in
                 // A line above every row, the first under the header; in a Grid a view that is no row spans the columns.
                 Divider()
@@ -41,7 +41,7 @@ struct ActivityIntervalsTable: View {
                         // The values keep their size; the step's name is what gives way in a narrow row.
                         Text(step.title).minimumScaleFactor(0.7)
                         if let repeatText = step.repeatText {
-                            Text(repeatText).font(.caption2).foregroundStyle(.secondary)
+                            Text(repeatText).appFont(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     // A modifier on a GridRow reaches every cell, so the row is read once, from its first cell.
@@ -52,7 +52,7 @@ struct ActivityIntervalsTable: View {
                     Text(step.goal).fixedSize().foregroundStyle(.secondary).accessibilityHidden(true)
                     cells(of: step)
                 }
-                .font(.subheadline).monospacedDigit()
+                .appFont(.subheadline).monospacedDigit()
                 .highlightsStretch(step.id, of: $highlighted, isEnabled: isShown(step))
             }
         }

@@ -64,7 +64,7 @@ struct PersonalInformationView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Choose Photo")
                     Text(viewModel.avatarImageData == nil ? "Tap to choose a photo" : "Tap to change the photo")
-                        .font(.footnote)
+                        .appFont(.footnote)
                         .foregroundStyle(.secondary)
                     if viewModel.avatarImageData != nil {
                         Button("Remove Photo", role: .destructive) {
@@ -72,7 +72,7 @@ struct PersonalInformationView: View {
                                 if await !microCycleViewModel.setAthleteAvatar(nil) { isShowingError = true }
                             }
                         }
-                        .font(.footnote)
+                        .appFont(.footnote)
                     }
                 }
                 .frame(maxWidth: .infinity)

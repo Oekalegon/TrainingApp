@@ -273,7 +273,7 @@ struct MetricDetailView: View {
         VStack(alignment: .leading, spacing: 2) {
             if let subjectCaptionText {
                 Text(subjectCaptionText)
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -285,11 +285,11 @@ struct MetricDetailView: View {
                 // value as the number itself, not a secondary annotation.
                 if let subjectZone {
                     Text(subjectZone.label)
-                        .font(.title3.weight(.semibold))
+                        .appFont(.title3.weight(.semibold))
                 }
             }
             Text(subjectDateText)
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -377,7 +377,7 @@ struct MetricDetailView: View {
         if kind == .form {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Form Zones")
-                    .font(.title3.weight(.bold))
+                    .appFont(.title3.weight(.bold))
                     .padding(.horizontal)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(TSBZone.allCases, id: \.self) { zone in
@@ -419,7 +419,7 @@ struct MetricDetailView: View {
     private func infoCard(title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.title3.weight(.bold))
+                .appFont(.title3.weight(.bold))
                 // Matches the card's own `.padding()` below, so the title's leading edge lines up
                 // with the body text inside the card rather than the card's own outer edge.
                 .padding(.horizontal)

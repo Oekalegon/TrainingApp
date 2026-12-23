@@ -26,7 +26,7 @@ struct CycleBand: View {
     private func bar(_ segment: MonthCalendarViewModel.CycleSegment) -> some View {
         let isSelected = viewModel.selectedCycleID == segment.cycleID
         return Text(segment.label ?? "")
-            .font(.callout.weight(.semibold))
+            .appFont(.callout.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 5)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

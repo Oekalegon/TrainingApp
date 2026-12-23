@@ -19,7 +19,7 @@ struct WatchScreenItemRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title).foregroundStyle(.primary)
                     Text(fits ? item.detail : "Doesn't fit: \(item.height) units needed")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .appFont(.caption).foregroundStyle(.secondary)
                 }
             } icon: {
                 Image(systemName: item.systemImage).accessibilityHidden(true)

@@ -11,15 +11,15 @@ struct WorkoutAfterPlanCardView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: "arrow.forward.circle")
-                    .font(.headline)
+                    .appFont(.headline)
                     .foregroundStyle(.secondary)
                     .frame(width: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("After the plan")
-                        .font(.headline)
+                        .appFont(.headline)
                     Text("Beyond the planned steps")
-                        .font(.subheadline)
+                        .appFont(.subheadline)
                         .foregroundStyle(.secondary)
                     WorkoutStepActualFigures(actual: card.actual)
                         .padding(.top, 6)

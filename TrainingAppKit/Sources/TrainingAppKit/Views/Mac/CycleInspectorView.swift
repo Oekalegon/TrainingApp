@@ -34,7 +34,7 @@ private struct CycleForm: View {
                     CycleSchedule.unitNamed(edit.base.name, for: edit.base, calendar: viewModel.calendar),
                     systemImage: "calendar.day.timeline.left"
                 )
-                .font(.headline)
+                .appFont(.headline)
                 Text(edit.breadcrumb).foregroundStyle(.secondary)
                 if edit.base.planID != nil, edit.base.planID != viewModel.model.activeTrainingPlan?.id {
                     Text("This plan isn't in use, so its cycles don't show in the calendar.")
@@ -99,13 +99,13 @@ private struct CycleForm: View {
                 LabeledContent("Length", value: days(edit.draft.lengthInDays))
             }
             Text("Days are taken from, or given to, the next micro-cycle. Planned workouts keep their days.")
-                .font(.caption)
+                .appFont(.caption)
                 .foregroundStyle(.secondary)
         } else {
             LabeledContent("Length", value: days(edit.draft.lengthInDays))
             if edit.base.level == .micro {
                 Text("No micro-cycle starts the day after this one, so its length stays.")
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.secondary)
             }
         }

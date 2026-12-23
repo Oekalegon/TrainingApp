@@ -265,7 +265,7 @@ struct FormGraphView: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .frame(height: min(labelHeight, 34))
-        .font(.caption2)
+        .appFont(.caption2)
         .foregroundStyle(.secondary)
         .dynamicTypeSize(...Self.largestLabelText)
     }

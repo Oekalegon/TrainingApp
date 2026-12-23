@@ -22,8 +22,12 @@ struct MonthCalendarView: View {
     var heights: HeightsProgress?
     @State private var showsLink = false
     @AppStorage("showsFitnessGraph") private var showsGraph = true
+    /// The charts' height dragged to; zero while it follows the window.
+    @AppStorage("fitnessGraphHeight") private var graphHeight = 0.0
     @AppStorage("showsWorkoutInspector") private var showsInspector = true
     @AppStorage("showsWorkoutLibrary") private var showsLibrary = true
+    @State private var main = MainContent()
+    @Environment(\.activityRouteSource) private var routeSource
     /// Whether the download has lasted long enough to mention: most take a moment.
     @State private var showsDownload = false
     @Environment(\.scenePhase) private var scenePhase
@@ -34,9 +38,11 @@ struct MonthCalendarView: View {
     /// anything over, to show what the drop will do.
     @State private var drag: CalendarDrag?
 
-    private static let totalsWidth: CGFloat = 170
-    private static let calendarMinWidth: CGFloat = 560
-    private static let inspectorMinWidth: CGFloat = 340
+    private static let totalsWidth: CGFloat = 150
+    /// Seven days wide enough to read a workout's name in, and the week's totals.
+    private static let calendarMinWidth: CGFloat = 700
+    private static let inspectorMinWidth: CGFloat = 320
+    @Environment(\.textScale) private var textScale
 
     /// What the calendar and whatever is shown beside it need at least.
     private var minWidth: CGFloat {
@@ -50,17 +56,27 @@ struct MonthCalendarView: View {
         ResizableLeadingPanel(isShown: showsLibrary, contentMinWidth: Self.calendarMinWidth) {
             LibraryPanel(viewModel: viewModel, drag: $drag)
         } content: {
-            // The graphs grow with the window.
-            GeometryReader { window in
-                calendar(weeks, graphsHeight: min(max(window.size.height * 0.46, 380), 600))
+            switch main.kind {
+            case .plan:
+                // The graphs take what the weeks can spare; the weeks fill the rest.
+                GeometryReader { window in
+                    calendar(
+                        weeks,
+                        graphs: MacLayout.graphs(
+                            window: window.size.height, weeks: weeks.count, textScale: textScale,
+                            chosen: graphHeight > 0 ? graphHeight : nil),
+                        window: window.size.height)
+                }
+                .focusable()
+                .focusEffectDisabled()
+                .focused($isCalendarFocused)
+                .onDeleteCommand { Task { await viewModel.deleteSelected() } }
+            case .map:
+                mapContent
             }
-            .focusable()
-            .focusEffectDisabled()
-            .focused($isCalendarFocused)
-            .onDeleteCommand { Task { await viewModel.deleteSelected() } }
         }
-        // With the graphs shown the window needs more height to keep the weeks readable.
-        .frame(minHeight: showsGraph ? 850 : 600)
+        // Low enough for a laptop's screen: the graphs give way to the weeks.
+        .frame(minHeight: 600)
         .onExitCommand { viewModel.deselect() }
         .inspector(isPresented: $showsInspector) {
             inspector(viewModel.selectedEntry(in: weeks))
@@ -126,6 +142,8 @@ struct MonthCalendarView: View {
             .opacity(0)
             .accessibilityHidden(true)
         }
+        // After the inspector, which tells it the route.
+        .environment(\.mainContent, main)
         .navigationTitle(viewModel.title)
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -133,23 +151,45 @@ struct MonthCalendarView: View {
                     .keyboardShortcut("l", modifiers: [.command, .option])
                     .help("Show the plans and workouts")
             }
+            ToolbarItem(placement: .principal) {
+                Picker("View", selection: Binding(get: { main.kind }, set: { kind in
+                    // The map shows what the panel does: a selected course, or a workout's route.
+                    if kind == .map, let course = viewModel.selectedCourse {
+                        main.show(courseID: course.id)
+                    } else {
+                        main.choose(kind)
+                    }
+                })) {
+                    ForEach(MainContent.Kind.allCases) { kind in
+                        Label(kind.title, systemImage: kind.symbolName).tag(kind)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .help("Show the plan or the map")
+                .disabled(main.isEditingCourse)
+            }
             ToolbarItemGroup {
                 Button("Previous Month", systemImage: "chevron.left") {
                     Task { await viewModel.showMonth(offset: -1) }
                 }
                 .keyboardShortcut(.leftArrow)
+                .disabled(main.kind != .plan)
                 Button("Today") { Task { await viewModel.showToday() } }
                     .keyboardShortcut("t")
+                    .disabled(main.kind != .plan)
                 Button("Next Month", systemImage: "chevron.right") {
                     Task { await viewModel.showMonth(offset: 1) }
                 }
                 .keyboardShortcut(.rightArrow)
+                .disabled(main.kind != .plan)
                 Button("Reload", systemImage: "arrow.clockwise") { reload() }
                     .keyboardShortcut("r")
             }
             ToolbarItem {
-                Toggle("Load and Form", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
+                Toggle("Graphs", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
                     .keyboardShortcut("g")
+                    .help("Show or hide the load and form graphs (⌘G)")
+                    .disabled(main.kind != .plan)
             }
             ToolbarItem {
                 Toggle("Inspector", systemImage: "sidebar.trailing", isOn: $showsInspector)
@@ -175,6 +215,26 @@ struct MonthCalendarView: View {
         // Also when the app comes back to the front, for a change no import event announced.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reload() }
+        }
+    }
+
+    /// The map: a workout's route or a course when one was opened, else the athlete's maps alone.
+    @ViewBuilder private var mapContent: some View {
+        switch main.shown {
+        case .workout(let track):
+            MainRouteMapView(track: track)
+                // Another workout's route is another map.
+                .id(ObjectIdentifier(track.map))
+        case .course(let id) where viewModel.courses.courses.contains { $0.id == id }:
+            MainCourseMapView(courseID: id, viewModel: viewModel, main: main)
+                .id(id)
+        case .nothing, .course:
+            if let routeSource {
+                MacMapView(library: routeSource.library, model: viewModel.model)
+            } else {
+                ContentUnavailableView("No Map", systemImage: "map", description: Text("Maps are not available."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
     }
 
@@ -219,55 +279,70 @@ struct MonthCalendarView: View {
     }
 
     /// The graphs, the grid and the status bar.
-    private func calendar(_ weeks: [MonthCalendarViewModel.Week], graphsHeight: CGFloat) -> some View {
+    private func calendar(
+        _ weeks: [MonthCalendarViewModel.Week], graphs: MacLayout.Graphs, window: CGFloat
+    ) -> some View {
         VStack(spacing: 0) {
             if showsGraph, let graph = viewModel.graph {
                 FitnessGraphPanel(
                     viewModel: viewModel, graph: graph, figuresDate: viewModel.graphFiguresDate,
-                    note: viewModel.graphNote, chartsHeight: graphsHeight
+                    note: viewModel.graphNote, chartsHeight: graphs.height, isCompact: graphs.isCompact
                 )
-                Divider()
+                GraphResizeHandle(height: graphs.height) { height in
+                    // What fits now is kept, so a drag past the end doesn't have to be dragged back first.
+                    graphHeight = MacLayout.graphs(
+                        window: window, weeks: weeks.count, textScale: textScale, chosen: height).height
+                } reset: {
+                    graphHeight = 0
+                }
             }
             HStack(spacing: 0) {
                 ForEach(viewModel.weekdaySymbols, id: \.self) { symbol in
                     Text(symbol).frame(maxWidth: .infinity)
                 }
-                Text("Week").frame(width: Self.totalsWidth)
+                Text("Week").frame(width: totalsWidth)
             }
-            .font(.title3.weight(.semibold))
+            .appFont(.title3.weight(.semibold))
             .foregroundStyle(.secondary)
             .padding(.vertical, 6)
             Divider()
-            // In every week once one has cycles, so that the days stay level.
-            let showsCycles = weeks.contains { !$0.cycles.isEmpty }
-            ForEach(weeks) { week in
-                if showsCycles {
-                    CycleBand(viewModel: viewModel, segments: week.cycles)
-                        .padding(.trailing, Self.totalsWidth)
-                }
-                HStack(spacing: 0) {
-                    ForEach(week.days) { day in
-                        MonthDayCell(viewModel: viewModel, day: day, drag: $drag) {
-                            select([day.date])
-                        }
-                        Divider()
-                    }
-                    WeekTotalsView(
-                        week: week, isSelected: viewModel.isSelected(week), hint: viewModel.selectionHint(for: week)
-                    ) {
-                        select(week.days.map(\.date))
-                    }
-                    .frame(width: Self.totalsWidth)
-                }
-                .frame(maxHeight: .infinity)
-                Divider()
-            }
+            weekRows(weeks)
             CalendarStatusBar(
                 isDownloading: showsDownload, receiving: link?.receiving, sentMapBlocks: link?.sentMapBlocks ?? 0,
                 errorMessage: viewModel.statusError,
                 maps: maps?.status ?? .idle,
                 heights: heights
             )
+        }
+    }
+
+    private var totalsWidth: CGFloat { Self.totalsWidth * textScale }
+
+    /// The weeks, each with its cycles above it, sharing the height the graphs leave.
+    @ViewBuilder private func weekRows(_ weeks: [MonthCalendarViewModel.Week]) -> some View {
+        // In every week once one has cycles, so that the days stay level.
+        let showsCycles = weeks.contains { !$0.cycles.isEmpty }
+        ForEach(weeks) { week in
+            if showsCycles {
+                CycleBand(viewModel: viewModel, segments: week.cycles)
+                    .padding(.trailing, totalsWidth)
+            }
+            HStack(spacing: 0) {
+                ForEach(week.days) { day in
+                    MonthDayCell(viewModel: viewModel, day: day, drag: $drag) {
+                        select([day.date])
+                    }
+                    Divider()
+                }
+                WeekTotalsView(
+                    week: week, isSelected: viewModel.isSelected(week), hint: viewModel.selectionHint(for: week)
+                ) {
+                    select(week.days.map(\.date))
+                }
+                .frame(width: totalsWidth)
+            }
+            .frame(maxHeight: .infinity)
+            Divider()
         }
     }
 
@@ -289,6 +364,7 @@ struct MonthCalendarView: View {
 /// One day: its date, an icon when something is wrong on it, its races and its workouts, and a place to
 /// drop a workout.
 private struct MonthDayCell: View {
+    @Environment(\.textScale) private var textScale
     let viewModel: MonthCalendarViewModel
     let day: MonthCalendarViewModel.Day
     @Binding var drag: CalendarDrag?
@@ -303,7 +379,7 @@ private struct MonthDayCell: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Text(day.date, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone).day())
-                    .font(.title3.weight(day.isToday ? .bold : .regular))
+                    .appFont(.title3.weight(day.isToday ? .bold : .regular))
                     .foregroundStyle(day.isToday ? AnyShapeStyle(.white) : AnyShapeStyle(day.isInMonth ? .primary : .tertiary))
                     .padding(.horizontal, 6)
                     .background(day.isToday ? Color.accentColor : .clear, in: Capsule())
@@ -333,7 +409,7 @@ private struct MonthDayCell: View {
                 }
             }
             // As high with the button as without.
-            .frame(height: 22)
+            .frame(height: 22 * textScale)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(day.races) { race in
@@ -440,6 +516,7 @@ private struct PlanDropDelegate: DropDelegate {
 
 /// A race on a day: its priority and name. Selected, and dragged to move it, like a workout.
 private struct MonthRaceView: View {
+    @Environment(\.textScale) private var textScale
     let viewModel: MonthCalendarViewModel
     let race: Race
     let day: Date
@@ -449,8 +526,8 @@ private struct MonthRaceView: View {
 
     var body: some View {
         HStack(spacing: MonthCard.badgeSpacing) {
-            SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize)
-            Text(race.name).font(.body.bold()).lineLimit(1)
+            SportBadge(symbolName: "flag.checkered", kind: .done, diameter: MonthCard.badgeSize * textScale)
+            Text(race.name).appFont(.body.bold()).lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: race.priority.markerSymbolName).accessibilityHidden(true)
         }
@@ -490,6 +567,7 @@ private struct MonthRaceView: View {
 
 /// One workout on a day.
 private struct MonthEntryView: View {
+    @Environment(\.textScale) private var textScale
     let viewModel: MonthCalendarViewModel
     let entry: MonthCalendarViewModel.Entry
     let day: Date
@@ -521,14 +599,14 @@ private struct MonthEntryView: View {
             if !entry.cardFigures.isEmpty {
                 WorkoutFigures(
                     figures: entry.cardFigures, planned: entry.plannedCardFigures,
-                    isColored: entry.status.isFigureColored, indent: MonthCard.badgeSize + MonthCard.badgeSpacing,
+                    isColored: entry.status.isFigureColored, indent: MonthCard.badgeSize * textScale + MonthCard.badgeSpacing,
                     size: .compact
                 )
                 .foregroundStyle(.secondary)
             }
             if let note = entry.status.note {
                 Text(note)
-                    .font(.callout.weight(.semibold))
+                    .appFont(.callout.weight(.semibold))
                     .foregroundStyle(entry.status == .missed ? .secondary : .primary)
                     .lineLimit(2)
             }
@@ -550,13 +628,13 @@ private struct MonthEntryView: View {
     private var badge: some View {
         SportBadge(
             symbolName: entry.symbolName, kind: entry.status.badgeKind, tint: entry.intensity?.tint,
-            diameter: MonthCard.badgeSize
+            diameter: MonthCard.badgeSize * textScale
         )
     }
 
     private var title: some View {
         Text(entry.title)
-            .font(.body.bold())
+            .appFont(.body.bold())
             .foregroundStyle(entry.status == .missed ? .secondary : .primary)
     }
 
@@ -565,7 +643,7 @@ private struct MonthEntryView: View {
         if let start = entry.start {
             Text(start, format: Date.FormatStyle(calendar: viewModel.calendar, timeZone: viewModel.calendar.timeZone)
                 .hour().minute())
-                .font(.callout.monospacedDigit())
+                .appFont(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
@@ -636,7 +714,7 @@ private struct WeekTotalsView: View {
                     "Incomplete: \(week.notUploadedCount) not uploaded",
                     systemImage: "arrow.up.circle.badge.clock"
                 )
-                .font(.body.weight(.semibold))
+                .appFont(.body.weight(.semibold))
             }
         }
         .padding(8)
@@ -654,11 +732,11 @@ private struct WeekTotalsView: View {
 
     private func totals(_ label: String, _ totals: MonthCalendarViewModel.Totals) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(label) (\(totals.count))").font(.body.weight(.semibold))
+            Text("\(label) (\(totals.count))").appFont(.body.weight(.semibold))
             let figures = MonthCalendarFormat.figures(duration: totals.duration, distanceMeters: totals.distanceMeters)
             Text(figures)
                 .accessibilityLabel(EstimateMarker.spoken(figures, isEstimated: totals.isEstimated))
-                .font(.body)
+                .appFont(.body)
                 .foregroundStyle(.secondary)
         }
     }

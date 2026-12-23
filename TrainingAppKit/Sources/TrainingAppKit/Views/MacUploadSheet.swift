@@ -11,10 +11,10 @@ struct MacUploadSheet: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "desktopcomputer")
-                .font(.largeTitle)
+                .appFont(.largeTitle)
                 .accessibilityHidden(true)
             Text("Upload to Your Mac?")
-                .font(.title2.weight(.semibold))
+                .appFont(.title2.weight(.semibold))
             Text(question.explanation)
                 .multilineTextAlignment(.center)
             if viewModel.status != .idle {

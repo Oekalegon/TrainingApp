@@ -67,7 +67,7 @@ struct WatchScreensView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(set.name)
                 Text(set.screens.count == 1 ? "1 screen" : "\(set.screens.count) screens")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .appFont(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityLabel("\(set.name), \(set.screens.count) screens")

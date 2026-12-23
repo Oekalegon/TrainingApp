@@ -104,7 +104,7 @@ struct CalendarImportSheet: View {
                     VStack(alignment: .leading) {
                         Text(rejection.name ?? "Workout")
                         Text("\(rejection.date): \(rejection.reason.explanation)")
-                            .font(.caption)
+                            .appFont(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)

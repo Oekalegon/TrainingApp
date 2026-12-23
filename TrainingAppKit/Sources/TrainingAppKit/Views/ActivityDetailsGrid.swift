@@ -25,13 +25,13 @@ struct ActivityDetailsGrid: View {
                     ForEach(figures) { figure in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(figure.label)
-                                .font(.caption)
+                                .appFont(.caption)
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 3) {
                                 if let symbol = Self.symbolName(figure) {
                                     Image(systemName: symbol)
                                         // The effort's circle holds a number, so it is as large as the text beside it.
-                                        .font(figure.effort == nil ? .subheadline.weight(.semibold) : .title2)
+                                        .appFont(figure.effort == nil ? .subheadline.weight(.semibold) : .title2)
                                 }
                                 if let effort = figure.effort {
                                     Text(RelativeEffort.word(effort))
@@ -40,7 +40,7 @@ struct ActivityDetailsGrid: View {
                                     ActivityFigure.textWithSmallUnit(figure.value)
                                 }
                             }
-                            .font(.title3.weight(.semibold))
+                            .appFont(.title3.weight(.semibold))
                             // An estimate or forecast is grey, as the planned figures of the plan card are (IOS-166).
                             .foregroundStyle(figure.isEstimated ? Color.secondary : Self.color(figure.kind))
                             .monospacedDigit()
@@ -56,10 +56,10 @@ struct ActivityDetailsGrid: View {
                 if let shoeName {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Shoes")
-                            .font(.caption)
+                            .appFont(.caption)
                             .foregroundStyle(.secondary)
                         Text(shoeName)
-                            .font(.subheadline.weight(.semibold))
+                            .appFont(.subheadline.weight(.semibold))
                             .foregroundStyle(WorkoutColors.shoes)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

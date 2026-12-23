@@ -20,7 +20,7 @@ struct WorkoutLibraryPanel: View {
                 .padding(8)
             if let loadError = viewModel.library.loadError {
                 Text(loadError)
-                    .font(.callout)
+                    .appFont(.callout)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
             }
@@ -129,7 +129,7 @@ struct TemplateInspectorView: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Label(entry.template.name, systemImage: entry.template.sport.symbolName(venue: entry.template.venue))
-                        .font(.headline)
+                        .appFont(.headline)
                     Text(entry.template.sport.displayName(venue: entry.template.venue))
                         .foregroundStyle(.secondary)
                 }
@@ -196,7 +196,7 @@ struct TemplateInspectorView: View {
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(title).appFont(.subheadline.weight(.semibold))
             content()
         }
     }

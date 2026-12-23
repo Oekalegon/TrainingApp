@@ -57,7 +57,7 @@ struct ActivityRoutePicker: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(choice.title)
                 Text(choice.activity.start, format: .dateTime.weekday(.abbreviated).day().month().year())
-                    .font(.callout)
+                    .appFont(.callout)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

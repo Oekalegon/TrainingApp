@@ -28,7 +28,7 @@ struct ZoneBandLabels: View {
                     avoiding: isLevelWithMarkers ? markers : []
                 )
                 Text(band.label)
-                    .font(.caption2)
+                    .appFont(.caption2)
                     .foregroundStyle(.secondary)
                     .frame(width: Self.labelWidth, alignment: .trailing)
                     .position(x: plotArea.minX + trailing - Self.labelWidth / 2, y: plotArea.minY + y)

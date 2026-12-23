@@ -120,7 +120,7 @@ struct WatchScreenSetEditorView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 if let name = draft.displayName(of: screen.id) {
-                    Text(name).font(.subheadline.weight(.semibold)).padding(.bottom, 2)
+                    Text(name).appFont(.subheadline.weight(.semibold)).padding(.bottom, 2)
                 }
                 WatchScreenItemBullets(items: screen.items)
             }
