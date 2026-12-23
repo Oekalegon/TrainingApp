@@ -35,6 +35,11 @@ public final class MacLinkViewModel {
         _ onChannel: @escaping @Sendable (any LinkChannel) async -> Void
     ) -> any LinkSearching
 
+    /// The default that keeps when a session with the iPhone last ended well, for the Training server (KIT-25). Such a
+    /// session may only have compared: it doesn't say that the Mac has everything.
+    nonisolated static let lastLinkedKey = "macLinkLastLinked"
+
+    private let defaults: UserDefaults?
     private let secrets: any LinkSecretStoring
     private let receiver: LinkReceiver
     private let makeSearch: MakeSearch
@@ -44,13 +49,15 @@ public final class MacLinkViewModel {
     private var isBusy = false
 
     /// - Parameters:
+    ///   - defaults: Where the time of the last good session is kept; `nil` keeps none.
     ///   - onChange: A session changed what the Mac has, or asked for maps; called once when it ends.
     init(
         secrets: any LinkSecretStoring, receiver: LinkReceiver,
         makeSearch: @escaping MakeSearch = { BonjourLinkSearch(key: $0, onProblem: $1, onChannel: $2) },
         onChange: @escaping @MainActor (LinkReceiver.Summary) async -> Void = { _ in },
-        now: @escaping @MainActor () -> Date = { .now }
+        now: @escaping @MainActor () -> Date = { .now }, defaults: UserDefaults? = nil
     ) {
+        self.defaults = defaults
         self.secrets = secrets
         self.receiver = receiver
         self.makeSearch = makeSearch
@@ -147,6 +154,8 @@ public final class MacLinkViewModel {
                 await self?.show(summary)
             }
             if total.value.changedSomething { lastUpload = now() }
+            // Also a session that brought nothing: the Mac then knows there was nothing newer.
+            defaults?.set(now(), forKey: Self.lastLinkedKey)
             errorMessage = nil
         } catch {
             errorMessage = "The upload broke off: \(error.localizedDescription) The iPhone sends the rest next time."

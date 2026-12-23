@@ -522,13 +522,17 @@ struct DirectLinkTests {
         try await phone.upsert([activity(daysAgo: 1)])
         let found = FoundChannels()
         let changes = Mutex<[LinkReceiver.Summary]>([])
+        let suite = "macPairing-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let link = MacLinkViewModel(
             secrets: MemorySecrets(), receiver: LinkReceiver(inbox: inbox(), store: mac),
             makeSearch: { _, _, onChannel in
                 found.set(onChannel)
                 return NoSearch()
-            }
-        ) { summary in changes.withLock { $0.append(summary) } }
+            },
+            onChange: { summary in changes.withLock { $0.append(summary) } }, now: { today }, defaults: defaults
+        )
         await link.start()
         let code = try #require(link.code)
         #expect(!link.isPaired)
@@ -541,12 +545,41 @@ struct DirectLinkTests {
         #expect(link.isPaired)
         #expect(link.code == nil)
         #expect(link.lastUpload != nil)
+        // For the Training server (KIT-25).
+        #expect(defaults.object(forKey: MacLinkViewModel.lastLinkedKey) as? Date == today)
         #expect(changes.withLock { $0 } == [LinkReceiver.Summary(received: 1)])
 
         await link.unpair()
         #expect(!link.isPaired)
         #expect(link.code != nil)
         #expect(link.code != code)
+    }
+
+    @Test("A session that breaks off doesn't count as heard from the iPhone (KIT-25)")
+    func brokenSession() async throws {
+        let found = FoundChannels()
+        let suite = "brokenSession-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let link = MacLinkViewModel(
+            secrets: MemorySecrets(), receiver: LinkReceiver(inbox: inbox(), store: InMemoryStore()),
+            makeSearch: { _, _, onChannel in
+                found.set(onChannel)
+                return NoSearch()
+            },
+            defaults: defaults
+        )
+        await link.start()
+        let (phone, mac) = MemoryLinkChannel.pair()
+        let served = Task { await found.connect(mac) }
+
+        try await phone.send(.hello(version: LinkMessage.version))
+        _ = try await phone.receiveMessage()
+        phone.close()
+        await served.value
+
+        #expect(link.errorMessage != nil)
+        #expect(defaults.object(forKey: MacLinkViewModel.lastLinkedKey) == nil)
     }
 
     @Test("A session that only asks for maps is passed on, and no more of it than the limit (MVP4-107)")

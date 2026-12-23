@@ -144,7 +144,10 @@ final class TrainingServer {
         guard isEnabled, listener == nil, let model else { return }
         state = .starting
         do {
-            let handler = MCPHTTPHandler(server: Self.mcpServer(model: model, log: log), token: try token())
+            let server = Self.mcpServer(model: model, log: log, lastPhoneLink: { [defaults] in
+                defaults.object(forKey: MacLinkViewModel.lastLinkedKey) as? Date
+            })
+            let handler = MCPHTTPHandler(server: server, token: try token())
             let listener = LocalMCPServer(handler: handler, port: port)
             // Set before starting, so that a failure reported straight away is known to be this listener's.
             self.listener = listener
@@ -196,7 +199,8 @@ final class TrainingServer {
 
     /// The read tools on the model `model` gives.
     static func mcpServer(
-        model: @escaping @MainActor @Sendable () -> TrainingModel?, log: ToolCallLog? = nil
+        model: @escaping @MainActor @Sendable () -> TrainingModel?, log: ToolCallLog? = nil,
+        lastPhoneLink: @escaping @MainActor @Sendable () -> Date? = { nil }
     ) -> MCPServer {
         MCPServer(
             registry: .trainingReadTools(),
@@ -204,16 +208,17 @@ final class TrainingServer {
                 name: "training",
                 instructions: "The athlete's own training data, read from their Mac. Use the tools for every figure; "
                     + "do not calculate load or fitness yourself. Workouts reach the Mac only when the iPhone app sends "
-                    + "them, so the latest days may be missing."
+                    + "them, so the latest days may be missing: check dataAsOf in the results, and say how current the data "
+                    + "is before judging recent days. A link with the iPhone doesn't prove that everything was sent."
             ),
             onCall: { await log?.record($0) },
-            context: { try await context(of: model, today: .now) }
+            context: { try await context(of: model, today: .now, lastPhoneLink: await lastPhoneLink()) }
         )
     }
 
     /// What one tool call reads.
     static func context(
-        of model: @MainActor @Sendable () -> TrainingModel?, today: Date
+        of model: @MainActor @Sendable () -> TrainingModel?, today: Date, lastPhoneLink: Date? = nil
     ) async throws -> ToolContext {
         guard let (stores, athlete) = await MainActor.run(body: { model().map { ($0.stores, $0.athlete) } }) else {
             throw Unavailable.stillOpening
@@ -225,7 +230,8 @@ final class TrainingServer {
         // Only the tools that change a plan use the sandbox, and none is served yet, so it reads as little as it can.
         // KIT-20 keeps one for the session instead.
         let sandbox = try await PlanSandbox(snapshotOf: reading, range: today...today)
-        return ToolContext(stores: reading, sandbox: sandbox, today: today, athlete: athlete)
+        return ToolContext(
+            stores: reading, sandbox: sandbox, today: today, athlete: athlete, lastPhoneLink: lastPhoneLink)
     }
 
     enum Unavailable: LocalizedError {

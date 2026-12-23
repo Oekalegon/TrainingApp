@@ -42,7 +42,8 @@ final class MacStores {
                 // The workouts went in behind the model's back: its saved fitness figures are stale.
                 if summary.changedSomething { try? await store.markDirty(from: .distantPast) }
                 await onChange(summary)
-            }
+            },
+            defaults: .standard
         )
     }
 

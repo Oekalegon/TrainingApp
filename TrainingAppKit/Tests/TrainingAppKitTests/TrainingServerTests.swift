@@ -149,6 +149,21 @@ struct TrainingServerTests {
         #expect(try token.count == 43 && token == server.token() && token != other.token())
     }
 
+    @Test("a result says when the iPhone was last heard from (KIT-25)")
+    func lastPhoneLink() async throws {
+        let model = try await model(sex: .male)
+        let context = try await TrainingServer.context(
+            of: { model }, today: .now, lastPhoneLink: Date(timeIntervalSince1970: 1_797_930_000))
+        #expect(context.lastPhoneLink == Date(timeIntervalSince1970: 1_797_930_000))
+
+        let server = TrainingServer.mcpServer(
+            model: { model }, lastPhoneLink: { Date(timeIntervalSince1970: 1_797_930_000) })
+        let reply = try #require(
+            await server.handle(
+                Data(#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_athlete_profile","arguments":{}}}"#.utf8)))
+        #expect(String(decoding: reply, as: UTF8.self).contains(#"\"lastPhoneLink\""#))
+    }
+
     @Test("without a model or a profile, a call says why")
     func unavailable() async throws {
         await #expect(throws: TrainingServer.Unavailable.stillOpening) {
