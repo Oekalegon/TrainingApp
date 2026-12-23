@@ -80,14 +80,16 @@ private struct PlansListView: View {
         #endif
         .refreshable { await viewModel.reload() }
         .modifier(ArchivePlanConfirmation(pending: $pendingArchive) { await viewModel.archive($0) })
-        .confirmationDialog(
+        // An alert for the reason ``ArchivePlanConfirmation`` is one.
+        .alert(
             "Delete this plan?",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible, presenting: pendingDelete
+            presenting: pendingDelete
         ) { entry in
+            Button("Cancel", role: .cancel) {}
             Button("Delete Plan", role: .destructive) { Task { await viewModel.delete(entry) } }
         } message: { entry in
-            Text("“\(entry.plan.name)” and its \(entry.workoutCount) planned workouts are removed from your account. This can't be undone.")
+            Text(PlanText.deleteMessage(for: entry))
         }
         .alert("Rename Plan", isPresented: Binding(
             get: { renaming != nil }, set: { if !$0 { renaming = nil } }
@@ -123,6 +125,10 @@ private struct PlansListView: View {
 /// Plans (MVP5-125, IOS-112), pushed from the More tab: opens on the active plan, with a toolbar button for a
 /// new plan and one for the list of every plan (active, drafts, archived). Only the active plan shows in the
 /// calendar, the micro-cycle view and on the Watch. It has no stack of its own: it is pushed onto More's.
+///
+/// Everything it pushes goes onto that stack's path. A screen pushed with `navigationDestination(isPresented:)` or
+/// `(item:)` sits above the path, so a row's link on it would push the plan *underneath* it: the plan showed for a
+/// moment, the list came back over it, and Back then walked through every plan tapped.
 struct PlansView: View {
     /// What the enclosing stack can show beyond the active plan.
     enum Destination: Hashable {
@@ -132,10 +138,8 @@ struct PlansView: View {
 
     @State private var viewModel: PlansViewModel
     private let microCycleViewModel: MicroCycleViewModel
-    /// Whether the list of every plan is pushed. A flag rather than a link: a link in the toolbar's button group doesn't push.
-    @State private var showsAllPlans = false
-    /// A plan just made, opened once the wizard's sheet has closed.
-    @State private var createdPlanID: UUID?
+    /// More's path. The list is appended to it rather than linked to: a link in the toolbar's button group doesn't push.
+    @Binding private var path: NavigationPath
     /// The day the add-race sheet is for, while it is shown.
     @State private var addingEntryDate: DayAddDate?
     /// Bumped when a race is added, so an open plan's projection reads it.
@@ -143,7 +147,8 @@ struct PlansView: View {
     /// The Create Plan wizard (MVP5-146), while it is shown.
     @State private var creatingPlan: CreatingPlan?
 
-    init(microCycleViewModel: MicroCycleViewModel) {
+    init(microCycleViewModel: MicroCycleViewModel, path: Binding<NavigationPath>) {
+        _path = path
         self.microCycleViewModel = microCycleViewModel
         _viewModel = State(initialValue: microCycleViewModel.plansViewModel())
     }
@@ -161,7 +166,7 @@ struct PlansView: View {
                 } description: {
                     Text("No plan is active, so the calendar and your Apple Watch show no planned workouts. Activate a plan from the list, or create one.")
                 } actions: {
-                    Button("Show All Plans") { showsAllPlans = true }
+                    Button("Show All Plans") { path.append(Destination.list) }
                 }
             } else {
                 ProgressView()
@@ -174,7 +179,7 @@ struct PlansView: View {
         .toolbar {
             if viewModel.isAvailable {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("All Plans", systemImage: "list.bullet") { showsAllPlans = true }
+                    Button("All Plans", systemImage: "list.bullet") { path.append(Destination.list) }
                     Menu("Add", systemImage: "plus") {
                         Button("New Plan…", systemImage: "list.bullet.rectangle") {
                             creatingPlan = CreatingPlan(viewModel: microCycleViewModel.createPlanViewModel())
@@ -193,12 +198,6 @@ struct PlansView: View {
             case .plan(let id): PlanDetailView(viewModel: viewModel, planID: id, refreshToken: previewRefresh)
             }
         }
-        .navigationDestination(isPresented: $showsAllPlans) {
-            PlansListView(viewModel: viewModel)
-        }
-        .navigationDestination(item: $createdPlanID) { id in
-            PlanDetailView(viewModel: viewModel, planID: id, refreshToken: previewRefresh)
-        }
         .task { await viewModel.reload() }
         .sheet(item: $addingEntryDate, onDismiss: {
             previewRefresh += 1
@@ -208,9 +207,12 @@ struct PlansView: View {
         }
         .sheet(item: $creatingPlan) { creating in
             CreatePlanView(viewModel: creating.viewModel) { plan in
+                // Read before the wait: the athlete may go elsewhere while the plan is taken in, and it
+                // must not then open on top of what they went to.
+                let depth = path.count
                 Task {
                     await viewModel.planWasCreated(plan)
-                    createdPlanID = plan.id
+                    if path.count == depth { path.append(Destination.plan(plan.id)) }
                 }
             }
         }
@@ -290,6 +292,16 @@ private struct PlanRow: View {
 
 /// Text shared by the plan list and its detail screen.
 enum PlanText {
+    /// What deleting the plan removes, said before it is done.
+    static func deleteMessage(for entry: PlansViewModel.Entry) -> String {
+        let removed = switch entry.workoutCount {
+        case 0: "“\(entry.plan.name)” is removed from your account."
+        case 1: "“\(entry.plan.name)” and its planned workout are removed from your account."
+        default: "“\(entry.plan.name)” and its \(entry.workoutCount) planned workouts are removed from your account."
+        }
+        return removed + " This can't be undone."
+    }
+
     /// What archiving the plan does, said before it is done; for the active plan, what goes with it.
     static func archiveMessage(for entry: PlansViewModel.Entry) -> String {
         let kept = "The plan is kept, and you can activate it again later."
