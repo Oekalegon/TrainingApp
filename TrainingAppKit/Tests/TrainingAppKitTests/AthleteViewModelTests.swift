@@ -5,6 +5,17 @@ import TrainingCore
 
 @Suite("AthleteViewModel")
 struct AthleteViewModelTests {
+    @Test("what deleting a history entry is said to do names the entry and what takes its place")
+    @MainActor
+    func deleteMessage() {
+        #expect(AthleteViewModel.deleteMessage(of: "4:30 /km", from: "3 Nov 2026")
+            == "4:30 /km, from 3 Nov 2026, is removed. Activities it applied to use your other entries instead. This can't be undone.")
+        #expect(AthleteViewModel.deleteMessage(of: "4:30 /km", from: "Since the start")
+            .hasPrefix("4:30 /km, since the start, is removed."))
+        #expect(AthleteViewModel.deleteMessage(of: "250 W", from: "3 Nov 2026", isLast: true)
+            == "250 W, from 3 Nov 2026, is removed. Activities it applied to are no longer shown in zones. This can't be undone.")
+    }
+
     @Test("displayName falls back to a generic label when the athlete has no name yet")
     func displayNameFallsBackWhenEmpty() {
         let athlete = AthleteProfile.fixture()

@@ -928,7 +928,8 @@ The screens:
     themselves aren't available yet (MVP8). Threshold pace is dated too (`AthleteProfile.paceHistory`):
     the "+" button or a history row opens `ThresholdPaceSheet` (date, minutes and seconds, 2:00–20:00 per
     kilometer, `PaceDraft`), saving replaces the day's entry and keeps the zone multipliers, and the
-    history lists newest first with swipe to delete (never the last). A pace stored before the history
+    history lists newest first with swipe to delete (never the last), which asks first in an alert, as in Heart Rate Zones and
+    Power Zones (`DeleteEntryConfirmation`, APP-81). A pace stored before the history
     existed shows as "Since the start", and editing it records a new entry from today. Planning uses the
     latest entry, like the heart-rate settings.
   The same screen has the **main sport** and **usual venue** (MVP2-151, `MicroCycleViewModel.setAthleteMainSport`): the sport whose distance the form card shows, and where the athlete usually does it, which a new planned workout starts with. A venue the sport doesn't have is dropped.

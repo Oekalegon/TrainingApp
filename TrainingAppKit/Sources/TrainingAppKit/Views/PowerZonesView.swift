@@ -10,6 +10,8 @@ struct PowerZonesView: View {
     let microCycleViewModel: MicroCycleViewModel
     @State private var editing: PowerThresholdDraft?
     @State private var isShowingError = false
+    /// The entry a swipe asked to delete, until the athlete confirms.
+    @State private var pendingDelete: PowerThresholdSettings?
 
     var body: some View {
         List {
@@ -48,6 +50,16 @@ struct PowerZonesView: View {
                 await microCycleViewModel.recordPowerThreshold(draft.settings)
             }
         }
+        .modifier(DeleteEntryConfirmation(pending: $pendingDelete) { entry in
+            let others = viewModel.powerThresholdHistory.filter { $0.sport == entry.sport && $0.powerSource == entry.powerSource }
+            return AthleteViewModel.deleteMessage(
+                of: "\(Int(entry.thresholdWatts.rounded())) W for \(entry.sport.displayName) · \(entry.powerSource.displayName)",
+                from: dateText(entry.effectiveDate), isLast: others.count == 1)
+        } delete: { entry in
+            if await !microCycleViewModel.removePowerThreshold(sport: entry.sport, source: entry.powerSource, on: entry.effectiveDate) {
+                isShowingError = true
+            }
+        })
         .alert("Couldn't Save", isPresented: $isShowingError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -85,15 +97,7 @@ struct PowerZonesView: View {
         }
         .foregroundStyle(.primary)
         .swipeActions {
-            Button("Delete", role: .destructive) {
-                Task {
-                    if await !microCycleViewModel.removePowerThreshold(
-                        sport: entry.sport, source: entry.powerSource, on: entry.effectiveDate)
-                    {
-                        isShowingError = true
-                    }
-                }
-            }
+            AskingDeleteButton { pendingDelete = entry }
         }
     }
 

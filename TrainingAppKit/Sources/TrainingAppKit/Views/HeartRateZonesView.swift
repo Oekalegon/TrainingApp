@@ -19,6 +19,8 @@ struct HeartRateZonesView: View {
     /// The sheet being shown: a new entry or one from the history.
     @State private var editing: HeartRateSettingsDraft?
     @State private var isShowingError = false
+    /// The entry a swipe asked to delete, until the athlete confirms.
+    @State private var pendingDelete: HeartRateZoneSettings?
 
     var body: some View {
         List {
@@ -124,7 +126,7 @@ struct HeartRateZonesView: View {
                         )
                     } label: {
                         LabeledContent {
-                            Text("Resting \(Int(entry.restingHeartRateBPM.rounded())) · Max \(Int(entry.maxHeartRateBPM.rounded()))")
+                            Text(valuesText(entry))
                         } label: {
                             Text(dateText(entry.effectiveDate))
                         }
@@ -132,11 +134,7 @@ struct HeartRateZonesView: View {
                     .foregroundStyle(.primary)
                     .swipeActions {
                         if viewModel.heartRateHistory.count > 1 {
-                            Button("Delete", role: .destructive) {
-                                Task {
-                                    if await !microCycleViewModel.removeHeartRateSettings(on: entry.effectiveDate) { isShowingError = true }
-                                }
-                            }
+                            AskingDeleteButton { pendingDelete = entry }
                         }
                     }
                 }
@@ -166,11 +164,21 @@ struct HeartRateZonesView: View {
                 await microCycleViewModel.recordHeartRateSettings(draft.settings())
             }
         }
+        .modifier(DeleteEntryConfirmation(pending: $pendingDelete) { entry in
+            AthleteViewModel.deleteMessage(of: valuesText(entry), from: dateText(entry.effectiveDate))
+        } delete: { entry in
+            if await !microCycleViewModel.removeHeartRateSettings(on: entry.effectiveDate) { isShowingError = true }
+        })
         .alert("Couldn't Save", isPresented: $isShowingError) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("The change couldn't be saved. Try again.")
         }
+    }
+
+    /// A history entry's two heart rates, as its row and the question before deleting it show them.
+    private func valuesText(_ entry: HeartRateZoneSettings) -> String {
+        "Resting \(Int(entry.restingHeartRateBPM.rounded())) · Max \(Int(entry.maxHeartRateBPM.rounded()))"
     }
 
     /// The zone method picker's choice: recorded from today at once, unless it needs a lactate threshold
