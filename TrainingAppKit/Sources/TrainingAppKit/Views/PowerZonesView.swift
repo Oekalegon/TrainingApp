@@ -51,10 +51,9 @@ struct PowerZonesView: View {
             }
         }
         .modifier(DeleteEntryConfirmation(pending: $pendingDelete) { entry in
-            let others = viewModel.powerThresholdHistory.filter { $0.sport == entry.sport && $0.powerSource == entry.powerSource }
-            return AthleteViewModel.deleteMessage(
+            AthleteViewModel.deleteMessage(
                 of: "\(Int(entry.thresholdWatts.rounded())) W for \(entry.sport.displayName) · \(entry.powerSource.displayName)",
-                from: dateText(entry.effectiveDate), isLast: others.count == 1)
+                from: dateText(entry.effectiveDate), isLast: viewModel.isOnlyPowerThreshold(entry))
         } delete: { entry in
             if await !microCycleViewModel.removePowerThreshold(sport: entry.sport, source: entry.powerSource, on: entry.effectiveDate) {
                 isShowingError = true

@@ -207,7 +207,7 @@ struct HeartRateZonesView: View {
     }
 
     private func dateText(_ date: Date) -> String {
-        if date == .distantPast { return "Since the start" }
+        if date == .distantPast { return AthleteViewModel.sinceTheStart }
         return date.formatted(Date.FormatStyle(timeZone: viewModel.athlete.timeZone).day().month(.abbreviated).year())
     }
 
