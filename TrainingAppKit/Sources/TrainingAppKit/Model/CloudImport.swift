@@ -18,6 +18,8 @@ enum CloudImport {
     struct Progress: Sendable {
         let id: UUID
         let hasEnded: Bool
+        /// Whether it ended having brought the changes in.
+        let succeeded: Bool
     }
 
     /// Every start and end of an import, on the main queue.
@@ -28,7 +30,7 @@ enum CloudImport {
                 guard let event = notification.userInfo?[key] as? NSPersistentCloudKitContainer.Event,
                       event.type == .import
                 else { return nil }
-                return Progress(id: event.identifier, hasEnded: event.endDate != nil)
+                return Progress(id: event.identifier, hasEnded: event.endDate != nil, succeeded: event.succeeded)
             }
             .receive(on: DispatchQueue.main)
             .eraseToAnyPublisher()

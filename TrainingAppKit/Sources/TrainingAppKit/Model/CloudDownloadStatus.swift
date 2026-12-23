@@ -11,6 +11,9 @@ import Observation
 @MainActor
 final class CloudDownloadStatus {
     private var running: Set<UUID> = []
+    /// How many imports have brought changes in since this was made. A screen that wasn't listening yet compares it
+    /// with the count it last read the stores at.
+    private(set) var finishedImports = 0
     @ObservationIgnored private var subscription: AnyCancellable?
 
     var isDownloading: Bool { !running.isEmpty }
@@ -25,6 +28,7 @@ final class CloudDownloadStatus {
     func record(_ progress: CloudImport.Progress) {
         if progress.hasEnded {
             running.remove(progress.id)
+            if progress.succeeded { finishedImports += 1 }
         } else {
             running.insert(progress.id)
         }

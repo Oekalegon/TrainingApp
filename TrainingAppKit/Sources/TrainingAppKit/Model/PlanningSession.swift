@@ -98,6 +98,7 @@ public final class PlanningSession {
     private func calendarViewModel(on model: TrainingModel, today: Date) -> MonthCalendarViewModel {
         let viewModel = MonthCalendarViewModel(model: model, today: today)
         if let joinedParts { viewModel.joinedParts = joinedParts }
+        viewModel.finishedImports = { [download] in download.finishedImports }
         return viewModel
     }
 

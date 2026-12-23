@@ -211,7 +211,13 @@ struct MonthCalendarView: View {
             guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
             showsDownload = true
         }
-        .onCloudImport { reload() }
+        // After iCloud brought changes in, also by an import that ended while the calendar was still loading, before this
+        // view was here to hear of it.
+        .task(id: download.finishedImports) {
+            // iCloud often delivers several in a row: the next one cancels this wait.
+            guard viewModel.hasUnreadImports, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            reload()
+        }
         // Also when the app comes back to the front, for a change no import event announced.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reload() }
