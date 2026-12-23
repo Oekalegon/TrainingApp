@@ -10,6 +10,8 @@ struct PaceZonesView: View {
     let microCycleViewModel: MicroCycleViewModel
     @State private var editing: PaceDraft?
     @State private var isShowingError = false
+    /// The entry a swipe asked to delete, until the athlete confirms.
+    @State private var pendingDelete: PaceSettings?
 
     var body: some View {
         List {
@@ -35,11 +37,7 @@ struct PaceZonesView: View {
                     .foregroundStyle(.primary)
                     .swipeActions {
                         if viewModel.paceHistory.count > 1 {
-                            Button("Delete", role: .destructive) {
-                                Task {
-                                    if await !microCycleViewModel.removePaceSettings(on: entry.effectiveDate) { isShowingError = true }
-                                }
-                            }
+                            AskingDeleteButton { pendingDelete = entry }
                         }
                     }
                 }
@@ -66,6 +64,12 @@ struct PaceZonesView: View {
                 )
             }
         }
+        .modifier(DeleteEntryConfirmation(pending: $pendingDelete) { entry in
+            AthleteViewModel.deleteMessage(
+                of: AthleteViewModel.paceText(entry.paceModel.thresholdPaceSecondsPerKilometer), from: dateText(entry.effectiveDate))
+        } delete: { entry in
+            if await !microCycleViewModel.removePaceSettings(on: entry.effectiveDate) { isShowingError = true }
+        })
         .alert("Couldn't Save", isPresented: $isShowingError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -74,7 +78,7 @@ struct PaceZonesView: View {
     }
 
     private func dateText(_ date: Date) -> String {
-        if date == .distantPast { return "Since the start" }
+        if date == .distantPast { return AthleteViewModel.sinceTheStart }
         return date.formatted(Date.FormatStyle(timeZone: viewModel.athlete.timeZone).day().month(.abbreviated).year())
     }
 

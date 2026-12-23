@@ -264,6 +264,29 @@ public struct AthleteViewModel {
         Self.paceText(athlete.paceModel.thresholdPaceSecondsPerKilometer)
     }
 
+    /// The date shown for an entry stored before its history existed.
+    static let sinceTheStart = "Since the start"
+
+    /// Whether `entry` is the only threshold of its sport and power source, so deleting it leaves those
+    /// activities without power zones.
+    func isOnlyPowerThreshold(_ entry: PowerThresholdSettings) -> Bool {
+        !powerThresholdHistory.contains { $0 != entry && $0.sport == entry.sport && $0.powerSource == entry.powerSource }
+    }
+
+    /// What is said before a history entry of a zone screen is deleted (APP-81).
+    ///
+    /// - Parameters:
+    ///   - value: The entry's figures, as its row shows them.
+    ///   - date: The day it took effect, or ``sinceTheStart``.
+    ///   - isLast: Whether no other entry is left to take its place.
+    static func deleteMessage(of value: String, from date: String, isLast: Bool = false) -> String {
+        let when = date == sinceTheStart ? "since the start" : "from \(date)"
+        let after = isLast
+            ? "Activities it applied to are no longer shown in zones."
+            : "Activities it applied to use your other entries instead."
+        return "\(value), \(when), is removed. \(after) This can't be undone."
+    }
+
     /// `secondsPerKilometer` as minutes:seconds per kilometer, e.g. "4:00 /km".
     ///
     /// - Parameter secondsPerKilometer: The pace to format.

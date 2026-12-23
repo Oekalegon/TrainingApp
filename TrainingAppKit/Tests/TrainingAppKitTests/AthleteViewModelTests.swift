@@ -5,6 +5,32 @@ import TrainingCore
 
 @Suite("AthleteViewModel")
 struct AthleteViewModelTests {
+    @Test("a threshold is the only one when no other has its sport and power source")
+    func onlyPowerThreshold() {
+        func threshold(_ day: Double, _ sport: Sport) -> PowerThresholdSettings {
+            PowerThresholdSettings(
+                effectiveDate: Date(timeIntervalSince1970: day * 86_400), sport: sport, powerSource: .unrecordedDefault,
+                thresholdWatts: 250)
+        }
+        var athlete = AthleteProfile.fixture()
+        athlete.powerThresholdHistory = [threshold(1, .running), threshold(2, .running), threshold(1, .cycling)]
+        let viewModel = AthleteViewModel(athlete: athlete)
+
+        #expect(!viewModel.isOnlyPowerThreshold(threshold(1, .running)))
+        #expect(viewModel.isOnlyPowerThreshold(threshold(1, .cycling)))
+    }
+
+    @Test("what deleting a history entry is said to do names the entry and what takes its place")
+    @MainActor
+    func deleteMessage() {
+        #expect(AthleteViewModel.deleteMessage(of: "4:30 /km", from: "3 Nov 2026")
+            == "4:30 /km, from 3 Nov 2026, is removed. Activities it applied to use your other entries instead. This can't be undone.")
+        #expect(AthleteViewModel.deleteMessage(of: "4:30 /km", from: "Since the start")
+            .hasPrefix("4:30 /km, since the start, is removed."))
+        #expect(AthleteViewModel.deleteMessage(of: "250 W", from: "3 Nov 2026", isLast: true)
+            == "250 W, from 3 Nov 2026, is removed. Activities it applied to are no longer shown in zones. This can't be undone.")
+    }
+
     @Test("displayName falls back to a generic label when the athlete has no name yet")
     func displayNameFallsBackWhenEmpty() {
         let athlete = AthleteProfile.fixture()
