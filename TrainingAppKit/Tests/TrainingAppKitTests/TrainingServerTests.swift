@@ -180,5 +180,11 @@ struct TrainingServerTests {
         #expect(await server.recentCalls().isEmpty)
     }
 
+    @Test("a request that got data says how much was sent (KIT-23)")
+    func sentSummary() {
+        let call = ToolCall(date: .now, tool: "get_athlete_profile", arguments: [:], succeeded: true, resultBytes: 2_000)
+        #expect(call.argumentSummary.isEmpty)
+        #expect(call.outcomeSummary == "Sent \(2_000.formatted(.byteCount(style: .file)))")
+    }
 }
 #endif

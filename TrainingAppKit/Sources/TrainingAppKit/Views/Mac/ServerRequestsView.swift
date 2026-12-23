@@ -7,15 +7,17 @@ struct ServerRequestsView: View {
     let server: TrainingServer
 
     @Environment(\.dismiss) private var dismiss
-    @State private var calls: [ToolCall] = []
+    @Environment(\.appearsActive) private var appearsActive
+    /// `nil` until the log has been read, so an unread log isn't shown as an empty one.
+    @State private var calls: [ToolCall]?
 
     var body: some View {
         VStack(spacing: 0) {
-            if calls.isEmpty {
+            if let calls, calls.isEmpty {
                 ContentUnavailableView("No Requests Yet", systemImage: "tray")
                     .frame(maxHeight: .infinity)
             } else {
-                List(Array(calls.enumerated()), id: \.offset) { _, call in
+                List(Array((calls ?? []).enumerated()), id: \.offset) { _, call in
                     row(call)
                 }
             }
@@ -27,7 +29,7 @@ struct ServerRequestsView: View {
                         calls = await server.recentCalls()
                     }
                 }
-                .disabled(calls.isEmpty)
+                .disabled(calls?.isEmpty ?? true)
                 Spacer()
                 Button("Refresh") {
                     Task { calls = await server.recentCalls() }
@@ -39,6 +41,12 @@ struct ServerRequestsView: View {
         }
         .frame(width: 520, height: 420)
         .task { calls = await server.recentCalls() }
+        // Coming back from the client, what it just asked for is there.
+        .onChange(of: appearsActive) { _, isActive in
+            if isActive {
+                Task { calls = await server.recentCalls() }
+            }
+        }
     }
 
     private func row(_ call: ToolCall) -> some View {

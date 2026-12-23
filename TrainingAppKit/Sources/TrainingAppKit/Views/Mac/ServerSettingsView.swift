@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// The app's Settings window: the switch for the server Claude reads the training data from, its state and port, and
-/// the token clients send (KIT-18).
+/// the token clients send (KIT-18), and the requests they have made (KIT-23).
 public struct ServerSettingsView: View {
     private let session: PlanningSession
 
