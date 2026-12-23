@@ -537,6 +537,9 @@ struct MonthCalendarSeasonTests {
         let live = season()
         let (store, viewModel) = try await makeViewModel([live])
 
+        viewModel.askToArchive(trainingPlanID: UUID())
+        #expect(viewModel.planToArchive == nil)
+
         viewModel.askToArchive(trainingPlanID: live.plan.id)
 
         let pending = try #require(viewModel.planToArchive)

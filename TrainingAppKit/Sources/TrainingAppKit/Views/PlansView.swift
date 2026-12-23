@@ -112,7 +112,7 @@ private struct PlansListView: View {
         }
         Button("Duplicate", systemImage: "plus.square.on.square") { Task { await viewModel.duplicate(entry) } }
         if entry.plan.status != .archived {
-            Button("Archive…", systemImage: "archivebox") { pendingArchive = entry }
+            Button("Archive", systemImage: "archivebox") { pendingArchive = entry }
         }
         if entry.canDelete, !entry.isActive {
             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = entry }

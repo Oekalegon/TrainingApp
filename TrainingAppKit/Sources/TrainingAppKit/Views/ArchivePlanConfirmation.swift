@@ -5,6 +5,7 @@ import SwiftUI
 struct ArchivePlanConfirmation: ViewModifier {
     /// The plan whose archiving awaits confirmation.
     @Binding var pending: PlansViewModel.Entry?
+    /// Archives the plan, once the athlete has confirmed.
     let archive: (PlansViewModel.Entry) async -> Void
 
     func body(content: Content) -> some View {
