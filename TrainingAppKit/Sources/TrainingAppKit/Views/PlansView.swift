@@ -48,10 +48,7 @@ private struct PlansListView: View {
                                 .swipeActions(edge: .trailing) {
                                     // The active plan is archived, not deleted, so the calendar isn't emptied by a swipe.
                                     if !entry.isActive {
-                                        // Red by tint, not by role: a destructive button takes the row away before the
-                                        // alert is answered.
-                                        Button("Delete", systemImage: "trash") { pendingDelete = entry }
-                                            .tint(.red)
+                                        AskingDeleteButton { pendingDelete = entry }
                                             .disabled(!entry.canDelete || viewModel.isWorking)
                                     }
                                 }

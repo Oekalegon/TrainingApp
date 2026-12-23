@@ -1137,6 +1137,9 @@ templates by name); plan editing and the calendar export read `knownTemplates`, 
 ones. If a plan's template is gone altogether (deleted on another device before this existed), the edit
 sheet says the template no longer exists rather than that the workout never had one.
 
+A template, plan, course, map and pair of shoes are all asked about in an alert. Where a swipe asks, its Delete (`AskingDeleteButton`)
+is red without the destructive role, so the row stays on Cancel (APP-81).
+
 A copy's name ends in "Copy", but planned titles don't: the copy keeps the original's short title
 until it is renamed. The editor asks before discarding changes, and swiping the sheet away is blocked
 while there are any.

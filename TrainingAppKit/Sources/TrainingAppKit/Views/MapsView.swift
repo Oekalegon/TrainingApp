@@ -18,8 +18,7 @@ struct MapsView: View {
             Section {
                 ForEach(library.maps) { map in
                     NavigationLink { MapPreviewView(library: library, map: map) } label: { row(map) }
-                        // Red by tint, not by role: a destructive button takes the row away before the alert is answered.
-                        .swipeActions { Button("Delete") { pendingDelete = map }.tint(.red) }
+                        .swipeActions { AskingDeleteButton { pendingDelete = map } }
                 }
             } footer: {
                 Text(library.maps.isEmpty

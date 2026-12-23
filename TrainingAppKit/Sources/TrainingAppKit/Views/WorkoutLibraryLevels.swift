@@ -134,10 +134,7 @@ struct TemplateEntryRows: View {
             }
             .swipeActions(edge: .trailing) {
                 if entry.isCustom {
-                    // Red by tint, not by role: a destructive swipe button takes the row away before
-                    // the alert is answered, and Cancel doesn't bring it back.
-                    Button("Delete", systemImage: "trash") { pendingDelete = entry }
-                        .tint(.red)
+                    AskingDeleteButton { pendingDelete = entry }
                 }
                 Button("Move", systemImage: "folder") { moving = entry }
             }
