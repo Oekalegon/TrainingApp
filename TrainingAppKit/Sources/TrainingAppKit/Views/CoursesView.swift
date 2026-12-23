@@ -41,7 +41,9 @@ struct CoursesView: View {
                 }
                 .buttonStyle(.plain)
                 .swipeActions {
-                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = course }
+                    // Red by tint, not by role: a destructive swipe button takes the row away before the alert is answered.
+                    Button("Delete", systemImage: "trash") { deleting = course }
+                        .tint(.red)
                     Button("Rename", systemImage: "pencil") {
                         newName = course.name
                         renaming = course

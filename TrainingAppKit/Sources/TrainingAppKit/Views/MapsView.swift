@@ -18,7 +18,8 @@ struct MapsView: View {
             Section {
                 ForEach(library.maps) { map in
                     NavigationLink { MapPreviewView(library: library, map: map) } label: { row(map) }
-                        .swipeActions { Button("Delete", role: .destructive) { pendingDelete = map } }
+                        // Red by tint, not by role: a destructive button takes the row away before the alert is answered.
+                        .swipeActions { Button("Delete") { pendingDelete = map }.tint(.red) }
                 }
             } footer: {
                 Text(library.maps.isEmpty
@@ -42,10 +43,12 @@ struct MapsView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .confirmationDialog(
+        // An alert, not a confirmation dialog: iOS 26 shows that as a popover from the view it is attached to (APP-81).
+        .alert(
             "Delete this map?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible, presenting: pendingDelete
+            presenting: pendingDelete
         ) { map in
+            Button("Cancel", role: .cancel) {}
             Button("Delete \(map.name)", role: .destructive) {
                 errors = []
                 do { try library.delete(map, deletingFilesIn: BuiltMaps.directory) } catch { errors = [.unreadable(map.name, error.localizedDescription)] }

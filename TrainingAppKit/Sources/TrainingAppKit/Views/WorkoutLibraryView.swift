@@ -322,9 +322,9 @@ struct WorkoutTemplateDetailView: View {
         .sheet(item: $editor) { editor in
             WorkoutTemplateEditorSheet(viewModel: editor)
         }
-        .confirmationDialog(
-            "Delete this workout template?", isPresented: $isConfirmingDelete, titleVisibility: .visible
-        ) {
+        // An alert, not a confirmation dialog: iOS 26 shows that as a popover from the view it is attached to (APP-81).
+        .alert("Delete this workout template?", isPresented: $isConfirmingDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete Workout Template", role: .destructive) {
                 Task {
                     // Stay on the screen when it failed: the library shows why.
