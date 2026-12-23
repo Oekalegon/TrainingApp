@@ -227,6 +227,14 @@ public final class MonthCalendarViewModel {
     /// The pieces of a joined workout, as the iPhone sent them (APP-78): the Mac has no pieces of its own.
     @ObservationIgnored var joinedParts: @Sendable (UUID) async -> [JoinedPart] = { _ in [] }
 
+    /// How many iCloud imports have finished, as the session counts them from before the stores were opened.
+    @ObservationIgnored var finishedImports: @MainActor () -> Int = { 0 }
+    /// ``finishedImports`` when the stores were last read.
+    @ObservationIgnored private var readImports = 0
+
+    /// Whether iCloud brought changes in since the stores were last read, also before this calendar was on screen.
+    var hasUnreadImports: Bool { finishedImports() != readImports }
+
     public init(model: TrainingModel, today: Date = .now) {
         self.model = model
         let estimate = LibraryEstimate()
@@ -264,9 +272,13 @@ public final class MonthCalendarViewModel {
         while loaded != month {
             loaded = month
             do {
+                // Taken before the read, so an import that ends during it is read again.
+                let imports = finishedImports()
                 // The graph's days, which take in the grid's.
                 let range = graphRange()
                 try await model.load(in: range, asOf: today)
+                // Only once read: after a failure the calendar coming back tries again.
+                readImports = imports
                 let history = try await linkedHistory(before: range)
                 uploaded = history.uploaded
                 try await reloadRacesAndGoals()

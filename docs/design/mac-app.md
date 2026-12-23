@@ -445,6 +445,8 @@ like the sidebar's, at the leading edge, with the tab's name as its tooltip:
 - `PlanningSession` opens the same two stores as the iPhone app (`TrainingAppEnvironment.openModel`), without HealthKit or the
   Watch. It never saves the athlete profile: it runs on a blank placeholder until the iPhone's profile arrives over the link.
 - Reloading after an iCloud import (`CloudImport`), on the Mac and the iPhone; the Mac also reloads when it comes to the front.
+  Opening the stores starts an import that can end before the calendar is on screen, so the Mac counts finished imports from
+  before they open (`CloudDownloadStatus`) and reloads when the calendar was read at an older count.
 - `MonthCalendarView` and `MonthCalendarViewModel`: whole weeks from the athlete's first weekday; planned, missed, "done, not
   yet uploaded" and completed workouts; races by name; weekly totals of what is planned and done (missed ones count in neither,
   a week with a plan not uploaded says "Incomplete"); workouts dragged to today or later, keeping their time of day (moved, or copied

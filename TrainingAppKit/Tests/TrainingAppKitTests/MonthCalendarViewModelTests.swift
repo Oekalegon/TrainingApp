@@ -842,13 +842,74 @@ struct MonthCalendarViewModelTests {
         let second = UUID()
         #expect(!status.isDownloading)
 
-        status.record(CloudImport.Progress(id: first, hasEnded: false))
-        status.record(CloudImport.Progress(id: second, hasEnded: false))
-        status.record(CloudImport.Progress(id: second, hasEnded: true))
+        status.record(CloudImport.Progress(id: first, hasEnded: false, succeeded: false))
+        status.record(CloudImport.Progress(id: second, hasEnded: false, succeeded: false))
+        status.record(CloudImport.Progress(id: second, hasEnded: true, succeeded: true))
         #expect(status.isDownloading)
 
-        status.record(CloudImport.Progress(id: first, hasEnded: true))
+        status.record(CloudImport.Progress(id: first, hasEnded: true, succeeded: true))
         #expect(!status.isDownloading)
+    }
+
+    @Test("an import that ended while the calendar was loading is still to be read")
+    func unreadImport() async throws {
+        let status = CloudDownloadStatus(center: NotificationCenter())
+        let (_, viewModel) = try await makeViewModel(plans: [])
+        viewModel.finishedImports = { status.finishedImports }
+        await viewModel.load(asOf: today)
+        #expect(!viewModel.hasUnreadImports)
+        let id = UUID()
+        status.record(CloudImport.Progress(id: id, hasEnded: false, succeeded: false))
+        status.record(CloudImport.Progress(id: id, hasEnded: true, succeeded: false))
+        #expect(!viewModel.hasUnreadImports, "a failed import brought nothing")
+        status.record(CloudImport.Progress(id: id, hasEnded: true, succeeded: true))
+        #expect(viewModel.hasUnreadImports)
+        await viewModel.load(asOf: today)
+        #expect(!viewModel.hasUnreadImports)
+    }
+
+    @Test("The session's calendar sees an import that ended since it was read")
+    func sessionCountsImports() async {
+        let session = PlanningSession {
+            let store = InMemoryStore()
+            return TrainingModel(
+                stores: StoreSet(
+                    activityStore: store, planStore: store, workoutStore: store,
+                    cycleStore: store, raceStore: store, athleteStore: store
+                ),
+                athlete: .fixture()
+            )
+        }
+        await session.open(asOf: today)
+        guard case .ready(let viewModel) = session.state else { Issue.record("Not ready"); return }
+        #expect(!viewModel.hasUnreadImports)
+
+        session.download.record(CloudImport.Progress(id: UUID(), hasEnded: true, succeeded: true))
+
+        #expect(viewModel.hasUnreadImports)
+    }
+
+    @Test("an import stays unread when the calendar couldn't be read")
+    func failedLoadKeepsImportUnread() async {
+        let store = InMemoryStore()
+        let activities = FailingActivityStore(base: store)
+        await activities.setFailsRangeReads(true)
+        let viewModel = MonthCalendarViewModel(
+            model: TrainingModel(
+                stores: StoreSet(
+                    activityStore: activities, planStore: store, workoutStore: store,
+                    cycleStore: store, raceStore: store, athleteStore: store
+                ),
+                athlete: .fixture()
+            ),
+            today: today
+        )
+        viewModel.finishedImports = { 1 }
+
+        await viewModel.load(asOf: today)
+
+        #expect(viewModel.errorMessage != nil)
+        #expect(viewModel.hasUnreadImports)
     }
 
     @Test("A session opens once, and tries again after a failure")
