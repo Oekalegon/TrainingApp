@@ -158,7 +158,7 @@ struct MoreView: View {
     private func destination(for route: MoreRoute) -> some View {
         switch route {
         case .plans:
-            PlansView(microCycleViewModel: microCycleViewModel)
+            PlansView(microCycleViewModel: microCycleViewModel, path: $path)
         case .workoutLibrary:
             WorkoutLibraryView(viewModel: libraryViewModel, searchViewModel: searchViewModel, microCycleViewModel: microCycleViewModel)
         case .shoes:
