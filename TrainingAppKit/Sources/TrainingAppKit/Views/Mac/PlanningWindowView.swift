@@ -15,6 +15,8 @@ public struct PlanningWindowView: View {
             MonthCalendarView(viewModel: $0, download: session.download, link: session.link, maps: session.maps, heights: session.heightsProgress)
                 .id(ObjectIdentifier($0))
         }
+        // Claude's draft waiting for approval (KIT-20).
+        .safeAreaInset(edge: .top, spacing: 0) { DraftBanner(session: session) }
         // The inspector's route maps (MVP4-107, part b).
         .environment(\.activityRouteSource, session.routeSource)
         .frame(minWidth: 760, minHeight: 600)
