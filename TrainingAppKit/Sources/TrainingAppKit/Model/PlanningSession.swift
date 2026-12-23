@@ -2,7 +2,10 @@ import Foundation
 import GeoCore
 import Observation
 import TrainingCore
+#if os(macOS)
+// The tools are a dependency of the Mac build only.
 import TrainingTools
+#endif
 
 /// What the Mac planning app runs on (MAC-100, `docs/design/mac-app.md`): the model on the app's
 /// stores, opened once and used by the calendar window, and the direct link the
