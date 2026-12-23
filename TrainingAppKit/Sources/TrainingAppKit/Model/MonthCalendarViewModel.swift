@@ -207,6 +207,8 @@ public final class MonthCalendarViewModel {
     let courses: CoursesViewModel
     /// The editor of the cycle shown in the inspector.
     var cycleEdit: CycleEdit?
+    /// The training plan whose archiving awaits confirmation.
+    var planToArchive: PlansViewModel.Entry?
     /// The training plan whose deletion awaits confirmation.
     var planToDelete: PlansViewModel.Entry?
     /// What is wrong with what is planned, in date order (MAC-109); `nil` until the first check.

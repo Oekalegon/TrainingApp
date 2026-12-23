@@ -119,6 +119,9 @@ struct MonthCalendarView: View {
             Text(WorkoutTemplateDetailView.deleteMessage(planCount: entry.planCount))
         }
         .modifier(CourseDialogs(viewModel: viewModel))
+        .modifier(ArchivePlanConfirmation(
+            pending: Binding(get: { viewModel.planToArchive }, set: { viewModel.planToArchive = $0 })
+        ) { await viewModel.archive(trainingPlanID: $0.id) })
         .confirmationDialog(
             "Delete “\(viewModel.planToDelete?.plan.name ?? "")”?",
             isPresented: Binding(

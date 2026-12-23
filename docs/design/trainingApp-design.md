@@ -984,7 +984,7 @@ The screens:
   count and the span of its workouts. A plan row pushes a detail screen with the actions, also in the row's
   context menu: **Activate** (also a leading swipe; the previous active plan becomes a draft, or a
   cancelled plan kept as history if activities completed workouts under it), **Rename**, **Duplicate**
-  (a draft copy of the cycles and the not-yet-completed workouts from today on), **Archive**, and **Delete**
+  (a draft copy of the cycles and the not-yet-completed workouts from today on), **Archive** (which asks first, APP-81, and for the active plan says the calendar and the Watch lose their planned workouts), and **Delete**
   (a trailing swipe behind a confirmation). The active plan has no Delete (archive it first). A plan an activity completed a workout of is history: its
   Delete is disabled and `delete(_:)` refuses with a hint to archive it, checked against the store. Failures
   show in an alert and leave the list as it was. The detail also shows **Projected Form**: the draft's TSB

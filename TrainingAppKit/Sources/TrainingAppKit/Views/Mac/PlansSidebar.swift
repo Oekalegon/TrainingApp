@@ -363,7 +363,7 @@ struct PlanActions: View {
             Button("Rename") { Task { await viewModel.askToRename(trainingPlanID: entry.id) } }
             Button("Duplicate") { Task { await viewModel.duplicate(trainingPlanID: entry.id) } }
             if entry.plan.status != .archived {
-                Button("Archive") { Task { await viewModel.archive(trainingPlanID: entry.id) } }
+                Button("Archive…") { viewModel.askToArchive(trainingPlanID: entry.id) }
             }
             Divider()
             Button("Delete…", role: .destructive) { viewModel.askToDelete(trainingPlanID: entry.id) }

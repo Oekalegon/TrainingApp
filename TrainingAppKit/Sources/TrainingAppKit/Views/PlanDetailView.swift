@@ -11,6 +11,8 @@ struct PlanDetailView: View {
     var refreshToken = 0
     @State private var newName = ""
     @State private var isRenaming = false
+    /// This plan, while archiving it awaits confirmation.
+    @State private var pendingArchive: PlansViewModel.Entry?
 
     var body: some View {
         List {
@@ -33,7 +35,7 @@ struct PlanDetailView: View {
                         Task { await viewModel.duplicate(entry) }
                     }
                     if entry.plan.status != .archived {
-                        Button("Archive", systemImage: "archivebox") { Task { await viewModel.archive(entry) } }
+                        Button("Archive…", systemImage: "archivebox") { pendingArchive = entry }
                     }
                 }
                 .disabled(viewModel.isWorking)
@@ -51,6 +53,7 @@ struct PlanDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .modifier(ArchivePlanConfirmation(pending: $pendingArchive) { await viewModel.archive($0) })
         .alert("Rename Plan", isPresented: $isRenaming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) {}

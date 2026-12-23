@@ -532,6 +532,27 @@ struct MonthCalendarSeasonTests {
         #expect(viewModel.timing(of: coming, asOf: today).hasSuffix(" · in 7 days"))
     }
 
+    @Test("Asking to archive a plan changes nothing until it is confirmed")
+    func askToArchive() async throws {
+        let live = season()
+        let (store, viewModel) = try await makeViewModel([live])
+
+        viewModel.askToArchive(trainingPlanID: live.plan.id)
+
+        let pending = try #require(viewModel.planToArchive)
+        #expect(pending.id == live.plan.id)
+        #expect(try await store.trainingPlan(id: live.plan.id)?.status == .active)
+        #expect(PlanText.archiveMessage(for: pending).contains("Apple Watch"))
+
+        await viewModel.archive(trainingPlanID: live.plan.id)
+        viewModel.planToArchive = nil
+        viewModel.askToArchive(trainingPlanID: live.plan.id)
+
+        #expect(viewModel.planToArchive == nil)
+        let archived = try #require(viewModel.seasonPlans.entry(id: live.plan.id))
+        #expect(!PlanText.archiveMessage(for: archived).contains("Apple Watch"))
+    }
+
     @Test("A copy of a plan is selected")
     func duplicate() async throws {
         let live = season()
