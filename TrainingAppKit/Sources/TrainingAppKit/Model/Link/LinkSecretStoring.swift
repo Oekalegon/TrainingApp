@@ -41,14 +41,21 @@ struct KeychainLinkSecrets: LinkSecretStoring {
         return result as? Data
     }
 
+    /// Changes an item where it is, so that a failed write leaves the secret that was there.
     func write(_ data: Data?) throws {
-        let deleted = SecItemDelete(query as CFDictionary)
-        guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw LinkKeychainError(status: deleted) }
-        guard let data else { return }
-        var item = query
-        item[kSecValueData as String] = data
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(item as CFDictionary, nil)
+        guard let data else {
+            let deleted = SecItemDelete(query as CFDictionary)
+            guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw LinkKeychainError(status: deleted) }
+            return
+        }
+        let values: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        var status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query.merging(values) { $1 } as CFDictionary, nil)
+        }
         guard status == errSecSuccess else { throw LinkKeychainError(status: status) }
     }
 }

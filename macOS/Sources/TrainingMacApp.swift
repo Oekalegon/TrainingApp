@@ -16,6 +16,10 @@ struct TrainingMacApp: App {
             TextSizeCommands()
             MapTerrainCommands()
         }
+        // The server for Claude (KIT-18).
+        Settings {
+            ServerSettingsView(session: session)
+        }
     }
 
     /// The app's own stores; in a debug build, `-sampleData` runs on made-up plans in memory instead,

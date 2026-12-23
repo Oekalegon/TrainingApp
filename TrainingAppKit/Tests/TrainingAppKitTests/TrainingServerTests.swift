@@ -16,6 +16,15 @@ struct TrainingServerTests {
         return try await TrainingAppEnvironment.model(on: store, athlete: athlete)
     }
 
+    /// Defaults of the test's own, empty but for the switch.
+    private func defaults(enabled: Bool) throws -> UserDefaults {
+        let name = "TrainingServerTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defaults.set(enabled, forKey: TrainingServer.enabledKey)
+        return defaults
+    }
+
     private func call(_ server: TrainingServer, tool: String, port: UInt16) async throws -> String {
         let deliver = ForwardingServer.http(
             url: URL(string: "http://127.0.0.1:\(port)/mcp")!, token: try server.token(), timeout: 10)
@@ -26,7 +35,7 @@ struct TrainingServerTests {
     @Test("switched off, it does not listen or make a token")
     func off() async throws {
         let secrets = MemorySecrets()
-        let server = TrainingServer(secrets: secrets, port: 0, isEnabled: { false })
+        let server = TrainingServer(secrets: secrets, port: 0, defaults: try defaults(enabled: false))
         await server.startIfEnabled { nil }
         #expect(server.state == .off)
         #expect(try secrets.read() == nil)
@@ -35,7 +44,7 @@ struct TrainingServerTests {
     @Test("switched on, it answers with the profile the app runs on, and stops")
     func serves() async throws {
         let model = try await model()
-        let server = TrainingServer(secrets: MemorySecrets(), port: 0, isEnabled: { true })
+        let server = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: true))
         await server.startIfEnabled { model }
         guard case .running(let port) = server.state else {
             Issue.record("not running: \(server.state)")
@@ -51,7 +60,7 @@ struct TrainingServerTests {
     @Test("a listener the system ends shows as failed, and can be started again")
     func listenerStopped() async throws {
         let model = try await model()
-        let server = TrainingServer(secrets: MemorySecrets(), port: 0, isEnabled: { true })
+        let server = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: true))
         await server.startIfEnabled { model }
         let listener = try #require(server.listener)
         server.listenerStopped(listener, LocalMCPServer.StartError.stoppedListening(port: 1, reason: "gone"))
@@ -65,10 +74,77 @@ struct TrainingServerTests {
         await server.stop()
     }
 
+    @Test("the switch starts and stops the server and is remembered, with the consent")
+    func switching() async throws {
+        let model = try await model()
+        let defaults = try defaults(enabled: false)
+        let server = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: defaults)
+        #expect(server.needsConsent)
+        await server.startIfEnabled { model }
+        #expect(server.state == .off)
+        await server.setEnabled(true)
+        guard case .running = server.state else {
+            Issue.record("not running: \(server.state)")
+            return
+        }
+        let reopened = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: defaults)
+        #expect(reopened.isEnabled && !reopened.needsConsent)
+        await server.setEnabled(false)
+        #expect(server.state == .off && server.listener == nil)
+        #expect(!defaults.bool(forKey: TrainingServer.enabledKey))
+    }
+
+    @Test("switching quickly ends as the last switch said, with nothing left listening")
+    func quickSwitching() async throws {
+        let model = try await model()
+        let server = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: false))
+        await server.startIfEnabled { model }
+        async let on: Void = server.setEnabled(true)
+        async let off: Void = server.setEnabled(false)
+        _ = await (on, off)
+        // Whichever was asked for last, nothing may be left over from the other.
+        #expect((server.listener != nil) == server.isEnabled)
+        await server.setEnabled(false)
+        #expect(server.state == .off && server.listener == nil)
+    }
+
+    @Test("a new token replaces the old one, which the restarted server refuses, on the same port")
+    func regenerate() async throws {
+        let model = try await model()
+        let port = UInt16.random(in: 49_200...60_000)
+        let server = TrainingServer(secrets: MemorySecrets(), port: port, defaults: try defaults(enabled: true))
+        await server.startIfEnabled { model }
+        let old = try server.token()
+        for _ in 0..<5 {
+            let new = try await server.regenerateToken()
+            #expect(try new != old && new == server.token())
+            #expect(server.state == .running(port: port))
+        }
+        await #expect(throws: ForwardingServer.Refused.self) {
+            _ = try await ForwardingServer.http(url: URL(string: "http://127.0.0.1:\(port)/mcp")!, token: old, timeout: 10)(
+                Data(#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#.utf8))
+        }
+        #expect(try await call(server, tool: "get_athlete_profile", port: port).contains(#""isError":false"#))
+        await server.stop()
+    }
+
+    @Test("the status says whether it is off, waiting for data, or never getting any")
+    func status() async throws {
+        let off = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: false))
+        #expect(off.statusText(dataFailed: true) == "Off")
+        let waiting = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: true))
+        #expect(waiting.statusText(dataFailed: false) == "Starts once Training has opened its data")
+        #expect(waiting.statusText(dataFailed: true) == "Not running: Training couldn't open its data")
+        let model = try await model()
+        await waiting.startIfEnabled { model }
+        #expect(waiting.statusText(dataFailed: false).hasPrefix("On, at 127.0.0.1 port "))
+        await waiting.stop()
+    }
+
     @Test("the token is long, random and kept")
     func token() throws {
-        let server = TrainingServer(secrets: MemorySecrets(), port: 0, isEnabled: { true })
-        let other = TrainingServer(secrets: MemorySecrets(), port: 0, isEnabled: { true })
+        let server = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: true))
+        let other = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: true))
         let token = try server.token()
         #expect(try token.count == 43 && token == server.token() && token != other.token())
     }

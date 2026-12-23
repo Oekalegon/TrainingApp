@@ -621,17 +621,19 @@ tooltip, selection by VoiceOver, light appearance, a window at its smallest.
 `TrainingServer` runs TrainingKit's local server inside the Mac app, so Claude can read the training data through the stores the
 app already has open. Its design and security rules are in TrainingKit's `docs/design/training-mcp-server.md`.
 
-- Off unless the default `trainingServerEnabled` is set. The preference that sets it and shows the token is KIT-18.
+- Off by default. **Training ▸ Settings** (`ServerSettingsView`, KIT-18) switches it, shows the state and port, and shows,
+  copies and replaces the token. The choice is kept in the default `trainingServerEnabled`; the first time, a dialog says
+  what switching on means. A new token restarts the server, which disconnects clients.
 - Listens on `127.0.0.1:8765` only, so the entitlements include `com.apple.security.network.server`.
 - Read tools only, on the model the window shows, with the athlete profile the iPhone sent. Without a profile, a call says to
   link the iPhone, instead of answering with the placeholder's thresholds.
 - The token is made on first use and kept in the Keychain.
-- A failed start (the port taken), or a listener the system ends later, is kept in the server's state for KIT-18 to show,
+- A failed start (the port taken), or a listener the system ends later, is kept in the server's state, which Settings shows,
   and logged.
 
 **Seen working** (debug build on sample data, 2026-12-22): the sandboxed app listens on `127.0.0.1:8765`; requests without the
 token, with a browser `Origin`, with a foreign `Host` or over the network address get nothing. A tool call with the right token
-is covered by tests only, since the token is not shown yet.
+is covered by tests only.
 
 ## Build order
 
