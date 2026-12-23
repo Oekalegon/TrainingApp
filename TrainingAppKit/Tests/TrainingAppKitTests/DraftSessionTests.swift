@@ -88,6 +88,34 @@ struct DraftSessionTests {
         #expect(drafts.review == nil)
     }
 
+    @Test("a workout whose cycle alone differs isn't listed, and a day in another year says so")
+    func rows() async throws {
+        let model = try await model()
+        let workout = StructuredWorkout(name: "Easy", sport: .running, blocks: [])
+        let today = Date(timeIntervalSince1970: 1_766_232_000)
+        var planned = PlannedActivity(workoutID: workout.id, date: today)
+        planned.cycleID = UUID()
+        try await model.stores.athleteStore.save(model.athlete)
+        try await model.stores.workoutStore.upsert([workout])
+        try await model.stores.planStore.upsert([planned])
+        let sandbox = try await PlanSandbox(snapshotOf: model.stores, range: today...today, races: [])
+        try await sandbox.edit { $0.plans[0].cycleID = nil }
+        let review = DraftReview(diff: await sandbox.diff(), library: [workout], currentPlanName: nil, timeZone: .gmt)
+        #expect(review.workouts.isEmpty)
+        #expect(!DraftReview.day(today, in: .gmt, today: today).contains("2025"))
+        #expect(DraftReview.day(today, in: .gmt, today: today.addingTimeInterval(60 * 86_400)).contains("2025"))
+    }
+
+    @Test("a draft dropped while its sandbox is being made isn't kept")
+    func discardWhileMaking() async throws {
+        let model = try await model()
+        let drafts = DraftSession()
+        let making = Task { try await drafts.sandbox(on: model.stores, today: .now) }
+        await Task.yield()
+        await drafts.discard()
+        await #expect(throws: PlanSandboxError.closed) { _ = try await making.value }
+    }
+
     @Test("switching the server off drops the draft")
     func switchingOff() async throws {
         let model = try await model()

@@ -13,17 +13,22 @@ final class DraftSession {
     private(set) var review: DraftReview?
     private var sandbox: PlanSandbox?
     private var making: Task<PlanSandbox, any Error>?
+    /// How often a draft was dropped, so that a sandbox still being made then isn't kept.
+    private var discards = 0
 
     /// The sandbox a tool call works in: the draft, or a fresh snapshot while nothing is drafted.
     ///
     /// - Parameters:
     ///   - stores: The committed stores, with the profile the app runs on.
     ///   - today: The day the call treats as today.
+    /// - Throws: ``PlanSandboxError/closed`` if the draft was discarded while this read, or what reading the stores throws.
     func sandbox(on stores: StoreSet, today: Date) async throws -> PlanSandbox {
+        let discardsBefore = discards
         let day: TimeInterval = 86_400
         // Far enough ahead that a new plan's copy of the current one leaves nothing out.
         let range = today.addingTimeInterval(-365 * day)...today.addingTimeInterval(730 * day)
         let races = try await stores.raceStore.races(in: today...range.upperBound)
+        guard discards == discardsBefore else { throw PlanSandboxError.closed }
         if let sandbox {
             try await sandbox.refreshIfUnchanged(from: stores, range: range, races: races)
             return sandbox
@@ -31,8 +36,9 @@ final class DraftSession {
         // Calls that arrive together share one sandbox, or one of them would draft into a lost one.
         let task = making ?? Task { try await PlanSandbox(snapshotOf: stores, range: range, races: races) }
         making = task
-        defer { making = nil }
+        defer { if making == task { making = nil } }
         let made = try await task.value
+        guard discards == discardsBefore else { throw PlanSandboxError.closed }
         if sandbox == nil { sandbox = made }
         return sandbox ?? made
     }
@@ -46,6 +52,8 @@ final class DraftSession {
         let library = await sandbox.workouts
         // Discarded or approved while this read.
         guard self.sandbox === sandbox else { return }
+        // Calls that finish together can read out of order.
+        if let review, diff.revision < review.revision { return }
         review = diff.isEmpty
             ? nil
             : DraftReview(
@@ -68,6 +76,7 @@ final class DraftSession {
             await update(on: model)
             throw error
         }
+        guard self.sandbox === sandbox else { return }
         self.sandbox = nil
         review = nil
     }
@@ -75,6 +84,8 @@ final class DraftSession {
     /// Drops the draft. A call still working on it is refused.
     func discard() async {
         let dropped = sandbox
+        discards += 1
+        making = nil
         sandbox = nil
         review = nil
         await dropped?.close()

@@ -627,7 +627,8 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
   copies and replaces the token. The choice is kept in the default `trainingServerEnabled`; the first time, a dialog says
   what switching on means. A new token restarts the server, which disconnects clients.
 - Listens on `127.0.0.1:8765` only, so the entitlements include `com.apple.security.network.server`.
-- The read tools and the draft tools (KIT-20, below), on the model the window shows, with the athlete profile the iPhone sent. Without a profile, a call says to
+- The read tools and the draft tools (KIT-20, below), on the model the window shows, with the athlete profile the iPhone
+  sent. Without a profile, a call says to
   link the iPhone, instead of answering with the placeholder's thresholds.
 - Every result says how current the data is (KIT-25, `dataAsOf`): the newest activity's start, and when a session with the
   iPhone last ended well (`MacLinkViewModel`, kept in the default `macLinkLastLinked`; a session that brought nothing counts).
@@ -657,7 +658,6 @@ of the server session and reads it again after every tool call.
   leaves it waiting. Approving is refused if the draft or the plan changed after it was shown, and says why.
 - Nothing is scheduled on the Watch from the draft: the iPhone gets the approved plan through iCloud like any other change.
 - Switching the server off drops the draft, as does quitting. Making a new token doesn't.
-
 
 ## Build order
 

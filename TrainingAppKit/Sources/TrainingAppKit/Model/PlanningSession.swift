@@ -2,6 +2,7 @@ import Foundation
 import GeoCore
 import Observation
 import TrainingCore
+import TrainingTools
 
 /// What the Mac planning app runs on (MAC-100, `docs/design/mac-app.md`): the model on the app's
 /// stores, opened once and used by the calendar window, and the direct link the
@@ -75,7 +76,9 @@ public final class PlanningSession {
     /// Writes the draft the athlete reviewed and reloads the calendar. The iPhone gets it through iCloud, and only then
     /// can it be scheduled on the Watch.
     func approveDraft(revision: Int, asOf today: Date = .now) async throws {
-        guard let server, case .running = server.state, case .ready(let viewModel) = state else { return }
+        guard let server, case .running = server.state, case .ready(let viewModel) = state else {
+            throw PlanSandboxError.closed
+        }
         try await server.drafts.approve(revision: revision, on: viewModel.model, today: today)
         await viewModel.load(asOf: today)
         await viewModel.reloadLibrary()

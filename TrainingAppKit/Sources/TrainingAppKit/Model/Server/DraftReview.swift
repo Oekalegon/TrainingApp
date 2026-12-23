@@ -59,6 +59,7 @@ struct DraftReview: Equatable {
             if old.date != new.date { parts.append("on \(Self.day(old.date, in: timeZone))") }
             if old.workoutID != new.workoutID { parts.append(name(old)) }
             if old.expectedLoadOverride != new.expectedLoadOverride { parts.append(load(old.expectedLoadOverride)) }
+            if old.courseID != new.courseID { parts.append(old.courseID == nil ? "without a course" : "with another course") }
             let text = parts.isEmpty ? nil : "Was \(parts.joined(separator: ", "))"
             let lines = [text, old.workoutID != new.workoutID ? steps(new) : nil].compactMap { $0 }
             return lines.isEmpty ? nil : lines.joined(separator: "\n")
@@ -67,8 +68,9 @@ struct DraftReview: Equatable {
         var rows = diff.plans.added.map {
             Row(id: $0.id, date: $0.date, change: .added, title: name($0), detail: steps($0))
         }
-        rows += zip(diff.plans.previous, diff.plans.modified).map { old, new in
-            Row(id: new.id, date: new.date, change: .changed, title: name(new), detail: was(old, new))
+        // A workout whose cycle alone differs looks the same to the athlete: new cycles change them all.
+        rows += zip(diff.plans.previous, diff.plans.modified).compactMap { old, new in
+            was(old, new).map { Row(id: new.id, date: new.date, change: .changed, title: name(new), detail: $0) }
         }
         rows += diff.plans.removed.map {
             Row(id: $0.id, date: $0.date, change: .removed, title: name($0), detail: nil)
@@ -85,8 +87,12 @@ struct DraftReview: Equatable {
             .sorted { ($0.date, $0.title) < ($1.date, $1.title) }
     }
 
-    static func day(_ date: Date, in timeZone: TimeZone) -> String {
+    /// A day as the review writes it, with its year when that isn't `today`'s.
+    static func day(_ date: Date, in timeZone: TimeZone, today: Date = .now) -> String {
         var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        if !calendar.isDate(date, equalTo: today, toGranularity: .year) { style = style.year() }
         style.timeZone = timeZone
         return date.formatted(style)
     }

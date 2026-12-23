@@ -8,7 +8,8 @@ struct DraftBanner: View {
     @State private var showsReview = false
 
     var body: some View {
-        Group {
+        // A stack, not a Group: the sheet needs a view that stays while there is no draft.
+        VStack(spacing: 0) {
             if let review = session.draftReview {
                 HStack {
                     Label(
