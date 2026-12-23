@@ -35,7 +35,8 @@ public final class MacLinkViewModel {
         _ onChannel: @escaping @Sendable (any LinkChannel) async -> Void
     ) -> any LinkSearching
 
-    /// The default that keeps when a session with the iPhone last ended well, for the Training server (KIT-25).
+    /// The default that keeps when a session with the iPhone last ended well, for the Training server (KIT-25). Such a
+    /// session may only have compared: it doesn't say that the Mac has everything.
     nonisolated static let lastLinkedKey = "macLinkLastLinked"
 
     private let defaults: UserDefaults?

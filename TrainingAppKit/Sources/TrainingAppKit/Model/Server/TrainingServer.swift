@@ -209,7 +209,7 @@ final class TrainingServer {
                 instructions: "The athlete's own training data, read from their Mac. Use the tools for every figure; "
                     + "do not calculate load or fitness yourself. Workouts reach the Mac only when the iPhone app sends "
                     + "them, so the latest days may be missing: check dataAsOf in the results, and say how current the data "
-                    + "is before judging recent days."
+                    + "is before judging recent days. A link with the iPhone doesn't prove that everything was sent."
             ),
             onCall: { await log?.record($0) },
             context: { try await context(of: model, today: .now, lastPhoneLink: await lastPhoneLink()) }

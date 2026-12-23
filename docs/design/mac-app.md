@@ -631,7 +631,8 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
   link the iPhone, instead of answering with the placeholder's thresholds.
 - Every result says how current the data is (KIT-25, `dataAsOf`): the newest activity's start, and when a session with the
   iPhone last ended well (`MacLinkViewModel`, kept in the default `macLinkLastLinked`; a session that brought nothing counts).
-  It is left out until such a session has happened.
+  It is left out until such a session has happened. It doesn't say the Mac has everything: the iPhone also connects only
+  to compare, and the athlete can decline an upload.
 - The token is made on first use and kept in the Keychain.
 - **Show Requests…** lists what clients asked for (KIT-23, `ServerRequestsView`): the time, the tool, its arguments with free
   text redacted, and how many bytes were sent, newest first, with Clear. The last 500 are kept in
