@@ -629,6 +629,9 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
 - Listens on `127.0.0.1:8765` only, so the entitlements include `com.apple.security.network.server`.
 - Read tools only, on the model the window shows, with the athlete profile the iPhone sent. Without a profile, a call says to
   link the iPhone, instead of answering with the placeholder's thresholds.
+- Every result says how current the data is (KIT-25, `dataAsOf`): the newest activity's start, and when a session with the
+  iPhone last ended well (`MacLinkViewModel`, kept in the default `macLinkLastLinked`; a session that brought nothing counts).
+  It is left out until such a session has happened.
 - The token is made on first use and kept in the Keychain.
 - **Show Requests…** lists what clients asked for (KIT-23, `ServerRequestsView`): the time, the tool, its arguments with free
   text redacted, and how many bytes were sent, newest first, with Clear. The last 500 are kept in

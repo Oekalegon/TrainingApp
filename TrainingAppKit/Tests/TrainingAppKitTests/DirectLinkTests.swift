@@ -522,13 +522,17 @@ struct DirectLinkTests {
         try await phone.upsert([activity(daysAgo: 1)])
         let found = FoundChannels()
         let changes = Mutex<[LinkReceiver.Summary]>([])
+        let suite = "macPairing-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let link = MacLinkViewModel(
             secrets: MemorySecrets(), receiver: LinkReceiver(inbox: inbox(), store: mac),
             makeSearch: { _, _, onChannel in
                 found.set(onChannel)
                 return NoSearch()
-            }
-        ) { summary in changes.withLock { $0.append(summary) } }
+            },
+            onChange: { summary in changes.withLock { $0.append(summary) } }, now: { today }, defaults: defaults
+        )
         await link.start()
         let code = try #require(link.code)
         #expect(!link.isPaired)
@@ -541,6 +545,8 @@ struct DirectLinkTests {
         #expect(link.isPaired)
         #expect(link.code == nil)
         #expect(link.lastUpload != nil)
+        // For the Training server (KIT-25).
+        #expect(defaults.object(forKey: MacLinkViewModel.lastLinkedKey) as? Date == today)
         #expect(changes.withLock { $0 } == [LinkReceiver.Summary(received: 1)])
 
         await link.unpair()
