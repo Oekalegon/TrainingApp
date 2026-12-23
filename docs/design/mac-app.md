@@ -628,6 +628,10 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
 - Read tools only, on the model the window shows, with the athlete profile the iPhone sent. Without a profile, a call says to
   link the iPhone, instead of answering with the placeholder's thresholds.
 - The token is made on first use and kept in the Keychain.
+- **Show Requests…** lists what clients asked for (KIT-23, `ServerRequestsView`): the time, the tool, its arguments with free
+  text redacted, and how many bytes were sent, newest first, with Clear. The last 500 are kept in
+  `Application Support/TrainingServer/tool-calls.json` in the app's container; results are never kept. It is there while the
+  server is off too.
 - A failed start (the port taken), or a listener the system ends later, is kept in the server's state, which Settings shows,
   and logged.
 

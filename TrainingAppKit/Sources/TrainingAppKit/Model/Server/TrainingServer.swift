@@ -38,13 +38,16 @@ final class TrainingServer {
     private let secrets: any LinkSecretStoring
     private let port: UInt16
     private let defaults: UserDefaults
+    /// What clients asked for (KIT-23); `nil` keeps no log.
+    private let log: ToolCallLog?
     /// The model the app shows; `nil` until the stores are open, and nothing listens before that.
     private var model: ModelProvider?
     private var lastChange: Task<Void, Never>?
 
     private static let logger = Logger(subsystem: "TrainingApp", category: "Server")
 
-    init(secrets: any LinkSecretStoring, port: UInt16, defaults: UserDefaults) {
+    init(secrets: any LinkSecretStoring, port: UInt16, defaults: UserDefaults, log: ToolCallLog? = nil) {
+        self.log = log
         self.secrets = secrets
         self.port = port
         self.defaults = defaults
@@ -57,7 +60,8 @@ final class TrainingServer {
         TrainingServer(
             secrets: KeychainLinkSecrets(account: "mcp", service: "org.oekalegon.trainingapp.server"),
             port: LocalMCPServer.defaultPort,
-            defaults: .standard
+            defaults: .standard,
+            log: ToolCallLog(file: .applicationSupportDirectory.appending(path: "TrainingServer/tool-calls.json"))
         )
     }
 
@@ -105,6 +109,12 @@ final class TrainingServer {
         await change { await $0.stopListening() }
     }
 
+    /// The calls clients made, newest first; empty when there is no log.
+    func recentCalls() async -> [ToolCall] { await log?.entries() ?? [] }
+
+    /// Forgets the calls made so far.
+    func clearCalls() async { await log?.clear() }
+
     /// Replaces the token. A running server restarts, so clients with the old one are disconnected and refused.
     ///
     /// - Returns: The new token.
@@ -134,7 +144,7 @@ final class TrainingServer {
         guard isEnabled, listener == nil, let model else { return }
         state = .starting
         do {
-            let handler = MCPHTTPHandler(server: Self.mcpServer(model: model), token: try token())
+            let handler = MCPHTTPHandler(server: Self.mcpServer(model: model, log: log), token: try token())
             let listener = LocalMCPServer(handler: handler, port: port)
             // Set before starting, so that a failure reported straight away is known to be this listener's.
             self.listener = listener
@@ -185,7 +195,9 @@ final class TrainingServer {
     }
 
     /// The read tools on the model `model` gives.
-    static func mcpServer(model: @escaping @MainActor @Sendable () -> TrainingModel?) -> MCPServer {
+    static func mcpServer(
+        model: @escaping @MainActor @Sendable () -> TrainingModel?, log: ToolCallLog? = nil
+    ) -> MCPServer {
         MCPServer(
             registry: .trainingReadTools(),
             info: .init(
@@ -194,6 +206,7 @@ final class TrainingServer {
                     + "do not calculate load or fitness yourself. Workouts reach the Mac only when the iPhone app sends "
                     + "them, so the latest days may be missing."
             ),
+            onCall: { await log?.record($0) },
             context: { try await context(of: model, today: .now) }
         )
     }
