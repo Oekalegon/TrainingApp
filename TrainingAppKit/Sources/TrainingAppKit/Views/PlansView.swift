@@ -10,6 +10,8 @@ private struct PlansListView: View {
     let viewModel: PlansViewModel
     /// The plan a swipe or menu asked to delete, until the athlete confirms.
     @State private var pendingDelete: PlansViewModel.Entry?
+    /// The plan a menu asked to archive, until the athlete confirms.
+    @State private var pendingArchive: PlansViewModel.Entry?
     /// The plan being renamed, with the name typed so far.
     @State private var renaming: PlansViewModel.Entry?
     @State private var newName = ""
@@ -77,6 +79,7 @@ private struct PlansListView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .refreshable { await viewModel.reload() }
+        .modifier(ArchivePlanConfirmation(pending: $pendingArchive) { await viewModel.archive($0) })
         .confirmationDialog(
             "Delete this plan?",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -109,7 +112,7 @@ private struct PlansListView: View {
         }
         Button("Duplicate", systemImage: "plus.square.on.square") { Task { await viewModel.duplicate(entry) } }
         if entry.plan.status != .archived {
-            Button("Archive", systemImage: "archivebox") { Task { await viewModel.archive(entry) } }
+            Button("Archive", systemImage: "archivebox") { pendingArchive = entry }
         }
         if entry.canDelete, !entry.isActive {
             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = entry }
@@ -287,6 +290,13 @@ private struct PlanRow: View {
 
 /// Text shared by the plan list and its detail screen.
 enum PlanText {
+    /// What archiving the plan does, said before it is done; for the active plan, what goes with it.
+    static func archiveMessage(for entry: PlansViewModel.Entry) -> String {
+        let kept = "The plan is kept, and you can activate it again later."
+        guard entry.isActive else { return kept }
+        return kept + " Until then no plan is active, so the calendar and your Apple Watch show no planned workouts."
+    }
+
     /// "12 workouts · 3 Nov – 21 Dec", or "No workouts".
     static func summary(of entry: PlansViewModel.Entry) -> String {
         guard entry.workoutCount > 0 else { return "No workouts" }

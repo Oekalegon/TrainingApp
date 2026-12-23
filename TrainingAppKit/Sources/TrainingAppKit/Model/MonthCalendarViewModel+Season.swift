@@ -389,6 +389,12 @@ extension MonthCalendarViewModel {
         await changeTrainingPlan(id) { await $0.activate($1) }
     }
 
+    /// Asks to archive the plan; the view confirms (APP-81).
+    func askToArchive(trainingPlanID id: UUID) {
+        guard let entry = seasonPlans.entry(id: id), entry.plan.status != .archived else { return }
+        planToArchive = entry
+    }
+
     func archive(trainingPlanID id: UUID) async {
         await changeTrainingPlan(id) { await $0.archive($1) }
     }

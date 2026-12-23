@@ -118,7 +118,7 @@ iCloud (MVP2-134; for newer imports it is the Health workout's id). So the Mac k
   band in the calendar are in the secondary colour instead of its phase's; its title stays primary (2026-12-05).
 - Phases, meso- and micro-cycles have their dates on a second line. Today's phase, meso-cycle and micro-cycle are highlighted, and
   each row ends with the time and distance done and planned, the time above the distance (dates and stacking 2026-12-05).
-  A click on a cycle shows its first month. A plan's context menu has Activate, Rename, Duplicate, Archive and Delete.
+  A click on a cycle shows its first month. A plan's context menu has Activate, Rename, Duplicate, Archive and Delete. Archive asks first (APP-81), here and in the inspector.
 - The inspector on a plan has its name, status, dates, target race and projected form, as on the iPhone. On a cycle: name,
   phase, load role and length, saved as they are chosen, with undo and redo.
 - A changed length moves the boundary with the next micro-cycle, so the season's end and race day stay. Planned workouts keep
