@@ -134,7 +134,7 @@ struct TemplateEntryRows: View {
             }
             .swipeActions(edge: .trailing) {
                 if entry.isCustom {
-                    Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = entry }
+                    AskingDeleteButton { pendingDelete = entry }
                 }
                 Button("Move", systemImage: "folder") { moving = entry }
             }
@@ -156,11 +156,13 @@ struct TemplateEntryActions: ViewModifier {
             .sheet(item: $moving) { entry in
                 MoveToFolderSheet(viewModel: viewModel, entry: entry)
             }
-            .confirmationDialog(
+            // An alert, not a confirmation dialog: iOS 26 shows that as a popover from the view it is attached to (APP-81).
+            .alert(
                 "Delete this workout template?",
                 isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                titleVisibility: .visible, presenting: pendingDelete
+                presenting: pendingDelete
             ) { entry in
+                Button("Cancel", role: .cancel) {}
                 Button("Delete Workout Template", role: .destructive) {
                     Task { await viewModel.deleteTemplate(id: entry.id) }
                 }

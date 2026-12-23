@@ -88,7 +88,9 @@ struct ShoeEditorSheet: View {
                         .disabled(!draft.isValid || isSaving)
                 }
             }
-            .confirmationDialog("Delete these shoes?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            // An alert, not a confirmation dialog: iOS 26 shows that as a popover from the view it is attached to (APP-81).
+            .alert("Delete these shoes?", isPresented: $isConfirmingDelete) {
+                Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
                     if let shoe { run { await viewModel.delete(shoe) } }
                 }

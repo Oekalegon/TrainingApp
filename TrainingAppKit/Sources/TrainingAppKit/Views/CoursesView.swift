@@ -41,7 +41,7 @@ struct CoursesView: View {
                 }
                 .buttonStyle(.plain)
                 .swipeActions {
-                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = course }
+                    AskingDeleteButton { deleting = course }
                     Button("Rename", systemImage: "pencil") {
                         newName = course.name
                         renaming = course
