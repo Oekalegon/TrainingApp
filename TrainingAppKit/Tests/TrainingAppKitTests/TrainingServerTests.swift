@@ -159,5 +159,32 @@ struct TrainingServerTests {
             _ = try await TrainingServer.context(of: { blank }, today: .now)
         }
     }
+
+    @Test("a tool call is written to the log, which can be read and cleared (KIT-23)")
+    func callLog() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = ToolCallLog(file: folder.appending(path: "calls.json"))
+        let server = TrainingServer(
+            secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: false), log: log)
+        let mcp = TrainingServer.mcpServer(model: { nil }, log: log)
+        _ = await mcp.handle(
+            Data(
+                #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_races","arguments":{"from":"2026-01-01","to":"2026-02-01"}}}"#
+                    .utf8))
+        let call = try #require(await server.recentCalls().first)
+        #expect(call.tool == "list_races" && !call.succeeded)
+        #expect(call.argumentSummary == "from 2026-01-01 · to 2026-02-01")
+        #expect(call.outcomeSummary == "Failed, nothing sent")
+        await server.clearCalls()
+        #expect(await server.recentCalls().isEmpty)
+    }
+
+    @Test("a request that got data says how much was sent (KIT-23)")
+    func sentSummary() {
+        let call = ToolCall(date: .now, tool: "get_athlete_profile", arguments: [:], succeeded: true, resultBytes: 2_000)
+        #expect(call.argumentSummary.isEmpty)
+        #expect(call.outcomeSummary == "Sent \(2_000.formatted(.byteCount(style: .file)))")
+    }
 }
 #endif

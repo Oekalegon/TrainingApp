@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// The app's Settings window: the switch for the server Claude reads the training data from, its state and port, and
-/// the token clients send (KIT-18).
+/// the token clients send (KIT-18), and the requests they have made (KIT-23).
 public struct ServerSettingsView: View {
     private let session: PlanningSession
 
@@ -37,6 +37,7 @@ private struct ServerSettingsForm: View {
     @State private var asksConsent = false
     @State private var asksNewToken = false
     @State private var tokenError: String?
+    @State private var showsRequests = false
 
     var body: some View {
         Form {
@@ -55,11 +56,19 @@ private struct ServerSettingsForm: View {
             if server.isEnabled {
                 tokenSection
             }
+            // Also while off, so what was asked can still be read.
+            Section {
+                Button("Show Requests…") { showsRequests = true }
+            } footer: {
+                Text("What Claude has asked for. The list stays on this Mac and holds no results.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
         .task(id: server.isEnabled) { loadToken() }
+        .sheet(isPresented: $showsRequests) { ServerRequestsView(server: server) }
         // A shown token is not left on screen once the window is closed or another one is in front.
         .onChange(of: appearsActive) { _, isActive in
             if !isActive { showsToken = false }
