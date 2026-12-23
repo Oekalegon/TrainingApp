@@ -106,27 +106,27 @@ struct ActivityHeader: View {
                                 Image(systemName: "location.north.circle").accessibilityHidden(true)
                                 Text(place)
                             }
-                            .font(.subheadline)
+                            .appFont(.subheadline)
                             .foregroundStyle(.primary)
                         }
                         Text(name)
-                            .font(.largeTitle.bold())
+                            .appFont(.largeTitle.bold())
                             .accessibilityAddTraits(.isHeader)
                         if let sport {
                             Text(sport)
-                                .font(.title)
+                                .appFont(.title)
                                 .foregroundStyle(sportTint ?? .secondary)
                                 // Close under the name, as one heading: the large title's line height leaves room enough.
                                 .padding(.top, -6)
                         }
                         Text(date)
-                            .font(.subheadline)
+                            .appFont(.subheadline)
                             .foregroundStyle(.secondary)
                         if !tags.isEmpty {
                             TagFlowLayout {
                                 ForEach(tags, id: \.self) { tag in
                                     Text(tag.displayName)
-                                        .font(.footnote.weight(.semibold))
+                                        .appFont(.footnote.weight(.semibold))
                                         .lineLimit(1)
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 4)
@@ -316,7 +316,7 @@ struct MapCredit: View {
 
     var body: some View {
         Link("© OpenStreetMap", destination: MapDataView.openStreetMapCopyright)
-            .font(.caption2)
+            .appFont(.caption2)
             .foregroundStyle(.secondary)
             .buttonStyle(.borderless)
             // The map under it is light, in the dark appearance too.

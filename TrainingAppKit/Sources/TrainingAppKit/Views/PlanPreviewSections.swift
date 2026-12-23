@@ -13,7 +13,7 @@ struct PlanPreviewSections: View {
 
     var body: some View {
         if let note = viewModel.previewNote {
-            Section { Label(note, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.orange) }
+            Section { Label(note, systemImage: "exclamationmark.triangle.fill").appFont(.subheadline).foregroundStyle(.orange) }
         }
         if let details = viewModel.details {
             if details.form.count > 1 {
@@ -27,13 +27,13 @@ struct PlanPreviewSections: View {
                         }
                         ForEach(micro.items) { item in
                             LabeledContent(item.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)), value: item.title)
-                                .font(.subheadline)
+                                .appFont(.subheadline)
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(micro.title)
                             Text("\(micro.dates.lowerBound.formatted(date: .abbreviated, time: .omitted)) to \(micro.dates.upperBound.formatted(date: .abbreviated, time: .omitted)) · \(micro.items.count) workout\(micro.items.count == 1 ? "" : "s")")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .appFont(.footnote).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -43,17 +43,17 @@ struct PlanPreviewSections: View {
             }
             Section {
                 if let replacement = details.replacement {
-                    Text(Self.replacementText(replacement)).font(.subheadline)
+                    Text(Self.replacementText(replacement)).appFont(.subheadline)
                     if !replacement.items.isEmpty {
                         DisclosureGroup("Workouts that stop counting (\(replacement.items.count))") {
                             ForEach(replacement.items) { item in
                                 LabeledContent(item.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)), value: item.title)
-                                    .font(.subheadline)
+                                    .appFont(.subheadline)
                             }
                         }
                     }
                 } else {
-                    Text("No plan is active, so activating this one replaces nothing.").font(.subheadline)
+                    Text("No plan is active, so activating this one replaces nothing.").appFont(.subheadline)
                 }
                 if !viewModel.isAcceptable {
                     Toggle("I accept the risks above", isOn: $viewModel.acceptsRisks)
@@ -111,7 +111,7 @@ private struct FormChart: View {
             .frame(height: 180)
             .accessibilityLabel("Projected fitness and form chart")
             .accessibilityValue(summary)
-            Text(summary).font(.subheadline).foregroundStyle(.secondary)
+            Text(summary).appFont(.subheadline).foregroundStyle(.secondary)
         }
     }
 

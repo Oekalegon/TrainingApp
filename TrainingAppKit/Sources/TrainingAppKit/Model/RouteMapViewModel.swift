@@ -54,6 +54,7 @@ public final class RouteMapViewModel {
     /// Where the athlete moved the map to, in a view of `size`. A new set of maps (more blocks built on the Mac,
     /// MVP4-107) makes a new map view, which opens here instead of jumping back to the route; a view of another size
     /// fits the route again. Not observed: the map view itself shows where it is.
+    @ObservationIgnored private var seen: MapCamera?
     @ObservationIgnored private var moved: (center: Coordinate, zoom: Double, size: CGSize)?
     @ObservationIgnored private var lastSize: CGSize?
 
@@ -123,6 +124,20 @@ public final class RouteMapViewModel {
                 overlay: previous?.overlay ?? RouteOverlay(route: route, style: AppAccent.routeStyle(onDark: false)),
                 darkOverlay: previous?.darkOverlay ?? RouteOverlay(route: route, style: AppAccent.routeStyle(onDark: true))))
         }
+    }
+
+    /// Where the map looks now, as far as this model knows; `nil` before it shows.
+    var camera: MapCamera? {
+        if let seen { return seen }
+        if let moved { return MapCamera(center: moved.center, zoom: moved.zoom) }
+        guard case .ready(let ready) = state else { return nil }
+        return MapCamera(center: ready.center, zoom: ready.zoom)
+    }
+
+    /// Notes where a map that follows picks looks now, for ``camera`` alone: its next load shows the whole route again,
+    /// not the stretch it happened to be on.
+    func see(center: Coordinate, zoom: Double) {
+        seen = MapCamera(center: center, zoom: zoom)
     }
 
     /// Remembers where the athlete moved the map, so that the next ``load(viewSize:topInset:bottomInset:)`` in a view of

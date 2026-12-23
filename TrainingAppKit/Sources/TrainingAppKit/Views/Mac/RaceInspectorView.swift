@@ -43,7 +43,7 @@ private struct RaceForm: View {
     var body: some View {
         Form {
             Section {
-                Label(edit.base.name, systemImage: "flag.checkered").font(.headline)
+                Label(edit.base.name, systemImage: "flag.checkered").appFont(.headline)
                 Text(viewModel.timing(of: edit.base)).foregroundStyle(.secondary)
             }
             Section {

@@ -166,7 +166,7 @@ struct PlannedWorkoutFormFields: View {
                     Text(viewModel.templateIsMissing
                         ? "This workout's parameters can't be changed — the template it was made from no longer exists."
                         : "This workout's parameters can't be changed — it wasn't created from a template.")
-                        .font(.caption)
+                        .appFont(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if viewModel.canReplaceWorkout, !isInWorkoutInfoPanel {
@@ -273,11 +273,11 @@ struct PlannedWorkoutFormFields: View {
                                 Text(summary.rule.displayName)
                                 if summary.dayCount > 1 {
                                     Text("\(summary.firstDay.formatted(Self.dayRangeFormat)) – \(summary.lastDay.formatted(Self.dayRangeFormat)) · \(summary.dayCount) days")
-                                        .font(.caption)
+                                        .appFont(.caption)
                                         .foregroundStyle(.secondary)
                                 } else {
                                     Text(summary.firstDay.formatted(Self.dayRangeFormat))
-                                        .font(.caption)
+                                        .appFont(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -293,7 +293,7 @@ struct PlannedWorkoutFormFields: View {
                 Section {
                     DisclosureGroup("Projected CTL/ATL/TSB/ratio by day") {
                         Text(guardrailDiagnostic)
-                            .font(.caption.monospaced())
+                            .appFont(.caption.monospaced())
                             .foregroundStyle(.secondary)
                     }
                 }

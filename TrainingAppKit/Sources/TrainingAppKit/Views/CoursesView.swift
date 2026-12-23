@@ -31,7 +31,7 @@ struct CoursesView: View {
                     selected = course
                 } label: {
                     LabeledContent {
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").appFont(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             .accessibilityHidden(true)
                     } label: {
                         Text(course.name)

@@ -18,7 +18,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Welcome to Training")
-                        .font(.largeTitle.bold())
+                        .appFont(.largeTitle.bold())
                     Text("Two things make it work best. You can do either now or later.")
                         .foregroundStyle(.secondary)
                 }
@@ -100,13 +100,13 @@ struct OnboardingView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(title, systemImage: symbolName)
-                .font(.headline)
+                .appFont(.headline)
             Text(text)
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.secondary)
             if let status {
                 Text(status)
-                    .font(.subheadline.weight(.semibold))
+                    .appFont(.subheadline.weight(.semibold))
             }
             actions()
         }

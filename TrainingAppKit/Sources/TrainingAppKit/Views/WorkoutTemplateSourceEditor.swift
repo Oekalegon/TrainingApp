@@ -76,7 +76,7 @@ struct SourceEditor: View {
                         Text(title)
                         if !isExpanded {
                             Text(summary)
-                                .font(.caption)
+                                .appFont(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -110,7 +110,7 @@ struct SourceEditor: View {
                         }
                     }
                 }
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }

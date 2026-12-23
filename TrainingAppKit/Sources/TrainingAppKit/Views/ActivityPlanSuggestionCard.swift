@@ -11,8 +11,8 @@ struct ActivityPlanSuggestionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Was this your planned workout?").font(.caption).foregroundStyle(.secondary)
-            Text(title).font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
+            Text("Was this your planned workout?").appFont(.caption).foregroundStyle(.secondary)
+            Text(title).appFont(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
             if !extent.isEmpty {
                 Text(extent)
                     .monospacedDigit()

@@ -31,7 +31,7 @@ struct ActivityRunningDynamicsDetailScreen: View {
                             viewModel: viewModel, metric: metric, system: system, height: 190, showsValueAxis: true,
                             isSelectable: true)
                         if let note = metric.speedCheck?.note {
-                            Text(note).font(.caption).foregroundStyle(.secondary)
+                            Text(note).appFont(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)

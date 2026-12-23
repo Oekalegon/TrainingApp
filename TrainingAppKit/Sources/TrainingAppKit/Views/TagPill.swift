@@ -17,7 +17,7 @@ struct TagPill: View {
     private var button: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .appFont(.subheadline.weight(.semibold))
                 .lineLimit(1)
         }
         .buttonBorderShape(.capsule)

@@ -112,7 +112,7 @@ struct ActivityHeartRateCard: View {
     private var sensors: some View {
         if let text = heartRate.sensorText, let spoken = heartRate.spokenSensorText {
             Label(text, systemImage: "sensor")
-                .font(.caption)
+                .appFont(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .ignore)
@@ -227,12 +227,12 @@ struct ActivityHeartRateDetailScreen: View {
         HStack(alignment: .lastTextBaseline, spacing: 16) {
             if let point {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(ActivityHeartRate.zoneText(point.zone)).font(.caption).foregroundStyle(.secondary)
-                    Text(ActivityHeartRate.bpmText(point.bpm)).font(.title2.weight(.semibold)).monospacedDigit()
+                    Text(ActivityHeartRate.zoneText(point.zone)).appFont(.caption).foregroundStyle(.secondary)
+                    Text(ActivityHeartRate.bpmText(point.bpm)).appFont(.title2.weight(.semibold)).monospacedDigit()
                 }
                 Spacer()
                 Text(Duration.seconds(point.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
-                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                    .appFont(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
                 ActivityFigureColumns(columns: 2) { averageAndMaximum(heartRate) }
                     .frame(maxWidth: .infinity, alignment: .leading)

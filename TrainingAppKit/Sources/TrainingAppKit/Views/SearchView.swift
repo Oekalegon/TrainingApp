@@ -74,7 +74,7 @@ struct SearchView: View {
                                     HStack {
                                         WorkoutTemplateRow(entry: entry)
                                         Image(systemName: "chevron.right")
-                                            .font(.footnote.weight(.semibold))
+                                            .appFont(.footnote.weight(.semibold))
                                             .foregroundStyle(.tertiary)
                                             .accessibilityHidden(true)
                                     }
@@ -249,13 +249,13 @@ private struct ResultRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbolName)
-                .font(.title3)
+                .appFont(.title3)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 Text(subtitle)
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
             Spacer()

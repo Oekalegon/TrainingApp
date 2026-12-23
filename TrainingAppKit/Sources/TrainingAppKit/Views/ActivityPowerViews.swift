@@ -86,7 +86,7 @@ struct ActivityPowerZonesTable: View {
                 Text("Time")
                 Text("Share")
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .appFont(.caption).foregroundStyle(.secondary)
             ForEach(power.zoneRows) { row in
                 Divider()
                 GridRow {
@@ -105,7 +105,7 @@ struct ActivityPowerZonesTable: View {
                     .accessibilityHidden(true)
                 }
                 .lineLimit(1)
-                .font(.subheadline).monospacedDigit()
+                .appFont(.subheadline).monospacedDigit()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -214,7 +214,7 @@ struct ActivityPowerCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 ActivityFigureColumns(columns: 3) { ActivityPowerFigures(power: power) }
                 if let caption = power.perKilogramCaption {
-                    Text(caption).font(.footnote).foregroundStyle(.secondary)
+                    Text(caption).appFont(.footnote).foregroundStyle(.secondary)
                         .accessibilityLabel(power.spokenPerKilogramCaption ?? caption)
                 }
                 chart
@@ -325,7 +325,7 @@ struct ActivityPowerDetailScreen: View {
                 ActivityFigure(label: "Power", value: ActivityPower.wattsNumber(point.watts), unit: "W", font: .title2)
                 Spacer()
                 Text(Duration.seconds(point.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
-                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                    .appFont(.callout).monospacedDigit().foregroundStyle(.secondary)
             } else {
                 ActivityFigureColumns(columns: 3) { ActivityPowerFigures(power: power, font: .title2) }
                     .frame(maxWidth: .infinity, alignment: .leading)

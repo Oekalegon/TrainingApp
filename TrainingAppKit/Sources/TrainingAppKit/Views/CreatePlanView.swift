@@ -75,7 +75,7 @@ struct CreatePlanView: View {
                 }
                 ToolbarItem(placement: .status) {
                     Text("Step \(viewModel.step.rawValue + 1) of \(CreatePlanStep.allCases.count)")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .appFont(.footnote).foregroundStyle(.secondary)
                 }
                 ToolbarItem(placement: Self.footerPlacement) {
                     if viewModel.step == .review {
@@ -170,9 +170,9 @@ private struct RaceRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(race.name).foregroundStyle(.primary)
                         Text("\(race.date.formatted(date: .abbreviated, time: .omitted)) · \(WorkoutBlockCard.distanceText(race.distanceMeters, in: .deviceDefault))")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .appFont(.subheadline).foregroundStyle(.secondary)
                         Label(windowText(state), systemImage: windowSymbol(state))
-                            .font(.footnote).foregroundStyle(state == .inWindow ? Color.secondary : Color.orange)
+                            .appFont(.footnote).foregroundStyle(state == .inWindow ? Color.secondary : Color.orange)
                     }
                     Spacer(minLength: 0)
                 }
@@ -222,7 +222,7 @@ private struct ParadigmStep: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(paradigm.name).foregroundStyle(.primary)
-                                Text(Self.blurb(for: paradigm)).font(.subheadline).foregroundStyle(.secondary)
+                                Text(Self.blurb(for: paradigm)).appFont(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if viewModel.paradigm.name == paradigm.name {
@@ -244,7 +244,7 @@ private struct ParadigmStep: View {
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                     }
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Warning. The approach is calibrated for a marathon, your race is a different distance.")
                 }
@@ -296,7 +296,7 @@ private struct PreferencesStep: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(weekday.displayName)
-                            Text(editor.shown.summary(on: weekday)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(editor.shown.summary(on: weekday)).appFont(.subheadline).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -413,7 +413,7 @@ private struct ReviewStep: View {
                 .disabled(viewModel.isBusy || !viewModel.isReadyToGenerate)
                 if let failure = viewModel.failure {
                     Label(failure, systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline).foregroundStyle(.red)
+                        .appFont(.subheadline).foregroundStyle(.red)
                         .accessibilityLabel("Error. \(failure)")
                 }
             } footer: {
@@ -441,25 +441,25 @@ private struct SummarySections: View {
             }
         }
         if let note = summary.calibrationNote {
-            Section { Label(note, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.orange) }
+            Section { Label(note, systemImage: "exclamationmark.triangle.fill").appFont(.subheadline).foregroundStyle(.orange) }
         }
         if !summary.compromises.isEmpty {
             Section("Compromises") {
-                ForEach(summary.compromises, id: \.self) { Text($0).font(.subheadline) }
+                ForEach(summary.compromises, id: \.self) { Text($0).appFont(.subheadline) }
             }
         }
         if !summary.risks.isEmpty {
             Section("Risks") {
-                ForEach(summary.risks, id: \.self) { Label($0, systemImage: "exclamationmark.octagon.fill").font(.subheadline).foregroundStyle(.red) }
+                ForEach(summary.risks, id: \.self) { Label($0, systemImage: "exclamationmark.octagon.fill").appFont(.subheadline).foregroundStyle(.red) }
             }
         }
         if !summary.warnings.isEmpty {
             Section("Warnings") {
-                ForEach(summary.warnings, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(.orange) }
+                ForEach(summary.warnings, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").appFont(.subheadline).foregroundStyle(.orange) }
             }
         }
         if summary.compromises.isEmpty, summary.risks.isEmpty, summary.warnings.isEmpty {
-            Section { Label("The guardrails found nothing to flag.", systemImage: "checkmark.circle").font(.subheadline) }
+            Section { Label("The guardrails found nothing to flag.", systemImage: "checkmark.circle").appFont(.subheadline) }
         }
     }
 }
@@ -472,7 +472,7 @@ private struct ProblemRow: View {
         if let text {
             Section {
                 Label(text, systemImage: "exclamationmark.circle")
-                    .font(.subheadline).foregroundStyle(.red)
+                    .appFont(.subheadline).foregroundStyle(.red)
                     .accessibilityLabel("Needs attention. \(text)")
             }
         }

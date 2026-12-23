@@ -156,7 +156,7 @@ struct WorkoutAddCardLabel: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbolName)
-                .font(.title3)
+                .appFont(.title3)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             Text(title)
@@ -194,7 +194,7 @@ struct WorkoutRepeatHeader: View {
                         .accessibilityHidden(true)
                     Text(parameterName)
                 }
-                .font(.subheadline)
+                .appFont(.subheadline)
             } else {
                 Text(count)
             }
@@ -222,13 +222,13 @@ struct WorkoutStepCardView: View {
         // The icon is lined up with the title's first line and drawn at its size, not centred on the card.
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: step.kind.symbolName)
-                .font(.headline)
+                .appFont(.headline)
                 .foregroundStyle(step.end.tint)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.title)
-                    .font(.headline)
+                    .appFont(.headline)
                 // What ends the step on the left and its target on the right, on one line of one
                 // size, so they share a baseline rather than the target centring on the whole card.
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -253,7 +253,7 @@ struct WorkoutStepCardView: View {
                         }
                     }
                 }
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.secondary)
                 // What was recorded (MVP2-146), in the title's column, so it lines up with the title.
                 if let actual = step.actual {
@@ -261,7 +261,7 @@ struct WorkoutStepCardView: View {
                         .padding(.top, 6)
                 } else if step.isNotRecorded {
                     Text("Not recorded")
-                        .font(.footnote)
+                        .appFont(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.top, 4)
                 }

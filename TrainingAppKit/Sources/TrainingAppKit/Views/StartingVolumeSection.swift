@@ -17,7 +17,7 @@ struct StartingVolumeSection: View {
                     .accessibilityHidden(true)
             }
             if let message = draft.message {
-                Text(message).font(.footnote).foregroundStyle(.red)
+                Text(message).appFont(.footnote).foregroundStyle(.red)
             }
         } header: {
             Text("Starting Weekly Volume")

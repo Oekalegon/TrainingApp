@@ -14,9 +14,9 @@ struct EmptyStateView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
             Text("No training data yet")
-                .font(.headline)
+                .appFont(.headline)
             Text("Connect Health data to import your workouts and see your training load.")
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button(action: connect) {

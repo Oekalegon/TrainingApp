@@ -17,7 +17,7 @@ struct ActivityJoinedCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Joined from \(components.count) parts").font(.headline)
+            Text("Joined from \(components.count) parts").appFont(.headline)
             ForEach(components) { piece in
                 LabeledContent(
                     piece.start.formatted(timeFormat),
@@ -26,7 +26,7 @@ struct ActivityJoinedCard: View {
                 .foregroundStyle(.secondary)
             }
             Text(footnote)
-                .font(.caption)
+                .appFont(.caption)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)

@@ -27,18 +27,18 @@ struct PermissionBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbolName)
-                .font(.title3)
+                .appFont(.title3)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
+                    .appFont(.subheadline.weight(.semibold))
                 Text(message)
-                    .font(.footnote)
+                    .appFont(.footnote)
                     .foregroundStyle(.black.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
                 // A 44 pt tall hit area: the banner's main action, in small text.
                 Button(actionTitle, action: onAction)
-                    .font(.footnote.weight(.semibold))
+                    .appFont(.footnote.weight(.semibold))
                     .underline()
                     .buttonStyle(.plain)
                     .frame(minHeight: 44, alignment: .leading)
@@ -50,7 +50,7 @@ struct PermissionBanner: View {
             // banner doesn't grow to fit it.
             Button(dismissLabel, systemImage: "xmark", action: onDismiss)
                 .labelStyle(.iconOnly)
-                .font(.footnote.weight(.semibold))
+                .appFont(.footnote.weight(.semibold))
                 .foregroundStyle(.black.opacity(0.6))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())

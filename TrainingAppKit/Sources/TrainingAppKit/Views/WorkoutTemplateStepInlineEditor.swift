@@ -61,12 +61,12 @@ struct WorkoutTemplateStepInlineEditor: View {
             Button(action: onCollapse) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: step.kind.symbolName)
-                        .font(.headline)
+                        .appFont(.headline)
                         .foregroundStyle(card.end.tint)
                         .frame(width: 28)
                         .accessibilityHidden(true)
                     Text(step.kind.displayName)
-                        .font(.headline)
+                        .appFont(.headline)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Image(systemName: "chevron.up")

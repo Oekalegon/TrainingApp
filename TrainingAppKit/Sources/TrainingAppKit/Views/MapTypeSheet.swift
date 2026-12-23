@@ -70,13 +70,13 @@ struct MapTypeSheet: View {
                     .overlay(alignment: .bottomTrailing) {
                         if isSelected {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.title3)
+                                .appFont(.title3)
                                 .foregroundStyle(.white, Color.accentColor)
                                 .padding(6)
                                 .accessibilityHidden(true)
                         }
                     }
-                Text(type.title).font(.footnote).foregroundStyle(isSelected ? Color.accentColor : .primary)
+                Text(type.title).appFont(.footnote).foregroundStyle(isSelected ? Color.accentColor : .primary)
             }
             // The picture doesn't take touches (it is a map), so the whole tile is what the button is.
             .contentShape(Rectangle())

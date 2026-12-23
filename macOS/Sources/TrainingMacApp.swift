@@ -12,7 +12,10 @@ struct TrainingMacApp: App {
             PlanningWindowView(session: session)
         }
         // Hill Shading and Contour Lines in the View menu (IOS-165).
-        .commands { MapTerrainCommands() }
+        .commands {
+            TextSizeCommands()
+            MapTerrainCommands()
+        }
         // The server for Claude (KIT-18).
         Settings {
             ServerSettingsView(session: session)

@@ -13,7 +13,7 @@ struct WatchScreenItemBullets: View {
                     Text("•").accessibilityHidden(true)
                     Text(item.title)
                 }
-                .font(.footnote)
+                .appFont(.footnote)
             }
         }
     }

@@ -18,6 +18,8 @@ import TrainingCore
 struct CourseDrawingView: View {
     let library: MapLibrary
     let courses: CoursesViewModel
+    /// In the Mac's main content rather than a sheet: Cancel and Save are under the map, not in a toolbar.
+    var isEmbedded = false
     /// Called with the saved course, or `nil` when the drawing was cancelled.
     let onDone: (Course?) -> Void
     @State private var drawing: CourseDrawing
@@ -52,8 +54,12 @@ struct CourseDrawingView: View {
     }
 
     /// Changing `course`.
-    init(library: MapLibrary, courses: CoursesViewModel, editing course: Course, onDone: @escaping (Course?) -> Void) {
+    init(
+        library: MapLibrary, courses: CoursesViewModel, editing course: Course, isEmbedded: Bool = false,
+        onDone: @escaping (Course?) -> Void
+    ) {
         self.library = library
+        self.isEmbedded = isEmbedded
         self.courses = courses
         self.start = nil
         self.onDone = onDone
@@ -62,6 +68,44 @@ struct CourseDrawingView: View {
     }
 
     var body: some View {
+        Group {
+            if isEmbedded {
+                VStack(spacing: 0) {
+                    mapLayer
+                    CourseDrawingBar(drawing: drawing, system: system)
+                    HStack {
+                        Spacer()
+                        cancelButton
+                        saveButton.buttonStyle(.borderedProminent)
+                    }
+                    .padding([.horizontal, .bottom])
+                    .background(.bar)
+                }
+            } else {
+                sheet
+            }
+        }
+        .confirmationDialog("Discard this course?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { onDone(nil) }
+            Button("Keep Drawing", role: .cancel) {}
+        }
+        .alert("Name the Course", isPresented: $isNaming) {
+            TextField("Name", text: $name)
+            Button("Save") { save() }
+                .disabled(!CoursesViewModel.isValidName(name))
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Couldn't Save", isPresented: Binding(
+            get: { saveError != nil }, set: { if !$0 { saveError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveError ?? "")
+        }
+        .task { open() }
+    }
+
+    private var sheet: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 mapLayer
@@ -72,38 +116,24 @@ struct CourseDrawingView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        if drawing.hasChanges { isConfirmingDiscard = true } else { onDone(nil) }
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { isNaming = true }
-                        .disabled(!drawing.canSave || isSaving || (drawing.original != nil && !drawing.hasChanges && name == drawing.original?.name))
-                }
-            }
-            .confirmationDialog("Discard this course?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { onDone(nil) }
-                Button("Keep Drawing", role: .cancel) {}
-            }
-            .alert("Name the Course", isPresented: $isNaming) {
-                TextField("Name", text: $name)
-                Button("Save") { save() }
-                    .disabled(!CoursesViewModel.isValidName(name))
-                Button("Cancel", role: .cancel) {}
-            }
-            .alert("Couldn't Save", isPresented: Binding(
-                get: { saveError != nil }, set: { if !$0 { saveError = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(saveError ?? "")
+                ToolbarItem(placement: .cancellationAction) { cancelButton }
+                ToolbarItem(placement: .confirmationAction) { saveButton }
             }
         }
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 560)
         #endif
-        .task { open() }
+    }
+
+    private var cancelButton: some View {
+        Button("Cancel") {
+            if drawing.hasChanges { isConfirmingDiscard = true } else { onDone(nil) }
+        }
+    }
+
+    private var saveButton: some View {
+        Button("Save") { isNaming = true }
+            .disabled(!drawing.canSave || isSaving || (drawing.original != nil && !drawing.hasChanges && name == drawing.original?.name))
     }
 
     @ViewBuilder
@@ -198,7 +228,7 @@ private struct CourseDrawingBar: View {
             }
             .labelStyle(.iconOnly)
             Text(CourseDrawingPlan.hint(anchorCount: drawing.anchors.count, selected: drawing.selected))
-                .font(.footnote)
+                .appFont(.footnote)
                 .foregroundStyle(.secondary)
         }
         .padding()
@@ -207,8 +237,8 @@ private struct CourseDrawingBar: View {
 
     private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.headline).monospacedDigit()
+            Text(title).appFont(.caption).foregroundStyle(.secondary)
+            Text(value).appFont(.headline).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }

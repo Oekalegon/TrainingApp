@@ -66,7 +66,7 @@ struct HeartRateZoneBarChartView: View {
             .foregroundStyle(entry.zone.color)
             .annotation(position: .trailing) {
                 Text(Self.percentageText(entry.minutes, of: total))
-                    .font(.caption2)
+                    .appFont(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
@@ -117,7 +117,7 @@ struct HeartRateZoneBarChartView: View {
                     ForEach(HeartRateZone.allCases, id: \.self) { zone in
                         if let y = proxy.position(forY: zone.shortLabel) {
                             Text(zone.shortLabel)
-                                .font(.caption2)
+                                .appFont(.caption2)
                                 .foregroundStyle(.secondary)
                                 .frame(width: Self.leadingLabelWidth - 6, alignment: .trailing)
                                 .position(x: plotArea.minX - Self.leadingLabelWidth / 2, y: plotArea.minY + y)

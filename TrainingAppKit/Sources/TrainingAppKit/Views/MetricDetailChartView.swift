@@ -334,7 +334,7 @@ struct FitnessTrendDetailChartView: View {
                         .fill(lineColor(for: kind))
                         .frame(width: isEmphasized ? 16 : 10, height: isEmphasized ? 3 : 1)
                     Text(kind.name)
-                        .font(.caption2)
+                        .appFont(.caption2)
                         .foregroundStyle(isEmphasized ? .primary : .secondary)
                 }
             }

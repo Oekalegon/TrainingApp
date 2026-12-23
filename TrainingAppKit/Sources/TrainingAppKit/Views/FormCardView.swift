@@ -77,10 +77,10 @@ struct FormCardView: View {
             if let figures = card.figures {
                 // The zone is named, so that its colour isn't the only sign.
                 Text("\(Text(figures.zone.label).foregroundStyle(figures.zone.color)) \(FormCard.formText(figures.form))")
-                    .font(.title.bold())
+                    .appFont(.title.bold())
             } else {
                 Text("–")
-                    .font(.title.bold())
+                    .appFont(.title.bold())
                     .foregroundStyle(.secondary)
             }
         }
@@ -99,7 +99,7 @@ struct FormCardView: View {
         VStack(alignment: alignment, spacing: 2) {
             caption(name)
             Text(value.map { FormCard.loadText($0) } ?? "–")
-                .font(.headline.monospacedDigit())
+                .appFont(.headline.monospacedDigit())
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
@@ -112,7 +112,7 @@ struct FormCardView: View {
         VStack(alignment: .leading, spacing: 2) {
             caption(total.title)
             Text(total.doneText())
-                .font(.title3.bold().monospacedDigit())
+                .appFont(.title3.bold().monospacedDigit())
                 .fixedSize(horizontal: !wraps, vertical: false)
             caption(total.plannedText())
                 .fixedSize(horizontal: !wraps, vertical: false)
@@ -126,7 +126,7 @@ struct FormCardView: View {
 
     private func caption(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .appFont(.caption)
             .foregroundStyle(.secondary)
     }
 }

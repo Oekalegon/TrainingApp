@@ -60,19 +60,19 @@ struct TemplateMatchesView: View {
     private func rowView(_ row: Row) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(row.workout.name).font(.headline)
+                Text(row.workout.name).appFont(.headline)
                 Spacer()
                 Text(row.date.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary)
             }
             Text("Template: \(row.workout.templateID.map { String($0.uuidString.prefix(8)) } ?? "none")")
-                .font(.caption)
-            Text(parameters(of: row.workout)).font(.caption).foregroundStyle(.secondary)
+                .appFont(.caption)
+            Text(parameters(of: row.workout)).appFont(.caption).foregroundStyle(.secondary)
             if let referenceRow {
                 if referenceRow.id == row.id {
-                    Text("Compared with").font(.caption.weight(.semibold)).foregroundStyle(.tint)
+                    Text("Compared with").appFont(.caption.weight(.semibold)).foregroundStyle(.tint)
                 } else {
                     let result = TemplateMatchDiagnosis.diagnose(row.workout, against: referenceRow.workout)
-                    Text(result.text).font(.caption.weight(.semibold))
+                    Text(result.text).appFont(.caption.weight(.semibold))
                         .foregroundStyle(result == .matches ? Color.green : Color.red)
                 }
             }

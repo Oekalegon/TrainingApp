@@ -24,7 +24,7 @@ struct ActivityZonesTable: View {
                 Text("Time")
                 Text("Share")
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .appFont(.caption).foregroundStyle(.secondary)
             ForEach(rows) { row in
                 // A line above every row, the first under the header; in a Grid a view that is no row spans the columns.
                 Divider()
@@ -46,7 +46,7 @@ struct ActivityZonesTable: View {
                 }
                 // One line each: a table that would wrap doesn't fit, and the one without the range is taken.
                 .lineLimit(1)
-                .font(.subheadline).monospacedDigit()
+                .appFont(.subheadline).monospacedDigit()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

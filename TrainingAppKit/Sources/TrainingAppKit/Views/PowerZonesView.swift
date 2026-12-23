@@ -77,7 +77,7 @@ struct PowerZonesView: View {
             LabeledContent {
                 VStack(alignment: .trailing) {
                     Text("\(Int(entry.thresholdWatts.rounded())) W")
-                    Text(entry.source.displayName).font(.caption).foregroundStyle(.secondary)
+                    Text(entry.source.displayName).appFont(.caption).foregroundStyle(.secondary)
                 }
             } label: {
                 Text(dateText(entry.effectiveDate))

@@ -32,19 +32,19 @@ struct DashboardRaceCardView: View {
             SportBadge(symbolName: "flag.checkered", kind: .done)
             VStack(alignment: .leading, spacing: 2) {
                 Text(race.name)
-                    .font(WorkoutCardStyle.titleFont)
+                    .appFont(WorkoutCardStyle.titleFont)
                     .bold()
                 Text(details)
-                    .font(WorkoutCardStyle.detailFont)
+                    .appFont(WorkoutCardStyle.detailFont)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Image(systemName: race.priority.markerSymbolName)
-                    .font(WorkoutCardStyle.titleFont)
+                    .appFont(WorkoutCardStyle.titleFont)
                     .accessibilityHidden(true)
                 Text(race.daysToGoText(asOf: today, calendar: calendar))
-                    .font(WorkoutCardStyle.detailFont)
+                    .appFont(WorkoutCardStyle.detailFont)
                     .foregroundStyle(.secondary)
             }
         }

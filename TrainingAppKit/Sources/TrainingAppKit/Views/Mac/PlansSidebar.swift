@@ -124,7 +124,7 @@ struct PlansSidebar: View {
 
     private func header(_ title: String) -> some View {
         Text(title)
-            .font(.title3.weight(.semibold))
+            .appFont(.title3.weight(.semibold))
             .foregroundStyle(.primary)
             .lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,7 +134,7 @@ struct PlansSidebar: View {
 
     private func empty(_ text: String) -> some View {
         Text(text)
-            .font(.callout)
+            .appFont(.callout)
             .foregroundStyle(.secondary)
             .selectionDisabled()
     }
@@ -144,9 +144,9 @@ struct PlansSidebar: View {
     private func raceRow(_ race: Race) -> some View {
         Label {
             HStack(spacing: 6) {
-                Text(race.name).lineLimit(1)
+                Text(race.name).appFont(.body).lineLimit(1)
                 Spacer(minLength: 4)
-                Text(viewModel.countdown(to: race)).font(.caption).foregroundStyle(.secondary).fixedSize()
+                Text(viewModel.countdown(to: race)).appFont(.caption).foregroundStyle(.secondary).fixedSize()
             }
         } icon: {
             Image(systemName: race.priority.markerSymbolName)
@@ -164,9 +164,9 @@ struct PlansSidebar: View {
         let summary = goal.summary()
         return Label {
             VStack(alignment: .leading, spacing: 1) {
-                Text(goal.name).lineLimit(1)
+                Text(goal.name).appFont(.body).lineLimit(1)
                 if !summary.isEmpty {
-                    Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(summary).appFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         } icon: {
@@ -185,10 +185,11 @@ struct PlansSidebar: View {
         Label {
             HStack(spacing: 6) {
                 Text(entry.plan.name)
+                    .appFont(.body)
                     .fontWeight(viewModel.shownPlanID == entry.id ? .semibold : .regular)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Text("\(entry.workoutCount)").font(.callout).foregroundStyle(.secondary).fixedSize()
+                Text("\(entry.workoutCount)").appFont(.callout).foregroundStyle(.secondary).fixedSize()
             }
         } icon: {
             Image(systemName: entry.plan.status.symbolName)
@@ -260,12 +261,12 @@ struct PlansSidebar: View {
         let load = role.flatMap { $0 == .build ? nil : $0.rawValue.capitalized } ?? ""
         let title = VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(name).fontWeight(isNow ? .bold : .regular)
+                Text(name).fontWeight(isNow ? .bold : .regular).appFont(.body)
                 if !load.isEmpty {
-                    Text(load).font(.caption).foregroundStyle(.secondary)
+                    Text(load).appFont(.caption).foregroundStyle(.secondary)
                 }
             }
-            Text(viewModel.shortDates(range)).font(.caption).foregroundStyle(.secondary)
+            Text(viewModel.shortDates(range)).appFont(.caption).foregroundStyle(.secondary)
         }
         .lineLimit(1)
         // Not a Label: the icon, the name and the first line of figures stand on one baseline.
@@ -306,7 +307,7 @@ struct PlansSidebar: View {
                 column(done).foregroundStyle(style)
                 column(planned).foregroundStyle(.secondary)
             }
-            .font(.callout)
+            .appFont(.callout)
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()

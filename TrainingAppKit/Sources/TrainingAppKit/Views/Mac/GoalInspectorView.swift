@@ -36,7 +36,7 @@ private struct GoalForm: View {
     var body: some View {
         Form {
             Section {
-                Label(edit.base.name, systemImage: "target").font(.headline)
+                Label(edit.base.name, systemImage: "target").appFont(.headline)
             }
             Section {
                 TextField("Name", text: $edit.draft.name)

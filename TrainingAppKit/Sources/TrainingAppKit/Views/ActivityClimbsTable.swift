@@ -41,7 +41,7 @@ struct ActivityClimbsTable: View {
             Text("Grade")
             if showsEffort { Text(measure.map { $0.style == .pace ? "Pace" : "Speed" } ?? "Time") }
         }
-        .font(.caption).foregroundStyle(.secondary)
+        .appFont(.caption).foregroundStyle(.secondary)
         ForEach(Array(items.enumerated()), id: \.offset) { index, climb in
             Divider()
             GridRow {
@@ -64,7 +64,7 @@ struct ActivityClimbsTable: View {
                 }
                 .accessibilityHidden(true)
             }
-            .font(.subheadline).monospacedDigit()
+            .appFont(.subheadline).monospacedDigit()
             .highlightsStretch(first + index, of: $highlighted)
         }
     }

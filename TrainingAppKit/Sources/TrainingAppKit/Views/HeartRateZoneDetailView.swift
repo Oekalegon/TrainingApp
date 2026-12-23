@@ -100,26 +100,26 @@ struct HeartRateZoneDetailView: View {
         VStack(alignment: .leading, spacing: 2) {
             if selectedChartIndex == 0 {
                 Text("80th Percentile Heart Rate")
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(percentileValueText)
                         .font(.system(size: 40, weight: .bold, design: .rounded))
                     if eightyPercentileBPM != nil {
                         Text("bpm")
-                            .font(.title3.weight(.semibold))
+                            .appFont(.title3.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
                 }
             } else {
                 Text("Low Intensity Training (LIT)")
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(.secondary)
                 Text(lowIntensityValueText)
                     .font(.system(size: 40, weight: .bold, design: .rounded))
             }
             Text(periodDateRangeText)
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,7 +167,7 @@ struct HeartRateZoneDetailView: View {
     private var timeInZoneSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Time in Zone")
-                .font(.title3.weight(.bold))
+                .appFont(.title3.weight(.bold))
                 .padding(.horizontal)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(HeartRateZone.allCases, id: \.self) { zone in
@@ -189,10 +189,10 @@ struct HeartRateZoneDetailView: View {
     private var aboutSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("About Heart Rate Zones")
-                .font(.title3.weight(.bold))
+                .appFont(.title3.weight(.bold))
                 .padding(.horizontal)
             Text(Self.aboutHeartRateZonesText)
-                .font(.subheadline)
+                .appFont(.subheadline)
                 .foregroundStyle(.primary)
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -92,7 +92,7 @@ struct ActivityElevationDetailScreen: View {
                     ActivityElevationFigure(label: "Elevation", meters: selectedPoint?.meters, system: system, font: .title2)
                     Spacer()
                     Text(Duration.seconds(selectedElapsed).formatted(.time(pattern: .hourMinuteSecond)))
-                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .appFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 }
                 // The second row of the figures it replaces, so the chart under it doesn't move.
                 ActivityElevationFigure(label: " ", meters: nil, system: system, font: .title2).hidden()
