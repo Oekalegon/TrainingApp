@@ -1,0 +1,111 @@
+#if os(macOS)
+import Foundation
+import TrainingCore
+import TrainingTools
+
+/// What the athlete sees before approving Claude's draft (KIT-20): how it differs from the current plan.
+struct DraftReview: Equatable {
+    enum Change: Equatable {
+        case added, changed, removed
+
+        var title: String {
+            switch self {
+            case .added: "Added"
+            case .changed: "Changed"
+            case .removed: "Removed"
+            }
+        }
+    }
+
+    struct Row: Identifiable, Equatable {
+        let id: UUID
+        let date: Date
+        let change: Change
+        let title: String
+        /// What it was, for a changed one; the steps, for one with a workout Claude made.
+        let detail: String?
+    }
+
+    /// The draft's revision these rows show: only that is approved.
+    let revision: Int
+    /// The name of the plan the draft would make current, `nil` when it edits the current one.
+    let newPlanName: String?
+    let currentPlanName: String?
+    let workouts: [Row]
+    let cycles: [Row]
+
+    /// Whether there is anything to approve.
+    let isEmpty: Bool
+
+    /// - Parameters:
+    ///   - diff: The draft against the committed plan.
+    ///   - library: The draft's workouts, the committed ones and the new ones.
+    ///   - currentPlanName: The active plan's name, if there is one.
+    ///   - timeZone: The athlete's, which the days are written in.
+    init(diff: SandboxDiff, library: [StructuredWorkout], currentPlanName: String?, timeZone: TimeZone) {
+        revision = diff.revision
+        newPlanName = diff.newPlan?.name
+        self.currentPlanName = currentPlanName
+        isEmpty = diff.isEmpty
+        let byID = Dictionary(library.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let made = Set(diff.workouts.added.map(\.id))
+        func name(_ plan: PlannedActivity) -> String { byID[plan.workoutID]?.name ?? "Unknown workout" }
+        func steps(_ plan: PlannedActivity) -> String? {
+            made.contains(plan.workoutID) ? byID[plan.workoutID].map { "New workout: \(Self.summary($0))" } : nil
+        }
+        func load(_ value: Double?) -> String { value.map { "load \(Int($0.rounded()))" } ?? "estimated load" }
+        func was(_ old: PlannedActivity, _ new: PlannedActivity) -> String? {
+            var parts: [String] = []
+            if old.date != new.date { parts.append("on \(Self.day(old.date, in: timeZone))") }
+            if old.workoutID != new.workoutID { parts.append(name(old)) }
+            if old.expectedLoadOverride != new.expectedLoadOverride { parts.append(load(old.expectedLoadOverride)) }
+            if old.courseID != new.courseID { parts.append(old.courseID == nil ? "without a course" : "with another course") }
+            let text = parts.isEmpty ? nil : "Was \(parts.joined(separator: ", "))"
+            let lines = [text, old.workoutID != new.workoutID ? steps(new) : nil].compactMap { $0 }
+            return lines.isEmpty ? nil : lines.joined(separator: "\n")
+        }
+
+        var rows = diff.plans.added.map {
+            Row(id: $0.id, date: $0.date, change: .added, title: name($0), detail: steps($0))
+        }
+        // A workout whose cycle alone differs looks the same to the athlete: new cycles change them all.
+        rows += zip(diff.plans.previous, diff.plans.modified).compactMap { old, new in
+            was(old, new).map { Row(id: new.id, date: new.date, change: .changed, title: name(new), detail: $0) }
+        }
+        rows += diff.plans.removed.map {
+            Row(id: $0.id, date: $0.date, change: .removed, title: name($0), detail: nil)
+        }
+        workouts = rows.sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+
+        func cycle(_ cycle: TrainingCycle, _ change: Change) -> Row {
+            Row(
+                id: cycle.id, date: cycle.dateRange.lowerBound, change: change, title: cycle.name,
+                detail: "Until \(Self.day(cycle.dateRange.upperBound, in: timeZone))")
+        }
+        cycles = (diff.cycles.added.map { cycle($0, .added) } + diff.cycles.modified.map { cycle($0, .changed) }
+            + diff.cycles.removed.map { cycle($0, .removed) })
+            .sorted { ($0.date, $0.title) < ($1.date, $1.title) }
+    }
+
+    /// A day as the review writes it, with its year when that isn't `today`'s.
+    static func day(_ date: Date, in timeZone: TimeZone, today: Date = .now) -> String {
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        if !calendar.isDate(date, equalTo: today, toGranularity: .year) { style = style.year() }
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
+
+    /// A workout's steps in a line, such as `10:00, 6 × (800 m Z4, 2:00), 10:00`.
+    static func summary(_ workout: StructuredWorkout) -> String {
+        workout.blocks.map { block in
+            let steps = block.steps.map { step in
+                [WorkoutBlockCard.goalText(step.goal), step.target.map { WorkoutBlockCard.targetText($0) }]
+                    .compactMap { $0 }.joined(separator: " ")
+            }.joined(separator: ", ")
+            return block.repetitions > 1 ? "\(block.repetitions) × (\(steps))" : steps
+        }.joined(separator: ", ")
+    }
+}
+#endif

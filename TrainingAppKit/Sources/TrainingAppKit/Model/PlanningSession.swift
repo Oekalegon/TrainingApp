@@ -2,6 +2,10 @@ import Foundation
 import GeoCore
 import Observation
 import TrainingCore
+#if os(macOS)
+// The tools are a dependency of the Mac build only.
+import TrainingTools
+#endif
 
 /// What the Mac planning app runs on (MAC-100, `docs/design/mac-app.md`): the model on the app's
 /// stores, opened once and used by the calendar window, and the direct link the
@@ -59,6 +63,34 @@ public final class PlanningSession {
     private var isOpening = false
     /// The pieces of a joined workout, from what the iPhone sent (APP-78); `nil` without the link's files.
     private var joinedParts: (@Sendable (UUID) async -> [JoinedPart])?
+
+    #if os(macOS)
+    /// Claude's draft, while there is one and the server is on (KIT-20).
+    var draftReview: DraftReview? {
+        guard let server, case .running = server.state else { return nil }
+        return server.drafts.review
+    }
+
+    /// The time zone the athlete's days are written in.
+    var athleteTimeZone: TimeZone {
+        if case .ready(let viewModel) = state { viewModel.model.athlete.timeZone } else { .current }
+    }
+
+    /// Writes the draft the athlete reviewed and reloads the calendar. The iPhone gets it through iCloud, and only then
+    /// can it be scheduled on the Watch.
+    func approveDraft(revision: Int, asOf today: Date = .now) async throws {
+        guard let server, case .running = server.state, case .ready(let viewModel) = state else {
+            throw PlanSandboxError.closed
+        }
+        try await server.drafts.approve(revision: revision, on: viewModel.model, today: today)
+        await viewModel.load(asOf: today)
+        await viewModel.reloadLibrary()
+    }
+
+    func discardDraft() async {
+        await server?.drafts.discard()
+    }
+    #endif
 
     /// A session on the app's own stores, synced through iCloud, with the link to the iPhone.
     public convenience init() {

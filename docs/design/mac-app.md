@@ -627,7 +627,8 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
   copies and replaces the token. The choice is kept in the default `trainingServerEnabled`; the first time, a dialog says
   what switching on means. A new token restarts the server, which disconnects clients.
 - Listens on `127.0.0.1:8765` only, so the entitlements include `com.apple.security.network.server`.
-- Read tools only, on the model the window shows, with the athlete profile the iPhone sent. Without a profile, a call says to
+- The read tools and the draft tools (KIT-20, below), on the model the window shows, with the athlete profile the iPhone
+  sent. Without a profile, a call says to
   link the iPhone, instead of answering with the placeholder's thresholds.
 - Every result says how current the data is (KIT-25, `dataAsOf`): the newest activity's start, and when a session with the
   iPhone last ended well (`MacLinkViewModel`, kept in the default `macLinkLastLinked`; a session that brought nothing counts).
@@ -644,6 +645,19 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
 **Seen working** (debug build on sample data, 2026-12-22): the sandboxed app listens on `127.0.0.1:8765`; requests without the
 token, with a browser `Origin`, with a foreign `Host` or over the network address get nothing. A tool call with the right token
 is covered by tests only.
+
+### Approving Claude's draft (KIT-20)
+
+The server also serves the draft tools (TrainingKit's `training-mcp-server.md` §5). `DraftSession` holds the one `PlanSandbox`
+of the server session and reads it again after every tool call.
+
+- While there is something drafted **and the server is on**, a banner over the planning window says so. **Review…** opens a
+  sheet with the planned workouts added, changed (with what they were) and removed, and the cycles; a workout Claude made
+  shows its steps. A new plan says that approving makes it the current plan and keeps the old one.
+- **Approve** writes the draft to the app's stores and reloads the calendar; **Discard** (asked once) drops it; **Later**
+  leaves it waiting. Approving is refused if the draft or the plan changed after it was shown, and says why.
+- Nothing is scheduled on the Watch from the draft: the iPhone gets the approved plan through iCloud like any other change.
+- Switching the server off drops the draft, as does quitting. Making a new token doesn't.
 
 ## Build order
 

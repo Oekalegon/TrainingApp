@@ -8,7 +8,7 @@ import TrainingToolsMCP
 
 /// The server inside the Mac app that Claude reads the training data from (KIT-14, TrainingKit's
 /// `docs/design/training-mcp-server.md`): TrainingKit's listener on `127.0.0.1`, with the read tools on the app's
-/// own model.
+/// own model and the tools that draft a plan for the athlete to approve (KIT-20, ``DraftSession``).
 ///
 /// Off unless switched on in the app's Settings (KIT-18, ``ServerSettingsView``). Changes are applied one at a time, in
 /// the order they were asked for, so switching quickly cannot leave a listener behind.
@@ -35,6 +35,8 @@ final class TrainingServer {
     /// Whether switching on still has to be explained.
     private(set) var needsConsent: Bool
     private(set) var listener: LocalMCPServer?
+    /// What Claude drafts.
+    let drafts = DraftSession()
     private let secrets: any LinkSecretStoring
     private let port: UInt16
     private let defaults: UserDefaults
@@ -86,6 +88,7 @@ final class TrainingServer {
                 await server.start()
             } else {
                 await server.stopListening()
+                await server.drafts.discard()
             }
         }
     }
@@ -144,7 +147,7 @@ final class TrainingServer {
         guard isEnabled, listener == nil, let model else { return }
         state = .starting
         do {
-            let server = Self.mcpServer(model: model, log: log, lastPhoneLink: { [defaults] in
+            let server = Self.mcpServer(model: model, drafts: drafts, log: log, lastPhoneLink: { [defaults] in
                 defaults.object(forKey: MacLinkViewModel.lastLinkedKey) as? Date
             })
             let handler = MCPHTTPHandler(server: server, token: try token())
@@ -197,28 +200,36 @@ final class TrainingServer {
         return token
     }
 
-    /// The read tools on the model `model` gives.
+    /// The read and draft tools on the model `model` gives.
     static func mcpServer(
-        model: @escaping @MainActor @Sendable () -> TrainingModel?, log: ToolCallLog? = nil,
+        model: @escaping @MainActor @Sendable () -> TrainingModel?, drafts: DraftSession = DraftSession(),
+        log: ToolCallLog? = nil,
         lastPhoneLink: @escaping @MainActor @Sendable () -> Date? = { nil }
     ) -> MCPServer {
         MCPServer(
-            registry: .trainingReadTools(),
+            registry: .trainingTools(),
             info: .init(
                 name: "training",
                 instructions: "The athlete's own training data, read from their Mac. Use the tools for every figure; "
                     + "do not calculate load or fitness yourself. Workouts reach the Mac only when the iPhone app sends "
                     + "them, so the latest days may be missing: check dataAsOf in the results, and say how current the data "
-                    + "is before judging recent days. A link with the iPhone doesn't prove that everything was sent."
+                    + "is before judging recent days. A link with the iPhone doesn't prove that everything was sent. "
+                    + "You can draft changes to the plan; nothing changes until the athlete approves the draft in the Mac "
+                    + "app, so say that it waits there, and never that the plan has changed. The read tools keep showing "
+                    + "the approved plan; diff_sandbox shows the draft."
             ),
-            onCall: { await log?.record($0) },
-            context: { try await context(of: model, today: .now, lastPhoneLink: await lastPhoneLink()) }
+            onCall: { call in
+                await log?.record(call)
+                await drafts.update(on: await model())
+            },
+            context: { try await context(of: model, drafts: drafts, today: .now, lastPhoneLink: await lastPhoneLink()) }
         )
     }
 
     /// What one tool call reads.
     static func context(
-        of model: @MainActor @Sendable () -> TrainingModel?, today: Date, lastPhoneLink: Date? = nil
+        of model: @MainActor @Sendable () -> TrainingModel?, drafts: DraftSession = DraftSession(), today: Date,
+        lastPhoneLink: Date? = nil
     ) async throws -> ToolContext {
         guard let (stores, athlete) = await MainActor.run(body: { model().map { ($0.stores, $0.athlete) } }) else {
             throw Unavailable.stillOpening
@@ -227,9 +238,7 @@ final class TrainingServer {
         guard athlete.sex != .unspecified || !athlete.heartRateZoneHistory.isEmpty else { throw Unavailable.noProfile }
         var reading = stores
         reading.athleteStore = FixedAthleteStore(athlete: athlete)
-        // Only the tools that change a plan use the sandbox, and none is served yet, so it reads as little as it can.
-        // KIT-20 keeps one for the session instead.
-        let sandbox = try await PlanSandbox(snapshotOf: reading, range: today...today)
+        let sandbox = try await drafts.sandbox(on: reading, today: today)
         return ToolContext(
             stores: reading, sandbox: sandbox, today: today, athlete: athlete, lastPhoneLink: lastPhoneLink)
     }
@@ -254,7 +263,7 @@ private struct FixedAthleteStore: AthleteStore {
 
     func athleteProfile() async throws -> AthleteProfile? { athlete }
 
-    /// The server only reads.
+    /// The server never saves the profile.
     func save(_ profile: AthleteProfile) async throws { throw CocoaError(.featureUnsupported) }
 
     func importAnchor() async throws -> ImportAnchor? { nil }
