@@ -868,6 +868,50 @@ struct MonthCalendarViewModelTests {
         #expect(!viewModel.hasUnreadImports)
     }
 
+    @Test("The session's calendar sees an import that ended since it was read")
+    func sessionCountsImports() async {
+        let session = PlanningSession {
+            let store = InMemoryStore()
+            return TrainingModel(
+                stores: StoreSet(
+                    activityStore: store, planStore: store, workoutStore: store,
+                    cycleStore: store, raceStore: store, athleteStore: store
+                ),
+                athlete: .fixture()
+            )
+        }
+        await session.open(asOf: today)
+        guard case .ready(let viewModel) = session.state else { Issue.record("Not ready"); return }
+        #expect(!viewModel.hasUnreadImports)
+
+        session.download.record(CloudImport.Progress(id: UUID(), hasEnded: true, succeeded: true))
+
+        #expect(viewModel.hasUnreadImports)
+    }
+
+    @Test("an import stays unread when the calendar couldn't be read")
+    func failedLoadKeepsImportUnread() async {
+        let store = InMemoryStore()
+        let activities = FailingActivityStore(base: store)
+        await activities.setFailsRangeReads(true)
+        let viewModel = MonthCalendarViewModel(
+            model: TrainingModel(
+                stores: StoreSet(
+                    activityStore: activities, planStore: store, workoutStore: store,
+                    cycleStore: store, raceStore: store, athleteStore: store
+                ),
+                athlete: .fixture()
+            ),
+            today: today
+        )
+        viewModel.finishedImports = { 1 }
+
+        await viewModel.load(asOf: today)
+
+        #expect(viewModel.errorMessage != nil)
+        #expect(viewModel.hasUnreadImports)
+    }
+
     @Test("A session opens once, and tries again after a failure")
     func session() async throws {
         struct Broken: Error {}

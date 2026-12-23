@@ -272,11 +272,13 @@ public final class MonthCalendarViewModel {
         while loaded != month {
             loaded = month
             do {
-                // Before the read: an import that ends during it is read again.
-                readImports = finishedImports()
+                // Taken before the read, so an import that ends during it is read again.
+                let imports = finishedImports()
                 // The graph's days, which take in the grid's.
                 let range = graphRange()
                 try await model.load(in: range, asOf: today)
+                // Only once read: after a failure the calendar coming back tries again.
+                readImports = imports
                 let history = try await linkedHistory(before: range)
                 uploaded = history.uploaded
                 try await reloadRacesAndGoals()
