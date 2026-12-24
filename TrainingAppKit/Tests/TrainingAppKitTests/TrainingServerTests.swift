@@ -164,6 +164,55 @@ struct TrainingServerTests {
         #expect(String(decoding: reply, as: UTF8.self).contains(#"\"lastPhoneLink\""#))
     }
 
+    @Test("a race a client adds or changes is saved through the model, and the screens are told (APP-79)")
+    func raceWrites() async throws {
+        let model = try await model()
+        var changes = 0
+        let server = TrainingServer.mcpServer(model: { model }, racesChanged: { changes += 1 })
+        func call(_ name: String, _ arguments: String) async throws -> String {
+            let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\#(name)","arguments":\#(arguments)}}"#
+            return String(decoding: try #require(await server.handle(Data(message.utf8))), as: UTF8.self)
+        }
+
+        let date = Date.now.addingTimeInterval(60 * 86_400).formatted(.iso8601.year().month().day())
+        let added = try await call(
+            "add_race", #"{"name":"Ten","date":"\#(date)","priority":"primary","distanceMeters":10000}"#)
+        #expect(added.contains(#""isError":false"#), "\(added)")
+        // In what the app shows, not only in the store.
+        let race = try #require(model.races.first)
+        #expect(race.name == "Ten" && changes == 1)
+
+        let updated = try await call("update_race", #"{"id":"\#(race.id)","priority":"secondary"}"#)
+        #expect(updated.contains(#""isError":false"#), "\(updated)")
+        #expect(model.races.map(\.priority) == [.secondary] && changes == 2)
+
+        let listed = try await call("list_courses", "{}")
+        #expect(listed.contains(#""isError":false"#), "\(listed)")
+    }
+
+    @Test("the calendar's list of races shows one a client added (APP-79)")
+    func calendarFollows() async throws {
+        let model = try await model()
+        let session = PlanningSession(makeModel: { model })
+        let server = TrainingServer(secrets: MemorySecrets(), port: 0, defaults: try defaults(enabled: true))
+        session.server = server
+        await session.open()
+        guard case .ready(let viewModel) = session.state, case .running(let port) = server.state else {
+            Issue.record("not open: \(server.state)")
+            return
+        }
+        #expect(viewModel.allRaces.isEmpty)
+
+        let date = Date.now.addingTimeInterval(60 * 86_400).formatted(.iso8601.year().month().day())
+        let deliver = ForwardingServer.http(
+            url: URL(string: "http://127.0.0.1:\(port)/mcp")!, token: try server.token(), timeout: 10)
+        let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_race","arguments":{"name":"Ten","date":"\#(date)","priority":"primary","distanceMeters":10000}}}"#
+        let answer = String(decoding: try await deliver(Data(message.utf8)) ?? Data(), as: UTF8.self)
+        #expect(answer.contains(#""isError":false"#), "\(answer)")
+        #expect(viewModel.allRaces.map(\.name) == ["Ten"])
+        await server.stop()
+    }
+
     @Test("without a model or a profile, a call says why")
     func unavailable() async throws {
         await #expect(throws: TrainingServer.Unavailable.stillOpening) {

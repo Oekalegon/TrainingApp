@@ -152,10 +152,16 @@ public final class PlanningSession {
         }
         #if os(macOS)
         // The model of the moment: a new athlete profile replaces it (``received(_:asOf:)``).
-        await server?.startIfEnabled { [weak self] in
-            guard case .ready(let viewModel) = self?.state else { return nil }
-            return viewModel.model
-        }
+        await server?.startIfEnabled(
+            model: { [weak self] in
+                guard case .ready(let viewModel) = self?.state else { return nil }
+                return viewModel.model
+            },
+            // The calendar keeps its own list of races.
+            racesChanged: { [weak self] in
+                guard case .ready(let viewModel) = self?.state else { return }
+                await viewModel.load()
+            })
         #endif
         // After the calendar: the Keychain and the network mustn't hold it up.
         if let makeLink, link == nil {
