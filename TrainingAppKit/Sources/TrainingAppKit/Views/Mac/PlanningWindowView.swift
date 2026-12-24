@@ -10,13 +10,16 @@ public struct PlanningWindowView: View {
     }
 
     public var body: some View {
-        PlanningSessionContent(session: session) {
-            // A new view model (the iPhone's profile arrived) starts the calendar afresh.
-            MonthCalendarView(viewModel: $0, download: session.download, link: session.link, maps: session.maps, heights: session.heightsProgress)
-                .id(ObjectIdentifier($0))
+        // A stack, not a safe area inset: the calendar's split views draw under one (KIT-20).
+        VStack(spacing: 0) {
+            // Claude's draft waiting for approval.
+            DraftBanner(session: session)
+            PlanningSessionContent(session: session) {
+                // A new view model (the iPhone's profile arrived) starts the calendar afresh.
+                MonthCalendarView(viewModel: $0, download: session.download, link: session.link, maps: session.maps, heights: session.heightsProgress)
+                    .id(ObjectIdentifier($0))
+            }
         }
-        // Claude's draft waiting for approval (KIT-20).
-        .safeAreaInset(edge: .top, spacing: 0) { DraftBanner(session: session) }
         // The inspector's route maps (MVP4-107, part b).
         .environment(\.activityRouteSource, session.routeSource)
         .frame(minWidth: 760, minHeight: 600)
