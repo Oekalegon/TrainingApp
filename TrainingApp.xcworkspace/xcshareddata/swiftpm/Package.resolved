@@ -1,13 +1,22 @@
 {
-  "originHash" : "00e7b8337c16a6ea796f69cd5b8e329eaa2bdaec91ec0db09e38ab497a1c427f",
+  "originHash" : "0677f2cf088302077b52f524a49d15202f648a86b68be98ebceff5b410b397ea",
   "pins" : [
+    {
+      "identity" : "geomapkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Oekalegon/GeoMapKit.git",
+      "state" : {
+        "branch" : "develop",
+        "revision" : "4936fadd77705bea6356c25d18e46b6b52891143"
+      }
+    },
     {
       "identity" : "trainingkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Oekalegon/TrainingKit.git",
       "state" : {
         "branch" : "develop",
-        "revision" : "4aa23ca94e8e1e646087ee626627145698e66c66"
+        "revision" : "d001b2ad9a6caa743da9d91f2b1163dd06a87c50"
       }
     }
   ],
