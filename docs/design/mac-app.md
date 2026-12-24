@@ -630,6 +630,8 @@ app already has open. Its design and security rules are in TrainingKit's `docs/d
 - The read tools and the draft tools (KIT-20, below), on the model the window shows, with the athlete profile the iPhone
   sent. Without a profile, a call says to
   link the iPhone, instead of answering with the placeholder's thresholds.
+- Which tools there are comes from TrainingKit's `ToolRegistry`, so a new one arrives with a new pin; `get_workout`
+  (KIT-29) gives the steps of library, planned and drafted workouts.
 - Every result says how current the data is (KIT-25, `dataAsOf`): the newest activity's start, and when a session with the
   iPhone last ended well (`MacLinkViewModel`, kept in the default `macLinkLastLinked`; a session that brought nothing counts).
   It is left out until such a session has happened. It doesn't say the Mac has everything: the iPhone also connects only

@@ -164,12 +164,18 @@ struct TrainingServerTests {
         #expect(String(decoding: reply, as: UTF8.self).contains(#"\"lastPhoneLink\""#))
     }
 
-    @Test("a client is offered the tool that gives a workout's steps (KIT-29)")
-    func offersWorkoutSteps() async throws {
-        let server = TrainingServer.mcpServer(model: { nil })
-        let reply = try #require(
-            await server.handle(Data(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.utf8)))
-        #expect(String(decoding: reply, as: UTF8.self).contains(#""name":"get_workout""#))
+    @Test("a client gets the steps of a workout in the app's library (KIT-29)")
+    func workoutSteps() async throws {
+        let model = try await model()
+        let workout = StructuredWorkout(
+            name: "Intervals", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(180))], repetitions: 5)])
+        try await model.stores.workoutStore.upsert([workout])
+        let server = TrainingServer.mcpServer(model: { model })
+        let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_workout","arguments":{"workoutIDs":["\#(workout.id)"]}}}"#
+        let reply = String(decoding: try #require(await server.handle(Data(message.utf8))), as: UTF8.self)
+        #expect(reply.contains(#""isError":false"#), "\(reply)")
+        #expect(reply.contains(#"\"repetitions\":5"#) && reply.contains(#"\"totalTimedSeconds\":900"#), "\(reply)")
     }
 
     @Test("a race a client adds or changes is saved through the model, and the screens are told (APP-79)")
