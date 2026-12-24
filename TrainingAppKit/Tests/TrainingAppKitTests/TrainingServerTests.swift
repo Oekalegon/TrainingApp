@@ -164,6 +164,14 @@ struct TrainingServerTests {
         #expect(String(decoding: reply, as: UTF8.self).contains(#"\"lastPhoneLink\""#))
     }
 
+    @Test("a client is offered the tool that gives a workout's steps (KIT-29)")
+    func offersWorkoutSteps() async throws {
+        let server = TrainingServer.mcpServer(model: { nil })
+        let reply = try #require(
+            await server.handle(Data(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.utf8)))
+        #expect(String(decoding: reply, as: UTF8.self).contains(#""name":"get_workout""#))
+    }
+
     @Test("a race a client adds or changes is saved through the model, and the screens are told (APP-79)")
     func raceWrites() async throws {
         let model = try await model()
