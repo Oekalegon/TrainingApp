@@ -651,7 +651,7 @@ is covered by tests only.
 The server also serves the draft tools (TrainingKit's `training-mcp-server.md` §5). `DraftSession` holds the one `PlanSandbox`
 of the server session and reads it again after every tool call.
 
-- While there is something drafted **and the server is on**, a banner over the planning window says so. **Review…** opens a
+- While there is something drafted **and the server is on**, a banner above the calendar says so and pushes it down. **Review…** opens a
   sheet with the planned workouts added, changed (with what they were) and removed, and the cycles; a workout Claude made
   shows its steps. A new plan says that approving makes it the current plan and keeps the old one.
 - **Approve** writes the draft to the app's stores and reloads the calendar; **Discard** (asked once) drops it; **Later**
