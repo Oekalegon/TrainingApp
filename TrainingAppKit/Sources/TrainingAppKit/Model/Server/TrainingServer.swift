@@ -8,7 +8,8 @@ import TrainingToolsMCP
 
 /// The server inside the Mac app that Claude reads the training data from (KIT-14, TrainingKit's
 /// `docs/design/training-mcp-server.md`): TrainingKit's listener on `127.0.0.1`, with the read tools on the app's
-/// own model and the tools that draft a plan for the athlete to approve (KIT-20, ``DraftSession``).
+/// own model, the tools that draft a plan for the athlete to approve (KIT-20, ``DraftSession``), and the tools that add
+/// and change races, which save at once (APP-79, ``ModelRaceStore``).
 ///
 /// Off unless switched on in the app's Settings (KIT-18, ``ServerSettingsView``). Changes are applied one at a time, in
 /// the order they were asked for, so switching quickly cannot leave a listener behind.
@@ -44,6 +45,7 @@ final class TrainingServer {
     private let log: ToolCallLog?
     /// The model the app shows; `nil` until the stores are open, and nothing listens before that.
     private var model: ModelProvider?
+    private var racesChanged: @MainActor @Sendable () async -> Void = {}
     private var lastChange: Task<Void, Never>?
 
     private static let logger = Logger(subsystem: "TrainingApp", category: "Server")
@@ -69,9 +71,12 @@ final class TrainingServer {
 
     /// Starts listening if the server is switched on and not running yet. A failure is kept in ``state``.
     ///
-    /// - Parameter model: The model the app shows now, asked at every tool call; `nil` while there is none.
-    func startIfEnabled(model: @escaping ModelProvider) async {
+    /// - Parameters:
+    ///   - model: The model the app shows now, asked at every tool call; `nil` while there is none.
+    ///   - racesChanged: Called after a client saved a race, so that what is shown can be read again.
+    func startIfEnabled(model: @escaping ModelProvider, racesChanged: @escaping @MainActor @Sendable () async -> Void = {}) async {
         self.model = model
+        self.racesChanged = racesChanged
         await change { await $0.start() }
     }
 
@@ -149,7 +154,7 @@ final class TrainingServer {
         do {
             let server = Self.mcpServer(model: model, drafts: drafts, log: log, lastPhoneLink: { [defaults] in
                 defaults.object(forKey: MacLinkViewModel.lastLinkedKey) as? Date
-            })
+            }, racesChanged: racesChanged)
             let handler = MCPHTTPHandler(server: server, token: try token())
             let listener = LocalMCPServer(handler: handler, port: port)
             // Set before starting, so that a failure reported straight away is known to be this listener's.
@@ -200,38 +205,47 @@ final class TrainingServer {
         return token
     }
 
-    /// The read and draft tools on the model `model` gives.
+    /// The read, draft and race tools on the model `model` gives.
     static func mcpServer(
         model: @escaping @MainActor @Sendable () -> TrainingModel?, drafts: DraftSession = DraftSession(),
         log: ToolCallLog? = nil,
-        lastPhoneLink: @escaping @MainActor @Sendable () -> Date? = { nil }
+        lastPhoneLink: @escaping @MainActor @Sendable () -> Date? = { nil },
+        racesChanged: @escaping @MainActor @Sendable () async -> Void = {}
     ) -> MCPServer {
-        MCPServer(
-            registry: .trainingTools(),
+        var registry = ToolRegistry.trainingTools()
+        registry.registerRaceWriteTools()
+        return MCPServer(
+            registry: registry,
             info: .init(
                 name: "training",
                 instructions: "The athlete's own training data, read from their Mac. Use the tools for every figure; "
                     + "do not calculate load or fitness yourself. Workouts reach the Mac only when the iPhone app sends "
                     + "them, so the latest days may be missing: check dataAsOf in the results, and say how current the data "
                     + "is before judging recent days. A link with the iPhone doesn't prove that everything was sent. "
-                    + "You can draft changes to the plan; nothing changes until the athlete approves the draft in the Mac "
-                    + "app, so say that it waits there, and never that the plan has changed. The read tools keep showing "
-                    + "the approved plan; diff_sandbox shows the draft."
+                    + "You can draft changes to the plan; the plan doesn't change until the athlete approves the draft in "
+                    + "the Mac app, so say that it waits there, and never that the plan has changed. The read tools keep "
+                    + "showing the approved plan; diff_sandbox shows the draft. Races are the exception: add_race and "
+                    + "update_race save at once, without approval, and no tool deletes a race. Use them only when the "
+                    + "athlete asks, and say what was saved."
             ),
             onCall: { call in
                 await log?.record(call)
                 await drafts.update(on: await model())
             },
-            context: { try await context(of: model, drafts: drafts, today: .now, lastPhoneLink: await lastPhoneLink()) }
+            context: {
+                try await context(
+                    of: model, drafts: drafts, today: .now, lastPhoneLink: await lastPhoneLink(), racesChanged: racesChanged)
+            }
         )
     }
 
     /// What one tool call reads.
     static func context(
         of model: @MainActor @Sendable () -> TrainingModel?, drafts: DraftSession = DraftSession(), today: Date,
-        lastPhoneLink: Date? = nil
+        lastPhoneLink: Date? = nil,
+        racesChanged: @escaping @MainActor @Sendable () async -> Void = {}
     ) async throws -> ToolContext {
-        guard let (stores, athlete) = await MainActor.run(body: { model().map { ($0.stores, $0.athlete) } }) else {
+        guard let (model, stores, athlete) = await MainActor.run(body: { model().map { ($0, $0.stores, $0.athlete) } }) else {
             throw Unavailable.stillOpening
         }
         // The blank profile the Mac runs on before the iPhone's arrived would answer with made-up thresholds.
@@ -239,6 +253,7 @@ final class TrainingServer {
         var reading = stores
         reading.athleteStore = FixedAthleteStore(athlete: athlete)
         let sandbox = try await drafts.sandbox(on: reading, today: today)
+        reading.raceStore = ModelRaceStore(base: stores.raceStore, model: model, onSave: racesChanged)
         return ToolContext(
             stores: reading, sandbox: sandbox, today: today, athlete: athlete, lastPhoneLink: lastPhoneLink)
     }

@@ -164,6 +164,32 @@ struct TrainingServerTests {
         #expect(String(decoding: reply, as: UTF8.self).contains(#"\"lastPhoneLink\""#))
     }
 
+    @Test("a race a client adds or changes is saved through the model, and the screens are told (APP-79)")
+    func raceWrites() async throws {
+        let model = try await model()
+        var changes = 0
+        let server = TrainingServer.mcpServer(model: { model }, racesChanged: { changes += 1 })
+        func call(_ name: String, _ arguments: String) async throws -> String {
+            let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\#(name)","arguments":\#(arguments)}}"#
+            return String(decoding: try #require(await server.handle(Data(message.utf8))), as: UTF8.self)
+        }
+
+        let date = Date.now.addingTimeInterval(60 * 86_400).formatted(.iso8601.year().month().day())
+        let added = try await call(
+            "add_race", #"{"name":"Ten","date":"\#(date)","priority":"primary","distanceMeters":10000}"#)
+        #expect(added.contains(#""isError":false"#), "\(added)")
+        // In what the app shows, not only in the store.
+        let race = try #require(model.races.first)
+        #expect(race.name == "Ten" && changes == 1)
+
+        let updated = try await call("update_race", #"{"id":"\#(race.id)","priority":"secondary"}"#)
+        #expect(updated.contains(#""isError":false"#), "\(updated)")
+        #expect(model.races.map(\.priority) == [.secondary] && changes == 2)
+
+        let listed = try await call("list_courses", "{}")
+        #expect(listed.contains(#""isError":false"#), "\(listed)")
+    }
+
     @Test("without a model or a profile, a call says why")
     func unavailable() async throws {
         await #expect(throws: TrainingServer.Unavailable.stillOpening) {
