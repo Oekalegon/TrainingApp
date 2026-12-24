@@ -109,6 +109,8 @@ struct DraftSessionTests {
     @Test("a draft dropped while its sandbox is being made isn't kept")
     func discardWhileMaking() async throws {
         let model = try await model()
+        // Without a profile the snapshot fails on that first, when it finishes before the discard.
+        try await model.stores.athleteStore.save(model.athlete)
         let drafts = DraftSession()
         let making = Task { try await drafts.sandbox(on: model.stores, today: .now) }
         await Task.yield()
