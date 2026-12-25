@@ -159,7 +159,8 @@ public final class WatchPlanSync {
             return WatchPlannedWorkout(
                 id: plan.id, date: plan.date, name: workout.name, blocks: workout.blocks,
                 typicalDuration: duration.flatMap { $0 > 0 ? $0 : nil }, drainPerHour: drainPerHour,
-                screenSetID: workout.templateID.flatMap { templateSetIDs[$0] } ?? links.setID(forTemplate: workout.templateID))
+                screenSetID: workout.templateID.flatMap { templateSetIDs[$0] } ?? links.setID(forTemplate: workout.templateID),
+                notes: plan.notes)
         }, sentAt: now)
     }
 }

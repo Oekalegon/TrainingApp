@@ -724,6 +724,12 @@ edit mode (date, load override, and — for a workout built from a template, whi
 Delete button at the bottom behind a confirmation alert removes only the plan
 (`TrainingModel.deletePlan`), never the library workout, and its WorkoutKit entry best-effort (§3.5).
 
+**The day's notes** (KIT-37): free-text instructions for what the steps can't say, on the planned activity, not on the
+library workout. The screen shows them in a "Notes" section above the expected figures when there are any. The add and
+edit form has the field (saved trimmed; blank is none), and a notes-only change schedules nothing on the Watch. The Mac's
+info panel edits them in the same fields, saving when the field loses focus, and shows them read-only for a plan that
+can't be edited. The watch app's Today list shows them under the workout's name. A copied planned workout keeps them.
+
 **The plan's course** (IOS-158): below the steps, a section named after the course with its map card (the full map on a
 tap) and an Elevation section with its card (the detail screen on a tap), or "This course has no heights" for one
 without. The course is the plan's own, else that of the most important race on its day

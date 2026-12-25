@@ -712,6 +712,10 @@ private struct PlannedSummaryForm: View {
                     sportTint: detail.intensity?.tint, date: detail.dayText, note: entry.status.note,
                     tags: detail.tags)
             }
+            // A plan that can't be edited still shows its notes; an editable one has them in its fields below (KIT-37).
+            if edit == nil, let notes = detail.plan.notes {
+                Section("Notes") { Text(notes) }
+            }
             ActivityDetailsGrid(
                 figures: detail.figures(summary: summary, ascentMeters: course?.elevation?.stats.gainMeters),
                 footnote: detail.footnote(summary), title: "Expected")

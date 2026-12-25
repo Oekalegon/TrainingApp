@@ -207,6 +207,13 @@ zone 2, the heart rate sometimes goes higher). Decided 2026-12-13: both of the h
 - The footer says the basis: "From your heart rate in 13 similar runs and the steps." or, without history, "From the
   steps, with the time your heart rate takes to rise and fall between them".
 
+## Notes (KIT-37)
+
+A planned workout can carry free-text instructions for its day. The screen shows them in a "Notes" section under the
+title and the Watch banner, above the Expected grid, and only when there are any. They are written in the add and edit
+form (and so in the Mac's info panel, which saves them when the field loses focus), and sent to the watch app's Today
+list. They belong to the planned day, not to the library workout, and a copy of the planned workout keeps them.
+
 ## Tickets
 
 | Ticket | Part | What |

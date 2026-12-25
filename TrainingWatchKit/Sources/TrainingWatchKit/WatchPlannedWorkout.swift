@@ -26,10 +26,14 @@ public struct WatchPlannedWorkout: Identifiable, Sendable, Codable, Hashable {
     /// The id of the run screen set the athlete linked to this workout's template (WATCH-133), or `nil`
     /// for the workout default.
     public var screenSetID: String?
+    /// The plan's instructions for the day (KIT-37), read before starting; `nil` without any. A plan cached before the
+    /// field existed has none.
+    public var notes: String?
 
     public init(
         id: UUID, date: Date, name: String, blocks: [WorkoutBlock],
-        typicalDuration: TimeInterval? = nil, drainPerHour: Double? = nil, screenSetID: String? = nil
+        typicalDuration: TimeInterval? = nil, drainPerHour: Double? = nil, screenSetID: String? = nil,
+        notes: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -38,5 +42,6 @@ public struct WatchPlannedWorkout: Identifiable, Sendable, Codable, Hashable {
         self.typicalDuration = typicalDuration
         self.drainPerHour = drainPerHour
         self.screenSetID = screenSetID
+        self.notes = notes
     }
 }

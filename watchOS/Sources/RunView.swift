@@ -159,7 +159,7 @@ private struct RunControlsPage: View {
     }
 }
 
-/// Today's planned workouts, from the plan the iPhone sent (WATCH-103): each one's name and its
+/// Today's planned workouts, from the plan the iPhone sent (WATCH-103): each one's name, its notes (KIT-37) and its
 /// steps as short lines, and a note when the plan is old, so "no run planned" isn't mistaken for
 /// "the phone hasn't said". Tapping a workout starts a run with its steps (WATCH-104); "Start run"
 /// records a free run. The minute-by-minute timeline moves "today" on at midnight if the app stays open.
@@ -191,6 +191,9 @@ private struct TodayWorkouts: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(planned.name).font(.headline)
+                                if let notes = planned.notes {
+                                    Text(notes).font(.system(size: 12)).foregroundStyle(.secondary)
+                                }
                                 ForEach(Array(WatchWorkoutSummary.lines(for: planned.blocks).enumerated()), id: \.offset) { _, line in
                                     Text(line).font(.system(size: 12))
                                 }
