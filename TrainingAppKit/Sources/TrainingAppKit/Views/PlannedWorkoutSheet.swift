@@ -14,6 +14,7 @@ extension PlanRule {
         case .intensityDistribution: "Intensity distribution"
         case .hardSessionSpacing: "Hard session spacing"
         case .hardSessionsPerMicro: "Hard sessions per micro"
+        case .weekdayPreference: "Running days"
         }
     }
 }
@@ -270,7 +271,7 @@ struct PlannedWorkoutFormFields: View {
                     ForEach(guardrailSummaries) { summary in
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(summary.rule.displayName)
+                                Text(summary.message ?? summary.rule.displayName)
                                 if summary.dayCount > 1 {
                                     Text("\(summary.firstDay.formatted(Self.dayRangeFormat)) – \(summary.lastDay.formatted(Self.dayRangeFormat)) · \(summary.dayCount) days")
                                         .appFont(.caption)

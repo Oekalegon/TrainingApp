@@ -251,4 +251,11 @@ struct PlanIssueTests {
         viewModel.clearShownIssue()
         #expect(viewModel.issueMark(on: issue.firstDay) == nil)
     }
+
+    @Test("a broken running day says what is wrong with it")
+    func weekdayPreference() {
+        #expect(PlanIssue.weekdayTitle(subject: "unavailableDay") == "Run on a day you can't run")
+        #expect(PlanIssue.weekdayTitle(subject: "runType.interval") == "Interval run on a day that doesn't allow it")
+        #expect(PlanIssue.weekdayDetail(subject: "runsPerDay", value: 2, limit: 1) == "2 runs, you want at most 1")
+    }
 }

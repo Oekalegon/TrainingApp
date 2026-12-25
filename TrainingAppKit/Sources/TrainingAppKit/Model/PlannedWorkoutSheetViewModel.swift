@@ -255,7 +255,15 @@ public final class PlannedWorkoutSheetViewModel {
     public var guardrailSummaries: [GuardrailSummary] {
         let calendar = athleteCalendar
         var summaries: [GuardrailSummary] = []
-        for (rule, findings) in Dictionary(grouping: guardrailFindings, by: \.rule) {
+        struct Group: Hashable {
+            let rule: PlanRule
+            let message: String?
+        }
+        // The running days can be broken in several ways on one day, so each way is its own row.
+        let groups = Dictionary(grouping: guardrailFindings) {
+            Group(rule: $0.rule, message: $0.rule == .weekdayPreference ? PlanIssue.weekdayTitle(subject: $0.subject) : nil)
+        }
+        for (group, findings) in groups {
             let sorted = findings.sorted { $0.day < $1.day }
             var runStart = sorted.startIndex
             for index in sorted.indices {
@@ -266,7 +274,8 @@ public final class PlannedWorkoutSheetViewModel {
                 let run = sorted[runStart...index]
                 summaries.append(
                     GuardrailSummary(
-                        rule: rule,
+                        rule: group.rule,
+                        message: group.message,
                         severity: run.contains { $0.severity == .risk } ? .risk
                             : run.contains { $0.severity == .warning } ? .warning : .info,
                         firstDay: run.first!.day,
@@ -630,7 +639,11 @@ public final class PlannedWorkoutSheetViewModel {
             projectedMetrics, races: relevantRaces, cycles: model.cycles, sessions: sessions
         )
         let displayedMetrics = projectedMetrics.filter { displayRange.contains($0.day) }
-        guardrailFindings = evaluation.findings.filter { displayRange.contains($0.day) }
+        // Only the workout's own day: another day's breach is not something this one causes.
+        let weekdays = PlanEvaluator().weekdayFindings(
+            plans: otherPlans + [plan], workouts: Array(workoutsByID.values), athlete: model.athlete, from: startOfDay
+        ).filter { $0.day == startOfDay }
+        guardrailFindings = evaluation.findings.filter { displayRange.contains($0.day) } + weekdays
         guardrailDiagnostic = Self.diagnosticDescription(seeded: seed != nil, displayedMetrics: displayedMetrics)
     }
 
@@ -843,6 +856,8 @@ public final class PlannedWorkoutSheetViewModel {
 /// ``PlannedWorkoutSheetViewModel/guardrailSummaries``.
 public struct GuardrailSummary: Sendable, Hashable, Identifiable {
     public let rule: PlanRule
+    /// What is broken, where the rule's name doesn't say enough.
+    public let message: String?
     /// The worst (most severe) severity among the findings in this run.
     public let severity: Severity
     public let firstDay: Date
@@ -850,7 +865,7 @@ public struct GuardrailSummary: Sendable, Hashable, Identifiable {
     /// How many consecutive days this run spans — always `>= 1`.
     public let dayCount: Int
 
-    public var id: [AnyHashable] { [AnyHashable(rule), AnyHashable(firstDay)] }
+    public var id: [AnyHashable] { [AnyHashable(rule), AnyHashable(firstDay), AnyHashable(message)] }
 }
 
 extension Severity {

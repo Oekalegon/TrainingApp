@@ -82,6 +82,7 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
             "Form \(kind.isAboveLimit ? "high" : "low") on \(raceName.map { "the day of \($0)" } ?? "race day")"
         case .longestRun: "Long run grows too fast"
         case .intensityDistribution, .hardSessionSpacing, .hardSessionsPerMicro: rule.displayName
+        case .weekdayPreference: Self.weekdayTitle(subject: kind.subject)
         }
     }
 
@@ -99,7 +100,36 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
         case .longestRun: "\(percent(worstValue)) longer than the longest run before it, limit \(percent(limit))"
         case .intensityDistribution, .hardSessionSpacing, .hardSessionsPerMicro:
             "\(decimal(worstValue)), limit \(decimal(limit))"
+        case .weekdayPreference: Self.weekdayDetail(subject: kind.subject, value: worstValue, limit: limit)
         }
+    }
+
+    /// What a ``PlanRule/weekdayPreference`` finding with `subject` breaks, in a few words.
+    static func weekdayTitle(subject: String?) -> String {
+        if let type = runType(in: subject) { return "\(type.displayName) run on a day that doesn't allow it" }
+        return switch subject {
+        case "unavailableDay": "Run on a day you can't run"
+        case "longRunPart": "Long run on a day with no time for it"
+        case "runsPerDay": "More runs in a day than you want"
+        default: PlanRule.weekdayPreference.displayName
+        }
+    }
+
+    /// Why, against the athlete's running days.
+    static func weekdayDetail(subject: String?, value: Double, limit: Double) -> String {
+        if let type = runType(in: subject) { return "Your running days don't allow \(type.displayName.lowercased()) runs then" }
+        return switch subject {
+        case "unavailableDay": "It is not one of your running days"
+        case "longRunPart": "No part of that day is marked for a long run"
+        case "runsPerDay": "\(Int(value)) runs, you want at most \(Int(limit))"
+        default: "It doesn't fit your running days"
+        }
+    }
+
+    /// The run type of a `runType.<type>` subject.
+    private static func runType(in subject: String?) -> RunType? {
+        guard let subject, subject.hasPrefix("runType.") else { return nil }
+        return RunType(rawValue: String(subject.dropFirst("runType.".count)))
     }
 
     /// "8 Dec", or "8 – 15 Dec" for days in a row.

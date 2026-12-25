@@ -86,8 +86,10 @@ struct PlanIssueFinder {
             athlete: athlete, calendar: calendar
         )
         // No cycles: only the paradigm rules read them.
-        let findings = PlanEvaluator().evaluate(metrics, races: races, sessions: sessions)
-            .findings.filter { $0.day >= start && $0.day <= end }
+        // Completed plans count towards a day's runs, so the running days are checked against all of them.
+        let weekdays = PlanEvaluator().weekdayFindings(plans: plans, workouts: workouts, athlete: athlete, from: start)
+        let findings = (PlanEvaluator().evaluate(metrics, races: races, sessions: sessions).findings + weekdays)
+            .filter { $0.day >= start && $0.day <= end }
         return Check(
             issues: PlanIssue.group(findings, races: races, calendar: calendar),
             notUploadedCount: notUploaded.count
