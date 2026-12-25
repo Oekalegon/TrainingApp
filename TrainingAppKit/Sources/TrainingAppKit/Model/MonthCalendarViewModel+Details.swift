@@ -77,6 +77,7 @@ extension MonthCalendarViewModel {
                 PlanLinkContext(
                     linkedPlan: PlanLinkContext.PlanOption(
                         id: plan.id, title: workout?.name ?? entry.title, extent: nil, isExtentEstimated: false),
+                    linkedPlanNotes: plan.notes,
                     linkedPlanSteps: steps.blocks, linkedPlanStepsAreRecorded: steps.areRecorded,
                     linkedPlanAfter: steps.after, isAmbiguous: false, candidates: [])
             }

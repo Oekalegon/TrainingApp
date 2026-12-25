@@ -428,6 +428,8 @@ struct ActivityDetailView: View {
     private func planLinkRows(_ context: PlanLinkContext, isUnderCard: Bool) -> some View {
         if let linked = context.linkedPlan {
             if !isUnderCard { LabeledContent("Completes", value: linked.title) }
+            // What the day asked for besides the steps (KIT-37); the activity's own notes are a section of their own.
+            if let notes = context.linkedPlanNotes { PlanNotesRow(notes: notes) }
             if context.isAmbiguous {
                 Text("Other planned workouts that day fit about as well. Confirm this match or pick another.")
                     .foregroundStyle(.secondary)
