@@ -129,7 +129,9 @@ private struct FindingsList: View {
             ForEach(Array(byRule.keys.sorted { "\($0)" < "\($1)" }), id: \.self) { rule in
                 let items = byRule[rule] ?? []
                 let worst = items.map(\.severity).max { rank($0) < rank($1) } ?? .info
-                Label("\(title): \(rule.displayName) on \(items.count) day\(items.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle")
+                // One day can break a rule in more than one way, so days are counted, not findings.
+                let days = Set(items.map(\.day)).count
+                Label("\(title): \(rule.displayName) on \(days) day\(days == 1 ? "" : "s")", systemImage: "exclamationmark.triangle")
                     .appFont(.subheadline)
                     .foregroundStyle(worst.tintColor)
             }

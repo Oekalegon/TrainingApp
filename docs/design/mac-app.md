@@ -585,6 +585,11 @@ list leaves out. A run done but not uploaded counts as planned for the longest-r
 check may be off. The paradigm rules (hard-session spacing and count, intensity distribution) aren't run: a stored plan
 doesn't say which paradigm made it.
 
+**Running days** (KIT-36, 2026-12-25). A planned run from today on that doesn't fit the athlete's running days (a day they
+can't run, a kind of run the day doesn't allow, a long run with no part of the day for it, more runs than wanted) is a
+warning, here, in a draft's preview before it is activated, and in the planned workout sheet for that workout's own day.
+Preferably free days aren't checked.
+
 **Seen working** (a copy of the debug build on made-up data, 2026-12-05): the empty side with the upload note, a block of hard
 days listed as three grouped errors, and a click marking its days. **Not tried here:** warnings beside errors, an issue in
 another month in the running app (tested), light appearance.

@@ -352,10 +352,14 @@ public final class PlansViewModel {
             : project(activeItems, workouts: workouts, from: start, through: horizon, seed: seed, calendar: calendar)
 
         let evaluator = PlanEvaluator()
-        let draftFindings = evaluator.evaluate(draftMetrics, races: races, cycles: draftCycles).findings
-            .filter { $0.day >= today }
-        let activeFindings = activePlan == nil ? [] : evaluator.evaluate(activeMetrics, races: races, cycles: activeCycles).findings
-            .filter { $0.day >= today }
+        func findings(_ metrics: [FitnessMetrics], _ plans: [PlannedActivity], _ cycles: [TrainingCycle]) -> [PlanFinding] {
+            let weekdays = evaluator.weekdayFindings(plans: plans, workouts: workouts, athlete: model.athlete, from: today)
+            return (evaluator.evaluate(metrics, races: races, cycles: cycles).findings + weekdays)
+                .filter { $0.day >= today }
+                .sorted { $0.day < $1.day }
+        }
+        let draftFindings = findings(draftMetrics, draftItems, draftCycles)
+        let activeFindings = activePlan == nil ? [] : findings(activeMetrics, activeItems, activeCycles)
 
         let activeByDay = Dictionary(activeMetrics.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
         let days = draftMetrics.filter { $0.day >= today }.map { entry in
