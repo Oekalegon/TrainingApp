@@ -129,6 +129,35 @@ struct CurrentPlanStoreTests {
         #expect(await viewModel.currentPlanState(after: .loading, asOf: today) == .plan(plan))
     }
 
+    @Test("before a plan starts, it is shown with when it does")
+    func upcoming() async throws {
+        let viewModel = try await viewModel(cycles: macroWithoutMeso)
+
+        let state = await viewModel.currentPlanState(after: .loading, asOf: day(-5))
+        guard case .upcoming(let plan, let startText) = state else {
+            Issue.record("expected an upcoming plan, got \(state)")
+            return
+        }
+        #expect(plan.name == "Direct")
+        #expect(plan.lengthText == "2 Weeks")
+        #expect(startText == "Starts in 2 days")
+    }
+
+    @Test("a plan that has ended is not shown")
+    func ended() async throws {
+        let viewModel = try await viewModel(cycles: macroWithoutMeso)
+
+        #expect(await viewModel.currentPlanState(after: .loading, asOf: day(30)) == .none)
+    }
+
+    @Test("the start is told in days, then weeks, then months", arguments: [
+        (1, "Starts tomorrow"), (13, "Starts in 13 days"), (14, "Starts in 2 weeks"),
+        (69, "Starts in 9 weeks"), (100, "Starts in 3 months"),
+    ])
+    func startText(days: Int, text: String) {
+        #expect(CurrentPlan.startText(from: day(0), to: day(days), calendar: Calendar(identifier: .gregorian)) == text)
+    }
+
     @Test("no plan is `none`, not a failure")
     func none() async throws {
         let viewModel = try await viewModel()

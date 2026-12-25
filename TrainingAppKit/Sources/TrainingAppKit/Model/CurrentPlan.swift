@@ -2,10 +2,10 @@ import Foundation
 import TrainingCore
 
 /// The plan the Dashboard's first card shows (IOS-110, see `docs/design/ios-redesign.md`): the macro-cycle that holds
-/// today, with where today's micro-cycle sits in it.
+/// today, with where today's micro-cycle sits in it, or else the next one to start, with its first micro-cycle.
 struct CurrentPlan: Equatable, Sendable {
-    /// The macro-cycle's name.
-    let name: String
+    /// The training plan's name, or the macro-cycle's when it belongs to no stored plan.
+    var name: String
     /// Today's micro-cycle: its phase and meso-cycle, for ``CycleContext/planLine``.
     let context: CycleContext
     /// "Week" while every micro-cycle of the plan is 7 days long, otherwise "Micro-Cycle", as the week screen names them
@@ -20,6 +20,22 @@ struct CurrentPlan: Equatable, Sendable {
 
     /// "Week 3 of 12".
     var positionText: String { "\(noun) \(position) of \(count)" }
+
+    /// "12 Weeks", for a plan that hasn't started.
+    var lengthText: String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
+
+    /// When a plan starting on `start` begins, as seen on `today`: "Starts tomorrow", then in days up to two weeks, in
+    /// weeks up to ten, and in months after that. `start` lies after `today`.
+    static func startText(from today: Date, to start: Date, calendar: Calendar) -> String {
+        let (first, begin) = (calendar.startOfDay(for: today), calendar.startOfDay(for: start))
+        let days = calendar.dateComponents([.day], from: first, to: begin).day ?? 0
+        switch days {
+        case ...1: return "Starts tomorrow"
+        case ..<14: return "Starts in \(days) days"
+        case ..<70: return "Starts in \(days / 7) weeks"
+        default: return "Starts in \(calendar.dateComponents([.month], from: first, to: begin).month ?? 0) months"
+        }
+    }
 
     /// The plan holding `today`, from `cycles`: every cycle of the plan, at least those overlapping it. `nil` when no
     /// micro-cycle holds today or it hangs under no macro-cycle.
@@ -55,14 +71,19 @@ struct CurrentPlan: Equatable, Sendable {
 enum CurrentPlanState: Equatable, Sendable {
     /// Nothing has been read yet.
     case loading
-    /// The read succeeded and no plan holds today.
+    /// The read succeeded and no plan holds today or lies ahead.
     case none
     case plan(CurrentPlan)
+    /// No plan holds today, but this one starts later; `startText` says when, see ``CurrentPlan/startText(from:to:calendar:)``.
+    case upcoming(CurrentPlan, startText: String)
     /// The read failed and there is no earlier plan to keep showing.
     case failed
 }
 
 extension MicroCycleViewModel {
+    /// How far ahead, in days, ``upcomingPlan(asOf:)`` looks for a plan's start.
+    private static let planLookahead = 3 * 366
+
     /// The plan that holds today, read from the cycle store rather than the model, which holds only the cycles around
     /// the week shown; `nil` when none does.
     ///
@@ -74,18 +95,51 @@ extension MicroCycleViewModel {
         guard let micro = near.first(where: { $0.level == .micro }),
               let macro = CycleContext.macro(of: micro, in: byID)
         else { return nil }
+        return try await plan(of: macro, asOf: today)
+    }
+
+    /// The next active plan to start after today, as it will be on its first day; `nil` when there is none.
+    ///
+    /// - Throws: What the store throws.
+    func upcomingPlan(asOf today: Date = .now) async throws -> (plan: CurrentPlan, start: Date)? {
+        let day = calendar.startOfDay(for: today)
+        let last = calendar.date(byAdding: .day, value: Self.planLookahead, to: day) ?? day
+        let cycles = try await model.stores.activeCycles(in: day...last)
+        let byID = Dictionary(cycles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let next = cycles
+            .filter { $0.level == .micro && calendar.startOfDay(for: $0.dateRange.lowerBound) > day }
+            .sorted { $0.dateRange.lowerBound < $1.dateRange.lowerBound }
+            .lazy
+            .compactMap { micro in CycleContext.macro(of: micro, in: byID).map { (micro: micro, macro: $0) } }
+            .first
+        guard let next else { return nil }
+        let start = next.micro.dateRange.lowerBound
+        return try await plan(of: next.macro, asOf: start).map { ($0, start) }
+    }
+
+    /// `macro` as the card shows it on `date`, under its training plan's name.
+    private func plan(of macro: TrainingCycle, asOf date: Date) async throws -> CurrentPlan? {
         let all = try await model.stores.activeCycles(in: macro.dateRange)
-        return CurrentPlan.make(from: all, asOf: today, calendar: calendar)
+        guard var plan = CurrentPlan.make(from: all, asOf: date, calendar: calendar) else { return nil }
+        if let id = macro.planID, let stored = try await model.stores.trainingPlanStore?.trainingPlans(),
+           let name = stored.first(where: { $0.id == id })?.name {
+            plan.name = name
+        }
+        return plan
     }
 
     /// What the plan card shows after a read. A failed read keeps the plan `previous` showed, if it showed one, since
     /// the plan hasn't changed because the store hiccuped; otherwise it is ``CurrentPlanState/failed``.
     func currentPlanState(after previous: CurrentPlanState, asOf today: Date = .now) async -> CurrentPlanState {
         do {
-            return try await currentPlan(asOf: today).map(CurrentPlanState.plan) ?? .none
+            if let plan = try await currentPlan(asOf: today) { return .plan(plan) }
+            guard let next = try await upcomingPlan(asOf: today) else { return .none }
+            return .upcoming(next.plan, startText: CurrentPlan.startText(from: today, to: next.start, calendar: calendar))
         } catch {
-            if case .plan = previous { return previous }
-            return .failed
+            switch previous {
+            case .plan, .upcoming: return previous
+            case .loading, .none, .failed: return .failed
+            }
         }
     }
 }
