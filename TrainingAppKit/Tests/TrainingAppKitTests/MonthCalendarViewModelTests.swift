@@ -451,6 +451,16 @@ struct MonthCalendarViewModelTests {
         #expect(try await store.plan(id: planned.id) != nil)
     }
 
+    @Test("A copy of a planned workout keeps its notes (KIT-37)")
+    func copyKeepsNotes() async throws {
+        var planned = plan(1)
+        planned.notes = "Drive up first"
+        let (store, viewModel) = try await makeViewModel(plans: [planned])
+        await viewModel.copy(planID: planned.id, to: day(5), asOf: today)
+        let plans = try await store.plans(in: day(-30)...day(60))
+        #expect(plans.map(\.notes) == ["Drive up first", "Drive up first"])
+    }
+
     @Test("A move and a copy can be undone and redone")
     func undoMove() async throws {
         let planned = plan(1)
