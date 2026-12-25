@@ -53,6 +53,18 @@ struct MicroCycleViewModelPlanLinkTests {
         return (viewModel, plans, model.activities[0])
     }
 
+    @Test("a linked activity's plan link carries the plan's notes, and an unlinked one none (KIT-37)")
+    func linkedPlanNotes() async throws {
+        let (viewModel, plans, activity) = try await makeViewModel(planMinutes: [30], activityMinutes: 32)
+        try await viewModel.model.setNotes("Run the descents hard", forPlan: plans[0].id)
+        #expect(viewModel.planLinkContext(for: activity)?.linkedPlanNotes == "Run the descents hard")
+
+        await viewModel.unlinkActivity(activity, asOf: day(2))
+
+        let unlinked = try #require(viewModel.activities(on: day(2)).first)
+        #expect(viewModel.planLinkContext(for: unlinked)?.linkedPlanNotes == nil)
+    }
+
     @Test("an unlinked activity is offered the day's plan closest to what was done (IOS-121)")
     func suggestion() async throws {
         let (viewModel, plans, activity) = try await makeViewModel(planMinutes: [90, 30], activityMinutes: 32)

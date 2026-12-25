@@ -17,6 +17,7 @@ extension MicroCycleViewModel {
         let steps = Self.linkedSteps(of: activity, workout: workout)
         return PlanLinkContext(
             linkedPlan: linked.map(planOption),
+            linkedPlanNotes: linked?.notes,
             linkedPlanSteps: steps.blocks,
             linkedPlanStepsAreRecorded: steps.areRecorded,
             linkedPlanAfter: steps.after,

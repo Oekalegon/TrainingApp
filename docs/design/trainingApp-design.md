@@ -729,6 +729,8 @@ library workout. The screen shows them in a "Notes" section above the expected f
 edit form has the field (saved trimmed; blank is none), and a notes-only change schedules nothing on the Watch. The Mac's
 info panel edits them in the same fields, saving when the field loses focus, and shows them read-only for a plan that
 can't be edited. The watch app's Today list shows them under the workout's name. A copied planned workout keeps them.
+Once an activity completes the plan, its screen (iPhone and Mac) shows them as "Plan notes" in the "Planned Workout"
+section, apart from the activity's own notes.
 
 **The plan's course** (IOS-158): below the steps, a section named after the course with its map card (the full map on a
 tap) and an Elevation section with its card (the detail screen on a tap), or "This course has no heights" for one

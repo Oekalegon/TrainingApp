@@ -672,9 +672,13 @@ private struct CompletedSummaryForm: View {
                         viewModel: activity, comparison: comparison,
                         measure: ActivityPaceMeasure(sport: sport, system: .deviceDefault), progression: progression,
                         onSelect: showSteps)
+                    if let notes = activity.planLinkContext?.linkedPlanNotes { PlanNotesRow(notes: notes) }
                 }
             } else if let name = completed.plannedName {
-                Section("Planned Workout") { LabeledContent("Completes", value: name) }
+                Section("Planned Workout") {
+                    LabeledContent("Completes", value: name)
+                    if let notes = activity.planLinkContext?.linkedPlanNotes { PlanNotesRow(notes: notes) }
+                }
             } else if let suggested = completed.suggestedPlanName {
                 Section("Planned Workout") {
                     LabeledContent("Was this your planned workout?", value: suggested)

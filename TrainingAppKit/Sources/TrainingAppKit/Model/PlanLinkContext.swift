@@ -18,6 +18,8 @@ public struct PlanLinkContext: Equatable {
 
     /// The plan this activity currently completes, if any.
     public let linkedPlan: PlanOption?
+    /// The linked plan's notes for the day (KIT-37); `nil` without a linked plan or without notes.
+    public var linkedPlanNotes: String?
     /// The linked plan's workout as step cards (MVP2-144); empty without a linked plan or when its
     /// workout is gone.
     public var linkedPlanSteps: [WorkoutBlockCard] = []
