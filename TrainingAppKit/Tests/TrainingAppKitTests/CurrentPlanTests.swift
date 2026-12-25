@@ -143,6 +143,54 @@ struct CurrentPlanStoreTests {
         #expect(startText == "Starts in 2 days")
     }
 
+    /// A macro with one micro-cycle per `ranges` entry, in days from today.
+    private func plan(_ name: String, planID: UUID? = nil, from: Int, to: Int, micros ranges: [(Int, Int)]) -> [TrainingCycle] {
+        let macro = TrainingCycle(level: .macro, phase: .build, name: name, dateRange: day(from)...day(to), planID: planID)
+        return [macro] + ranges.map {
+            TrainingCycle(
+                level: .micro, phase: .build, name: "Micro", dateRange: day($0.0)...day($0.1),
+                parentID: macro.id, planID: planID
+            )
+        }
+    }
+
+    @Test("of two plans ahead, the one starting first is shown")
+    func earliestUpcoming() async throws {
+        let viewModel = try await viewModel(
+            cycles: plan("Later", from: 20, to: 26, micros: [(20, 26)]) + plan("Sooner", from: 4, to: 10, micros: [(4, 10)])
+        )
+
+        #expect(try await viewModel.upcomingPlan(asOf: today)?.plan.name == "Sooner")
+    }
+
+    @Test("a running plan is not announced as starting, on a day none of its micro-cycles holds")
+    func gapInRunningPlan() async throws {
+        let viewModel = try await viewModel(cycles: plan("Gap", from: -7, to: 13, micros: [(-7, -1), (7, 13)]))
+
+        #expect(await viewModel.currentPlanState(after: .loading, asOf: today) == .none)
+    }
+
+    @Test("the card takes the training plan's name; a draft plan is not announced")
+    func planNameAndDraft() async throws {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store, cycleStore: store, raceStore: store,
+            athleteStore: store, trainingPlanStore: store
+        )
+        let model = TrainingModel(stores: stores, athlete: AthleteProfile.fixture())
+        let active = TrainingPlan(name: "Marathon", status: .active)
+        let draft = TrainingPlan(name: "Idea", status: .draft)
+        try await store.upsertTrainingPlan(active)
+        try await store.upsertTrainingPlan(draft)
+        try await model.add(
+            plan("Draft", planID: active.id, from: 4, to: 10, micros: [(4, 10)])
+                + plan("Sooner draft", planID: draft.id, from: 2, to: 8, micros: [(2, 8)])
+        )
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: today)
+
+        #expect(try await viewModel.upcomingPlan(asOf: today)?.plan.name == "Marathon")
+    }
+
     @Test("a plan that has ended is not shown")
     func ended() async throws {
         let viewModel = try await viewModel(cycles: macroWithoutMeso)
@@ -177,6 +225,14 @@ struct CurrentPlanStoreTests {
         #expect(await viewModel.currentPlanState(after: .loading, asOf: today) == .failed)
         #expect(await viewModel.currentPlanState(after: .none, asOf: today) == .failed)
         #expect(await viewModel.currentPlanState(after: shown, asOf: today) == shown)
+        let ahead = CurrentPlanState.upcoming(
+            CurrentPlan(
+                name: "Ahead", context: CycleContext(
+                    macroName: nil, mesoName: nil, phase: .build, loadRole: nil, microIndexInPlan: 1, lengthInDays: 7
+                ), noun: "Week", position: 1, count: 1, progress: 0
+            ), startText: "Starts tomorrow"
+        )
+        #expect(await viewModel.currentPlanState(after: ahead, asOf: today) == ahead)
     }
 
     @Test("a card for the Dashboard has no totals, however loaded the days are")

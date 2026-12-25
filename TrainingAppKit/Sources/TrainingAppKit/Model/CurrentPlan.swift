@@ -98,7 +98,8 @@ extension MicroCycleViewModel {
         return try await plan(of: macro, asOf: today)
     }
 
-    /// The next active plan to start after today, as it will be on its first day; `nil` when there is none.
+    /// The next active plan to start after today, as it will be on its first day; `nil` when there is none. A plan that
+    /// is already running doesn't count, even on a day none of its micro-cycles holds.
     ///
     /// - Throws: What the store throws.
     func upcomingPlan(asOf today: Date = .now) async throws -> (plan: CurrentPlan, start: Date)? {
@@ -107,11 +108,11 @@ extension MicroCycleViewModel {
         let cycles = try await model.stores.activeCycles(in: day...last)
         let byID = Dictionary(cycles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let next = cycles
-            .filter { $0.level == .micro && calendar.startOfDay(for: $0.dateRange.lowerBound) > day }
+            .filter { $0.level == .micro }
             .sorted { $0.dateRange.lowerBound < $1.dateRange.lowerBound }
             .lazy
             .compactMap { micro in CycleContext.macro(of: micro, in: byID).map { (micro: micro, macro: $0) } }
-            .first
+            .first { calendar.startOfDay(for: $0.macro.dateRange.lowerBound) > day }
         guard let next else { return nil }
         let start = next.micro.dateRange.lowerBound
         return try await plan(of: next.macro, asOf: start).map { ($0, start) }
