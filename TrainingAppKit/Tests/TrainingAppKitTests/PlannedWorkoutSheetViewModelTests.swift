@@ -597,6 +597,30 @@ struct PlannedWorkoutSheetViewModelTests {
         #expect(viewModel.guardrailDiagnostic != nil)
     }
 
+    @Test("editing seeds the plan's notes, saves a change trimmed, and schedules nothing for it (KIT-37)")
+    func editingNotes() async throws {
+        let (store, model) = await makeModel()
+        try await model.load(in: day(-7)...day(14))
+        let (plan, _) = try await makeEditablePlan(model: model, on: day(3))
+        try await model.setNotes("Strides", forPlan: plan.id)
+        let scheduler = FakeScheduler()
+        let viewModel = PlannedWorkoutSheetViewModel(
+            model: model, editing: try #require(model.plans.first { $0.id == plan.id }), scheduler: scheduler)
+        #expect(viewModel.notes == "Strides")
+        #expect(!viewModel.hasUnsavedChanges)
+
+        viewModel.notes = "Drive up first\n"
+        #expect(viewModel.hasUnsavedChanges)
+        #expect(await viewModel.save(asOf: day(0)))
+        #expect(try await store.plan(id: plan.id)?.notes == "Drive up first")
+        #expect(!viewModel.hasUnsavedChanges)
+        #expect(await scheduler.callLog.isEmpty)
+
+        viewModel.notes = "  "
+        #expect(await viewModel.save(asOf: day(0)))
+        #expect(try await store.plan(id: plan.id)?.notes == nil)
+    }
+
     @Test("editing's loadOverride replaces the estimate in expectedLoad and clearing it restores the estimate")
     func editingOverrideReplacesEstimate() async throws {
         let (_, model) = await makeModel()

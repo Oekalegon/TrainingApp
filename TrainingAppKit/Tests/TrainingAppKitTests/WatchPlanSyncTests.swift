@@ -112,6 +112,17 @@ struct WatchPlanSyncTests {
         #expect(sent.workouts.first { $0.name == "Open" }?.typicalDuration != nil)
     }
 
+    @Test("the plan's notes are sent with its workout (KIT-37)")
+    func sendsNotes() async throws {
+        let (store, model) = try await makeModel()
+        let run = workout()
+        try await store.upsert([run])
+        try await store.upsert([PlannedActivity(workoutID: run.id, date: day(0), notes: "Drive up first")])
+        let sender = FakeSender()
+        await WatchPlanSync(model: model, sender: sender).sync(asOf: day(0, hours: 6))
+        #expect(sender.plans.last?.workouts.first?.notes == "Drive up first")
+    }
+
     @Test("a workout made from a linked template is sent with the screen set of the link, and a change of link is sent again (WATCH-133)")
     func sendsScreenSet() async throws {
         let (store, model) = try await makeModel()

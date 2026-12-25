@@ -556,7 +556,8 @@ public final class MonthCalendarViewModel {
                 date: Self.date(on: day, atTimeOf: source.date, calendar: calendar),
                 expectedLoadOverride: source.expectedLoadOverride,
                 // The same route: a course belongs to the plan, not to the day (IOS-159).
-                courseID: source.courseID
+                courseID: source.courseID,
+                notes: source.notes
             )
             try await model.add(copy, asOf: today)
             if source.courseID == nil, let activityID = source.completedActivityID {

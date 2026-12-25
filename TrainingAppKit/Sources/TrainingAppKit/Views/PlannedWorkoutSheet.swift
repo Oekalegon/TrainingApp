@@ -105,6 +105,7 @@ struct PlannedWorkoutFormFields: View {
     /// course is a row of the Workout section.
     @Environment(\.isInWorkoutInfoPanel) private var isInWorkoutInfoPanel
     @FocusState private var isNameFocused: Bool
+    @FocusState private var isNotesFocused: Bool
 
     fileprivate static let loadFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
     fileprivate static let dayRangeFormat = Date.FormatStyle.dateTime.month(.abbreviated).day()
@@ -191,6 +192,16 @@ struct PlannedWorkoutFormFields: View {
 
         if !isInWorkoutInfoPanel {
             Section { courseRow }
+        }
+
+        // What the steps can't say, for this day only (KIT-37). Return is a new line, so a change is finished when the
+        // field loses focus.
+        Section("Notes") {
+            TextField("Notes", text: $viewModel.notes, prompt: Text("Instructions for the day"), axis: .vertical)
+                .labelsHidden()
+                .lineLimit(2...8)
+                .focused($isNotesFocused)
+                .onChange(of: isNotesFocused) { if !isNotesFocused { commit?() } }
         }
 
         if viewModel.isEditing, !viewModel.editableParameters.isEmpty {

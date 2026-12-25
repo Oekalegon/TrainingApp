@@ -101,7 +101,7 @@ public final class PlannedWorkoutSheetViewModel {
     var hasUnsavedChanges: Bool {
         guard let editingPlan else { return false }
         return workoutNeedsReplacing || date != editingPlan.date || loadOverride != editingPlan.expectedLoadOverride
-            || courseID != editingPlan.courseID
+            || courseID != editingPlan.courseID || PlannedActivity.normalizedNotes(notes) != editingPlan.notes
     }
 
     /// `true` when this view model edits an existing plan rather than creating one.
@@ -218,6 +218,9 @@ public final class PlannedWorkoutSheetViewModel {
     /// The plan's course (IOS-158): its own, never the one it shows from a race on its day. A course changes no load,
     /// so saving only it schedules nothing.
     public var courseID: UUID?
+    /// The plan's instructions for the day (KIT-37), as typed; saved trimmed, and as none when blank. Notes change no
+    /// load, so saving only them schedules nothing.
+    public var notes: String = ""
     /// Whether a GPX file is being read for ``importCourse(from:asOf:)``.
     public private(set) var isImportingCourse = false
     /// The courses to choose from.
@@ -349,6 +352,7 @@ public final class PlannedWorkoutSheetViewModel {
         self.scheduler = scheduler
         self.editingPlan = plan
         self.courseID = plan.courseID
+        self.notes = plan.notes ?? ""
         let workout = model.workouts.first { $0.id == plan.workoutID }
         self.editedWorkout = workout
         let template = workout?.templateID.flatMap { id in templates.first { $0.id == id } }
@@ -763,7 +767,7 @@ public final class PlannedWorkoutSheetViewModel {
         defer { isSaving = false }
         do {
             let workout = try instantiate(selectedTemplate, name: nameToSave(for: selectedTemplate))
-            let plan = PlannedActivity(workoutID: workout.id, date: date, courseID: courseID)
+            let plan = PlannedActivity(workoutID: workout.id, date: date, courseID: courseID, notes: notes)
             if let scheduler {
                 try scheduler.validate(workout)
                 if WatchSchedulePlanner.isInWindow(plan.date, asOf: now, calendar: athleteCalendar) {
@@ -805,6 +809,7 @@ public final class PlannedWorkoutSheetViewModel {
         updated.date = date
         updated.expectedLoadOverride = loadOverride
         updated.courseID = courseID
+        updated.notes = PlannedActivity.normalizedNotes(notes)
         let dayMoved = !calendar.isDate(original.date, inSameDayAs: date)
         let oldWorkout = editedWorkout
         // What is being saved, read before the first `await`: the form can change while saving.

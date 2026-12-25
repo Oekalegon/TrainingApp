@@ -5,7 +5,7 @@ import TrainingCore
 /// The screen pushed when a planned activity's card is tapped (MVP2-38; a sheet until IOS-117), in the activity screen's
 /// design (IOS-166, `docs/design/planned-workout-view.md`): the course's map at the top, fading into the black below
 /// it, or the sport's symbol on the workout's intensity colour without a course; the name with the place, sport, day and
-/// tags; a banner when the workout can't go on the Apple Watch (MVP2-122); the expected figures as the details grid,
+/// tags; a banner when the workout can't go on the Apple Watch (MVP2-122); the day's notes (KIT-37); the expected figures as the details grid,
 /// a forecast or estimate grey (MVP2-8); the Steps card, the intensity profile over a compact step table that pushes
 /// ``PlannedStepsDetailScreen`` (IOS-167); the course's Elevation card; and the expected time in zones (IOS-168). Edit and Delete are in the ⋯
 /// menu. It is pushed onto the tab's navigation stack, so the back button closes it, and a delete pops it.
@@ -79,6 +79,11 @@ struct PlannedWorkoutDetailScreen: View {
                     }
                 }
                 .listRowBackground(Color.orange.opacity(0.22))
+            }
+
+            // The day's instructions (KIT-37), above the figures: they are what to read before going out.
+            if let notes = viewModel.plan.notes {
+                Section("Notes") { Text(notes) }
             }
 
             ActivityDetailsGrid(
