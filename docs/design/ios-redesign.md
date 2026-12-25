@@ -292,7 +292,10 @@ As built (IOS-110, `CurrentPlanCardView`, `CurrentPlan`, `FormCardView(showsTota
 - The plan is the macro-cycle holding today, read from the cycle store (the model only holds the cycles around the week shown). The card
   gives its name, the plan line of today's micro-cycle (phase › meso, as on the week screen) and "Week 3 of 12". The bar is the share of the
   plan's days gone by, today included. "Week" is "Micro-Cycle" when the plan's micro-cycles aren't all 7 days.
-- Without a plan holding today the card says "No current plan" and where to make one (More ▸ Plans). While it loads it shows its title
+- Before the active plan starts, the card shows the next one to start: its name, when it does ("Starts tomorrow", then in days up to two
+  weeks, weeks up to ten, months after that), the plan line of its first micro-cycle and its length ("19 Micro-Cycles"), without a bar.
+  The name on the card is the training plan's, or the macro-cycle's for cycles that belong to no plan.
+- Without a plan holding today or ahead the card says "No current plan" and where to make one (More ▸ Plans). While it loads it shows its title
   over an empty bar; when reading the plan fails it says so, unless a plan was already showing, which stays. The cards follow a new day.
 - The form card is the week screen's, without the totals: today's form, fitness and fatigue, and the graph around today. Without form data
   (nothing to load yet) it says "No form yet".
