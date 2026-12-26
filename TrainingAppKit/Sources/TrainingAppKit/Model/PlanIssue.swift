@@ -103,7 +103,8 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
         case .intensityDistribution:
             "\(percent(worstValue)) of the micro-cycle's time, \(kind.isAboveLimit ? "at most" : "at least") \(percent(limit))"
         case .hardSessionSpacing: Self.spacingDetail(days: Int(worstValue), limit: Int(limit))
-        case .hardSessionsPerMicro: "\(number(worstValue)) hard sessions, at most \(number(limit))"
+        case .hardSessionsPerMicro:
+            "\(number(worstValue)) hard \(worstValue == 1 ? "session" : "sessions"), at most \(number(limit))"
         case .weekdayPreference: Self.weekdayDetail(subject: kind.subject, value: worstValue, limit: limit)
         }
     }
@@ -118,7 +119,7 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
         case "speed.slow": "slow running"
         case "speed.moderate": "tempo running"
         case "speed.fast": "threshold running"
-        case "speed.max": "fast running"
+        case "speed.max": "maximal running"
         default: nil
         }
         guard let name else { return PlanRule.intensityDistribution.displayName }
@@ -132,7 +133,7 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
         case 1: "1 day apart"
         default: "\(days) days apart"
         }
-        return "\(apart), at least \(limit) days wanted"
+        return "\(apart), at least \(limit) \(limit == 1 ? "day" : "days") wanted"
     }
 
     /// What a ``PlanRule/weekdayPreference`` finding with `subject` breaks, in a few words.

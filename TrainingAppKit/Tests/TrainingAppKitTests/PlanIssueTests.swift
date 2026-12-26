@@ -149,10 +149,45 @@ struct PlanIssueTests {
         #expect(try await intervals(paradigm: nil).allSatisfy { $0.rule != .hardSessionSpacing })
     }
 
+    @Test("In the micro-cycle under way the hard sessions are counted from today, and the intensity is left alone")
+    func microUnderWay() async throws {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store,
+            cycleStore: store, raceStore: store, athleteStore: store, templateStore: store, trainingPlanStore: store
+        )
+        let viewModel = MonthCalendarViewModel(model: TrainingModel(stores: stores, athlete: .fixture()), today: day(12, 1))
+        await viewModel.load(asOf: day(12, 1))
+        let athleteCalendar = MicroCycleViewModel.calendar(for: .fixture())
+        func start(_ date: Date) -> Date { athleteCalendar.startOfDay(for: date) }
+        let plan = TrainingPlan(name: "Marathon", status: .active, paradigm: .polarized8020)
+        try await viewModel.model.save(plan, asOf: day(12, 1))
+        // Today, 2 December, is in the first micro-cycle; the second is still to come.
+        try await store.upsert([
+            TrainingCycle(level: .micro, phase: .base, name: "Now", dateRange: start(day(12, 1))...start(day(12, 7)), planID: plan.id),
+            TrainingCycle(level: .micro, phase: .base, name: "Next", dateRange: start(day(12, 8))...start(day(12, 14)), planID: plan.id),
+        ])
+        let workout = StructuredWorkout(
+            name: "Intervals", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(1800), target: .heartRateZone(5))])]
+        )
+        try await viewModel.model.add(workout, asOf: day(12, 1))
+        for date in [day(12, 3), day(12, 5), day(12, 7), day(12, 10)] {
+            try await viewModel.model.add(PlannedActivity(workoutID: workout.id, date: date), asOf: day(12, 1))
+        }
+        await viewModel.reloadIssues(asOf: day(12, 2))
+
+        let issues = try #require(viewModel.planIssues)
+        #expect(issues.filter { $0.rule == .hardSessionsPerMicro }.map(\.firstDay) == [start(day(12, 2))])
+        let shares = issues.filter { $0.rule == .intensityDistribution }
+        #expect(!shares.isEmpty)
+        #expect(shares.allSatisfy { $0.firstDay == start(day(12, 8)) })
+    }
+
     @Test("An intensity share is named by what there is too much or too little of")
     func intensityShare() {
         #expect(PlanIssue.intensityTitle(subject: "intensity.high", isAboveLimit: true) == "Too much hard running")
-        #expect(PlanIssue.intensityTitle(subject: "speed.max", isAboveLimit: false) == "Too little fast running")
+        #expect(PlanIssue.intensityTitle(subject: "speed.max", isAboveLimit: false) == "Too little maximal running")
     }
 
     @Test("Nothing planned ahead has no issues")

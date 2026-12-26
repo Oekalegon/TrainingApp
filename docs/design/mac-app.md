@@ -582,8 +582,11 @@ calendar in its colour, and goes to the month it starts in when none of them is 
 the side removes the marks. Form on race day is an entry for each race. Checked again after every change and download. The fitness before today comes from the metrics cache, as the graphs' does. Rest after the plan's
 end isn't reported as lost fitness, so the workout inspector, which looks two weeks past a workout, can warn about days the
 list leaves out. A run done but not uploaded counts as planned for the longest-run rule, and a note at the bottom says the
-check may be off. The paradigm rules (hard-session spacing and count, intensity distribution) aren't run: a stored plan
-doesn't say which paradigm made it.
+check may be off. The paradigm rules (hard-session spacing, hard sessions per micro-cycle, intensity distribution)
+run for an active plan that was generated (APP-10, 2026-12-26): it keeps its paradigm. A plan made by hand, or generated
+before that, has none. Only the planned runs' intensities are known, a done run counts as easy, so too many hard sessions
+in the micro-cycle under way counts what is left of it, and the intensity distribution is judged only for micro-cycles
+that begin after today. A draft's preview and the planned workout sheet don't run these rules.
 
 **Running days** (KIT-36, 2026-12-25). A planned run from today on that doesn't fit the athlete's running days (a day they
 can't run, a kind of run the day doesn't allow, a long run with no part of the day for it, more runs than wanted) is a

@@ -104,10 +104,11 @@ struct PlanIssueFinder {
     }
 
     /// A micro-cycle's findings are dated at its first day. Too many hard sessions in the one going on is moved to
-    /// `start`, to stay in the list. Its intensity distribution is left to fall away: the runs done in it are only
-    /// known by their time, and count as easy.
+    /// `start`, to stay in the list. Intensity distribution is only judged for micro-cycles that begin after `start`: the
+    /// runs done in one are only known by their time and count as easy, and today's aren't read at all.
     private func fromToday(_ findings: [PlanFinding], cycles: [TrainingCycle], start: Date) -> [PlanFinding] {
-        findings.map { finding in
+        findings.compactMap { finding in
+            if finding.rule == .intensityDistribution { return finding.day > start ? finding : nil }
             guard finding.rule == .hardSessionsPerMicro, finding.day < start,
                   cycles.contains(where: {
                       $0.level == .micro && $0.dateRange.lowerBound == finding.day && $0.dateRange.contains(start)
