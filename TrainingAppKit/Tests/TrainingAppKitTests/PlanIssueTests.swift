@@ -117,6 +117,44 @@ struct PlanIssueTests {
         }
     }
 
+    /// Two interval sessions on days in a row, in the active plan with `paradigm`.
+    private func intervals(paradigm: TrainingParadigm?) async throws -> [PlanIssue] {
+        let viewModel = await makeViewModel()
+        try await viewModel.model.save(
+            TrainingPlan(name: "Marathon", status: .active, paradigm: paradigm), asOf: day(12, 1)
+        )
+        let workout = StructuredWorkout(
+            name: "Intervals", sport: .running,
+            blocks: [WorkoutBlock(steps: [WorkoutStep(kind: .work, goal: .time(1800), target: .heartRateZone(5))])]
+        )
+        try await viewModel.model.add(workout, asOf: day(12, 1))
+        for date in [day(12, 3), day(12, 4)] {
+            try await viewModel.model.add(PlannedActivity(workoutID: workout.id, date: date), asOf: day(12, 1))
+        }
+        await viewModel.reloadIssues(asOf: day(12, 1))
+        return try #require(viewModel.planIssues)
+    }
+
+    @Test("Hard sessions close together are reported for a plan with a paradigm")
+    func paradigmRules() async throws {
+        let issue = try #require(try await intervals(paradigm: .polarized8020).first { $0.rule == .hardSessionSpacing })
+        // The athlete's time zone is not the test calendar's: the second session's day, as planned.
+        #expect(issue.firstDay == MicroCycleViewModel.calendar(for: .fixture()).startOfDay(for: day(12, 4)))
+        #expect(issue.title == "Hard sessions too close together")
+        #expect(issue.detail.hasPrefix("1 day apart"))
+    }
+
+    @Test("A plan without a paradigm has no paradigm issues")
+    func noParadigm() async throws {
+        #expect(try await intervals(paradigm: nil).allSatisfy { $0.rule != .hardSessionSpacing })
+    }
+
+    @Test("An intensity share is named by what there is too much or too little of")
+    func intensityShare() {
+        #expect(PlanIssue.intensityTitle(subject: "intensity.high", isAboveLimit: true) == "Too much hard running")
+        #expect(PlanIssue.intensityTitle(subject: "speed.max", isAboveLimit: false) == "Too little fast running")
+    }
+
     @Test("Nothing planned ahead has no issues")
     func nothingPlanned() async throws {
         let viewModel = await makeViewModel()

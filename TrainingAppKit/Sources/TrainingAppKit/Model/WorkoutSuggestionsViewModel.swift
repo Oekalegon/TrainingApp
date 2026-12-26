@@ -16,7 +16,7 @@ struct WorkoutRankingInput: Sendable {
     var microSeconds: TimeInterval?
     var today: Date
 
-    /// Ranks with TrainingKit's ranker. The plan's paradigm and target race are not stored with a plan, so the ranker
+    /// Ranks with TrainingKit's ranker. It is not given the plan's paradigm and target race, so it
     /// applies no paradigm rules: it still judges form, monotony, strain, the race-day form and the neighbours'
     /// own recovery days.
     func rank() async throws -> [RankedWorkout] {
