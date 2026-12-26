@@ -9,12 +9,15 @@ struct CycleDraft: Equatable {
     var loadRole: MicroLoadRole?
     /// How many days the cycle covers; only a micro-cycle's can be changed.
     var lengthInDays: Int
+    /// Why the cycle is shaped as it is (KIT-38), as typed; empty without notes.
+    var notes: String
 
     init(_ cycle: TrainingCycle, calendar: Calendar) {
         name = cycle.name
         phase = cycle.phase
         loadRole = cycle.loadRole
         lengthInDays = CycleSchedule.lengthInDays(of: cycle, calendar: calendar)
+        notes = cycle.notes ?? ""
     }
 }
 

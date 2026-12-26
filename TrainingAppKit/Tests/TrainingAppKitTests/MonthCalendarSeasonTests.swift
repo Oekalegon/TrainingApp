@@ -304,6 +304,23 @@ struct MonthCalendarSeasonTests {
         #expect(viewModel.selectedCycleID == week.id)
     }
 
+    @Test("A cycle's notes are saved trimmed, also with another change, and undone (KIT-38)")
+    func notes() async throws {
+        let live = season()
+        let (store, viewModel) = try await makeViewModel([live])
+        let undo = undoManager(for: viewModel)
+        let week = live.weeks[0]
+        let edit = try await editor(viewModel, week.id)
+
+        edit.draft.notes = "  Hills this week\n"
+        edit.draft.phase = .conditioning
+        #expect(await viewModel.save(edit, asOf: today))
+
+        #expect(try await stored(store, week.id).notes == "Hills this week")
+        await settle(viewModel) { undo.undo() }
+        #expect(try await stored(store, week.id) == week)
+    }
+
     @Test("A cycle without a name keeps it, and says so, while the rest is saved")
     func emptyName() async throws {
         let live = season()

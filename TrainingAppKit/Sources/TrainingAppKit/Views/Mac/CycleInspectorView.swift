@@ -2,7 +2,7 @@
 import SwiftUI
 import TrainingCore
 
-/// The inspector on a cycle (MAC-106): its name, phase, load role and length. Each change is saved when it
+/// The inspector on a cycle (MAC-106): its name, phase, load role, length and notes (KIT-38). Each change is saved when it
 /// is made: a picker or the length chosen, Return or leaving the name.
 struct CycleInspectorView: View {
     let viewModel: MonthCalendarViewModel
@@ -26,6 +26,7 @@ private struct CycleForm: View {
     let viewModel: MonthCalendarViewModel
     @Bindable var edit: MonthCalendarViewModel.CycleEdit
     @FocusState private var isNameFocused: Bool
+    @FocusState private var isNotesFocused: Bool
 
     var body: some View {
         Form {
@@ -60,6 +61,13 @@ private struct CycleForm: View {
                     Text("A new phase also goes to the micro-cycles in it that have the old one.")
                 }
             }
+            // Return is a new line, so a change is finished when the field loses focus (KIT-38).
+            Section("Notes") {
+                TextField("Notes", text: $edit.draft.notes, prompt: Text("Why the cycle is shaped like this"), axis: .vertical)
+                    .labelsHidden()
+                    .lineLimit(3...10)
+                    .focused($isNotesFocused)
+            }
             Section("Workouts") {
                 LabeledContent("Planned") {
                     Text(figures(edit.figures.planned))
@@ -81,6 +89,7 @@ private struct CycleForm: View {
         }
         .formStyle(.grouped)
         .onChange(of: isNameFocused) { if !isNameFocused { save() } }
+        .onChange(of: isNotesFocused) { if !isNotesFocused { save() } }
         .onChange(of: edit.draft.phase) { save() }
         .onChange(of: edit.draft.loadRole) { save() }
         .onChange(of: edit.draft.lengthInDays) { save() }

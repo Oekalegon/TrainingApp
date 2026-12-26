@@ -384,6 +384,33 @@ struct DisplayPeriodTests {
         #expect(viewModel.displayedPeriod == DisplayPeriod(start: wednesday, lengthInDays: 10))
     }
 
+    @Test("the cycle notes of a period are its micro, meso and macro, and are saved (KIT-38)")
+    func cycleNotes() async throws {
+        let model = makeModel()
+        let calendar = calendar(model)
+        let first = MicroCycleViewModel.weekStart(containing: day(0), calendar: calendar)
+        try await seedPlan(model, lengths: [7, 7], anchoredAt: first, index: 0)
+        let viewModel = MicroCycleViewModel(model: model, refresher: FakeRefresher(), today: day(0))
+        viewModel.goToPeriod(containing: first)
+
+        var entries = viewModel.cycleNoteEntries(for: first)
+        #expect(entries.map(\.level) == [.micro, .meso, .macro])
+        #expect(entries.map(\.notes) == ["", "", ""])
+
+        #expect(viewModel.cycleNotesSummary(for: first) == (nil, false))
+
+        entries[1].notes = " Hills "
+        #expect(await viewModel.saveCycleNotes([entries[1]]))
+        #expect(viewModel.cycleNoteEntries(for: first).map(\.notes) == ["", "Hills", ""])
+        #expect(viewModel.cycleNotesSummary(for: first) == (nil, true))
+    }
+
+    @Test("a period outside the plan has no cycle notes (KIT-38)")
+    func noCycleNotes() {
+        let viewModel = MicroCycleViewModel(model: makeModel(), refresher: FakeRefresher(), today: day(0))
+        #expect(viewModel.cycleNoteEntries(for: day(0)).isEmpty)
+    }
+
     @Test("the position in the plan follows changes to the plan")
     func microOrderFollowsPlanChanges() async throws {
         let model = makeModel()

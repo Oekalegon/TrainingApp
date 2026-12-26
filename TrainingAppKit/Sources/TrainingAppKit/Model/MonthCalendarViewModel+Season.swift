@@ -615,6 +615,7 @@ extension MonthCalendarViewModel {
                     target.name = name
                 }
                 target.phase = typed.phase
+                target.notes = TrainingCycle.normalizedNotes(typed.notes)
                 if target.level == .micro { target.loadRole = typed.loadRole ?? target.loadRole }
 
                 var changed: [UUID: TrainingCycle] = [:]
@@ -630,6 +631,7 @@ extension MonthCalendarViewModel {
                     own.name = target.name
                     own.phase = target.phase
                     own.loadRole = target.loadRole
+                    own.notes = target.notes
                     changed[target.id] = own
                 } else if target != stored {
                     changed[target.id] = target

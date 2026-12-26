@@ -27,6 +27,8 @@ public struct MicroCycleView: View {
     /// The day the add button (MVP2-15, MVP2-22, IOS-107) opened `AddEntrySheet` on, or `nil` when it isn't
     /// presented — wrapped in `DayAddDate` (`Date` alone isn't `Identifiable`) so `.sheet(item:)` can drive it.
     @State private var addingEntryDate: DayAddDate?
+    /// The period whose cycle notes are shown (KIT-38).
+    @State private var notesPeriod: DayAddDate?
     /// Horizontal offset applied to the previous/current/next page `HStack`, on top of its base
     /// "current page centered" position — 0 while idle, tracking the finger during a drag, then
     /// animated to a full page width (commit) or back to 0 (cancel) once the drag ends. Nothing
@@ -239,6 +241,9 @@ public struct MicroCycleView: View {
             .sheet(isPresented: $isShowingCalendarImport) {
                 CalendarImportSheet(viewModel: viewModel.calendarImportViewModel())
             }
+            .sheet(item: $notesPeriod) { period in
+                CycleNotesSheet(viewModel: viewModel, periodStart: period.date)
+            }
             .sheet(item: $addingEntryDate) { entryDate in
                 AddEntrySheet(
                     plannedWorkoutViewModel: viewModel.plannedWorkoutSheetViewModel(date: entryDate.date),
@@ -424,20 +429,47 @@ public struct MicroCycleView: View {
         .contentShape(Rectangle())
     }
 
-    /// The dates of a period, and for a planned micro-cycle its place in the plan (``CycleContext/planLine``).
+    /// The dates of a period, and for a planned micro-cycle its place in the plan (``CycleContext/planLine``) and its
+    /// notes (KIT-38). A planned period opens the notes of its cycles on a tap.
+    @ViewBuilder
     private func periodHeader(periodStart: Date) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(viewModel.periodDateRangeDescription(for: periodStart))
-                .appFont(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-            if let context = viewModel.cycleContext(for: periodStart) {
-                Text(context.planLine)
+        if let context = viewModel.cycleContext(for: periodStart) {
+            let notes = viewModel.cycleNotesSummary(for: periodStart)
+            Button {
+                notesPeriod = DayAddDate(date: periodStart)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    periodDates(periodStart: periodStart)
+                    HStack(spacing: 4) {
+                        Text(context.planLine)
+                            .accessibilityLabel(context.spokenPlanLine)
+                        Image(systemName: notes.hasNotes ? "note.text" : "square.and.pencil")
+                            .accessibilityHidden(true)
+                    }
                     .appFont(.footnote)
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel(context.spokenPlanLine)
+                    if let micro = notes.micro {
+                        Text(micro)
+                            .appFont(.footnote)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            // The icon says it to the eye only.
+            .accessibilityHint(notes.hasNotes ? "Has notes. Shows the cycle notes" : "Shows the cycle notes")
+        } else {
+            periodDates(periodStart: periodStart)
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func periodDates(periodStart: Date) -> some View {
+        Text(viewModel.periodDateRangeDescription(for: periodStart))
+            .appFont(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
     }
 
     private func handleDragChanged(_ value: DragGesture.Value) {
