@@ -22,7 +22,7 @@ struct DraftReview: Equatable {
         let date: Date
         let change: Change
         let title: String
-        /// What it was, for a changed one; the steps, for one with a workout Claude made.
+        /// What it was, for a changed one; the steps, for one with a workout Claude made; and added or changed notes.
         let detail: String?
     }
 
@@ -61,12 +61,14 @@ struct DraftReview: Equatable {
             if old.expectedLoadOverride != new.expectedLoadOverride { parts.append(load(old.expectedLoadOverride)) }
             if old.courseID != new.courseID { parts.append(old.courseID == nil ? "without a course" : "with another course") }
             let text = parts.isEmpty ? nil : "Was \(parts.joined(separator: ", "))"
-            let lines = [text, old.workoutID != new.workoutID ? steps(new) : nil].compactMap { $0 }
-            return lines.isEmpty ? nil : lines.joined(separator: "\n")
+            let workout = old.workoutID != new.workoutID ? steps(new) : nil
+            return Self.lines([text, workout] + Self.notes(was: old.notes, now: new.notes))
         }
 
         var rows = diff.plans.added.map {
-            Row(id: $0.id, date: $0.date, change: .added, title: name($0), detail: steps($0))
+            Row(
+                id: $0.id, date: $0.date, change: .added, title: name($0),
+                detail: Self.lines([steps($0)] + Self.notes(was: nil, now: $0.notes)))
         }
         // A workout whose cycle alone differs looks the same to the athlete: new cycles change them all.
         rows += zip(diff.plans.previous, diff.plans.modified).compactMap { old, new in
@@ -77,14 +79,29 @@ struct DraftReview: Equatable {
         }
         workouts = rows.sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
 
-        func cycle(_ cycle: TrainingCycle, _ change: Change) -> Row {
+        func cycle(_ cycle: TrainingCycle, _ change: Change, notes: [String?] = []) -> Row {
             Row(
                 id: cycle.id, date: cycle.dateRange.lowerBound, change: change, title: cycle.name,
-                detail: "Until \(Self.day(cycle.dateRange.upperBound, in: timeZone))")
+                detail: Self.lines(["Until \(Self.day(cycle.dateRange.upperBound, in: timeZone))"] + notes))
         }
-        cycles = (diff.cycles.added.map { cycle($0, .added) } + diff.cycles.modified.map { cycle($0, .changed) }
-            + diff.cycles.removed.map { cycle($0, .removed) })
+        let added = diff.cycles.added.map { cycle($0, .added, notes: Self.notes(was: nil, now: $0.notes)) }
+        let changed = zip(diff.cycles.previous, diff.cycles.modified).map { old, new in
+            cycle(new, .changed, notes: Self.notes(was: old.notes, now: new.notes))
+        }
+        cycles = (added + changed + diff.cycles.removed.map { cycle($0, .removed) })
             .sorted { ($0.date, $0.title) < ($1.date, $1.title) }
+    }
+
+    private static func lines(_ parts: [String?]) -> String? {
+        let lines = parts.compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    /// What the review says about notes: the new ones, and what they replace, since the athlete may have written those.
+    private static func notes(was old: String?, now new: String?) -> [String?] {
+        guard old != new else { return [] }
+        guard let new else { return old.map { ["Notes removed: \($0)"] } ?? [] }
+        return ["Notes: \(new)", old.map { "Notes were: \($0)" }]
     }
 
     /// A day as the review writes it, with its year when that isn't `today`'s.

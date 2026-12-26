@@ -88,6 +88,33 @@ struct DraftSessionTests {
         #expect(drafts.review == nil)
     }
 
+    @Test("added, changed and removed notes are shown, with what they replace")
+    func noteRows() async throws {
+        let model = try await model()
+        let workout = StructuredWorkout(name: "Easy", sport: .running, blocks: [])
+        let today = Date(timeIntervalSince1970: 1_766_232_000)
+        let changed = PlannedActivity(workoutID: workout.id, date: today, notes: "Mine.")
+        let removed = PlannedActivity(workoutID: workout.id, date: today.addingTimeInterval(86_400), notes: "Old.")
+        let cycle = TrainingCycle(
+            level: .meso, phase: .base, name: "Base", dateRange: today...today.addingTimeInterval(6 * 86_400))
+        try await model.stores.athleteStore.save(model.athlete)
+        try await model.stores.workoutStore.upsert([workout])
+        try await model.stores.planStore.upsert([changed, removed])
+        try await model.stores.cycleStore.upsert([cycle])
+        let sandbox = try await PlanSandbox(
+            snapshotOf: model.stores, range: today...today.addingTimeInterval(30 * 86_400), races: [])
+        try await sandbox.edit { draft in
+            for index in draft.plans.indices {
+                draft.plans[index].notes = draft.plans[index].id == changed.id ? "Theirs." : nil
+            }
+            draft.cycles[0].notes = "Why."
+        }
+        let review = DraftReview(diff: await sandbox.diff(), library: [workout], currentPlanName: nil, timeZone: .gmt)
+        #expect(review.workouts.map(\.detail) == ["Notes: Theirs.\nNotes were: Mine.", "Notes removed: Old."])
+        #expect(review.cycles.count == 1)
+        #expect(review.cycles.first?.detail?.hasSuffix("\nNotes: Why.") == true)
+    }
+
     @Test("a workout whose cycle alone differs isn't listed, and a day in another year says so")
     func rows() async throws {
         let model = try await model()
