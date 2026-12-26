@@ -25,9 +25,33 @@ struct TrainingServerTests {
         return defaults
     }
 
+    /// How long a request may take. Tools answer on the main actor, which every `@MainActor` test running in parallel
+    /// shares, so a call can wait tens of seconds on a CI runner. Only a server that never answers should get there.
+    private static let answerTimeout = 120
+
+    private func deliver(to port: UInt16, token: String) -> ForwardingServer.Delivery {
+        ForwardingServer.http(
+            url: URL(string: "http://127.0.0.1:\(port)/mcp")!, token: token, timeout: Self.answerTimeout)
+    }
+
+    /// A server listening on a fixed port, as the app's does, so that a restart can be seen to keep it.
+    ///
+    /// The port is below those the system hands out itself (from 49152), which the other tests' connections and listeners
+    /// use. Should something else have it anyway, another is tried.
+    private func serverOnFixedPort(model: TrainingModel) async throws -> (TrainingServer, port: UInt16) {
+        var failure = ""
+        for _ in 0..<10 {
+            let port = UInt16.random(in: 20_000..<40_000)
+            let server = TrainingServer(secrets: MemorySecrets(), port: port, defaults: try defaults(enabled: true))
+            await server.startIfEnabled { model }
+            if server.state == .running(port: port) { return (server, port) }
+            failure = "\(server.state)"
+        }
+        return try #require(nil, "no port could be opened: \(failure)")
+    }
+
     private func call(_ server: TrainingServer, tool: String, port: UInt16) async throws -> String {
-        let deliver = ForwardingServer.http(
-            url: URL(string: "http://127.0.0.1:\(port)/mcp")!, token: try server.token(), timeout: 10)
+        let deliver = deliver(to: port, token: try server.token())
         let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\#(tool)","arguments":{}}}"#
         return String(decoding: try await deliver(Data(message.utf8)) ?? Data(), as: UTF8.self)
     }
@@ -111,9 +135,7 @@ struct TrainingServerTests {
     @Test("a new token replaces the old one, which the restarted server refuses, on the same port")
     func regenerate() async throws {
         let model = try await model()
-        let port = UInt16.random(in: 49_200...60_000)
-        let server = TrainingServer(secrets: MemorySecrets(), port: port, defaults: try defaults(enabled: true))
-        await server.startIfEnabled { model }
+        let (server, port) = try await serverOnFixedPort(model: model)
         let old = try server.token()
         for _ in 0..<5 {
             let new = try await server.regenerateToken()
@@ -121,7 +143,7 @@ struct TrainingServerTests {
             #expect(server.state == .running(port: port))
         }
         await #expect(throws: ForwardingServer.Refused.self) {
-            _ = try await ForwardingServer.http(url: URL(string: "http://127.0.0.1:\(port)/mcp")!, token: old, timeout: 10)(
+            _ = try await deliver(to: port, token: old)(
                 Data(#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#.utf8))
         }
         #expect(try await call(server, tool: "get_athlete_profile", port: port).contains(#""isError":false"#))
@@ -218,8 +240,7 @@ struct TrainingServerTests {
         #expect(viewModel.allRaces.isEmpty)
 
         let date = Date.now.addingTimeInterval(60 * 86_400).formatted(.iso8601.year().month().day())
-        let deliver = ForwardingServer.http(
-            url: URL(string: "http://127.0.0.1:\(port)/mcp")!, token: try server.token(), timeout: 10)
+        let deliver = deliver(to: port, token: try server.token())
         let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_race","arguments":{"name":"Ten","date":"\#(date)","priority":"primary","distanceMeters":10000}}}"#
         let answer = String(decoding: try await deliver(Data(message.utf8)) ?? Data(), as: UTF8.self)
         #expect(answer.contains(#""isError":false"#), "\(answer)")
