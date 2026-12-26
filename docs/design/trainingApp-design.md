@@ -448,6 +448,9 @@ whether any of the three has one. The Mac's cycle inspector has a Notes field fo
 field loses focus, and undone like its other changes. A new or relaid plan starts without notes; the old plan keeps its
 own, and a duplicated plan keeps them.
 
+**Notes in Claude's draft** (KIT-39): the Training MCP can write notes on cycles and planned workouts. The approval sheet
+shows added notes, changed ones with the text they replace (which the athlete may have written), and removed ones.
+
 ### 2.1a First-run introduction and permission banners (MVP2-147)
 
 - **Introduction**: on first launch, once the first load has finished and only if Health has never been
