@@ -81,7 +81,9 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
         case .raceDayTSB:
             "Form \(kind.isAboveLimit ? "high" : "low") on \(raceName.map { "the day of \($0)" } ?? "race day")"
         case .longestRun: "Long run grows too fast"
-        case .intensityDistribution, .hardSessionSpacing, .hardSessionsPerMicro: rule.displayName
+        case .intensityDistribution: Self.intensityTitle(subject: kind.subject, isAboveLimit: kind.isAboveLimit)
+        case .hardSessionSpacing: "Hard sessions too close together"
+        case .hardSessionsPerMicro: "Too many hard sessions in a micro-cycle"
         case .weekdayPreference: Self.weekdayTitle(subject: kind.subject)
         }
     }
@@ -98,10 +100,40 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
         case .monotony: "Monotony \(extreme) \(decimal(worstValue)), limit \(decimal(limit))"
         case .strain: "Above \(percent(worstValue)) of the days before it, limit \(percent(limit))"
         case .longestRun: "\(percent(worstValue)) longer than the longest run before it, limit \(percent(limit))"
-        case .intensityDistribution, .hardSessionSpacing, .hardSessionsPerMicro:
-            "\(decimal(worstValue)), limit \(decimal(limit))"
+        case .intensityDistribution:
+            "\(percent(worstValue)) of the micro-cycle's time, \(kind.isAboveLimit ? "at most" : "at least") \(percent(limit))"
+        case .hardSessionSpacing: Self.spacingDetail(days: Int(worstValue), limit: Int(limit))
+        case .hardSessionsPerMicro:
+            "\(number(worstValue)) hard \(worstValue == 1 ? "session" : "sessions"), at most \(number(limit))"
         case .weekdayPreference: Self.weekdayDetail(subject: kind.subject, value: worstValue, limit: limit)
         }
+    }
+
+    /// Which share a ``PlanRule/intensityDistribution`` finding is about, from its `subject` (`intensity.high`, `speed.max`).
+    static func intensityTitle(subject: String?, isAboveLimit: Bool) -> String {
+        let name: String? = switch subject {
+        case "intensity.veryLow": "recovery running"
+        case "intensity.low": "easy running"
+        case "intensity.medium": "moderate running"
+        case "intensity.high": "hard running"
+        case "speed.slow": "slow running"
+        case "speed.moderate": "tempo running"
+        case "speed.fast": "threshold running"
+        case "speed.max": "maximal running"
+        default: nil
+        }
+        guard let name else { return PlanRule.intensityDistribution.displayName }
+        return "\(isAboveLimit ? "Too much" : "Too little") \(name)"
+    }
+
+    /// How far apart two hard sessions are, against the fewest days there should be.
+    static func spacingDetail(days: Int, limit: Int) -> String {
+        let apart = switch days {
+        case 0: "Two on the same day"
+        case 1: "1 day apart"
+        default: "\(days) days apart"
+        }
+        return "\(apart), at least \(limit) \(limit == 1 ? "day" : "days") wanted"
     }
 
     /// What a ``PlanRule/weekdayPreference`` finding with `subject` breaks, in a few words.

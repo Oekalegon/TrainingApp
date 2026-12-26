@@ -85,15 +85,40 @@ struct PlanIssueFinder {
             since: calendar.date(byAdding: .day, value: -lookBack, to: start) ?? start, before: start,
             athlete: athlete, calendar: calendar
         )
-        // No cycles: only the paradigm rules read them.
+        // The paradigm rules judge against what the active plan was made with; a plan made by hand has none.
+        let active = try await stores.trainingPlanStore?.trainingPlans().canonicalActivePlan
+        let paradigm = active?.paradigm
+        let cycles = paradigm == nil ? [] : try await stores.activeCycles(in: start...end)
+        let evaluation = PlanEvaluator().evaluate(
+            metrics, races: races, cycles: cycles, sessions: sessions, paradigm: paradigm,
+            targetRace: allRaces.first { $0.id == active?.targetRaceID }
+        )
         // Completed plans count towards a day's runs, so the running days are checked against all of them.
         let weekdays = PlanEvaluator().weekdayFindings(plans: plans, workouts: workouts, athlete: athlete, from: start)
-        let findings = (PlanEvaluator().evaluate(metrics, races: races, sessions: sessions).findings + weekdays)
+        let findings = (fromToday(evaluation.findings, cycles: cycles, start: start) + weekdays)
             .filter { $0.day >= start && $0.day <= end }
         return Check(
             issues: PlanIssue.group(findings, races: races, calendar: calendar),
             notUploadedCount: notUploaded.count
         )
+    }
+
+    /// A micro-cycle's findings are dated at its first day. Too many hard sessions in the one going on is moved to
+    /// `start`, to stay in the list. Intensity distribution is only judged for micro-cycles that begin after `start`: the
+    /// runs done in one are only known by their time and count as easy, and today's aren't read at all.
+    private func fromToday(_ findings: [PlanFinding], cycles: [TrainingCycle], start: Date) -> [PlanFinding] {
+        findings.compactMap { finding in
+            if finding.rule == .intensityDistribution { return finding.day > start ? finding : nil }
+            guard finding.rule == .hardSessionsPerMicro, finding.day < start,
+                  cycles.contains(where: {
+                      $0.level == .micro && $0.dateRange.lowerBound == finding.day && $0.dateRange.contains(start)
+                  })
+            else { return finding }
+            return PlanFinding(
+                day: start, rule: finding.rule, severity: finding.severity, value: finding.value,
+                threshold: finding.threshold, subject: finding.subject
+            )
+        }
     }
 
     /// The plans before `start` linked to a completed workout that hasn't been uploaded here.
