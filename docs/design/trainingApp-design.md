@@ -441,6 +441,13 @@ zone settings differed. Below are a per-zone description card (MVP1-77) and "Abo
   heart-rate histogram (`MicroCycleViewModel.heartRateHistogram(for:)`) isn't cached: it is computed when asked,
   which since IOS-107 nothing on screen does.
 
+**Cycle notes** (KIT-38): the micro-, meso- and macro-cycle can each say why they are shaped as they are. In a planned
+period, the dates and plan line at the top of the week view are a button that opens the "Cycle Notes" sheet with the
+three notes, saved together with Save. The micro-cycle's note also shows there, up to three lines, and an icon tells
+whether any of the three has one. The Mac's cycle inspector has a Notes field for the selected cycle, saved when the
+field loses focus, and undone like its other changes. A new or relaid plan starts without notes; the old plan keeps its
+own, and a duplicated plan keeps them.
+
 ### 2.1a First-run introduction and permission banners (MVP2-147)
 
 - **Introduction**: on first launch, once the first load has finished and only if Health has never been

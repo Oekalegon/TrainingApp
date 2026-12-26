@@ -103,6 +103,9 @@ extension MicroCycleViewModel {
             hasher.combine(cycle.dateRange.lowerBound)
             hasher.combine(cycle.dateRange.upperBound)
             hasher.combine(cycle.level)
+            // The header shows the notes, and the notes sheet names the cycles.
+            hasher.combine(cycle.name)
+            hasher.combine(cycle.notes)
         }
         let key = hasher.finalize()
         if let cached = planIndexCache, cached.key == key { return cached }
