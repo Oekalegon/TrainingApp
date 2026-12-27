@@ -22,7 +22,8 @@ struct DraftReview: Equatable {
         let date: Date
         let change: Change
         let title: String
-        /// What it was, for a changed one; the steps, for one with a workout Claude made; and added or changed notes.
+        /// What it was, for a changed one; the steps, for one with a workout Claude made; and added,
+        /// changed or removed notes. A removed one has the notes that go with it.
         let detail: String?
     }
 
@@ -75,7 +76,9 @@ struct DraftReview: Equatable {
             was(old, new).map { Row(id: new.id, date: new.date, change: .changed, title: name(new), detail: $0) }
         }
         rows += diff.plans.removed.map {
-            Row(id: $0.id, date: $0.date, change: .removed, title: name($0), detail: nil)
+            Row(
+                id: $0.id, date: $0.date, change: .removed, title: name($0),
+                detail: Self.lines(Self.notes(goingWith: $0.notes)))
         }
         workouts = rows.sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
 
@@ -88,7 +91,8 @@ struct DraftReview: Equatable {
         let changed = zip(diff.cycles.previous, diff.cycles.modified).map { old, new in
             cycle(new, .changed, notes: Self.notes(was: old.notes, now: new.notes))
         }
-        cycles = (added + changed + diff.cycles.removed.map { cycle($0, .removed) })
+        let removed = diff.cycles.removed.map { cycle($0, .removed, notes: Self.notes(goingWith: $0.notes)) }
+        cycles = (added + changed + removed)
             .sorted { ($0.date, $0.title) < ($1.date, $1.title) }
     }
 
@@ -102,6 +106,11 @@ struct DraftReview: Equatable {
         guard old != new else { return [] }
         guard let new else { return old.map { ["Notes removed: \($0)"] } ?? [] }
         return ["Notes: \(new)", old.map { "Notes were: \($0)" }]
+    }
+
+    /// The notes of something removed: the athlete may have written them, and approving takes them out of the plan.
+    private static func notes(goingWith old: String?) -> [String?] {
+        [old.map { "Notes: \($0)" }]
     }
 
     /// A day as the review writes it, with its year when that isn't `today`'s.

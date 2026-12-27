@@ -90,7 +90,8 @@ private struct DraftReviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title).strikethrough(row.change == .removed)
                 if let detail = row.detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                    // Never cut off: notes this replaces or removes must be read before approving.
+                    Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer()
