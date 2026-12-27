@@ -449,7 +449,8 @@ field loses focus, and undone like its other changes. A new or relaid plan start
 own, and a duplicated plan keeps them.
 
 **Notes in Claude's draft** (KIT-39): the Training MCP can write notes on cycles and planned workouts. The approval sheet
-shows added notes, changed ones with the text they replace (which the athlete may have written), and removed ones.
+shows added notes, changed ones with the text they replace (which the athlete may have written), and removed ones. A
+removed cycle or planned workout shows the notes that go with it. Notes are shown in full.
 
 ### 2.1a First-run introduction and permission banners (MVP2-147)
 
