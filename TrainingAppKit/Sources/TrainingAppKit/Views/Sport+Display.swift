@@ -101,6 +101,10 @@ extension WorkoutPurpose {
         case .general: "Training"
         case .maxHRTest: "Max Heart Rate Test"
         case .lthrTest: "Lactate Threshold Test"
+        case .climbTimeTrial: "Climb Time Trial"
+        case .timeTrial3K: "3 km Time Trial"
+        case .timeTrial5K: "5 km Time Trial"
+        case .driftRun: "Drift Run"
         }
     }
 
@@ -110,6 +114,9 @@ extension WorkoutPurpose {
         case .general: ""
         case .maxHRTest: "Done to measure your maximum heart rate, read from the highest rate reached."
         case .lthrTest: "Done to measure your lactate threshold heart rate, read from the last 20 minutes of the effort."
+        case .climbTimeTrial: "A test of how fast you get up a climb. Press lap at the foot and at the top, and use the same climb each time."
+        case .timeTrial3K, .timeTrial5K: "A test of how fast you run the distance. Use the same course each time."
+        case .driftRun: "A test of endurance: how much your heart rate drifts at a steady effort. Use the same loop each time."
         }
     }
 }
