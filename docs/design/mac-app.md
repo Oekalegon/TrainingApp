@@ -588,6 +588,10 @@ before that, has none. Only the planned runs' intensities are known, a done run 
 in the micro-cycle under way counts what is left of it, and the intensity distribution is judged only for micro-cycles
 that begin after today. A draft's preview and the planned workout sheet don't run these rules.
 
+Low form is an error on a training day and a warning on a rest day or a day with only short recovery running (KIT-41).
+A tired stretch stays one issue, listed as an error when any of its days is one; the calendar marks each day by its own
+severity.
+
 **Running days** (KIT-36, 2026-12-25). A planned run from today on that doesn't fit the athlete's running days (a day they
 can't run, a kind of run the day doesn't allow, a long run with no part of the day for it, more runs than wanted) is a
 warning, here, in a draft's preview before it is activated, and in the planned workout sheet for that workout's own day.

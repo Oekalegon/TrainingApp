@@ -34,10 +34,17 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
     let limit: Double
     /// The race, for the form on race day.
     let raceName: String?
+    /// The days of an error that are only a warning on their own: the rest days inside a tired stretch (KIT-41).
+    var warningDays: Set<Date> = []
 
     public var id: ID { ID(kind: kind, firstDay: firstDay) }
     public var rule: PlanRule { kind.rule }
     public var severity: Severity { kind.severity }
+
+    /// How severe the issue is on `date`, one of the days it covers.
+    func severity(on date: Date, calendar: Calendar) -> Severity {
+        warningDays.contains(calendar.startOfDay(for: date)) ? .warning : severity
+    }
 
     /// `findings` as issues, in date order: one for each run of days in a row with the same problem, as severe as the worst
     /// of them.
@@ -53,10 +60,14 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
                 let race = kind.rule == .raceDayTSB
                     ? races.first { calendar.isDate($0.date, inSameDayAs: first.day) }?.name : nil
                 var shown = kind
-                if run.contains(where: { $0.severity == .risk }) { shown.severity = .risk }
+                var warningDays: Set<Date> = []
+                if run.contains(where: { $0.severity == .risk }) {
+                    shown.severity = .risk
+                    warningDays = Set(run.filter { $0.severity != .risk }.map { calendar.startOfDay(for: $0.day) })
+                }
                 issues.append(PlanIssue(
                     kind: shown, firstDay: first.day, lastDay: last.day, worstValue: worst,
-                    limit: first.threshold, raceName: race
+                    limit: first.threshold, raceName: race, warningDays: warningDays
                 ))
                 run = []
             }
