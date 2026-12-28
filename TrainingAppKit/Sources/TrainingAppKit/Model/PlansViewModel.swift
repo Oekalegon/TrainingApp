@@ -354,7 +354,16 @@ public final class PlansViewModel {
         let evaluator = PlanEvaluator()
         func findings(_ metrics: [FitnessMetrics], _ plans: [PlannedActivity], _ cycles: [TrainingCycle]) -> [PlanFinding] {
             let weekdays = evaluator.weekdayFindings(plans: plans, workouts: workouts, athlete: model.athlete, from: today)
-            return (evaluator.evaluate(metrics, races: races, cycles: cycles).findings + weekdays)
+            // The sessions tell the form rule which days are recovery days. No done runs are read here, so the
+            // longest-run rule, which compares with them, is left out.
+            let sessions = PlanRunSessions.runs(
+                done: [], planned: plans, dayPlans: plans,
+                workouts: Dictionary(workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
+                since: today, before: today, athlete: model.athlete, calendar: calendar
+            )
+            let rules = evaluator.evaluate(metrics, races: races, cycles: cycles, sessions: sessions).findings
+                .filter { $0.rule != .longestRun }
+            return (rules + weekdays)
                 .filter { $0.day >= today }
                 .sorted { $0.day < $1.day }
         }

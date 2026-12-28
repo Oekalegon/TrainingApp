@@ -81,7 +81,7 @@ struct PlanIssueFinder {
         let notUploaded = try await notUploaded(from: day(-Self.cachedDays), before: start, listed: Set(done.map(\.id)))
         let lookBack = PlanGuardrails().longestRunLookBackDays
         let sessions = PlanRunSessions.runs(
-            done: done, planned: pending + notUploaded, workouts: workoutsByID,
+            done: done, planned: pending + notUploaded, dayPlans: plans + notUploaded, workouts: workoutsByID,
             since: calendar.date(byAdding: .day, value: -lookBack, to: start) ?? start, before: start,
             athlete: athlete, calendar: calendar
         )

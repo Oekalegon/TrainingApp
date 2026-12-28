@@ -637,7 +637,8 @@ public final class PlannedWorkoutSheetViewModel {
         loadRecentRunsIfNeeded(from: since, before: seriesStart)
         let sessions = PlanRunSessions.runs(
             done: recentRuns?.items ?? [], planned: (otherPlans + [plan]).filter { $0.completedActivityID == nil },
-            workouts: workoutsByID, since: since, before: seriesStart, athlete: model.athlete, calendar: calendar
+            dayPlans: otherPlans + [plan], workouts: workoutsByID, since: since, before: seriesStart,
+            athlete: model.athlete, calendar: calendar
         )
         let evaluation = PlanEvaluator().evaluate(
             projectedMetrics, races: relevantRaces, cycles: model.cycles, sessions: sessions

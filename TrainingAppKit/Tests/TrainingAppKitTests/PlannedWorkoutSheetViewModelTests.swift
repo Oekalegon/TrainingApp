@@ -357,9 +357,9 @@ struct PlannedWorkoutSheetViewModelTests {
         await viewModel.waitForGuardrailRecompute()
 
         #expect(!viewModel.guardrailFindings.isEmpty)
-        // TSB is the direct freshness signal -- the day after the addition should read as a
-        // genuine risk-level dip.
-        #expect(viewModel.guardrailFindings.contains { $0.rule == .tsbBand && $0.severity == .risk })
+        // TSB is the direct freshness signal -- the days after the addition should read as a dip. They are rest days, so
+        // low form there is a warning, not a risk (KIT-41).
+        #expect(viewModel.guardrailFindings.contains { $0.rule == .tsbBand && $0.severity == .warning })
         // Always populated now (not just when there are no findings), so "what would tomorrow's
         // TSB/ratio be" is directly checkable from the sheet.
         #expect(viewModel.guardrailDiagnostic != nil)

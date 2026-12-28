@@ -5,16 +5,17 @@ import TrainingCore
 /// (MAC-109): the same rule broken from 8 to 15 December is one issue, not eight.
 public struct PlanIssue: Identifiable, Equatable, Sendable {
     /// What makes two findings the same problem. Form too low and form too high are the same rule but
-    /// not the same problem, so the side of the limit counts too.
+    /// not the same problem, so the side of the limit counts too. The severity counts too, except for form: it is a risk on
+    /// training days and a warning on the rest days between them (KIT-41), and that is one tired stretch.
     struct Kind: Hashable, Sendable {
         let rule: PlanRule
-        let severity: Severity
+        var severity: Severity
         let isAboveLimit: Bool
         let subject: String?
 
         init(_ finding: PlanFinding) {
             rule = finding.rule
-            severity = finding.severity
+            severity = finding.rule == .tsbBand ? .warning : finding.severity
             isAboveLimit = finding.value > finding.threshold
             subject = finding.subject
         }
@@ -38,7 +39,8 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
     public var rule: PlanRule { kind.rule }
     public var severity: Severity { kind.severity }
 
-    /// `findings` as issues, in date order: one for each run of days in a row with the same problem.
+    /// `findings` as issues, in date order: one for each run of days in a row with the same problem, as severe as the worst
+    /// of them.
     /// Form on race day is never run together over days: each day is another race.
     static func group(_ findings: [PlanFinding], races: [Race], calendar: Calendar) -> [PlanIssue] {
         var issues: [PlanIssue] = []
@@ -50,8 +52,10 @@ public struct PlanIssue: Identifiable, Equatable, Sendable {
                 let worst = (kind.isAboveLimit ? values.max() : values.min()) ?? first.value
                 let race = kind.rule == .raceDayTSB
                     ? races.first { calendar.isDate($0.date, inSameDayAs: first.day) }?.name : nil
+                var shown = kind
+                if run.contains(where: { $0.severity == .risk }) { shown.severity = .risk }
                 issues.append(PlanIssue(
-                    kind: kind, firstDay: first.day, lastDay: last.day, worstValue: worst,
+                    kind: shown, firstDay: first.day, lastDay: last.day, worstValue: worst,
                     limit: first.threshold, raceName: race
                 ))
                 run = []
