@@ -54,6 +54,26 @@ struct PlanIssueTests {
         #expect(PlanIssue.group(findings, races: [], calendar: calendar).count == 1)
     }
 
+    @Test("A tired stretch is one error, with its rest days only warnings (KIT-41)")
+    func restDays() throws {
+        let findings = [
+            finding(day(12, 8), severity: .warning), finding(day(12, 9)), finding(day(12, 10), severity: .warning),
+        ]
+        let issues = PlanIssue.group(findings, races: [], calendar: calendar)
+
+        let issue = try #require(issues.first)
+        #expect(issues.count == 1)
+        #expect(issue.severity == .risk)
+        #expect([8, 9, 10].map { issue.severity(on: day(12, $0), calendar: calendar) } == [.warning, .risk, .warning])
+    }
+
+    @Test("A tired stretch of rest days only is a warning (KIT-41)")
+    func restDaysOnly() {
+        let findings = [finding(day(12, 8), severity: .warning), finding(day(12, 9), severity: .warning)]
+        let issues = PlanIssue.group(findings, races: [], calendar: calendar)
+        #expect(issues.map(\.severity) == [.warning])
+    }
+
     @Test("Different problems on the same days stay apart")
     func kinds() {
         let issues = PlanIssue.group(

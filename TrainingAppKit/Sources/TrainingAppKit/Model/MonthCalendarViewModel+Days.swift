@@ -189,10 +189,12 @@ extension MonthCalendarViewModel {
         let calendar = self.calendar
         let found = (issueErrors + issueWarnings).filter { $0.covers(date, calendar: calendar) }
         guard !found.isEmpty else { return nil }
+        let rated = found.map { (issue: $0, severity: $0.severity(on: date, calendar: calendar)) }
+        let errorsFirst = rated.filter { $0.severity == .risk } + rated.filter { $0.severity != .risk }
         return DayIssues(
-            severity: found.contains { $0.severity == .risk } ? .risk : .warning,
-            lines: found.map { issue in
-                let kind = issue.severity == .risk ? "Error" : "Warning"
+            severity: rated.contains { $0.severity == .risk } ? .risk : .warning,
+            lines: errorsFirst.map { issue, severity in
+                let kind = severity == .risk ? "Error" : "Warning"
                 return "\(kind): \(issue.title), \(issue.days(calendar: calendar)) (\(issue.detail))"
             },
             note: issueNote
