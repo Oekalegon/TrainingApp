@@ -184,9 +184,11 @@ struct RunAvailabilityRunTypeTests {
         #expect(availability.dayRunTypes == [.tuesday: [.easy]])
     }
 
-    @Test("a named type is tied to its weekdays, the rest are free")
+    @Test("a named type is tied to its weekdays among the days that name types; a day naming none allows all")
     func tied() {
-        let availability = RunAvailability().togglingDay(.sunday).togglingDay(.monday).togglingRunType(.long, on: .sunday)
+        var availability = RunAvailability().togglingDay(.sunday).togglingDay(.monday).togglingRunType(.long, on: .sunday)
+        #expect(availability.runTypes(on: .monday) == Set(RunType.allCases))
+        availability = availability.togglingRunType(.easy, on: .monday)
         #expect(availability.runTypes(on: .sunday).contains(.long))
         #expect(!availability.runTypes(on: .monday).contains(.long))
         #expect(availability.runTypes(on: .monday).contains(.interval))
