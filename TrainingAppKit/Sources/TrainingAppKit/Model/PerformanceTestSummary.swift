@@ -78,7 +78,7 @@ struct PerformanceTestSummary: Equatable {
             style.timeZone = timeZone
             notes.append("Compared with \(earlier.activityStart.formatted(style))\(snow).")
         } else {
-            notes.append("No earlier test\(snow) on the same course to compare with.")
+            notes.append("No earlier comparable test\(snow) to compare with.")
         }
         if result.isEstimated {
             notes.append("Estimated: the steps weren't recorded, so check the figures.")

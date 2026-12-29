@@ -346,7 +346,7 @@ struct ActivityDetailView: View {
             }
         }
         // Read again when the link or the tags change: a snow tag decides what a test is compared with.
-        .task(id: TestKey(planID: viewModel.planLinkContext?.linkedPlan?.id, tags: viewModel.tags)) {
+        .task(id: TestKey(planID: viewModel.activity.linkedPlanID, tags: viewModel.tags)) {
             testResult = nil
             let result = await loadTestResult()
             if !Task.isCancelled { testResult = result }

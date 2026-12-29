@@ -75,7 +75,7 @@ struct PerformanceTestSummaryTests {
         let summary = try #require(await load(latest, model))
 
         #expect(summary.rows.first?.change == nil)
-        #expect(summary.notes.first == "No earlier test on the same course to compare with.")
+        #expect(summary.notes.first == "No earlier comparable test to compare with.")
     }
 
     @Test("a test that can't be measured says why")
@@ -96,6 +96,55 @@ struct PerformanceTestSummaryTests {
         let summary = PerformanceTestSummary.failure(.effortNotLocated, purpose: .climbTimeTrial)
 
         #expect(summary.failure?.contains("press lap at the foot and at the top") == true)
+    }
+
+    /// A climb of `meters` in `seconds` on `date`, done and linked to its plan.
+    private func climb(
+        _ store: InMemoryStore, _ model: TrainingModel, on date: Date, seconds: Double, meters: Double
+    ) async throws -> Activity {
+        let workout = try BuiltInWorkoutTemplates.climbTimeTrial.instantiate()
+        var plan = PlannedActivity(workoutID: workout.id, date: date)
+        var activity = Activity(
+            source: .healthKit(UUID()), sport: .running, start: date, duration: 600 + seconds + 600,
+            steps: [
+                ActivityStep(block: 0, repetition: 0, step: 0, start: date, end: date.addingTimeInterval(600)),
+                ActivityStep(
+                    block: 1, repetition: 0, step: 0, start: date.addingTimeInterval(600),
+                    end: date.addingTimeInterval(600 + seconds), distanceMeters: meters),
+                ActivityStep(
+                    block: 2, repetition: 0, step: 0, start: date.addingTimeInterval(600 + seconds),
+                    end: date.addingTimeInterval(1200 + seconds)),
+            ])
+        activity.linkedPlanID = plan.id
+        plan.completedActivityID = activity.id
+        try await model.add(workout)
+        try await model.add(plan)
+        try await store.upsert([activity])
+        return activity
+    }
+
+    @Test("a climb is compared with the same climb, not with another one that has no course either")
+    func otherClimbPassedOver() async throws {
+        let (store, model) = makeModel()
+        _ = try await climb(store, model, on: start, seconds: 1800, meters: 3800)
+        _ = try await climb(store, model, on: start.addingTimeInterval(day), seconds: 900, meters: 1500)
+        let latest = try await climb(store, model, on: start.addingTimeInterval(2 * day), seconds: 1740, meters: 3750)
+
+        let summary = try #require(await load(latest, model))
+
+        #expect(summary.rows.first?.change == "60 s faster")
+    }
+
+    @Test("a drift run says how many points less it drifted")
+    func driftChange() {
+        func result(_ drift: Double) -> PerformanceTestResult {
+            PerformanceTestResult(
+                purpose: .driftRun, activityID: UUID(), activityStart: start, seconds: 3600, driftPercent: drift)
+        }
+        let summary = PerformanceTestSummary.make(
+            result(3.5), earlier: result(5), system: .metric, timeZone: .gmt, locale: locale)
+
+        #expect(summary.rows.first?.change == "1.5 points less")
     }
 
     @Test("an activity without a plan has no test result")
