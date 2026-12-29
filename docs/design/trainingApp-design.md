@@ -1466,6 +1466,12 @@ its map and Elevation cards as in the Planned Workout view, Rename in the toolba
 kept on the device only; sending them between iPhone and Mac is MAC-108, and the Mac's screens are IOS-159. See
 `courses.md`.
 
+**Default course of a workout template** (TRN-56): a template's screen (and its inspector on the Mac) has a Default
+Course row (`TemplateCourseRow`), built-in templates too, so that a repeated test is run on the same course. On a
+planned workout without a course of its own the Course row then reads "Template's Course (name)" (or "Race's Course"
+on a race day), and "None" below it means no course whatever those are (`PlannedActivity.noCourseID`). The Mac sends
+the iPhone the maps of a default course as for any planned course, and the forecast takes it as the plan's place.
+
 A course from an activity's track (IOS-164, `CourseFromActivity`): "Save as Course" in an activity's ⋯ menu, when it has
 a route, adds one named as the activity is shown, with a note that it is in More ▸ Courses; the Courses list's "+" also
 has "New Course from Activity…" (`ActivityRoutePicker`), the last year's activities with a route, newest first, whose

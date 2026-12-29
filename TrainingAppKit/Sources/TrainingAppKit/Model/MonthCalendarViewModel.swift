@@ -560,7 +560,7 @@ public final class MonthCalendarViewModel {
                 notes: source.notes
             )
             try await model.add(copy, asOf: today)
-            if source.courseID == nil, let activityID = source.completedActivityID {
+            if source.courseID == nil, model.templateCourseID(for: source) == nil, let activityID = source.completedActivityID {
                 // The copy is made: a route that can't be read only leaves the question out.
                 routeCourseQuestion = try? await routeQuestion(copyID: copy.id, activityID: activityID, workoutID: source.workoutID)
             }

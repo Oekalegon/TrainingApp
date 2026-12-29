@@ -66,14 +66,20 @@ final class MacStores {
     }
 
     /// When each course is first used from the day of `today` on (IOS-160): the soonest planned workout or race that
-    /// has it, so that its map is built in time.
+    /// has it, or planned workout whose template has it as default (TRN-56), so that its map is built in time.
     static func courseUses(
-        in store: some PlanStore & RaceStore, asOf today: Date, calendar: Calendar = .current
+        in store: some PlanStore & RaceStore & WorkoutLibraryStore & CourseStore, asOf today: Date, calendar: Calendar = .current
     ) async throws -> [UUID: Date] {
         let coming = calendar.startOfDay(for: today)...Date.distantFuture
         var uses: [UUID: Date] = [:]
+        let defaults = try await store.templateCourseDefaults()
+        var templateIDs: [UUID: UUID] = [:]
+        if !defaults.isEmpty {
+            for workout in try await store.workouts() { templateIDs[workout.id] = workout.templateID }
+        }
         for plan in try await store.plans(in: coming) {
-            if let id = plan.courseID { uses[id] = min(uses[id] ?? .distantFuture, plan.date) }
+            let id = plan.courseID ?? templateIDs[plan.workoutID].flatMap { defaults[$0] }
+            if let id, id != PlannedActivity.noCourseID { uses[id] = min(uses[id] ?? .distantFuture, plan.date) }
         }
         for race in try await store.races(in: coming) {
             if let id = race.courseID { uses[id] = min(uses[id] ?? .distantFuture, race.date) }

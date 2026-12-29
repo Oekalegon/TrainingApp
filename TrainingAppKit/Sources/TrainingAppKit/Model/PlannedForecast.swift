@@ -177,7 +177,14 @@ extension PlannedWorkoutDetailViewModel {
     /// from the activities and plans the model has loaded; `nil` when it gets none.
     func forecastPlace(now: Date = .now) -> ForecastPlace? {
         ForecastPlace.place(
-            for: plan, venue: summary.venue, courseID: courseID, plans: model.plans, activities: model.activities,
+            for: plan, venue: summary.venue, courseID: courseID,
+            // Each with the course it was run on, also one from its template (TRN-56).
+            plans: model.plans.map { plan in
+                var plan = plan
+                plan.courseID = model.ownOrTemplateCourseID(for: plan)
+                return plan
+            },
+            activities: model.activities,
             now: now, calendar: forecastCalendar)
     }
 

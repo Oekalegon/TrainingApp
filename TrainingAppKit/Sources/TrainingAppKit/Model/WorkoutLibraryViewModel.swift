@@ -47,6 +47,8 @@ public final class WorkoutLibraryViewModel {
     }
     /// Set when deleting a template fails; the library shows it as a blocking alert.
     public var actionError: String?
+    /// Why the default course couldn't be set or added, for the Default Course row's alert.
+    public var defaultCourseError: String?
     /// The folders of the built-in templates, which can't carry their own (MVP2-162).
     @ObservationIgnored let builtInFolders: TemplateFolders
     /// Goes up when a built-in template's folder changes, so the entries are worked out again.
@@ -273,6 +275,42 @@ public final class WorkoutLibraryViewModel {
         } catch {
             actionError = "Couldn't delete this workout template: \(error.localizedDescription)"
             return nil
+        }
+    }
+
+    /// The courses to choose a default from.
+    public var courses: [CourseSummary] { model.courses }
+
+    /// The template's default course (TRN-56), which may not be on this device yet.
+    public func defaultCourseID(ofTemplate id: UUID) -> UUID? {
+        model.templateCourseDefaults[id]
+    }
+
+    /// Sets the template's default course, or takes it off with `nil`; a failure sets ``defaultCourseError``.
+    public func setDefaultCourse(_ courseID: UUID?, forTemplate id: UUID, asOf now: Date = .now) async {
+        guard courseID != defaultCourseID(ofTemplate: id) else { return }
+        do {
+            try await model.setDefaultCourse(courseID, forTemplate: id, asOf: now)
+            onPlansChanged?()
+        } catch {
+            defaultCourseError = "Couldn't set the default course: \(error.localizedDescription)"
+        }
+    }
+
+    /// Whether a GPX file is being read for ``importDefaultCourse(from:forTemplate:asOf:)``.
+    public private(set) var isImportingCourse = false
+
+    /// Adds the course of the GPX file at `url` to the Courses list and makes it the template's default;
+    /// ``defaultCourseError`` says why not.
+    public func importDefaultCourse(from url: URL, forTemplate id: UUID, asOf now: Date = .now) async {
+        guard !isImportingCourse else { return }
+        isImportingCourse = true
+        defer { isImportingCourse = false }
+        do {
+            let course = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now)
+            await setDefaultCourse(course.id, forTemplate: id, asOf: now)
+        } catch {
+            defaultCourseError = CoursesViewModel.importErrorText(error)
         }
     }
 

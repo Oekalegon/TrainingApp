@@ -60,7 +60,7 @@ struct DraftReview: Equatable {
             if old.date != new.date { parts.append("on \(Self.day(old.date, in: timeZone))") }
             if old.workoutID != new.workoutID { parts.append(name(old)) }
             if old.expectedLoadOverride != new.expectedLoadOverride { parts.append(load(old.expectedLoadOverride)) }
-            if old.courseID != new.courseID { parts.append(old.courseID == nil ? "without a course" : "with another course") }
+            if old.courseID != new.courseID { parts.append(old.courseID == nil || old.courseID == PlannedActivity.noCourseID ? "without a course" : "with another course") }
             let text = parts.isEmpty ? nil : "Was \(parts.joined(separator: ", "))"
             let workout = old.workoutID != new.workoutID ? steps(new) : nil
             return Self.lines([text, workout] + Self.notes(was: old.notes, now: new.notes))

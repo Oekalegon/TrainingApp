@@ -162,6 +162,7 @@ struct TemplateInspectorView: View {
                         ))
                     }
                 }
+                TemplateCourseRow(viewModel: viewModel.library, templateID: entry.id, isCompact: true)
                 if !entry.template.parameters.isEmpty {
                     section("Parameters") {
                         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
