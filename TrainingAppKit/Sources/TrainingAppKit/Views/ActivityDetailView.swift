@@ -47,6 +47,8 @@ struct ActivityDetailView: View {
     var courses: CoursesViewModel?
     /// Reads the other times the linked plan's template was done (IOS-134); `nil` when there are none to show.
     var loadProgression: () async -> TemplateProgressResult? = { nil }
+    /// The performance test this activity completed (TRN-64), if it was one.
+    var loadTestResult: () async -> PerformanceTestSummary? = { nil }
     @Environment(\.dismiss) private var dismiss
     /// The pieces this activity was joined from, loaded once by `.task`; empty for an ordinary one.
     @State private var components: [Activity] = []
@@ -73,6 +75,7 @@ struct ActivityDetailView: View {
     @State private var isShowingPlan = false
     /// The other times the plan's template was done, read by `.task` (IOS-134); `nil` until then and without a template.
     @State private var progression: TemplateProgressResult?
+    @State private var testResult: PerformanceTestSummary?
     /// Whether `.task` has looked for a route: until then there is no header and the title bar stays empty, so the
     /// name doesn't jump from one header into the other.
     @State private var hasLookedForRoute = false
@@ -166,6 +169,11 @@ struct ActivityDetailView: View {
         // With a planned workout card the link's controls sit under it; without one, they are a section of their own.
         if let planLinkContext = viewModel.planLinkContext, planLinkContext.linkedPlan != nil, viewModel.planComparison == nil {
             planLinkSection(planLinkContext)
+        }
+
+        // A failed threshold test is already explained by the field test's own section below.
+        if let testResult, testResult.failure == nil || viewModel.fieldTestFailureMessage == nil {
+            PerformanceTestSection(summary: testResult)
         }
 
         if let message = viewModel.fieldTestFailureMessage {
@@ -336,6 +344,12 @@ struct ActivityDetailView: View {
             if let routeMap {
                 ActivityRouteMapScreen(line: routeMap.route, library: routeMap.library, supply: routeMap.supply)
             }
+        }
+        // Read again when the link or the tags change: a snow tag decides what a test is compared with.
+        .task(id: TestKey(planID: viewModel.activity.linkedPlanID, tags: viewModel.tags)) {
+            testResult = nil
+            let result = await loadTestResult()
+            if !Task.isCancelled { testResult = result }
         }
         // Read again when the activity is linked to another plan or loses its link.
         .task(id: viewModel.planLinkContext?.linkedPlan?.id) {
@@ -542,4 +556,10 @@ struct ActivityDetailView: View {
             ""
         }
     }
+}
+
+/// What a test's result depends on that can change while the screen is open.
+private struct TestKey: Equatable {
+    let planID: UUID?
+    let tags: [ActivityTag]
 }

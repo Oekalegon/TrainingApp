@@ -43,6 +43,8 @@ struct PlannedWorkoutDetailScreen: View {
     @State private var isNight = MapType.isNight(at: .now)
     /// Whether the Steps detail screen is pushed (IOS-167).
     @State private var isShowingSteps = false
+    /// The result of a done performance test (TRN-64).
+    @State private var testResult: PerformanceTestSummary?
 
     /// Kept in `@State` (set once from the initializer) so the view model survives the pushing
     /// `MicroCycleView` re-evaluating its `.navigationDestination(item:)` content — a fresh one each time would drop
@@ -80,6 +82,8 @@ struct PlannedWorkoutDetailScreen: View {
                 }
                 .listRowBackground(Color.orange.opacity(0.22))
             }
+
+            if let testResult { PerformanceTestSection(summary: testResult) }
 
             // The day's instructions (KIT-37), above the figures: they are what to read before going out.
             if let notes = viewModel.plan.notes {
@@ -138,6 +142,7 @@ struct PlannedWorkoutDetailScreen: View {
         .navigationDestination(isPresented: $isShowingSteps) { PlannedStepsDetailScreen(viewModel: viewModel) }
         // The course as the plan has it now: read again after the edit sheet picks another.
         .task(id: viewModel.courseID) { await loadCourse() }
+        .task(id: viewModel.plan.completedActivityID) { testResult = await viewModel.performanceTest() }
         // The forecast, asked again when the plan moves to another day, course or venue. The place isn't in the key: finding
         // it goes through every activity, too much for each render while the header scrolls.
         .task(id: ForecastKey(planID: viewModel.plan.id, day: viewModel.forecastDay, courseID: viewModel.courseID, venue: viewModel.summary.venue)) {
