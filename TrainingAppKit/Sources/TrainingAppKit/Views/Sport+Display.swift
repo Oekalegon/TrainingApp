@@ -134,13 +134,19 @@ extension FieldTestError {
                 + "Start the test from its scheduled workout on your Watch, so the steps are recorded."
         case .effortTooShort(let recordedSeconds):
             "The effort lasted \(Int((recordedSeconds / 60).rounded())) minutes, much shorter than planned, "
-                + "so its last 20 minutes aren't the test's. Repeat the test to measure it."
+                + "so it isn't the test's. Repeat the test to measure it."
         case .insufficientHeartRate:
             "Heart rate was recorded for too little of the effort's last 20 minutes to average. "
                 + "Check that the watch sits snugly on your wrist next time."
         case .implausibleValue(let bpm):
             "The measured \(Int(bpm)) bpm isn't above your resting heart rate, so it can't be right. "
                 + "Check the sensor, then repeat the test."
+        case .distanceTooShort(let recordedMeters):
+            "The effort covered \((recordedMeters / 1000).formatted(.number.precision(.fractionLength(2)))) km, "
+                + "short of the test's distance. Repeat the test to measure it."
+        case .insufficientSpeed:
+            "Too little speed or distance was recorded to measure the test. "
+                + "Check that the watch had a GPS signal, then repeat it."
         }
     }
 }

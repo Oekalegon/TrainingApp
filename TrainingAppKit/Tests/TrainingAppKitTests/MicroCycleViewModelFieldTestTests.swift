@@ -244,7 +244,7 @@ struct MicroCycleViewModelFieldTestTests {
     func explanations() {
         let errors: [FieldTestError] = [
             .noHeartRate, .effortNotLocated, .effortTooShort(recordedSeconds: 600),
-            .insufficientHeartRate, .implausibleValue(bpm: 48)
+            .insufficientHeartRate, .implausibleValue(bpm: 48), .distanceTooShort(recordedMeters: 2400), .insufficientSpeed
         ]
         let texts = errors.map(\.explanation)
         #expect(Set(texts).count == errors.count)
