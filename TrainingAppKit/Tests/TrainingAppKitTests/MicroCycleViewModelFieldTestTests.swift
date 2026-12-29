@@ -244,13 +244,16 @@ struct MicroCycleViewModelFieldTestTests {
     func explanations() {
         let errors: [FieldTestError] = [
             .noHeartRate, .effortNotLocated, .effortTooShort(recordedSeconds: 600),
-            .insufficientHeartRate, .implausibleValue(bpm: 48)
+            .insufficientHeartRate, .implausibleValue(bpm: 48), .distanceTooShort(recordedMeters: 2400), .insufficientSpeed
         ]
         let texts = errors.map(\.explanation)
         #expect(Set(texts).count == errors.count)
         #expect(texts[1].contains("Start the test from its scheduled workout"))
         #expect(texts[2].contains("10 minutes"))
         #expect(texts[4].contains("48 bpm"))
+        let covered = Measurement(value: 2400, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated))
+        #expect(texts[5].contains(covered))
+        #expect(texts[6].contains("GPS"))
     }
 
     @Test("a measured test, or an ordinary workout, has no failure on its detail sheet")
