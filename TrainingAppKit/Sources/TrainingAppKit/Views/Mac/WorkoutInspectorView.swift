@@ -15,6 +15,7 @@ struct WorkoutInspectorView: View {
     @State private var hasReadRoute = false
     /// The template's earlier runs for the Steps tab (IOS-134, APP-76).
     @State private var progression: TemplateProgressResult?
+    @State private var testResult: PerformanceTestSummary?
     @Environment(\.activityRouteSource) private var routeSource
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
@@ -124,6 +125,13 @@ struct WorkoutInspectorView: View {
             guard let activity = completedActivity else { return }
             let result = await TemplateProgressLoader.load(forActivity: activity, model: viewModel.model)
             if !Task.isCancelled { progression = result }
+        }
+        // The test's result (TRN-64), read again like the template's runs.
+        .task(id: ProgressionKey(activityID: completedActivityID, revision: viewModel.revision)) {
+            testResult = nil
+            guard let activity = completedActivity else { return }
+            let result = await PerformanceTestLoader.load(forActivity: activity, model: viewModel.model)
+            if !Task.isCancelled { testResult = result }
         }
         // Read again when the plan's course changes, or after a reload (a rename on the Courses side).
         .task(id: CourseKey(courseID: planCourseID, revision: viewModel.revision)) {
@@ -491,7 +499,7 @@ struct WorkoutInspectorView: View {
         switch shownTab {
         case .summary:
             CompletedSummaryForm(
-                entry: entry, completed: completed, date: dateText(withTime: true), progression: progression, showSteps: { chosenTab = .steps })
+                entry: entry, completed: completed, date: dateText(withTime: true), progression: progression, testResult: testResult, showSteps: { chosenTab = .steps })
         case .heartRate:
             ActivityHeartRateDetailScreen(viewModel: activity)
         case .pace:
@@ -631,6 +639,8 @@ private struct CompletedSummaryForm: View {
     let date: String
     /// The template's earlier runs, shown under the planned workout card; `nil` for none.
     let progression: TemplateProgressResult?
+    /// The performance test it completed, if it was one (TRN-64).
+    let testResult: PerformanceTestSummary?
     /// Shows the Steps tab, which the plan card opens as on the iPhone.
     var showSteps: () -> Void = {}
 
@@ -662,6 +672,7 @@ private struct CompletedSummaryForm: View {
             }
             ActivityDetailsGrid(
                 figures: activity.figures(sport: sport), footnote: activity.loadFootnote, shoeName: activity.shoeName)
+            if let testResult { PerformanceTestSection(summary: testResult) }
             if let notes = activity.activity.notes {
                 Section("Notes") { Text(notes) }
             }

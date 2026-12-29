@@ -64,6 +64,13 @@ public final class PlannedWorkoutDetailViewModel {
         !model.plans.contains { $0.id == planID }
     }
 
+    /// The result of the performance test this plan was (TRN-64), once it is done; `nil` before, or for another workout.
+    func performanceTest() async -> PerformanceTestSummary? {
+        guard let id = plan.completedActivityID, let activity = try? await model.stores.activityStore.activity(id: id)
+        else { return nil }
+        return await PerformanceTestLoader.load(forActivity: activity, model: model)
+    }
+
     /// The plan's workout, if it's still in the library.
     public var workout: StructuredWorkout? {
         model.workouts.first { $0.id == plan.workoutID }

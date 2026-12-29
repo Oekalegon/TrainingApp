@@ -714,6 +714,11 @@ on this run (see "As built (IOS-134)" in `planned-workout-view.md`). The card sh
   section with the reason and what to do next (the prompt for measured results is in §2.1). It
   comes from the screen's snapshot, so it appears once the check has run; linking or unlinking a plan
   runs the check again.
+- **Test result** (TRN-64): for a done performance test (climb, 3 or 5 km, drift run, 30-minute test), a section named after
+  the test with its figures: the time and pace, the heart rate, or the drift. Under each is the change since the last
+  comparable test: the same kind, on the same course, alike in the "snow" tag, and for a drift run about as long and
+  adjusted for hills or not alike. A test that can't be measured says why. It is worked out each time it is shown, on the
+  iPhone's activity and planned workout screens and in the Mac's info panel.
 - **Delete Activity** (MVP1-65, IOS-119): in the ⋯ menu, with "Link to Planned Workout" (or switch and unlink), independent of
   the Overlap card above
   (always available, not just when `overlapAdvice` flags something) — e.g. a bad HealthKit import
