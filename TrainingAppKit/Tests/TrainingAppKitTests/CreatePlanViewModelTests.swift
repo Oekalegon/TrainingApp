@@ -987,6 +987,23 @@ struct CreatePlanViewModelTests {
         #expect(lines.contains { $0.contains("the race has no target pace") })
     }
 
+    @Test("performance tests with no session to take are counted in one line (TRN-59)")
+    func untestedAreGrouped() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+        await viewModel.generate()
+        var proposal = try #require(viewModel.proposal)
+        let d1 = Date(timeIntervalSince1970: 1_800_000_000)
+        proposal.compromises = [
+            .testNotPlaced(microStart: d1, .lthrTest),
+            .testNotPlaced(microStart: d1.addingTimeInterval(21 * 86400), .driftRun),
+        ]
+
+        let lines = PlanProposalSummary(proposal, calendar: Calendar(identifier: .gregorian)).compromises
+
+        #expect(lines.count == 1)
+        #expect(lines.first?.hasPrefix("2 performance tests have no session") == true)
+    }
+
     @Test("each overridden preference has its own message, including fewer special blocks than asked")
     func overriddenPreferencesHaveOwnMessages() async throws {
         let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
@@ -1140,5 +1157,60 @@ private actor Gate {
         isOpen = true
         waiters.forEach { $0.resume() }
         waiters = []
+    }
+}
+
+@MainActor
+@Suite("CreatePlanViewModel performance tests (TRN-59)")
+struct CreatePlanPerformanceTestTests {
+    private let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private func makeViewModel(trail: Bool) async throws -> CreatePlanViewModel {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store, cycleStore: store, raceStore: store, athleteStore: store
+        )
+        let athlete = AthleteProfile.fixture(timeZoneIdentifier: "UTC")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .init(identifier: "UTC")!
+        let day = try #require(calendar.date(byAdding: .day, value: 100, to: calendar.startOfDay(for: now)))
+        try await store.upsert([Race(name: "Race", date: day, priority: .primary, distanceMeters: 30_000, isTrail: trail)])
+        let model = TrainingModel(stores: stores, athlete: athlete)
+        let now = now
+        let viewModel = CreatePlanViewModel(model: model, now: { now })
+        viewModel.peak = PeakVolumeDraft(measure: .duration, text: "10")
+        var availability = RunAvailability()
+        for weekday in [Weekday.tuesday, .thursday, .sunday] { availability[weekday] = [.morning] }
+        viewModel.setAvailability(availability)
+        await viewModel.load()
+        return viewModel
+    }
+
+    @Test("the plan asks for tests unless switched off, and for the max heart rate test only when chosen")
+    func request() async throws {
+        let viewModel = try await makeViewModel(trail: false)
+        #expect(try #require(viewModel.makeRequest()).performanceTests == PerformanceTestOptions())
+
+        viewModel.includesMaxHeartRateTest = true
+        #expect(try #require(viewModel.makeRequest()).performanceTests == PerformanceTestOptions(includesMaxHeartRateTest: true))
+
+        viewModel.includesTests = false
+        #expect(try #require(viewModel.makeRequest()).performanceTests == nil)
+    }
+
+    @Test("changing the tests hides the proposal made for the earlier choice")
+    func proposalFollowsTheChoice() async throws {
+        let viewModel = try await makeViewModel(trail: false)
+        let inputs = viewModel.currentInputs
+        viewModel.includesTests = false
+        #expect(viewModel.currentInputs != inputs)
+    }
+
+    @Test("the description follows the target race's distance and trail setting")
+    func description() async throws {
+        let road = try #require(try await makeViewModel(trail: false).testsDescription)
+        #expect(!road.contains("Climb time trial") && road.contains("60-minute drift run"))
+        let trail = try #require(try await makeViewModel(trail: true).testsDescription)
+        #expect(trail.hasPrefix("Climb time trial and ") && trail.contains(" in turn, with a 60-minute drift run"))
     }
 }

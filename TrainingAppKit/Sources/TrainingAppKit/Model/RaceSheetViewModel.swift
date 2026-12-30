@@ -29,6 +29,8 @@ public final class RaceSheetViewModel {
     public private(set) var saveError: String?
     /// The race's course (IOS-158); the race-day planned workout shows it when it has none of its own.
     public var courseID: UUID?
+    /// Whether the race is on trails or in the mountains, which gives its plan a climb test (TRN-59).
+    public var isTrail = false
     /// Whether a GPX file is being read for ``importCourse(from:asOf:)``.
     public private(set) var isImportingCourse = false
     /// The courses to choose from.
@@ -115,7 +117,7 @@ public final class RaceSheetViewModel {
         // a start-of-day value), so an unnormalized `date` here would silently never match and
         // the guardrail would never fire (MVP2-18).
         let race = Race(name: trimmedName, date: athleteCalendar.startOfDay(for: date), priority: priority, distanceMeters: distanceMeters,
-            courseID: courseID)
+            courseID: courseID, isTrail: isTrail)
         do {
             try await model.add(race)
             lastSavedRace = race

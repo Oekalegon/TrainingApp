@@ -80,6 +80,7 @@ public struct PlanProposalSummary: Equatable, Sendable {
         var missedZone: [(fresher: Bool, start: Date)] = []
         var stepReasons: [UnresolvedReason: [Date]] = [:]
         var stepReasonOrder: [UnresolvedReason] = []
+        var untested: [Date] = []
         var lines: [String] = []
         for compromise in compromises {
             switch compromise {
@@ -89,6 +90,8 @@ public struct PlanProposalSummary: Equatable, Sendable {
                 unplaced[key, default: []].append(start)
             case .missingTemplate(let start, _):
                 missing.append(start)
+            case .testNotPlaced(let start, _):
+                untested.append(start)
             case .recoveryDaysShort(let day, let template, _, _):
                 recoveryShort.append((day, template))
             case .sizingMissedZone(let start, let aimed, let reached):
@@ -113,6 +116,12 @@ public struct PlanProposalSummary: Equatable, Sendable {
             lines.append(missing.count == 1
                 ? "No workout in the library fits one session in the micro-cycle of \(day); an easy run replaces it."
                 : "No workout in the library fits \(missing.count) sessions, the first in the micro-cycle of \(day); easy runs replace them.")
+        }
+        if let first = untested.min() {
+            let day = first.formatted(.dateTime.day().month(.abbreviated))
+            lines.append(untested.count == 1
+                ? "A performance test in the micro-cycle of \(day) has no session to take the place of, so it is left out."
+                : "\(untested.count) performance tests have no session to take the place of, so they are left out, the first in the micro-cycle of \(day).")
         }
         if let first = recoveryShort.min(by: { $0.day < $1.day }) {
             let day = first.day.formatted(.dateTime.day().month(.abbreviated))
@@ -173,7 +182,7 @@ public struct PlanProposalSummary: Equatable, Sendable {
             return "A \(kind) in the micro-cycle of \(microStart.formatted(.dateTime.day().month(.abbreviated))) found no place (\(describe(session.reason)))."
         case .missingTemplate(let microStart, _):
             return "No workout in the library fits one session in the micro-cycle of \(microStart.formatted(.dateTime.day().month(.abbreviated))); an easy run replaces it."
-        case .sizingMissedZone, .unresolvedStep, .recoveryDaysShort:
+        case .sizingMissedZone, .unresolvedStep, .recoveryDaysShort, .testNotPlaced:
             // Counted per kind in describe(_:) above.
             return ""
         case .unresolvedPlanTarget(let reason):
