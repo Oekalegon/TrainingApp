@@ -45,9 +45,10 @@ enum PerformanceTestLoader {
             }
 
             let calendar = calendar ?? MicroCycleViewModel.calendar(for: model.athlete)
-            let course = model.courseID(for: plan, calendar: calendar)
+            let races = try await model.stores.raceStore.races(in: .distantPast ... .distantFuture)
+            let course = model.courseID(for: plan, among: races, calendar: calendar)
             let ids = plans.filter {
-                $0.id != planID && purposes[$0.workoutID] == purpose && model.courseID(for: $0, calendar: calendar) == course
+                $0.id != planID && purposes[$0.workoutID] == purpose && model.courseID(for: $0, among: races, calendar: calendar) == course
             }.compactMap(\.completedActivityID)
             let earlierRuns = try await model.stores.activityStore.activities(ids: ids).values
                 .filter { $0.start < activity.start }

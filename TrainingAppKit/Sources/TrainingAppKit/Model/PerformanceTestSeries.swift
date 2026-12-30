@@ -83,7 +83,8 @@ struct PerformanceTestSeries: Identifiable, Equatable {
                     id: result.activityID, planID: test.planID, date: result.activityStart,
                     dateText: result.activityStart.formatted(style), isSnow: result.isSnowTagged, value: value,
                     valueText: value == nil ? "–" : row?.value ?? "–",
-                    changeText: earlier == nil ? first : row?.change ?? "",
+                    // Without a figure the row is another one, whose change would be read as the figure's.
+                    changeText: value == nil ? "" : earlier == nil ? first : row?.change ?? "",
                     detail: detail.joined(separator: " · "))
             }
             return PerformanceTestSeries(

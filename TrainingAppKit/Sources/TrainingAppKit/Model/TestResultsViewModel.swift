@@ -24,13 +24,14 @@ final class TestResultsViewModel {
             let plans = try await model.stores.planStore.plans(in: .distantPast ... .distantFuture)
             let purposes = Dictionary(model.workouts.map { ($0.id, $0.purpose) }, uniquingKeysWith: { first, _ in first })
             let calendar = MicroCycleViewModel.calendar(for: model.athlete)
+            let races = try await model.stores.raceStore.races(in: .distantPast ... .distantFuture)
             var measured: [PerformanceTestSeries.Measured] = []
             for plan in plans {
                 guard let activityID = plan.completedActivityID, let purpose = purposes[plan.workoutID],
                       purpose != .general, purpose != .maxHRTest,
                       let result = try? await model.performanceTestResult(forActivity: activityID) else { continue }
                 measured.append(.init(
-                    result: result, planID: plan.id, courseID: model.courseID(for: plan, calendar: calendar)))
+                    result: result, planID: plan.id, courseID: model.courseID(for: plan, among: races, calendar: calendar)))
             }
             guard !Task.isCancelled else { return }
             series = PerformanceTestSeries.make(

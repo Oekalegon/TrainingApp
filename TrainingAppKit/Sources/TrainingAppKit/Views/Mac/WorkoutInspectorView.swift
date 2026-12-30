@@ -157,11 +157,13 @@ struct WorkoutInspectorView: View {
     /// Every test's results (TRN-58); a tapped one closes the sheet and selects its workout in the calendar.
     private var testResultsSheet: some View {
         NavigationStack {
-            TestResultsView(model: viewModel.model) { entry in
-                isShowingTestResults = false
-                Task {
-                    await viewModel.showMonth(containing: entry.date, asOf: .now)
-                    viewModel.select(planID: entry.planID)
+            TestResultsView(model: viewModel.model) { series in
+                TestResultSeriesView(series: series) { entry in
+                    isShowingTestResults = false
+                    Task {
+                        await viewModel.showMonth(containing: entry.date, asOf: .now)
+                        viewModel.select(planID: entry.planID)
+                    }
                 }
             }
             .toolbar {

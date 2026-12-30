@@ -3,14 +3,15 @@ import SwiftUI
 import TrainingCore
 
 /// More ▸ Test Results (TRN-58): a row for each test and course with its latest result, which pushes its history.
-struct TestResultsView: View {
+struct TestResultsView<Destination: View>: View {
     @State private var viewModel: TestResultsViewModel
-    /// Opens a result's activity: its id and its planned workout's.
-    let onSelect: (PerformanceTestSeries.Entry) -> Void
+    /// A test's history screen. The caller's, as how a result opens its activity differs: a screen that pushes has to
+    /// declare that on the history screen itself, or the push would take the history off the stack.
+    let destination: (PerformanceTestSeries) -> Destination
 
-    init(model: TrainingModel, onSelect: @escaping (PerformanceTestSeries.Entry) -> Void) {
+    init(model: TrainingModel, @ViewBuilder destination: @escaping (PerformanceTestSeries) -> Destination) {
         _viewModel = State(initialValue: TestResultsViewModel(model: model))
-        self.onSelect = onSelect
+        self.destination = destination
     }
 
     var body: some View {
@@ -21,7 +22,7 @@ struct TestResultsView: View {
             if let series = viewModel.series {
                 ForEach(series) { series in
                     NavigationLink {
-                        TestResultSeriesView(series: series, onSelect: onSelect)
+                        destination(series)
                     } label: {
                         row(series)
                     }
