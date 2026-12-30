@@ -8,6 +8,8 @@ enum MoreRoute: Hashable {
     case workoutLibrary
     case shoes
     case courses
+    /// The results of the performance tests over time (TRN-58).
+    case testResults
     case personalInformation
     case heartRateZones
     case paceZones
@@ -40,6 +42,7 @@ enum MoreRoute: Hashable {
         case .workoutLibrary: "Workout Library"
         case .shoes: "Shoes"
         case .courses: "Courses"
+        case .testResults: "Test Results"
         case .personalInformation: "Personal Information"
         case .heartRateZones: "Heart Rate Zones"
         case .paceZones: "Pace Zones"
@@ -66,6 +69,7 @@ enum MoreRoute: Hashable {
         case .workoutLibrary: "books.vertical"
         case .shoes: "shoe.2"
         case .courses: "point.topleft.down.to.point.bottomright.curvepath"
+        case .testResults: "stopwatch"
         case .personalInformation: "person.crop.circle"
         case .heartRateZones: "heart.fill"
         case .paceZones: "figure.run"

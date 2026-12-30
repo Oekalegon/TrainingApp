@@ -45,9 +45,10 @@ enum PerformanceTestLoader {
             }
 
             let calendar = calendar ?? MicroCycleViewModel.calendar(for: model.athlete)
-            let course = model.courseID(for: plan, calendar: calendar)
+            let races = try await model.stores.raceStore.races(in: .distantPast ... .distantFuture)
+            let course = model.courseID(for: plan, among: races, calendar: calendar)
             let ids = plans.filter {
-                $0.id != planID && purposes[$0.workoutID] == purpose && model.courseID(for: $0, calendar: calendar) == course
+                $0.id != planID && purposes[$0.workoutID] == purpose && model.courseID(for: $0, among: races, calendar: calendar) == course
             }.compactMap(\.completedActivityID)
             let earlierRuns = try await model.stores.activityStore.activities(ids: ids).values
                 .filter { $0.start < activity.start }
@@ -68,8 +69,14 @@ enum PerformanceTestLoader {
         }
     }
 
-    private static func isComparable(_ earlier: PerformanceTestResult, with result: PerformanceTestResult) -> Bool {
-        guard earlier.purpose == result.purpose, earlier.isSnowTagged == result.isSnowTagged else { return false }
+    static func isComparable(_ earlier: PerformanceTestResult, with result: PerformanceTestResult) -> Bool {
+        earlier.isSnowTagged == result.isSnowTagged && isSameShape(earlier, as: result)
+    }
+
+    /// Whether two results are of the same test as far as the runs themselves tell: the same kind, and for drift runs
+    /// and climbs about as big. Snow is left out, and so is the course, which the caller knows.
+    static func isSameShape(_ earlier: PerformanceTestResult, as result: PerformanceTestResult) -> Bool {
+        guard earlier.purpose == result.purpose else { return false }
         if result.purpose == .climbTimeTrial {
             return isClose(earlier.distanceMeters, result.distanceMeters, within: climbDistanceTolerance)
                 && isClose(earlier.elevationAscendedMeters, result.elevationAscendedMeters, within: climbAscentTolerance)

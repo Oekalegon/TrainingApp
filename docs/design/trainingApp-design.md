@@ -714,6 +714,13 @@ on this run (see "As built (IOS-134)" in `planned-workout-view.md`). The card sh
   section with the reason and what to do next (the prompt for measured results is in §2.1). It
   comes from the screen's snapshot, so it appears once the check has run; linking or unlinking a plan
   runs the check again.
+- **Test results over time** (TRN-58): More ▸ Training ▸ Test Results (`TestResultsView`) lists each test with its latest
+  figure, the change and a small graph; a tap shows its graph and every result, newest first, and a result opens its
+  activity. "All Results" under a Test Result section opens the list too (a sheet on the Mac, where a result selects the
+  workout in the calendar). One test is the same kind on the same course, drift runs also about as long and climbs about
+  as long and as high (`PerformanceTestSeries`). Snow runs are drawn hollow, stay off the line and compare only with each
+  other. The figure is the time (climb, 3 and 5 km), the heart rate drift, or the threshold test's heart rate; better is
+  drawn higher. A test that couldn't be measured isn't listed. Nothing is stored.
 - **Test result** (TRN-64): for a done performance test (climb, 3 or 5 km, drift run, 30-minute test), a section named after
   the test with its figures: the time and pace, the heart rate, or the drift. Under each is the change since the last
   comparable test: the same kind, on the same course, alike in the "snow" tag, and for a drift run about as long and

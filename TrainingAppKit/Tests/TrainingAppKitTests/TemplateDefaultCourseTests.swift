@@ -63,6 +63,16 @@ struct TemplateDefaultCourseTests {
         #expect(try await MacStores.courseUses(in: store, asOf: today)[courseID] != nil)
     }
 
+    @Test("a plan takes its race day's course from the races given, loaded or not")
+    func raceOutsideTheWindow() async throws {
+        let (_, model, courseID) = try await makeModel()
+        var race = Race(name: "Race", date: today, priority: .primary, distanceMeters: 5000)
+        race.courseID = courseID
+        let plan = PlannedActivity(workoutID: UUID(), date: today)
+
+        #expect(model.courseID(for: plan, among: [race], calendar: .current) == courseID)
+    }
+
     @Test("the library sets and takes off a template's default course")
     func library() async throws {
         let (_, model, courseID) = try await makeModel()
