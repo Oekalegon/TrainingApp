@@ -251,6 +251,12 @@ struct WorkoutTemplateDetailView: View {
                     }
                 }
 
+                Section {
+                    TemplateCourseRow(viewModel: viewModel, templateID: templateID)
+                } footer: {
+                    Text("Planned workouts from this template are run on it unless you choose another course.")
+                }
+
                 Section("In Your Plan") {
                     if entry.planCount == 0 {
                         Text("Not planned yet")

@@ -65,7 +65,7 @@ public final class CoursesViewModel {
         }
     }
 
-    /// Deletes a course and takes it off the planned workouts and races that had it.
+    /// Deletes a course and takes it off the planned workouts, races and workout templates that had it.
     public func delete(_ course: CourseSummary, asOf now: Date = .now) async -> Bool {
         do {
             try await model.deleteCourse(id: course.id, asOf: now)

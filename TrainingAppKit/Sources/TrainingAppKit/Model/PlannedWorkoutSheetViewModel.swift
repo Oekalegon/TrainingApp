@@ -215,7 +215,8 @@ public final class PlannedWorkoutSheetViewModel {
     public private(set) var saveError: String?
     public private(set) var isSaving = false
 
-    /// The plan's course (IOS-158): its own, never the one it shows from a race on its day. A course changes no load,
+    /// The plan's course (IOS-158): its own, never the one it shows from its template or a race on its day
+    /// (``inheritedCourse``); ``PlannedActivity/noCourseID`` for none despite those. A course changes no load,
     /// so saving only it schedules nothing.
     public var courseID: UUID?
     /// The plan's instructions for the day (KIT-37), as typed; saved trimmed, and as none when blank. Notes change no
@@ -225,6 +226,18 @@ public final class PlannedWorkoutSheetViewModel {
     public private(set) var isImportingCourse = false
     /// The courses to choose from.
     public var courses: [CourseSummary] { model.courses }
+
+    /// What the plan is run on while ``courseID`` is `nil` (TRN-56): the default of the picked template, or else the
+    /// course of a race on ``date``, as ``TrainingModel/courseID(for:calendar:)`` decides.
+    var inheritedCourse: InheritedCourse? {
+        // The workout's own template id too: one the sheet doesn't offer still has its default.
+        if let id = (selectedTemplate?.id ?? editedWorkout?.templateID).flatMap({ model.templateCourseDefaults[$0] }) {
+            return InheritedCourse(courseID: id, source: .template)
+        }
+        // A workout no template made, so that only the day's race can give a course.
+        let onTheDay = PlannedActivity(workoutID: UUID(), date: date)
+        return model.courseID(for: onTheDay, calendar: athleteCalendar).map { InheritedCourse(courseID: $0, source: .race) }
+    }
 
     /// Why the last GPX file couldn't be added, for the Course row's alert.
     public var courseImportError: String?

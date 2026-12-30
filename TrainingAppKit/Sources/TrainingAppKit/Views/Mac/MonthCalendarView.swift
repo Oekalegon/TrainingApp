@@ -900,7 +900,7 @@ private struct CourseDialogs: ViewModifier {
             ) { course in
                 Button("Delete Course", role: .destructive) { Task { await viewModel.deleteCourse(course) } }
             } message: { _ in
-                Text("It's taken off the planned workouts and races that have it. This can't be undone.")
+                Text("It's taken off the planned workouts, races and workout templates that have it. This can't be undone.")
             }
             .alert(
                 "Courses",

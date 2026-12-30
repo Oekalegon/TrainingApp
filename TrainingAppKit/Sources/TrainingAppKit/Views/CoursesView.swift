@@ -124,7 +124,7 @@ struct CoursesView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It's taken off the planned workouts and races that have it. This can't be undone.")
+            Text("It's taken off the planned workouts, races and workout templates that have it. This can't be undone.")
         }
         .alert(
             "Courses", isPresented: Binding(get: { viewModel.errorMessage != nil }, set: { if !$0 { viewModel.errorMessage = nil } }),
@@ -206,7 +206,7 @@ struct CourseDetailScreen: View {
             Button("Delete", role: .destructive) { Task { await delete() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It's taken off the planned workouts and races that have it. This can't be undone.")
+            Text("It's taken off the planned workouts, races and workout templates that have it. This can't be undone.")
         }
     }
 
