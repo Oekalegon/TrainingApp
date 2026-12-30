@@ -16,6 +16,8 @@ struct WorkoutInspectorView: View {
     /// The template's earlier runs for the Steps tab (IOS-134, APP-76).
     @State private var progression: TemplateProgressResult?
     @State private var testResult: PerformanceTestSummary?
+    /// The Test Result section's "All Results", as a sheet (TRN-58).
+    @State private var isShowingTestResults = false
     @Environment(\.activityRouteSource) private var routeSource
     /// The map of a completed workout's route (MVP4-107, part b); `nil` without a route.
     @State private var routeMap: RouteMapViewModel?
@@ -148,6 +150,27 @@ struct WorkoutInspectorView: View {
         }
         .onDisappear { mainContent?.panelClosed(panelMap) }
         .courseCardDestinations($courseDestination, viewModel: shownCourse)
+        .environment(\.showTestResults) { isShowingTestResults = true }
+        .sheet(isPresented: $isShowingTestResults) { testResultsSheet }
+    }
+
+    /// Every test's results (TRN-58); a tapped one closes the sheet and selects its workout in the calendar.
+    private var testResultsSheet: some View {
+        NavigationStack {
+            TestResultsView(model: viewModel.model) { entry in
+                isShowingTestResults = false
+                Task {
+                    await viewModel.showMonth(containing: entry.date, asOf: .now)
+                    viewModel.select(planID: entry.planID)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { isShowingTestResults = false }
+                }
+            }
+        }
+        .frame(minWidth: 460, minHeight: 520)
     }
 
     /// What the picked stretch on the map depends on.

@@ -3,6 +3,7 @@ import SwiftUI
 /// The "Test Result" section of a done performance test (TRN-64), in a `List` or `Form`.
 struct PerformanceTestSection: View {
     let summary: PerformanceTestSummary
+    @Environment(\.showTestResults) private var showTestResults
 
     var body: some View {
         Section {
@@ -23,6 +24,9 @@ struct PerformanceTestSection: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+            }
+            if let showTestResults {
+                Button("All Results", systemImage: "chart.line.uptrend.xyaxis", action: showTestResults)
             }
         } header: {
             Text(summary.title)

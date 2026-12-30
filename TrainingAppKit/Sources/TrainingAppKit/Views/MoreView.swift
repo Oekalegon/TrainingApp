@@ -93,6 +93,7 @@ struct MoreView: View {
                     MoreRouteRow(route: .plans)
                     MoreRouteRow(route: .workoutLibrary)
                     MoreRouteRow(route: .courses)
+                    MoreRouteRow(route: .testResults)
                 }
 
                 Section("General") {
@@ -163,6 +164,8 @@ struct MoreView: View {
             WorkoutLibraryView(viewModel: libraryViewModel, searchViewModel: searchViewModel, microCycleViewModel: microCycleViewModel)
         case .shoes:
             ShoesView(viewModel: ShoesViewModel(model: microCycleViewModel.model))
+        case .testResults:
+            TestResultsScreen(viewModel: microCycleViewModel)
         case .courses:
             CoursesView(viewModel: CoursesViewModel(model: microCycleViewModel.model))
         case .personalInformation:

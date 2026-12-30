@@ -12,6 +12,8 @@ struct ActivityDetailScreen: View {
     @State private var joined: Activity?
     /// For "Save as Course" (IOS-164); made once the screen is shown.
     @State private var courses: CoursesViewModel?
+    /// The Test Result section's "All Results" (TRN-58).
+    @State private var isShowingTestResults = false
 
     var body: some View {
         let shown = joined ?? activity
@@ -43,6 +45,10 @@ struct ActivityDetailScreen: View {
             loadTestResult: { await viewModel.performanceTest(for: shown) }
         )
         .task { if courses == nil { courses = CoursesViewModel(model: viewModel.model) } }
+        .environment(\.showTestResults) { isShowingTestResults = true }
+        .navigationDestination(isPresented: $isShowingTestResults) {
+            TestResultsScreen(viewModel: viewModel)
+        }
         // A new activity loads its own route, place and parts.
         .id(shown.id)
     }
