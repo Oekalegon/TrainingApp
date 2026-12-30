@@ -61,6 +61,7 @@ private struct RaceForm: View {
                     TextField("Distance (\(unit))", text: $edit.draft.customDistanceText)
                         .focused($focus, equals: .distance)
                 }
+                Toggle("Trail race", isOn: $edit.draft.isTrail)
                 Picker("Priority", selection: $edit.draft.priority) {
                     ForEach(RacePriority.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
@@ -97,6 +98,7 @@ private struct RaceForm: View {
         // The fields without an end to their editing.
         .onChange(of: edit.draft.date) { save() }
         .onChange(of: edit.draft.priority) { save() }
+        .onChange(of: edit.draft.isTrail) { save() }
         .onChange(of: edit.draft.distancePreset) { _, preset in
             // The distance so far, to change from.
             if preset == .custom && edit.draft.customDistanceText.isEmpty {

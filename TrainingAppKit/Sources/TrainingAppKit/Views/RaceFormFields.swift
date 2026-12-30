@@ -29,6 +29,7 @@ struct RaceFormFields: View {
                         .accessibilityHidden(true)
                 }
             }
+            Toggle("Trail race", isOn: $viewModel.isTrail)
             Picker("Priority", selection: $viewModel.priority) {
                 ForEach(RacePriority.allCases, id: \.self) { priority in
                     Text(priority.label).tag(priority)

@@ -87,6 +87,7 @@ public final class CreatePlanViewModel {
         var preferences: PlanPreferences
         var peak: PeakVolumeDraft
         var startVolume: PeakVolumeDraft
+        var tests: PerformanceTestOptions?
     }
 
     private let model: TrainingModel
@@ -135,6 +136,10 @@ public final class CreatePlanViewModel {
     }
     @ObservationIgnored private var startEdited = false
     @ObservationIgnored private var isPrefilling = false
+    /// Whether the plan gets performance tests (TRN-59), on by default.
+    public var includesTests = true
+    /// Whether the tests start with the maximum heart rate test, off by default; only used with ``includesTests``.
+    public var includesMaxHeartRateTest = false
     /// The plan's name; ``reviewName`` offers one while this is empty.
     public var name = ""
     /// The measurement system the planned workouts' titles are written in ("23 km Long Run" or "14.3 mi Long Run"):
@@ -366,6 +371,27 @@ public final class CreatePlanViewModel {
         max(Weekday.allCases.reduce(0) { $0 + (preferences.runAvailability.isAvailable(on: $1) ? preferences.runAvailability.runs(on: $1) : 0) }, 1)
     }
 
+    // MARK: Performance tests
+
+    /// The tests asked of the generator, or `nil` for none.
+    var performanceTests: PerformanceTestOptions? {
+        includesTests ? PerformanceTestOptions(includesMaxHeartRateTest: includesMaxHeartRateTest) : nil
+    }
+
+    /// What the plan will test for the target race, such as "Climb time trial and LTHR test in turn, with a
+    /// drift run. The race is a trail race."; `nil` while there is no target race.
+    public var testsDescription: String? {
+        guard let target = targetRace else { return nil }
+        let templates = PerformanceTestOptions.templates(for: target)
+        let hard = templates.filter { $0.purpose != .driftRun }.map(\.name)
+        var text = hard.count > 1 ? "\(hard.joined(separator: " and ")) in turn" : hard.joined()
+        if let drift = templates.first(where: { $0.purpose == .driftRun }),
+           let seconds = drift.parameters.first?.defaultValue {
+            text += ", with a \(Int(seconds / 60))-minute drift run"
+        }
+        return text + ", at the end of recovery micro-cycles. None in the last three weeks before the race."
+    }
+
     // MARK: Validation
 
     /// Why `step` is not complete, or `nil` when it is.
@@ -449,7 +475,7 @@ public final class CreatePlanViewModel {
     // MARK: Generate
 
     var currentInputs: Inputs {
-        Inputs(start: startDate, races: includedRaces, paradigm: paradigm, microLength: microLength, mesoPattern: mesoPattern, preferences: preferences, peak: peak, startVolume: startVolume)
+        Inputs(start: startDate, races: includedRaces, paradigm: paradigm, microLength: microLength, mesoPattern: mesoPattern, preferences: preferences, peak: peak, startVolume: startVolume, tests: performanceTests)
     }
 
     /// The generated proposal, while it still matches the choices it was made from.
@@ -536,7 +562,7 @@ public final class CreatePlanViewModel {
             templates: BuiltInWorkoutTemplates.all + model.templates.filter { !$0.isArchived },
             startingVolume: startTarget, peakVolume: peakTarget, currentVolume: currentTarget,
             hardSessionsPerMicro: hard, longRunsPerMicro: 1, activities: model.activities,
-            distanceSystem: distanceSystem
+            distanceSystem: distanceSystem, performanceTests: performanceTests
         )
     }
 

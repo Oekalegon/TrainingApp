@@ -40,6 +40,16 @@ struct RaceSheetViewModelTests {
         #expect(!viewModel.canSave)
     }
 
+    @Test("the trail switch is saved with the race, off unless turned on")
+    func savesTrail() async {
+        let (store, model) = await makeModel()
+        let viewModel = RaceSheetViewModel(model: model, date: day(0))
+        viewModel.name = "Mountain"
+        viewModel.isTrail = true
+        #expect(await viewModel.save())
+        #expect((try? await store.races(in: day(-1)...day(1)))?.map(\.isTrail) == [true])
+    }
+
     @Test("save() persists a race with the entered name/date/priority, trimmed and date normalized to start of day")
     func saveCreatesRace() async {
         let (store, model) = await makeModel()

@@ -351,6 +351,20 @@ private struct PreferencesStep: View {
                         : "A special block is a micro-cycle with two sessions in one day, late in the specific phase. Fewer are placed when they don't fit.")
                 }
             }
+            Section {
+                Toggle("Include performance tests", isOn: $viewModel.includesTests)
+                if viewModel.includesTests {
+                    Toggle("Start with a max heart rate test", isOn: $viewModel.includesMaxHeartRateTest)
+                }
+            } header: {
+                Text("Performance Tests")
+            } footer: {
+                if viewModel.includesTests, let text = viewModel.testsDescription {
+                    Text("\(text) A test takes the place of a session.")
+                } else {
+                    Text("Tests show your progress during the plan, with the race as the last one.")
+                }
+            }
             ProblemRow(text: viewModel.problem(in: .preferences))
         }
     }
@@ -400,6 +414,8 @@ private struct ReviewStep: View {
                     .accessibilityLabel("Meso-cycle, \(CreatePlanViewModel.spokenName(of: viewModel.mesoPattern))")
                 if let runs = viewModel.runsPerWeek { LabeledContent("Runs a week", value: "\(runs)") }
                 if viewModel.specialBlocks > 0 { LabeledContent("Special blocks", value: "\(viewModel.specialBlocks)") }
+                LabeledContent("Performance tests", value: viewModel.includesTests
+                    ? (viewModel.includesMaxHeartRateTest ? "Yes, with max heart rate" : "Yes") : "No")
             }
             Section {
                 Button {
