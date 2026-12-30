@@ -378,8 +378,9 @@ public final class CreatePlanViewModel {
         includesTests ? PerformanceTestOptions(includesMaxHeartRateTest: includesMaxHeartRateTest) : nil
     }
 
-    /// What the plan will test for the target race, such as "Climb time trial and LTHR test in turn, with a
-    /// drift run. The race is a trail race."; `nil` while there is no target race.
+    /// What the plan will test for the target race: the hard tests by their templates' names, the drift run with
+    /// its length when there is one, and when they are placed; `nil` while there is no target race. The names and
+    /// which tests a race gets are TrainingKit's (``PerformanceTestOptions/templates(for:)``).
     public var testsDescription: String? {
         guard let target = targetRace else { return nil }
         let templates = PerformanceTestOptions.templates(for: target)

@@ -119,6 +119,18 @@ struct MacCourseTests {
         #expect(viewModel.courseID(ofPlanID: raceDay.id) == raceCourse.id)
     }
 
+    @Test("the inspector's trail switch changes the race (TRN-59)")
+    func trailDraft() async throws {
+        let (_, viewModel) = try await makeViewModel()
+        let race = Race(name: "Ridge", date: viewModel.calendar.startOfDay(for: day(6)), priority: .primary, distanceMeters: 30_000)
+        var draft = RaceDraft(race, calendar: viewModel.calendar, distanceSystem: .metric)
+        #expect(!draft.isTrail)
+        draft.isTrail = true
+        let (applied, problems) = draft.applied(to: race, asOf: today)
+        #expect(problems.isEmpty && applied.isTrail)
+        #expect(RaceDraft(applied, calendar: viewModel.calendar).isTrail)
+    }
+
     @Test("a renamed course is named anew where it is shown")
     func renameShown() async throws {
         let (_, viewModel) = try await makeViewModel()

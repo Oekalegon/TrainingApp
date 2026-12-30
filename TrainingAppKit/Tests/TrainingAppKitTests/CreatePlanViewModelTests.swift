@@ -987,6 +987,23 @@ struct CreatePlanViewModelTests {
         #expect(lines.contains { $0.contains("the race has no target pace") })
     }
 
+    @Test("performance tests with no session to take are counted in one line (TRN-59)")
+    func untestedAreGrouped() async throws {
+        let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
+        await viewModel.generate()
+        var proposal = try #require(viewModel.proposal)
+        let d1 = Date(timeIntervalSince1970: 1_800_000_000)
+        proposal.compromises = [
+            .testNotPlaced(microStart: d1, .lthrTest),
+            .testNotPlaced(microStart: d1.addingTimeInterval(21 * 86400), .driftRun),
+        ]
+
+        let lines = PlanProposalSummary(proposal, calendar: Calendar(identifier: .gregorian)).compromises
+
+        #expect(lines.count == 1)
+        #expect(lines.first?.hasPrefix("2 performance tests have no session") == true)
+    }
+
     @Test("each overridden preference has its own message, including fewer special blocks than asked")
     func overriddenPreferencesHaveOwnMessages() async throws {
         let (_, _, viewModel) = try await loaded([race("Target", in: 120)])
