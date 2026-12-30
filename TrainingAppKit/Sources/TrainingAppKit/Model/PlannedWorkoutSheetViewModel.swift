@@ -230,7 +230,8 @@ public final class PlannedWorkoutSheetViewModel {
     /// What the plan is run on while ``courseID`` is `nil` (TRN-56): the default of the picked template, or else the
     /// course of a race on ``date``, as ``TrainingModel/courseID(for:calendar:)`` decides.
     var inheritedCourse: InheritedCourse? {
-        if let id = template.flatMap({ model.templateCourseDefaults[$0.id] }) {
+        // The workout's own template id too: one the sheet doesn't offer still has its default.
+        if let id = (selectedTemplate?.id ?? editedWorkout?.templateID).flatMap({ model.templateCourseDefaults[$0] }) {
             return InheritedCourse(courseID: id, source: .template)
         }
         // A workout no template made, so that only the day's race can give a course.

@@ -1461,7 +1461,7 @@ More > Shoes (in the General section since IOS-158) lists the athlete's pairs, i
 More > Courses, in the Training section after Plans and Workout Library, lists the athlete's courses by name with their
 length (`CoursesView`, `CoursesViewModel`), "· Drawn" after one drawn on the map. The add button reads a GPX file
 (`CourseGPXReader`, see "A course's elevation and map"); a swipe renames or deletes one, a delete behind a confirmation
-that says it comes off the planned workouts and races that have it. A tap opens the course (`CourseDetailScreen`):
+that says it comes off the planned workouts, races and workout templates that have it. A tap opens the course (`CourseDetailScreen`):
 its map and Elevation cards as in the Planned Workout view, Rename in the toolbar and Delete at the bottom. Courses are
 kept on the device only; sending them between iPhone and Mac is MAC-108, and the Mac's screens are IOS-159. See
 `courses.md`.

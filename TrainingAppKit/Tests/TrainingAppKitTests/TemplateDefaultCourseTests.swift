@@ -37,6 +37,21 @@ struct TemplateDefaultCourseTests {
         #expect(try await MacStores.courseUses(in: store, asOf: today).isEmpty)
     }
 
+    @Test("editing a plan inherits its template's default also when the sheet doesn't offer the template")
+    func editingWithoutTheTemplate() async throws {
+        let (_, model, courseID) = try await makeModel()
+        try await model.setDefaultCourse(courseID, forTemplate: template.id)
+        let workout = try template.instantiate()
+        try await model.add(workout)
+        let plan = PlannedActivity(workoutID: workout.id, date: today)
+        try await model.add(plan)
+
+        let sheet = PlannedWorkoutSheetViewModel(model: model, editing: plan, templates: [], scheduler: nil)
+
+        #expect(sheet.inheritedCourse == InheritedCourse(courseID: courseID, source: .template))
+        #expect(!sheet.hasUnsavedChanges)
+    }
+
     @Test("a coming plan on its template's default counts as a use of the course")
     func uses() async throws {
         let (store, model, courseID) = try await makeModel()
