@@ -24,14 +24,18 @@ final class CourseDraft {
 
     var courseID: UUID { drawing.original?.id ?? drawing.newCourseID }
     var isNew: Bool { drawing.original == nil }
+    /// Whether this is a course, or is about to be one: saved, or with two points down or on their way.
+    var willBeSaved: Bool { isSaved || drawing.anchors.count + drawing.pendingChanges >= 2 }
 
-    /// - Parameter course: The course to change; `nil` draws a new one.
-    init(courses: CoursesViewModel, editing course: Course? = nil, heights: HeightLookup? = .app) {
+    /// - Parameters:
+    ///   - course: The course to change; `nil` draws a new one.
+    ///   - reserved: Names a new course doesn't take besides those in the list, as of one still being saved.
+    init(courses: CoursesViewModel, editing course: Course? = nil, reserved: [String] = [], heights: HeightLookup? = .app) {
         self.courses = courses
         self.heights = heights
         let drawing = course.map { CourseDrawing.editing($0, pathFinder: nil) } ?? CourseDrawing(pathFinder: nil)
         self.drawing = drawing
-        let name = course?.name ?? Self.nextName(among: courses.courses.map(\.name))
+        let name = course?.name ?? Self.nextName(among: courses.courses.map(\.name) + reserved)
         self.name = name
         savedName = name
         isSaved = course != nil
@@ -99,7 +103,11 @@ final class CourseDraft {
             if line == savedLine, let stored = try await courses.model.course(id: courseID) { course.points = stored.points }
             let completed = await CourseHeights.completed(course, lookup: heights)
             guard !isDiscarded else { return }
+            // Deleted while the heights were looked up.
+            if isSaved, try await courses.model.course(id: courseID) == nil { return discard() }
             savedName = try await courses.model.save(completed, asOf: .now).name
+            // A new course given up while its first save was under way.
+            if isDiscarded, !isSaved { return try await courses.model.deleteCourse(id: courseID, asOf: .now) }
             savedLine = line
             isSaved = true
         } catch {

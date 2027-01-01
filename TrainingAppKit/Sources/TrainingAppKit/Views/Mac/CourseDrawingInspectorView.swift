@@ -50,6 +50,8 @@ struct CourseDrawingInspectorView: View {
             .padding()
         }
         .onChange(of: isNameFocused) { if !isNameFocused { draft.rename() } }
+        // A name still being typed when the window or the inspector goes.
+        .onDisappear { draft.rename() }
         // A click on the map takes the keyboard from the name, for Delete and Undo.
         .onChange(of: drawing.anchors) { isNameFocused = false }
         .onChange(of: drawing.selected) { isNameFocused = false }

@@ -107,18 +107,19 @@ final class MainContent {
 
     /// Goes to the map to draw a new course there; one being drawn or changed already is finished first.
     func startNewCourse(courses: CoursesViewModel, heights: HeightLookup? = .app) {
-        startDrawing { CourseDraft(courses: courses, heights: heights) }
+        startDrawing { CourseDraft(courses: courses, reserved: $0, heights: heights) }
     }
 
     /// Changes `course` on the map, likewise.
     func edit(_ course: Course, courses: CoursesViewModel, heights: HeightLookup? = .app) {
-        startDrawing { CourseDraft(courses: courses, editing: course, heights: heights) }
+        startDrawing { _ in CourseDraft(courses: courses, editing: course, heights: heights) }
     }
 
-    private func startDrawing(_ make: () -> CourseDraft) {
+    private func startDrawing(_ make: (_ reserved: [String]) -> CourseDraft) {
+        // The name of the last one, which may not be in the list yet.
+        let reserved = self.draft.flatMap { $0.willBeSaved ? [$0.name] : nil } ?? []
         endDrawing()
-        // Made after the last one is let go, for a name that doesn't count it twice.
-        let draft = make()
+        let draft = make(reserved)
         self.draft = draft
         // What was picked on the course's line may not be there any more once it changes.
         courseHighlight.span = nil
@@ -132,6 +133,18 @@ final class MainContent {
         self.draft = nil
         shown = panel.map(Shown.workout) ?? .nothing
         Task { await draft.finish() }
+    }
+
+    /// Escape: the drawing is finished and its course shown. A new one without a line is given up.
+    func finishDrawing() {
+        guard let draft else { return }
+        if draft.isSaved {
+            show(courseID: draft.courseID)
+        } else if draft.willBeSaved {
+            endDrawing()
+        } else {
+            discardDrawing()
+        }
     }
 
     /// The drawing is over and nothing more of it is saved: its course was deleted, or never saved.

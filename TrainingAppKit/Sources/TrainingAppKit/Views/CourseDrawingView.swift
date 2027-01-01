@@ -11,7 +11,7 @@ import TrainingCore
 /// Drawing a course on the map, or changing one (IOS-162), on the iPhone and the Mac: a tap or click adds a point at the
 /// end, joined to the last along the paths (or straight, with Follow Paths off); a tap on a point selects it, and the next
 /// tap elsewhere moves it there. Undo, redo and Delete Point are under the map with the length and the climb. Save asks
-/// for a name.
+/// for a name. The Mac's main content shows the map alone, with the rest in its panel (``CourseDraft``, APP-84).
 ///
 /// The line is drawn as a live overlay (GeoMapKit's `mapLiveOverlays`), so it follows every change and every pan at once,
 /// without the map drawing a new picture.

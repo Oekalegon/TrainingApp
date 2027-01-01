@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import GeoCore
 import Testing
 import TrainingCore
 @testable import TrainingAppKit
@@ -61,6 +62,25 @@ struct MainContentTests {
         #expect(main.kind == .map && isDrawing(main) && main.draft?.isNew == true)
         main.edit(line, courses: courses(), heights: nil)
         #expect(isDrawing(main) && main.draft?.courseID == line.id && main.draft?.isNew == false)
+    }
+
+    @Test("a second new course doesn't take the name of one still being saved, and Escape keeps a line being routed")
+    func quickDrawings() async {
+        let main = MainContent()
+        let courses = courses()
+        main.startNewCourse(courses: courses, heights: nil)
+        let first = main.draft
+        first?.drawing.add(Coordinate(latitude: 47, longitude: 9))
+        first?.drawing.add(Coordinate(latitude: 47.01, longitude: 9))
+        main.startNewCourse(courses: courses, heights: nil)
+        #expect(main.draft?.name == "New Course 2")
+        let second = main.draft
+        second?.drawing.add(Coordinate(latitude: 47, longitude: 9))
+        second?.drawing.add(Coordinate(latitude: 47.02, longitude: 9))
+        main.finishDrawing()
+        await second?.finish()
+        await first?.finish()
+        #expect(courses.courses.map(\.name).sorted() == ["New Course 1", "New Course 2"])
     }
 
     @Test("going to the plan or opening a course finishes the drawing")

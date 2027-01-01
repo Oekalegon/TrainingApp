@@ -61,6 +61,8 @@ final class CourseDrawing {
     var selected: Int?
     /// Whether a change is waiting for its legs.
     private(set) var isRouting = false
+    /// The changes asked for that haven't taken effect yet.
+    var pendingChanges: Int { queue.count + (isRouting ? 1 : 0) }
     /// The changes not yet done, in order.
     private var queue: [@MainActor () async -> Void] = []
     /// `nil` where there is no map with paths: every leg is then straight. Set once the maps are open.

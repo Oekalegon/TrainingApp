@@ -79,11 +79,7 @@ struct MonthCalendarView: View {
         .frame(minHeight: 600)
         .onExitCommand {
             // Escape finishes a drawing, which is saved already, and shows the course.
-            if let draft = main.draft {
-                if draft.isSaved { main.show(courseID: draft.courseID) } else { main.discardDrawing() }
-            } else {
-                viewModel.deselect()
-            }
+            if main.draft != nil { main.finishDrawing() } else { viewModel.deselect() }
         }
         .inspector(isPresented: $showsInspector) {
             inspector(viewModel.selectedEntry(in: weeks))
