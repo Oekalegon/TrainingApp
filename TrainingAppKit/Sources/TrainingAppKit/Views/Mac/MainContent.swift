@@ -34,17 +34,15 @@ final class MainContent {
         case nothing
         case workout(Track)
         case course(UUID)
+        /// A course being drawn or changed (APP-84), which the panel describes as it goes.
+        case drawing(CourseDraft)
     }
 
     private(set) var kind = Kind.plan
     private(set) var shown = Shown.nothing
-    /// A course is being changed on the map; nothing else takes its place until that ends.
-    var isEditingCourse = false {
-        didSet {
-            // Another course may have come to the panel meanwhile, as one imported then.
-            if oldValue, !isEditingCourse, kind == .map, let panelCourseID { shown = .course(panelCourseID) }
-        }
-    }
+    /// The course being drawn or changed on the map (APP-84); `nil` while none is. The panel shows it until something
+    /// else is opened or selected; it is saved as it goes.
+    private(set) var draft: CourseDraft?
     /// What is picked in the course's panel, for the course on the map.
     let courseHighlight = WorkoutPanelHighlight()
     @ObservationIgnored private var highlightedCourseID: UUID?
@@ -56,7 +54,8 @@ final class MainContent {
 
     /// The view chosen in the toolbar: the map with the panel's route on it, if it has one.
     func choose(_ kind: Kind) {
-        guard !isEditingCourse else { return }
+        guard draft == nil || kind != self.kind else { return }
+        endDrawing()
         self.kind = kind
         shown = panel.map(Shown.workout) ?? .nothing
     }
@@ -64,7 +63,7 @@ final class MainContent {
     /// The panel shows a workout with a route: the map shows it too, while it is up.
     func panelShows(_ track: Track) {
         panel = track
-        if kind == .map, !isEditingCourse { shown = .workout(track) }
+        if kind == .map, draft == nil { shown = .workout(track) }
     }
 
     /// The panel shows a workout without a route: no other workout's stays on the map.
@@ -78,18 +77,12 @@ final class MainContent {
     func panelShows(courseID: UUID) {
         panelCourseID = courseID
         forgetPick(unlessOn: courseID)
-        if kind == .map, !isEditingCourse { shown = .course(courseID) }
+        if kind == .map, draft == nil { shown = .course(courseID) }
     }
 
     /// The panel with the course `id` is gone.
     func panelClosed(courseID id: UUID) {
         if panelCourseID == id { panelCourseID = nil }
-    }
-
-    /// Whether `id` is the course being changed on the map.
-    func isEditing(courseID id: UUID) -> Bool {
-        guard isEditingCourse, case .course(let shownID) = shown else { return false }
-        return shownID == id
     }
 
     /// The panel that had `map` is gone. A route it put on the map stays there.
@@ -99,17 +92,52 @@ final class MainContent {
 
     /// The map with a workout's route on it.
     func show(_ track: Track) {
-        guard !isEditingCourse else { return }
+        endDrawing()
         shown = .workout(track)
         kind = .map
     }
 
     /// The map with a course on it.
     func show(courseID: UUID) {
-        guard !isEditingCourse else { return }
+        endDrawing()
         forgetPick(unlessOn: courseID)
         shown = .course(courseID)
         kind = .map
+    }
+
+    /// Goes to the map to draw a new course there; one being drawn or changed already is finished first.
+    func startNewCourse(courses: CoursesViewModel, heights: HeightLookup? = .app) {
+        startDrawing { CourseDraft(courses: courses, heights: heights) }
+    }
+
+    /// Changes `course` on the map, likewise.
+    func edit(_ course: Course, courses: CoursesViewModel, heights: HeightLookup? = .app) {
+        startDrawing { CourseDraft(courses: courses, editing: course, heights: heights) }
+    }
+
+    private func startDrawing(_ make: () -> CourseDraft) {
+        endDrawing()
+        // Made after the last one is let go, for a name that doesn't count it twice.
+        let draft = make()
+        self.draft = draft
+        // What was picked on the course's line may not be there any more once it changes.
+        courseHighlight.span = nil
+        shown = .drawing(draft)
+        kind = .map
+    }
+
+    /// The drawing is over: the course is saved as it is, and the map stays up, with the panel's route if it had one.
+    func endDrawing() {
+        guard let draft else { return }
+        self.draft = nil
+        shown = panel.map(Shown.workout) ?? .nothing
+        Task { await draft.finish() }
+    }
+
+    /// The drawing is over and nothing more of it is saved: its course was deleted, or never saved.
+    func discardDrawing() {
+        draft?.discard()
+        endDrawing()
     }
 
     /// What was picked on another course means nothing on `courseID`.
@@ -156,7 +184,7 @@ struct MainRouteMapView: View {
     }
 }
 
-/// A course filling the main content, where it is also changed (IOS-162).
+/// A course filling the main content, from which it is changed (IOS-162).
 struct MainCourseMapView: View {
     let courseID: UUID
     let viewModel: MonthCalendarViewModel
@@ -166,21 +194,19 @@ struct MainCourseMapView: View {
 
     var body: some View {
         Group {
-            if main.isEditingCourse, let routeSource, let edited = course?.course {
-                CourseDrawingView(
-                    library: routeSource.library, courses: viewModel.courses, editing: edited, isEmbedded: true
-                ) { _ in
-                    main.isEditingCourse = false
-                }
-            } else if let course, let map = course.map {
+            if let course, let map = course.map {
                 MainRouteMapView(track: track(course, map: map))
                     // A changed course is another map.
                     .id(ObjectIdentifier(map))
                     .overlay(alignment: .topLeading) {
-                        Button("Edit Course", systemImage: "pencil") { main.isEditingCourse = true }
-                            .buttonStyle(.glass)
-                            .controlSize(.large)
-                            .padding(12)
+                        Button("Edit Course", systemImage: "pencil") {
+                            guard let edited = course.course else { return }
+                            viewModel.select(courseID: edited.id)
+                            main.edit(edited, courses: viewModel.courses)
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        .padding(12)
                     }
             } else if course?.state == .loading || course == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -196,7 +222,6 @@ struct MainCourseMapView: View {
                 course, courseID: courseID, model: viewModel.model,
                 makeMap: ActivityRouteSource.courseMapMaker(routeSource))
         }
-        .onDisappear { main.isEditingCourse = false }
     }
 
     private struct LoadKey: Equatable {

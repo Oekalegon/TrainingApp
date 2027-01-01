@@ -47,8 +47,6 @@ struct CourseInspectorView: View {
             Divider()
             VStack(alignment: .leading, spacing: 4) {
                 Button("Delete Course…", role: .destructive) { viewModel.askToDelete(courseID: course.id) }
-                    // Not under the hands that change it: what isn't saved would go with it.
-                    .disabled(mainContent?.isEditing(courseID: course.id) == true)
                 Text("A deleted course comes off the planned workouts, races and workout templates that have it.")
                     .appFont(.caption).foregroundStyle(.secondary)
             }

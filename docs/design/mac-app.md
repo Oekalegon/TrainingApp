@@ -259,10 +259,16 @@ the last year's workouts with a route. A copy of a done workout without a course
 Later") asks "Use the route of … as the course?" when the workout has a route here: "Use Route as Course" makes the
 course and gives it to the copy, which Command-Z takes back (the course stays); "No Course" leaves the copy without.
 
-Drawing a course (IOS-162): the "+" of the Courses side has "Draw New Course…", and a course's inspector "Edit Course on
-Map…"; both open the drawing in a sheet, as on the iPhone (see `trainingApp-design.md`): a click adds a point along the
-paths, a click on a point selects it and the next click moves it, Delete removes it, Command-Z and Shift-Command-Z undo and
-redo. A saved new course is selected; Escape cancels.
+Drawing a course (IOS-162, APP-84): the "+" of the Courses side has "Draw New Course", and a course on the map an "Edit
+Course" button. Both draw in the main content, with no sheet and no Save or Cancel (`CourseDraft`): a click adds a point
+along the paths, a click on a point selects it and the next click moves it, Delete removes it, Command-Z and
+Shift-Command-Z undo and redo (see `trainingApp-design.md`). A new course starts where the map last looked and is saved
+from its second point, as "New Course 1", "New Course 2" and so on; either kind is saved again at every change of its
+line or name, and an existing one is not written until something changes. Undo lasts only while the drawing is open.
+The inspector (`CourseDrawingInspectorView`) has the course's name, editable as on a saved course, its length, Follow
+Paths, Delete Point, Undo and Redo (the map has no bar under it), the elevation profile, climbs and grade zones, and
+Delete Course, which is also how a new drawing is cancelled. The drawing is finished by going to the plan, opening or
+selecting something else, or Escape, which shows the finished course.
 
 **On the Mac:** an iPhone button above the calendar shows the code or the pairing; a bar shows an upload coming in. A new profile
 gives the calendar a new model, with the athlete's zones, week start and time zone.

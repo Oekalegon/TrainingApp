@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import Testing
+import TrainingCore
 @testable import TrainingAppKit
 
 @MainActor
@@ -33,29 +34,44 @@ struct MainContentTests {
         #expect(main.kind == .plan)
     }
 
-    @Test("while a course is changed the map stays on it, and goes to the panel's course afterwards")
-    func editing() {
-        let main = MainContent()
-        main.show(courseID: first)
-        main.panelShows(courseID: first)
-        main.isEditingCourse = true
-        #expect(main.isEditing(courseID: first) && !main.isEditing(courseID: second))
-        main.panelClosed(courseID: first)
-        main.panelShows(courseID: second)
-        #expect(shownCourse(main) == first)
-        main.isEditingCourse = false
-        #expect(shownCourse(main) == second && !main.isEditing(courseID: first))
+    private func courses() -> CoursesViewModel {
+        let store = InMemoryStore()
+        let stores = StoreSet(
+            activityStore: store, planStore: store, workoutStore: store, cycleStore: store, raceStore: store,
+            athleteStore: store, trainingPlanStore: store, courseStore: store)
+        return CoursesViewModel(model: TrainingModel(stores: stores, athlete: .fixture(timeZoneIdentifier: "UTC")))
     }
 
-    @Test("after a change, a panel that no longer shows a course leaves the map where it was")
-    func editingPanelClosed() {
+    private func isDrawing(_ main: MainContent) -> Bool {
+        guard case .drawing(let draft) = main.shown else { return false }
+        return draft === main.draft
+    }
+
+    private let line = Course(
+        name: "Loop", points: [CoursePoint(latitude: 47, longitude: 9), CoursePoint(latitude: 47.01, longitude: 9)],
+        source: .gpx)
+
+    @Test("a new or changed course is drawn on the map, and stays while the panel changes under it")
+    func drawing() {
         let main = MainContent()
+        main.startNewCourse(courses: courses(), heights: nil)
+        main.panelShows(courseID: second)
+        main.panelShowsNoRoute()
+        main.choose(.map)
+        #expect(main.kind == .map && isDrawing(main) && main.draft?.isNew == true)
+        main.edit(line, courses: courses(), heights: nil)
+        #expect(isDrawing(main) && main.draft?.courseID == line.id && main.draft?.isNew == false)
+    }
+
+    @Test("going to the plan or opening a course finishes the drawing")
+    func drawingEnded() {
+        let main = MainContent()
+        main.startNewCourse(courses: courses(), heights: nil)
+        main.choose(.plan)
+        #expect(main.draft == nil && main.kind == .plan)
+        main.edit(line, courses: courses(), heights: nil)
         main.show(courseID: first)
-        main.panelShows(courseID: first)
-        main.isEditingCourse = true
-        main.panelClosed(courseID: first)
-        main.isEditingCourse = false
-        #expect(shownCourse(main) == first)
+        #expect(main.draft == nil && shownCourse(main) == first)
     }
 }
 #endif

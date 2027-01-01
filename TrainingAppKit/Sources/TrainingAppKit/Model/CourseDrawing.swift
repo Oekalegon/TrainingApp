@@ -70,6 +70,10 @@ final class CourseDrawing {
     var heights: (@Sendable (Coordinate) async -> Double?)?
     /// The course being edited; `nil` for a new one.
     let original: Course?
+    /// The id a new course is saved with, so that saving it again changes it rather than adding another.
+    let newCourseID = UUID()
+    /// Called after every change of the line, undo and redo included.
+    var didChange: (@MainActor () -> Void)?
 
     /// - Parameter pathFinder: `nil` where there is no map with paths: every leg is then straight.
     init(pathFinder: PathFinder?, original: Course? = nil) {
@@ -227,6 +231,7 @@ final class CourseDrawing {
         redoStack.append(state)
         state = previous
         selected = nil
+        didChange?()
     }
 
     func redo() {
@@ -234,6 +239,7 @@ final class CourseDrawing {
         undoStack.append(state)
         state = next
         selected = nil
+        didChange?()
     }
 
     /// Waits for the changes that are queued, for tests and for saving.
@@ -246,6 +252,7 @@ final class CourseDrawing {
         undoStack.append(state)
         redoStack.removeAll()
         state = next
+        didChange?()
     }
 
     private func enqueue(_ change: @escaping @MainActor () async -> Void) {
@@ -403,6 +410,6 @@ final class CourseDrawing {
             course.modifiedAt = now
             return course
         }
-        return Course(name: name, points: line, source: .drawn, modifiedAt: now)
+        return Course(id: newCourseID, name: name, points: line, source: .drawn, modifiedAt: now)
     }
 }
