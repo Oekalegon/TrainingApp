@@ -77,7 +77,10 @@ struct MonthCalendarView: View {
         }
         // Low enough for a laptop's screen: the graphs give way to the weeks.
         .frame(minHeight: 600)
-        .onExitCommand { viewModel.deselect() }
+        .onExitCommand {
+            // Escape finishes a drawing, which is saved already, and shows the course.
+            if main.draft != nil { main.finishDrawing() } else { viewModel.deselect() }
+        }
         .inspector(isPresented: $showsInspector) {
             inspector(viewModel.selectedEntry(in: weeks))
                 .inspectorColumnWidth(min: Self.inspectorMinWidth, ideal: 420, max: 640)
@@ -89,6 +92,7 @@ struct MonthCalendarView: View {
         }
         // Here, not in the sidebar, which can be put away: the days have icons for what is found (MAC-111).
         .task(id: viewModel.revision) { await viewModel.reloadIssues() }
+        .modifier(CourseDrawingFollowing(viewModel: viewModel, main: main, showsInspector: $showsInspector))
         // Selecting a workout is asking to see it.
         .onChange(of: viewModel.inspectorRequests) {
             showsInspector = true
@@ -169,7 +173,6 @@ struct MonthCalendarView: View {
                 }
                 .pickerStyle(.segmented)
                 .help("Show the plan or the map")
-                .disabled(main.isEditingCourse)
             }
             ToolbarItemGroup {
                 Button("Previous Month", systemImage: "chevron.left") {
@@ -237,6 +240,14 @@ struct MonthCalendarView: View {
         case .course(let id) where viewModel.courses.courses.contains { $0.id == id }:
             MainCourseMapView(courseID: id, viewModel: viewModel, main: main)
                 .id(id)
+        case .drawing(let draft):
+            if let routeSource {
+                CourseDrawingView(
+                    library: routeSource.library, courses: viewModel.courses, mapFor: draft.drawing,
+                    // A new one where the map last looked; a changed one at the course.
+                    start: draft.isNew ? MapCamera.stored().map { ($0.center, $0.zoom) } : nil)
+                .id(ObjectIdentifier(draft))
+            }
         case .nothing, .course:
             if let routeSource {
                 MacMapView(library: routeSource.library, model: viewModel.model)
@@ -248,7 +259,13 @@ struct MonthCalendarView: View {
     }
 
     @ViewBuilder private func inspector(_ entry: MonthCalendarViewModel.Entry?) -> some View {
-        if let entry {
+        if let draft = main.draft {
+            CourseDrawingInspectorView(draft: draft) {
+                // A saved one is asked about, as any course; ``CourseDrawingFollowing`` ends the drawing when it is gone.
+                if draft.isSaved { viewModel.askToDelete(courseID: draft.courseID) } else { main.discardDrawing() }
+            }
+            .id(ObjectIdentifier(draft))
+        } else if let entry {
             // A new view for another workout: nothing of the last one's details or picked step stays.
             WorkoutInspectorView(viewModel: viewModel, entry: entry)
                 .id(entry.id)

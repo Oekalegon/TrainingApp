@@ -34,4 +34,11 @@ enum CourseDrawingPlan {
         if selected != nil { return "Tap the map to move the selected point there, or tap the point again to let it go." }
         return anchorCount == 0 ? "Tap the map where the course starts." : "Tap the map to add a point. Tap a point to select it."
     }
+
+    /// Why a course being drawn has no elevation profile yet.
+    static func noElevationText(pointCount: Int) -> String {
+        pointCount < 2
+            ? "Add two points to see the course's elevation."
+            : "There are no heights for part of this course yet."
+    }
 }

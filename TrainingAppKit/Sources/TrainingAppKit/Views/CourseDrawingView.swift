@@ -11,15 +11,16 @@ import TrainingCore
 /// Drawing a course on the map, or changing one (IOS-162), on the iPhone and the Mac: a tap or click adds a point at the
 /// end, joined to the last along the paths (or straight, with Follow Paths off); a tap on a point selects it, and the next
 /// tap elsewhere moves it there. Undo, redo and Delete Point are under the map with the length and the climb. Save asks
-/// for a name.
+/// for a name. The Mac's main content shows the map alone, with the rest in its panel (``CourseDraft``, APP-84).
 ///
 /// The line is drawn as a live overlay (GeoMapKit's `mapLiveOverlays`), so it follows every change and every pan at once,
 /// without the map drawing a new picture.
 struct CourseDrawingView: View {
     let library: MapLibrary
     let courses: CoursesViewModel
-    /// In the Mac's main content rather than a sheet: Cancel and Save are under the map, not in a toolbar.
-    var isEmbedded = false
+    /// `false` where the map is all this view shows, as in the Mac's main content: the panel beside it has the figures
+    /// and the buttons, and the course saves itself (APP-84).
+    private var showsControls = true
     /// Called with the saved course, or `nil` when the drawing was cancelled.
     let onDone: (Course?) -> Void
     @State private var drawing: CourseDrawing
@@ -53,13 +54,25 @@ struct CourseDrawingView: View {
         _drawing = State(initialValue: CourseDrawing(pathFinder: nil))
     }
 
+    /// The map alone for `drawing`, which is held outside (``CourseDraft``).
+    init(
+        library: MapLibrary, courses: CoursesViewModel, mapFor drawing: CourseDrawing,
+        start: (center: Coordinate, zoom: Double)? = nil
+    ) {
+        self.library = library
+        self.courses = courses
+        self.showsControls = false
+        self.start = start
+        self.onDone = { _ in }
+        _drawing = State(initialValue: drawing)
+    }
+
     /// Changing `course`.
     init(
-        library: MapLibrary, courses: CoursesViewModel, editing course: Course, isEmbedded: Bool = false,
+        library: MapLibrary, courses: CoursesViewModel, editing course: Course,
         onDone: @escaping (Course?) -> Void
     ) {
         self.library = library
-        self.isEmbedded = isEmbedded
         self.courses = courses
         self.start = nil
         self.onDone = onDone
@@ -69,20 +82,12 @@ struct CourseDrawingView: View {
 
     var body: some View {
         Group {
-            if isEmbedded {
-                VStack(spacing: 0) {
-                    mapLayer
-                    CourseDrawingBar(drawing: drawing, system: system)
-                    HStack {
-                        Spacer()
-                        cancelButton
-                        saveButton.buttonStyle(.borderedProminent)
-                    }
-                    .padding([.horizontal, .bottom])
-                    .background(.bar)
-                }
-            } else {
+            if showsControls {
                 sheet
+            } else {
+                mapLayer
+                    // The Map view opens where the course was drawn.
+                    .onDisappear { if hasLooked { MapCamera(center: center, zoom: zoom).store() } }
             }
         }
         .confirmationDialog("Discard this course?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {

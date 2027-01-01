@@ -458,6 +458,12 @@ public final class MonthCalendarViewModel {
         dayAnchor = nil
     }
 
+    /// The id of what is selected, of whatever kind; `nil` with nothing selected.
+    var selectionID: UUID? {
+        selectedEntryID ?? selectedTemplateID ?? selectedRaceID ?? selectedGoalID ?? selectedPlanID ?? selectedCycleID
+            ?? selectedCourseID
+    }
+
     /// Whether something only the library panel shows is selected: a library workout, a goal, a training plan or a
     /// course. Put away with the panel.
     var hasLibrarySelection: Bool {

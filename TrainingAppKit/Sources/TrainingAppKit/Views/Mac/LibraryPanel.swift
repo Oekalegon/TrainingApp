@@ -35,8 +35,7 @@ struct LibraryPanel: View {
     @State private var isPickingCourses = false
     /// "New Course from Activity…" is open (IOS-164).
     @State private var isPickingActivity = false
-    /// A new course is being drawn on the map (IOS-162).
-    @State private var isDrawing = false
+    @Environment(\.mainContent) private var mainContent
     @Environment(\.activityRouteSource) private var routeSource
 
     var body: some View {
@@ -69,15 +68,6 @@ struct LibraryPanel: View {
             ActivityRoutePicker(courses: viewModel.courses) { course in
                 viewModel.courses.savedCourse = nil
                 viewModel.select(courseID: course.id)
-            }
-        }
-        // A drawn course (IOS-162), selected once it is saved.
-        .courseDrawing(isPresented: $isDrawing) {
-            if let routeSource {
-                CourseDrawingView(library: routeSource.library, courses: viewModel.courses) { course in
-                    isDrawing = false
-                    if let course { viewModel.select(courseID: course.id) }
-                }
             }
         }
     }
@@ -120,7 +110,11 @@ struct LibraryPanel: View {
                     Button("Add GPX Files…") { isPickingCourses = true }
                     Button("New Course from Activity…") { isPickingActivity = true }
                     if routeSource != nil {
-                        Button("Draw New Course…") { isDrawing = true }
+                        // Drawn in the main view, with the panel describing it (APP-84).
+                        Button("Draw New Course") {
+                            viewModel.deselect()
+                            mainContent?.startNewCourse(courses: viewModel.courses)
+                        }
                     }
                 }
                 .menuStyle(.borderlessButton)
