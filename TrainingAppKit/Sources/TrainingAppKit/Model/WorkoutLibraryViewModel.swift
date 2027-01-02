@@ -292,10 +292,36 @@ public final class WorkoutLibraryViewModel {
         do {
             try await model.setDefaultCourse(courseID, forTemplate: id, asOf: now)
             onPlansChanged?()
+        } catch CourseStoreError.testSegmentNotOnCourse {
+            defaultCourseError = TestSegmentText.courseRefused
         } catch {
             defaultCourseError = "Couldn't set the default course: \(error.localizedDescription)"
         }
     }
+
+    /// Whether the template has the Test Segment rows (TRN-67): a performance test, or one that already has a segment.
+    public func showsTestSegment(ofTemplate id: UUID) -> Bool {
+        model.templateTestSegments[id] != nil || model.knownTemplates.first { $0.id == id }?.kind == .test
+    }
+
+    /// The template's default test segment, which may not be on this device yet.
+    public func defaultTestSegmentID(ofTemplate id: UUID) -> UUID? {
+        model.templateTestSegments[id]
+    }
+
+    /// Sets the template's default test segment, or takes it off with `nil`; a failure sets ``defaultCourseError``.
+    public func setDefaultTestSegment(_ segmentID: UUID?, forTemplate id: UUID, asOf now: Date = .now) async {
+        guard segmentID != defaultTestSegmentID(ofTemplate: id) else { return }
+        do {
+            try await model.setDefaultTestSegment(segmentID, forTemplate: id, asOf: now)
+            onPlansChanged?()
+        } catch {
+            defaultCourseError = "Couldn't set the test segment: \(error.localizedDescription)"
+        }
+    }
+
+    /// The model the Test Segment rows read courses from.
+    var trainingModel: TrainingModel { model }
 
     /// Whether a GPX file is being read for ``importDefaultCourse(from:forTemplate:asOf:)``.
     public private(set) var isImportingCourse = false

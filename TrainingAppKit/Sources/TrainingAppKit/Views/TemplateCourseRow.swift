@@ -10,14 +10,23 @@ struct TemplateCourseRow: View {
     var isCompact = false
 
     var body: some View {
-        CoursePickerRow(
-            title: "Default Course",
-            selection: Binding(
-                get: { viewModel.defaultCourseID(ofTemplate: templateID) },
-                set: { id in Task { await viewModel.setDefaultCourse(id, forTemplate: templateID) } }),
-            courses: viewModel.courses, importError: $viewModel.defaultCourseError,
-            errorTitle: "Couldn't Set Course", isImporting: viewModel.isImportingCourse,
-            onImport: { url in Task { await viewModel.importDefaultCourse(from: url, forTemplate: templateID) } },
-            isCompact: isCompact)
+        Group {
+            CoursePickerRow(
+                title: "Default Course",
+                selection: Binding(
+                    get: { viewModel.defaultCourseID(ofTemplate: templateID) },
+                    set: { id in Task { await viewModel.setDefaultCourse(id, forTemplate: templateID) } }),
+                courses: viewModel.courses, importError: $viewModel.defaultCourseError,
+                errorTitle: "Couldn't Set Course", isImporting: viewModel.isImportingCourse,
+                onImport: { url in Task { await viewModel.importDefaultCourse(from: url, forTemplate: templateID) } },
+                isCompact: isCompact)
+            if viewModel.showsTestSegment(ofTemplate: templateID) {
+                TestSegmentRow(
+                    title: "Default Test Segment", model: viewModel.trainingModel,
+                    selection: viewModel.defaultTestSegmentID(ofTemplate: templateID),
+                    courseID: viewModel.defaultCourseID(ofTemplate: templateID)
+                ) { id in await viewModel.setDefaultTestSegment(id, forTemplate: templateID) }
+            }
+        }
     }
 }
