@@ -1480,6 +1480,14 @@ planned workout without a course of its own the Course row then reads "Template'
 on a race day), and "None" below it means no course whatever those are (`PlannedActivity.noCourseID`). The Mac sends
 the iPhone the maps of a default course as for any planned course, and the forecast takes it as the plan's place.
 
+**Test segment** (TRN-67): a performance test is done on a segment, a course of its own. The Default Test Segment row
+sits under Default Course in a test template's screen and inspector, and the Test Segment row under Course in a planned
+test, on iPhone and Mac (`TestSegmentRow`). A planned test follows its template's segment unless it chooses another or
+none. "Cut Segment from Course…" opens a sheet (`SegmentCutView`) with the course's map and profile and a slider for each
+end; the part (at least 100 m) is saved as a course and chosen. A course that doesn't include the segment chosen at the
+same level isn't connected and an alert says why; otherwise a segment that isn't part of the course is warned about under
+the row.
+
 A course from an activity's track (IOS-164, `CourseFromActivity`): "Save as Course" in an activity's ⋯ menu, when it has
 a route, adds one named as the activity is shown, with a note that it is in More ▸ Courses; the Courses list's "+" also
 has "New Course from Activity…" (`ActivityRoutePicker`), the last year's activities with a route, newest first, whose

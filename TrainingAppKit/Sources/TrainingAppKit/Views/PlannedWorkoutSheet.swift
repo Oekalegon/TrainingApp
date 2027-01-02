@@ -140,11 +140,25 @@ struct PlannedWorkoutFormFields: View {
 
     /// IOS-158: the route it is run on, for its elevation and map.
     private var courseRow: some View {
-        CoursePickerRow(
-            selection: $viewModel.courseID, courses: viewModel.courses, importError: $viewModel.courseImportError,
-            inherited: viewModel.inheritedCourse, isImporting: viewModel.isImportingCourse,
-            onImport: { url in Task { if await viewModel.importCourse(from: url) { commit?() } } },
-            onCommit: { commit?() }, isCompact: isInWorkoutInfoPanel)
+        Group {
+            CoursePickerRow(
+                selection: Binding(
+                    get: { viewModel.courseID },
+                    set: { id in Task { if await viewModel.chooseCourse(id) { commit?() } } }),
+                courses: viewModel.courses, importError: $viewModel.courseImportError, errorTitle: "Couldn't Set Course",
+                inherited: viewModel.inheritedCourse, isImporting: viewModel.isImportingCourse,
+                onImport: { url in Task { if await viewModel.importCourse(from: url) { commit?() } } },
+                isCompact: isInWorkoutInfoPanel)
+            if viewModel.showsTestSegment {
+                TestSegmentRow(
+                    model: viewModel.trainingModel, selection: viewModel.testSegmentID,
+                    courseID: viewModel.effectiveCourseID, inheritedID: viewModel.inheritedTestSegmentID, canInherit: true
+                ) { id in
+                    viewModel.chooseTestSegment(id)
+                    commit?()
+                }
+            }
+        }
     }
 
     var body: some View {

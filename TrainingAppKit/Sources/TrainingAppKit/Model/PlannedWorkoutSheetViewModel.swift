@@ -101,7 +101,8 @@ public final class PlannedWorkoutSheetViewModel {
     var hasUnsavedChanges: Bool {
         guard let editingPlan else { return false }
         return workoutNeedsReplacing || date != editingPlan.date || loadOverride != editingPlan.expectedLoadOverride
-            || courseID != editingPlan.courseID || PlannedActivity.normalizedNotes(notes) != editingPlan.notes
+            || courseID != editingPlan.courseID || testSegmentID != editingPlan.testSegmentID
+            || PlannedActivity.normalizedNotes(notes) != editingPlan.notes
     }
 
     /// `true` when this view model edits an existing plan rather than creating one.
@@ -219,6 +220,9 @@ public final class PlannedWorkoutSheetViewModel {
     /// (``inheritedCourse``); ``PlannedActivity/noCourseID`` for none despite those. A course changes no load,
     /// so saving only it schedules nothing.
     public var courseID: UUID?
+    /// The plan's own test segment (TRN-67): `nil` to follow its template's (``inheritedTestSegmentID``), or
+    /// ``PlannedActivity/noCourseID`` for none. Choose it through ``chooseTestSegment(_:)``.
+    public var testSegmentID: UUID?
     /// The plan's instructions for the day (KIT-37), as typed; saved trimmed, and as none when blank. Notes change no
     /// load, so saving only them schedules nothing.
     public var notes: String = ""
@@ -239,6 +243,49 @@ public final class PlannedWorkoutSheetViewModel {
         return model.courseID(for: onTheDay, calendar: athleteCalendar).map { InheritedCourse(courseID: $0, source: .race) }
     }
 
+    /// The template the workout is made from: the picked one, or the edited workout's.
+    private var workoutTemplateID: UUID? { selectedTemplate?.id ?? editedWorkout?.templateID }
+
+    /// The default test segment of the workout's template, which the plan runs while ``testSegmentID`` is `nil`.
+    var inheritedTestSegmentID: UUID? {
+        workoutTemplateID.flatMap { model.templateTestSegments[$0] }
+    }
+
+    /// Whether the form has the Test Segment rows: for a performance test, and for any plan that already has a segment.
+    var showsTestSegment: Bool {
+        (selectedTemplate ?? editedTemplate)?.kind == .test || testSegmentID != nil || inheritedTestSegmentID != nil
+    }
+
+    /// The course the workout is run on: its own, or else the one it follows.
+    var effectiveCourseID: UUID? {
+        if let courseID { return courseID == PlannedActivity.noCourseID ? nil : courseID }
+        return inheritedCourse?.courseID
+    }
+
+    /// The model the Test Segment rows read courses from.
+    var trainingModel: TrainingModel { model }
+
+    /// Chooses the plan's course, unless it doesn't contain the plan's own test segment (TRN-67); then
+    /// ``courseImportError`` says so and the course stays. A segment followed from the template doesn't stop it: the
+    /// row warns instead.
+    ///
+    /// - Returns: Whether the course was chosen.
+    @discardableResult
+    func chooseCourse(_ id: UUID?) async -> Bool {
+        if await TestSegmentText.warning(segmentID: testSegmentID, courseID: id, model: model) != nil {
+            courseImportError = TestSegmentText.courseRefused
+            return false
+        }
+        courseID = id
+        return true
+    }
+
+    /// Chooses the plan's test segment. One that isn't part of the course is allowed, since the course may be chosen
+    /// next; the row warns.
+    func chooseTestSegment(_ id: UUID?) {
+        testSegmentID = id
+    }
+
     /// Why the last GPX file couldn't be added, for the Course row's alert.
     public var courseImportError: String?
 
@@ -252,8 +299,8 @@ public final class PlannedWorkoutSheetViewModel {
         isImportingCourse = true
         defer { isImportingCourse = false }
         do {
-            courseID = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now).id
-            return true
+            let id = try await CoursesViewModel.importCourse(from: url, into: model, asOf: now).id
+            return await chooseCourse(id)
         } catch {
             courseImportError = CoursesViewModel.importErrorText(error)
             return false
@@ -365,6 +412,7 @@ public final class PlannedWorkoutSheetViewModel {
         self.scheduler = scheduler
         self.editingPlan = plan
         self.courseID = plan.courseID
+        self.testSegmentID = plan.testSegmentID
         self.notes = plan.notes ?? ""
         let workout = model.workouts.first { $0.id == plan.workoutID }
         self.editedWorkout = workout
@@ -781,7 +829,7 @@ public final class PlannedWorkoutSheetViewModel {
         defer { isSaving = false }
         do {
             let workout = try instantiate(selectedTemplate, name: nameToSave(for: selectedTemplate))
-            let plan = PlannedActivity(workoutID: workout.id, date: date, courseID: courseID, notes: notes)
+            let plan = PlannedActivity(workoutID: workout.id, date: date, courseID: courseID, notes: notes, testSegmentID: testSegmentID)
             if let scheduler {
                 try scheduler.validate(workout)
                 if WatchSchedulePlanner.isInWindow(plan.date, asOf: now, calendar: athleteCalendar) {
@@ -823,6 +871,7 @@ public final class PlannedWorkoutSheetViewModel {
         updated.date = date
         updated.expectedLoadOverride = loadOverride
         updated.courseID = courseID
+        updated.testSegmentID = testSegmentID
         updated.notes = PlannedActivity.normalizedNotes(notes)
         let dayMoved = !calendar.isDate(original.date, inSameDayAs: date)
         let oldWorkout = editedWorkout
