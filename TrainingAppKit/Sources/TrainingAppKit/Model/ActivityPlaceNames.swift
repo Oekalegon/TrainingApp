@@ -62,6 +62,15 @@ final class ActivityPlaceNames {
         URL.cachesDirectory.appending(path: "ActivityPlaceNames.json")
     }
 
+    /// What a course's names are kept under (APP-88): where it starts, to about 100 m, rather than its id, so that a
+    /// course whose start was moved (IOS-162, or on the Mac) isn't named after its old one.
+    nonisolated static func key(start: Coordinate) -> UUID {
+        let latitude = UInt32(bitPattern: Int32((start.latitude * 1_000).rounded()))
+        let longitude = UInt32(bitPattern: Int32((start.longitude * 1_000).rounded()))
+        let text = String(format: "00000000-0000-0000-%04X-%04X%08X", latitude >> 16, latitude & 0xFFFF, longitude)
+        return UUID(uuidString: text)!
+    }
+
     /// A place and its country in a line, either alone without the other, and once when they are the same, as for a
     /// city state.
     nonisolated static func located(place: String?, country: String?) -> String? {

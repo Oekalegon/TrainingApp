@@ -1484,7 +1484,8 @@ kept on the device only; sending them between iPhone and Mac is MAC-108, and the
 
 **The course's screen** (APP-88) draws the course's map behind its header, as the activity screen does (IOS-118), with
 the place above the name; a tap opens the full map. Below it "Course Details", in the design of Activity Details, has the
-distance and the location (town or city, and country, from Apple's geocoder at the course's start), and then the Elevation card. Without maps on this
+distance and the location (town or city, and country, from Apple's geocoder at the course's start, and kept by that start, so a moved one is looked up again), and then
+the Elevation card. Without maps on this
 device there is no picture, and the sections say the same.
 
 **Default course of a workout template** (TRN-56): a template's screen (and its inspector on the Mac) has a Default

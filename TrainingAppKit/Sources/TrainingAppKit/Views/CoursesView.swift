@@ -136,7 +136,8 @@ struct CoursesView: View {
     }
 }
 
-/// One course (IOS-158): its map at the top, fading into the background as an activity's does (APP-88), and its elevation, with rename, Edit Course on the map (IOS-162) and delete.
+/// One course (IOS-158): its map at the top, fading into the background as an activity's does, with its distance and
+/// location under it (APP-88), its elevation, and rename, Edit Course on the map (IOS-162) and delete.
 struct CourseDetailScreen: View {
     @State private var viewModel: CourseViewModel?
     let courseID: UUID
@@ -245,7 +246,7 @@ struct CourseDetailScreen: View {
         .environment(\.mapIsNight, isNight)
     }
 
-    /// The course's map, once read; `nil` without maps on this device, where the length has a card instead.
+    /// The course's map, once read; `nil` without maps on this device, and the screen then has no picture.
     private var headerPicture: ActivityHeaderPicture? {
         viewModel?.map.map { .route($0) }
     }
@@ -253,12 +254,12 @@ struct CourseDetailScreen: View {
     /// Reads the course, and then the names of the place it starts at.
     private func load() async {
         await viewModel?.load()
-        // Kept under the course's id, as for a planned workout's course. From the course's points, so that it is said
-        // without maps on this device too.
+        // From the course's points, so that it is said without maps on this device too.
         guard let first = viewModel?.course?.points.first else { return }
         let start = Coordinate(latitude: first.latitude, longitude: first.longitude)
-        if let placeNames { placeName = await placeNames.name(activityID: courseID, start: start) }
-        if let courseLocations { locationName = await courseLocations.name(activityID: courseID, start: start) }
+        let key = ActivityPlaceNames.key(start: start)
+        if let placeNames { placeName = await placeNames.name(activityID: key, start: start) }
+        if let courseLocations { locationName = await courseLocations.name(activityID: key, start: start) }
     }
 
     private var deleteTitle: String { "Delete \(viewModel?.name ?? "Course")?" }

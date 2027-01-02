@@ -292,11 +292,12 @@ struct PlannedWorkoutDetailScreen: View {
             makeMap: ActivityRouteSource.courseMapMaker(routeSource))
         hasLookedForCourse = true
         placeName = nil
-        // Kept under the course's id: one course is run from the same place whatever plan it is attached to.
+        // Kept under where the course starts: one course is run from the same place whatever plan it is attached to.
         if let course = loadedCourse, let placeNames, let start = course.map?.route.points.first?.coordinate {
-            placeName = placeNames.cachedName(activityID: course.courseID)
+            let key = ActivityPlaceNames.key(start: start)
+            placeName = placeNames.cachedName(activityID: key)
             if placeName == nil {
-                let name = await placeNames.name(activityID: course.courseID, start: start)
+                let name = await placeNames.name(activityID: key, start: start)
                 // The lookup isn't cancelled with this task: after the edit sheet picked another course, a late answer
                 // for the old one would name the new one's start.
                 if loadedCourse?.courseID == course.courseID { placeName = name }
