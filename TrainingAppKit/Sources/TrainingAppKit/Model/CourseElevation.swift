@@ -72,12 +72,13 @@ public struct CourseElevation: Equatable, Sendable {
         let points = buckets(distances: distances, altitudes: altitudes, length: length).map {
             Point(distance: $0.distance, meters: $0.meters, grade: stretch.grade(around: $0.distance))
         }
+        let grades = averageGrades(of: stretch)
         return CourseElevation(
             points: points,
             distanceMeters: length,
             stats: stats,
-            uphillGrade: averageGrade(of: stretch, uphill: true),
-            downhillGrade: averageGrade(of: stretch, uphill: false),
+            uphillGrade: grades.uphill,
+            downhillGrade: grades.downhill,
             medianMeters: ActivityElevation.median(altitudes) ?? stats.minMeters,
             climbs: profiles.flatMap(ActivityClimb.climbs(in:)).sorted { $0.severity > $1.severity },
             descents: profiles.flatMap(ActivityClimb.descents(in:)).sorted { $0.severity > $1.severity },
@@ -89,17 +90,22 @@ public struct CourseElevation: Equatable, Sendable {
     /// flat, where a wobble in the heights would otherwise dilute them.
     static let slopeThreshold = 0.01
 
-    /// The mean grade, over the distance, of the parts of `stretch` going up (or down) by at least
-    /// ``slopeThreshold``; `nil` for less than ``GradeSeries/window`` metres of them.
-    private static func averageGrade(of stretch: GradeSeries.Stretch, uphill: Bool) -> Double? {
-        var meters = 0.0, rise = 0.0
+    /// The mean grade, over the distance, of the parts of `stretch` going up, and of those going down, by at least
+    /// ``slopeThreshold``; each `nil` for less than ``GradeSeries/window`` metres of them.
+    private static func averageGrades(of stretch: GradeSeries.Stretch) -> (uphill: Double?, downhill: Double?) {
+        var up = (meters: 0.0, rise: 0.0), down = (meters: 0.0, rise: 0.0)
         for (from, to) in zip(stretch.distances, stretch.distances.dropFirst()) {
             let grade = stretch.grade(around: (from + to) / 2)
-            guard uphill ? grade >= slopeThreshold : grade <= -slopeThreshold else { continue }
-            meters += to - from
-            rise += grade * (to - from)
+            if grade >= slopeThreshold {
+                up = (up.meters + to - from, up.rise + grade * (to - from))
+            } else if grade <= -slopeThreshold {
+                down = (down.meters + to - from, down.rise + grade * (to - from))
+            }
         }
-        return meters >= GradeSeries.window ? rise / meters : nil
+        func mean(_ sum: (meters: Double, rise: Double)) -> Double? {
+            sum.meters >= GradeSeries.window ? sum.rise / sum.meters : nil
+        }
+        return (mean(up), mean(down))
     }
 
     /// "8.4 %" or "−7.2 %"; "–" without a grade.

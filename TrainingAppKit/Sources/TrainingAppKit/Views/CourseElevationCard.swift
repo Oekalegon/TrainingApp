@@ -3,7 +3,7 @@ import SwiftUI
 import TrainingCore
 
 /// The Elevation card of a planned workout or race with a course (IOS-157): the course's altitude against the distance,
-/// its highest, median and lowest point, ascent and descent, and its climbs, like a done workout's card
+/// its highest, median and lowest point, ascent and descent, average grade uphill and downhill, and its climbs, like a done workout's card
 /// (``ActivityElevationCard``) but without times. Tapping it pushes ``CourseElevationDetailScreen`` (through `onSelect`).
 public struct CourseElevationCard: View {
     let elevation: CourseElevation

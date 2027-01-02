@@ -115,6 +115,15 @@ struct CourseTests {
         #expect(CourseElevation.gradeText(nil) == "–")
     }
 
+    @Test("no average grade for ground under 1 %, or for less than 50 m of slope")
+    func averageGradeCutOffs() throws {
+        let nearlyFlat = try #require(CourseElevation.make(course: course(points: 101) { $0 * 0.008 }))
+        #expect(nearlyFlat.uphillGrade == nil && nearlyFlat.downhillGrade == nil)
+        // A bump of 20 m in 1 km of flat: too short to give a grade.
+        let bump = try #require(CourseElevation.make(course: course(points: 101) { $0 == 500 ? 1 : 0 }))
+        #expect(bump.uphillGrade == nil && bump.downhillGrade == nil)
+    }
+
     @Test("points far apart don't split the course, and a long course is averaged down")
     func sparseAndLong() throws {
         // Points 200 m apart: ElevationStats would split at a silence of a minute if distance stood for time.

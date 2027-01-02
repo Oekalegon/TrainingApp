@@ -4,7 +4,7 @@ import SwiftUI
 import TrainingCore
 
 /// The elevation of a course large (IOS-157): the altitude against the distance, the course on a map with a marker that
-/// follows the finger on the chart, its climbs and descents, and the distance in each grade zone. Like a done workout's
+/// follows the finger on the chart, its average grade uphill and downhill, its climbs and descents, and the distance in each grade zone. Like a done workout's
 /// screen (``ActivityElevationDetailScreen``) but without times.
 public struct CourseElevationDetailScreen: View {
     let elevation: CourseElevation
