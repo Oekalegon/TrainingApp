@@ -4,7 +4,7 @@ import SwiftUI
 import TrainingCore
 
 /// The elevation of a course large (IOS-157): the altitude against the distance, the course on a map with a marker that
-/// follows the finger on the chart, its climbs and descents, and the distance in each grade zone. Like a done workout's
+/// follows the finger on the chart, its average grade uphill and downhill, its climbs and descents, and the distance in each grade zone. Like a done workout's
 /// screen (``ActivityElevationDetailScreen``) but without times.
 public struct CourseElevationDetailScreen: View {
     let elevation: CourseElevation
@@ -87,7 +87,8 @@ public struct CourseElevationDetailScreen: View {
                     Text(ActivityDistanceTrack.axisText(meters: selectedDistance, in: system))
                         .appFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 }
-                // The second row of the figures it replaces, so the chart under it doesn't move.
+                // The other rows of the figures it replaces, so the chart under it doesn't move.
+                ActivityElevationFigure(label: " ", meters: nil, system: system, font: .title2).hidden()
                 ActivityElevationFigure(label: " ", meters: nil, system: system, font: .title2).hidden()
             } else {
                 ActivityFigureColumns(columns: 3) {
@@ -99,6 +100,7 @@ public struct CourseElevationDetailScreen: View {
                     ActivityElevationFigure(label: "Ascent", meters: elevation.stats.gainMeters, system: system, font: .title2)
                     ActivityElevationFigure(label: "Descent", meters: elevation.stats.lossMeters, system: system, font: .title2)
                 }
+                CourseGradeFigures(elevation: elevation, font: .title2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

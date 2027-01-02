@@ -21,6 +21,11 @@ public struct CourseElevation: Equatable, Sendable {
     public let distanceMeters: Double
     /// Climb, descent, lowest and highest point.
     public let stats: ElevationStats
+    /// The average grade of the parts going up (APP-85), a fraction; `nil` for a course that hardly goes up. Taken over
+    /// the uphill parts only, so that the way down of a loop or an up-and-down course doesn't cancel the way up.
+    public let uphillGrade: Double?
+    /// The average grade of the parts going down, a negative fraction, likewise.
+    public let downhillGrade: Double?
     /// The altitude half of the course's points lie under.
     public let medianMeters: Double
     /// The climbs, hardest first. Their ``ActivityClimb/span`` is in metres along the course, the chart's axis; their
@@ -67,15 +72,47 @@ public struct CourseElevation: Equatable, Sendable {
         let points = buckets(distances: distances, altitudes: altitudes, length: length).map {
             Point(distance: $0.distance, meters: $0.meters, grade: stretch.grade(around: $0.distance))
         }
+        let grades = averageGrades(of: stretch)
         return CourseElevation(
             points: points,
             distanceMeters: length,
             stats: stats,
+            uphillGrade: grades.uphill,
+            downhillGrade: grades.downhill,
             medianMeters: ActivityElevation.median(altitudes) ?? stats.minMeters,
             climbs: profiles.flatMap(ActivityClimb.climbs(in:)).sorted { $0.severity > $1.severity },
             descents: profiles.flatMap(ActivityClimb.descents(in:)).sorted { $0.severity > $1.severity },
             zones: ActivityElevation.zones(of: [stretch]),
             fills: fills(of: points))
+    }
+
+    /// The grade, as a fraction, from which ground counts as going up or down for the average grades: below it is
+    /// flat, where a wobble in the heights would otherwise dilute them.
+    static let slopeThreshold = 0.01
+
+    /// The mean grade, over the distance, of the parts of `stretch` going up, and of those going down, by at least
+    /// ``slopeThreshold``; each `nil` for less than ``GradeSeries/window`` metres of them.
+    private static func averageGrades(of stretch: GradeSeries.Stretch) -> (uphill: Double?, downhill: Double?) {
+        var up = (meters: 0.0, rise: 0.0), down = (meters: 0.0, rise: 0.0)
+        for (from, to) in zip(stretch.distances, stretch.distances.dropFirst()) {
+            let grade = stretch.grade(around: (from + to) / 2)
+            if grade >= slopeThreshold {
+                up = (up.meters + to - from, up.rise + grade * (to - from))
+            } else if grade <= -slopeThreshold {
+                down = (down.meters + to - from, down.rise + grade * (to - from))
+            }
+        }
+        func mean(_ sum: (meters: Double, rise: Double)) -> Double? {
+            sum.meters >= GradeSeries.window ? sum.rise / sum.meters : nil
+        }
+        return (mean(up), mean(down))
+    }
+
+    /// "8.4 %" or "−7.2 %"; "–" without a grade.
+    static func gradeText(_ grade: Double?, locale: Locale = .current) -> String {
+        guard let grade else { return "–" }
+        let percent = abs(grade * 100).formatted(.number.precision(.fractionLength(1)).locale(locale))
+        return "\(grade < 0 ? "−" : "")\(percent) %"
     }
 
     /// The points averaged in equal stretches of distance, at most ``ActivityChartData/maximumPoints``.

@@ -3,7 +3,7 @@ import SwiftUI
 import TrainingCore
 
 /// The Elevation card of a planned workout or race with a course (IOS-157): the course's altitude against the distance,
-/// its highest, median and lowest point, ascent and descent, and its climbs, like a done workout's card
+/// its highest, median and lowest point, ascent and descent, average grade uphill and downhill, and its climbs, like a done workout's card
 /// (``ActivityElevationCard``) but without times. Tapping it pushes ``CourseElevationDetailScreen`` (through `onSelect`).
 public struct CourseElevationCard: View {
     let elevation: CourseElevation
@@ -47,6 +47,7 @@ public struct CourseElevationCard: View {
                 figure("Ascent", elevation.stats.gainMeters)
                 figure("Descent", elevation.stats.lossMeters)
             }
+            CourseGradeFigures(elevation: elevation)
             chart
         }
         .contentShape(Rectangle())
@@ -58,6 +59,19 @@ public struct CourseElevationCard: View {
 
     private var chart: some View {
         CourseElevationChart(elevation: elevation, system: system, highlightedClimb: highlightedClimb)
+    }
+}
+
+/// The average grade uphill and downhill of a course (APP-85), under its ascent and descent.
+struct CourseGradeFigures: View {
+    let elevation: CourseElevation
+    var font: Font = .title3
+
+    var body: some View {
+        ActivityFigureColumns(columns: 3) {
+            ActivityFigure(label: "Avg Uphill", value: CourseElevation.gradeText(elevation.uphillGrade), font: font)
+            ActivityFigure(label: "Avg Downhill", value: CourseElevation.gradeText(elevation.downhillGrade), font: font)
+        }
     }
 }
 

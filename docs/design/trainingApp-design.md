@@ -654,7 +654,9 @@ tab bar stays. Shows, from the `Activity` and its computed `TrainingLoad`:
   (their span in metres along the course) and grade zones as `ActivityElevation`, built from the same helpers, and
   `nil` unless every point has a height. `CourseElevationCard` and `CourseElevationDetailScreen` show it like the
   workout's card and screen, with a distance axis and without the pace and time columns; the screen's map marker
-  follows the finger by distance. `CourseMapCard` shows the course over the maps, or its line alone without a map, and
+  follows the finger by distance. Both also give the average grade uphill and downhill (APP-85): the mean smoothed
+  grade over the parts going up, or down, by 1 % or more, so that the two halves of a loop don't cancel; "–" under
+  50 m of them. `CourseMapCard` shows the course over the maps, or its line alone without a map, and
   `RouteMapViewModel.courseMap(for:library:supply:)` makes its map (`CourseRouteLine`). `CourseGPXReader` makes a
   course of a GPX file: the first track, its segments joined, else the first route; the name from the line, the file
   or the file name. The iPhone's screens that use them are IOS-158 (see "Courses" and the Planned Workout view); the Mac's are IOS-159.
