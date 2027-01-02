@@ -47,6 +47,7 @@ public struct CourseElevationCard: View {
                 figure("Ascent", elevation.stats.gainMeters)
                 figure("Descent", elevation.stats.lossMeters)
             }
+            CourseGradeFigures(elevation: elevation)
             chart
         }
         .contentShape(Rectangle())
@@ -58,6 +59,19 @@ public struct CourseElevationCard: View {
 
     private var chart: some View {
         CourseElevationChart(elevation: elevation, system: system, highlightedClimb: highlightedClimb)
+    }
+}
+
+/// The average grade uphill and downhill of a course (APP-85), under its ascent and descent.
+struct CourseGradeFigures: View {
+    let elevation: CourseElevation
+    var font: Font = .title3
+
+    var body: some View {
+        ActivityFigureColumns(columns: 3) {
+            ActivityFigure(label: "Avg Uphill", value: CourseElevation.gradeText(elevation.uphillGrade), font: font)
+            ActivityFigure(label: "Avg Downhill", value: CourseElevation.gradeText(elevation.downhillGrade), font: font)
+        }
     }
 }
 
