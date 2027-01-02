@@ -62,6 +62,27 @@ final class ActivityPlaceNames {
         URL.cachesDirectory.appending(path: "ActivityPlaceNames.json")
     }
 
+    /// What a course's names are kept under (APP-88): where it starts, to about 100 m, rather than its id, so that a
+    /// course whose start was moved (IOS-162, or on the Mac) isn't named after its old one.
+    nonisolated static func key(start: Coordinate) -> UUID {
+        let latitude = UInt32(bitPattern: Int32((start.latitude * 1_000).rounded()))
+        let longitude = UInt32(bitPattern: Int32((start.longitude * 1_000).rounded()))
+        let text = String(format: "00000000-0000-0000-%04X-%04X%08X", latitude >> 16, latitude & 0xFFFF, longitude)
+        return UUID(uuidString: text)!
+    }
+
+    /// A place and its country in a line, either alone without the other, and once when they are the same, as for a
+    /// city state.
+    nonisolated static func located(place: String?, country: String?) -> String? {
+        let parts = [place, country == place ? nil : country].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    /// Where the app keeps the courses' locations.
+    static var courseLocationsFile: URL {
+        URL.cachesDirectory.appending(path: "CourseLocations.json")
+    }
+
     #if canImport(MapKit)
     /// Apple's reverse geocoder: the town or city, else the area's name.
     static let apple: Lookup = { coordinate in
@@ -70,6 +91,16 @@ final class ActivityPlaceNames {
               let item = try? await request.mapItems.first
         else { return nil }
         return item.addressRepresentations?.cityName ?? item.name
+    }
+
+    /// As ``apple``, with the country after it, such as "Utrecht, Netherlands" (APP-88).
+    static let appleWithCountry: Lookup = { coordinate in
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        guard let request = MKReverseGeocodingRequest(location: location),
+              let item = try? await request.mapItems.first
+        else { return nil }
+        return located(
+            place: item.addressRepresentations?.cityName ?? item.name, country: item.addressRepresentations?.regionName)
     }
     #endif
 }

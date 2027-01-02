@@ -68,4 +68,23 @@ struct ActivityPlaceNamesTests {
 
         #expect(reopened.cachedName(activityID: id) == "Utrecht")
     }
+
+    @Test("a course's names are kept under where it starts, so a moved start is looked up again (APP-88)")
+    func startKey() {
+        let start = Coordinate(latitude: 52.0907, longitude: 5.1214)
+        #expect(ActivityPlaceNames.key(start: start) == ActivityPlaceNames.key(
+            start: Coordinate(latitude: 52.0909, longitude: 5.1212)))
+        #expect(ActivityPlaceNames.key(start: start) != ActivityPlaceNames.key(
+            start: Coordinate(latitude: 52.1000, longitude: 5.1214)))
+        #expect(ActivityPlaceNames.key(start: start) != ActivityPlaceNames.key(
+            start: Coordinate(latitude: -52.0907, longitude: -5.1214)))
+    }
+
+    @Test("a place is written with its country, and once when they are the same (APP-88)")
+    func located() {
+        #expect(ActivityPlaceNames.located(place: "Utrecht", country: "Netherlands") == "Utrecht, Netherlands")
+        #expect(ActivityPlaceNames.located(place: "Monaco", country: "Monaco") == "Monaco")
+        #expect(ActivityPlaceNames.located(place: nil, country: "Norway") == "Norway")
+        #expect(ActivityPlaceNames.located(place: nil, country: nil) == nil)
+    }
 }

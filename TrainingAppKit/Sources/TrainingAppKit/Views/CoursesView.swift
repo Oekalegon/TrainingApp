@@ -1,3 +1,4 @@
+import GeoCore
 import SwiftUI
 import TrainingCore
 import UniformTypeIdentifiers
@@ -135,7 +136,8 @@ struct CoursesView: View {
     }
 }
 
-/// One course (IOS-158): its map and elevation, with rename, Edit Course on the map (IOS-162) and delete.
+/// One course (IOS-158): its map at the top, fading into the background as an activity's does, with its distance and
+/// location under it (APP-88), its elevation, and rename, Edit Course on the map (IOS-162) and delete.
 struct CourseDetailScreen: View {
     @State private var viewModel: CourseViewModel?
     let courseID: UUID
@@ -149,6 +151,16 @@ struct CourseDetailScreen: View {
     @State private var destination: CourseCardDestination?
     /// The course is being changed on the map (IOS-162).
     @State private var isEditing = false
+    @State private var placeName: String?
+    /// The town and country, for the section under the map.
+    @State private var locationName: String?
+    @State private var headerNameHeight = 0.0
+    @State private var headerTop = 0.0
+    @State private var isHeaderScrolledAway = false
+    /// The map isn't of an activity, so an automatic map is dark by the clock, as the Map tab's (IOS-149).
+    @State private var isNight = MapType.isNight(at: .now)
+    @Environment(\.activityPlaceNames) private var placeNames
+    @Environment(\.courseLocations) private var courseLocations
 
     init(courseID: UUID, coursesViewModel: CoursesViewModel) {
         self.courseID = courseID
@@ -157,20 +169,42 @@ struct CourseDetailScreen: View {
     }
 
     var body: some View {
-        Form {
+        List {
+            if let viewModel, let picture = headerPicture {
+                ActivityHeader(
+                    name: viewModel.name, place: placeName, sport: nil, sportTint: nil,
+                    date: nil, tags: [],
+                    weather: nil, picture: picture, top: headerTop, nameHeight: $headerNameHeight
+                ) {
+                    destination = .map
+                }
+            }
+            if let course = viewModel?.course {
+                ActivityDetailsGrid(
+                    figures: [
+                        ActivityDetailFigure(
+                            kind: .distance, label: "Distance",
+                            value: ActivityDistanceTrack.axisText(meters: course.distanceMeters, in: .deviceDefault))
+                    ],
+                    location: locationName, title: "Course Details")
+            }
             if let viewModel {
-                CourseCardsSection(viewModel: viewModel, destination: $destination, showsName: false)
+                CourseCardsSection(viewModel: viewModel, destination: $destination, showsName: false, showsMap: false)
             }
             Section {
                 Button("Delete Course", role: .destructive) { isConfirmingDelete = true }
                     .frame(maxWidth: .infinity)
             }
         }
-        .courseCardDestinations($destination, viewModel: viewModel)
-        .navigationTitle(viewModel?.name ?? TrainingModel.untitledCourseName)
+        // With the picture, the name is over it until it has scrolled away.
+        .navigationTitle(headerPicture == nil || isHeaderScrolledAway ? viewModel?.name ?? TrainingModel.untitledCourseName : "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .modifier(ActivityHeaderBackdrop(
+            picture: headerPicture, nameHeight: headerNameHeight, top: $headerTop, isScrolledAway: $isHeaderScrolledAway
+        ))
+        .courseCardDestinations($destination, viewModel: viewModel)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Rename", systemImage: "pencil") {
@@ -188,13 +222,13 @@ struct CourseDetailScreen: View {
             if let routeSource, let course = viewModel?.course {
                 CourseDrawingView(library: routeSource.library, courses: coursesViewModel, editing: course) { saved in
                     isEditing = false
-                    if saved != nil { Task { await viewModel?.load() } }
+                    if saved != nil { Task { await load() } }
                 }
             }
         }
         .task {
             if viewModel == nil { viewModel = makeViewModel() }
-            await viewModel?.load()
+            await load()
         }
         .alert("Rename Course", isPresented: $isRenaming) {
             TextField("Name", text: $newName)
@@ -208,6 +242,24 @@ struct CourseDetailScreen: View {
         } message: {
             Text("It's taken off the planned workouts, races and workout templates that have it. This can't be undone.")
         }
+        // Last, so that the header's backdrop, which draws the map, sees it (IOS-149).
+        .environment(\.mapIsNight, isNight)
+    }
+
+    /// The course's map, once read; `nil` without maps on this device, and the screen then has no picture.
+    private var headerPicture: ActivityHeaderPicture? {
+        viewModel?.map.map { .route($0) }
+    }
+
+    /// Reads the course, and then the names of the place it starts at.
+    private func load() async {
+        await viewModel?.load()
+        // From the course's points, so that it is said without maps on this device too.
+        guard let first = viewModel?.course?.points.first else { return }
+        let start = Coordinate(latitude: first.latitude, longitude: first.longitude)
+        let key = ActivityPlaceNames.key(start: start)
+        if let placeNames { placeName = await placeNames.name(activityID: key, start: start) }
+        if let courseLocations { locationName = await courseLocations.name(activityID: key, start: start) }
     }
 
     private var deleteTitle: String { "Delete \(viewModel?.name ?? "Course")?" }
@@ -221,7 +273,7 @@ struct CourseDetailScreen: View {
 
     private func rename() async {
         guard let summary else { return }
-        if await coursesViewModel.rename(summary, to: newName) { await viewModel?.load() }
+        if await coursesViewModel.rename(summary, to: newName) { await load() }
     }
 
     private func delete() async {

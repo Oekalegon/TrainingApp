@@ -13,6 +13,8 @@ struct ActivityDetailsGrid: View {
     /// The pair of shoes the activity was done in (IOS-145), under the figures across the card: a name is too long
     /// for one of the grid's columns.
     var shoeName: String?
+    /// The town and country a course starts in (APP-88), across the card as the shoes are.
+    var location: String?
     /// The section's title: the planned workout's grid is "Expected" (IOS-166).
     var title: LocalizedStringKey = "Activity Details"
 
@@ -52,6 +54,17 @@ struct ActivityDetailsGrid: View {
                         .accessibilityLabel(figure.label)
                         .accessibilityValue(EstimateMarker.spoken(figure.value, isEstimated: figure.isEstimated))
                     }
+                }
+                if let location {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Location")
+                            .appFont(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(location)
+                            .appFont(.title3.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
                 }
                 if let shoeName {
                     VStack(alignment: .leading, spacing: 2) {

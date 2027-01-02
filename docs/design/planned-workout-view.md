@@ -98,8 +98,8 @@ Asked for 2026-12-13; the questions were settled the same day:
 - `PlannedWorkoutDetailScreen` is a `List` with `ActivityHeader` and `ActivityHeaderBackdrop`, as the activity screen. The
   header waits until the course has been read, so the name doesn't jump from the sport's picture to the map. A course
   without a map on this device (no maps), or one this device doesn't have, shows the sport's picture.
-- The place is looked up with `ActivityPlaceNames` under the course's id: a course starts at the same place whatever
-  plan it is attached to.
+- The place is looked up with `ActivityPlaceNames` under where the course starts (APP-88; under the course's id until
+  then, which kept the old town when the start was moved).
 - The map is dark by the clock (`MapType.isNight(at:)`, read when the screen opens), as the Map tab's.
 - The tags are the ones a linked activity would get (`TrainingModel.tags(chosen:linkedPlanID:…)`).
 - The grid is `ActivityDetailsGrid` with the title "Expected": Duration, Distance, Load, Ascent

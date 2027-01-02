@@ -16,6 +16,9 @@ extension EnvironmentValues {
     /// Where the activity screen finds the name of the place an activity started (IOS-118): set on the iPhone's tabs;
     /// `nil` elsewhere, and the screen then names no place.
     @Entry var activityPlaceNames: ActivityPlaceNames?
+    /// Where a course's own screen finds the town or city and country it starts in (APP-88); names kept apart from
+    /// ``activityPlaceNames``, which are without the country.
+    @Entry var courseLocations: ActivityPlaceNames?
     /// The planned workouts' weather forecasts (IOS-169); `nil` where there are none, as in previews and on the Mac.
     @Entry var plannedForecasts: PlannedForecasts?
 }
@@ -78,8 +81,8 @@ struct ActivityHeader: View {
     let sport: String?
     /// The activity's intensity colour, as on its card's sport badge; secondary when the intensity is unknown.
     let sportTint: Color?
-    /// The date, under the sport.
-    let date: String
+    /// The date, under the sport; `nil` for a course, which has none.
+    let date: String?
     /// The tags, as chips under the date (IOS-120).
     let tags: [ActivityTag]
     /// The weather, under the date; `nil` without one.
@@ -119,9 +122,11 @@ struct ActivityHeader: View {
                                 // Close under the name, as one heading: the large title's line height leaves room enough.
                                 .padding(.top, -6)
                         }
-                        Text(date)
-                            .appFont(.subheadline)
-                            .foregroundStyle(.secondary)
+                        if let date {
+                            Text(date)
+                                .appFont(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                         if !tags.isEmpty {
                             TagFlowLayout {
                                 ForEach(tags, id: \.self) { tag in
