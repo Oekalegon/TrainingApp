@@ -157,8 +157,8 @@ public final class PlanningSession {
                 guard case .ready(let viewModel) = self?.state else { return nil }
                 return viewModel.model
             },
-            // The calendar keeps its own list of races.
-            racesChanged: { [weak self] in
+            // The calendar keeps its own list of races, and of what it worked out from courses.
+            storesChanged: { [weak self] in
                 guard case .ready(let viewModel) = self?.state else { return }
                 await viewModel.load()
             })

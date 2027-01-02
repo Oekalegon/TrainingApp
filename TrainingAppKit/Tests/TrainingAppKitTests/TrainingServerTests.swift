@@ -204,7 +204,7 @@ struct TrainingServerTests {
     func raceWrites() async throws {
         let model = try await model()
         var changes = 0
-        let server = TrainingServer.mcpServer(model: { model }, racesChanged: { changes += 1 })
+        let server = TrainingServer.mcpServer(model: { model }, storesChanged: { changes += 1 })
         func call(_ name: String, _ arguments: String) async throws -> String {
             let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\#(name)","arguments":\#(arguments)}}"#
             return String(decoding: try #require(await server.handle(Data(message.utf8))), as: UTF8.self)
@@ -246,6 +246,20 @@ struct TrainingServerTests {
         #expect(answer.contains(#""isError":false"#), "\(answer)")
         #expect(viewModel.allRaces.map(\.name) == ["Ten"])
         await server.stop()
+    }
+
+    @Test("a client renames a course, which is saved at once and shown (KIT-42)")
+    func renamesCourse() async throws {
+        let model = try await model()
+        let course = try await model.save(Course(
+            name: "Loop",
+            points: [CoursePoint(latitude: 59.9, longitude: 10.7), CoursePoint(latitude: 59.91, longitude: 10.7)],
+            source: .drawn))
+        let server = TrainingServer.mcpServer(model: { model })
+        let message = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rename_course","arguments":{"courseID":"\#(course.id)","name":"Hill"}}}"#
+        let answer = String(decoding: try #require(await server.handle(Data(message.utf8))), as: UTF8.self)
+        #expect(answer.contains(#""isError":false"#), "\(answer)")
+        #expect(model.courses.map(\.name) == ["Hill"])
     }
 
     @Test("without a model or a profile, a call says why")

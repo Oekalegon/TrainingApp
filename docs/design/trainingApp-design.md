@@ -452,6 +452,12 @@ own, and a duplicated plan keeps them.
 shows added notes, changed ones with the text they replace (which the athlete may have written), and removed ones. A
 removed cycle or planned workout shows the notes that go with it. Notes are shown in full.
 
+**Courses through the Training MCP** (KIT-42): a client reads a course's length, climb and heights and where a test
+segment is missed, but never its positions. Renaming a course, cutting a part from one, making one from an activity and
+setting a test's default course and segment save at once, without the draft, as races do; nothing is deleted through a
+tool. A planned workout's course and test segment are part of the draft, and the approval sheet names what is set and
+what it replaces.
+
 ### 2.1a First-run introduction and permission banners (MVP2-147)
 
 - **Introduction**: on first launch, once the first load has finished and only if Health has never been
