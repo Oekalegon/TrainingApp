@@ -9,8 +9,8 @@ enum CourseCardDestination: Hashable, Identifiable {
     var id: Self { self }
 }
 
-/// A course's map and Elevation cards (IOS-158), as `Form` sections: in a course's own screen and in the Planned
-/// Workout view. The map card opens the full map; the Elevation card opens its detail screen. A course this device
+/// A course's map and Elevation cards (IOS-158), as `Form` or `List` sections; a course's own screen draws the map at
+/// the top instead, and has only the Elevation card here (APP-88). The map card opens the full map; the Elevation card opens its detail screen. A course this device
 /// doesn't have, or without heights, says so where the cards would be.
 ///
 /// The screens they open are pushed by ``SwiftUICore/View/courseCardDestinations(_:viewModel:system:)`` on the
@@ -22,6 +22,9 @@ struct CourseCardsSection: View {
     @Binding var destination: CourseCardDestination?
     /// The section's header: the course's name in the Planned Workout view, none in the course's own screen.
     var showsName = true
+    /// Whether the map, or the length without one, has a card of its own; not in the course's own screen when its map
+    /// is the picture at the top (APP-88).
+    var showsMap = true
     var system: DistanceSystem = .deviceDefault
 
     var body: some View {
@@ -38,7 +41,9 @@ struct CourseCardsSection: View {
                 Section(header: header) { Text(text).foregroundStyle(.secondary) }
             case .loaded:
                 if let course = viewModel.course {
-                    if let map = viewModel.map {
+                    if !showsMap {
+                        EmptyView()
+                    } else if let map = viewModel.map {
                         Section(header: header) {
                             CourseMapCard(map: map, distanceMeters: course.distanceMeters, system: system) {
                                 destination = .map

@@ -68,4 +68,12 @@ struct ActivityPlaceNamesTests {
 
         #expect(reopened.cachedName(activityID: id) == "Utrecht")
     }
+
+    @Test("a place is written with its country, and once when they are the same (APP-88)")
+    func located() {
+        #expect(ActivityPlaceNames.located(place: "Utrecht", country: "Netherlands") == "Utrecht, Netherlands")
+        #expect(ActivityPlaceNames.located(place: "Monaco", country: "Monaco") == "Monaco")
+        #expect(ActivityPlaceNames.located(place: nil, country: "Norway") == "Norway")
+        #expect(ActivityPlaceNames.located(place: nil, country: nil) == nil)
+    }
 }
