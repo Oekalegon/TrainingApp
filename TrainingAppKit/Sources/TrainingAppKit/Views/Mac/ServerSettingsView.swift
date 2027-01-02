@@ -42,7 +42,7 @@ private struct ServerSettingsForm: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Let Claude read my training data, draft plans and edit races", isOn: isOn)
+                Toggle("Let Claude read my training data, draft plans and edit races and courses", isOn: isOn)
                 LabeledContent("Status") { status }
                 if server.isEnabled, case .failed = server.state {
                     Button("Try Again") {
@@ -53,7 +53,7 @@ private struct ServerSettingsForm: View {
                 Text(
                     "Claude connects through this app, on this Mac only, so the app has to be open. "
                         + "What it drafts changes your plan only after you approve it in the main window. "
-                        + "Races it adds or changes are saved at once.")
+                        + "Races and courses it adds or changes are saved at once.")
                     .foregroundStyle(.secondary)
             }
             if server.isEnabled {
@@ -83,8 +83,8 @@ private struct ServerSettingsForm: View {
         } message: {
             Text(
                 "Anything that has the token can read your training and health data while the server is on, and draft "
-                    + "changes to your plan for you to approve. It can also add and change races, which are saved "
-                    + "without asking you. "
+                    + "changes to your plan for you to approve. It can also add and change races and courses, which are "
+                    + "saved without asking you. "
                     + "What Claude reads is sent from this Mac to the service that runs it."
             )
         }
