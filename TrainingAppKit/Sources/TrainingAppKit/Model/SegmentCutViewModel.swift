@@ -31,7 +31,8 @@ final class SegmentCutViewModel: Identifiable {
         self.onCut = onCut
     }
 
-    var length: Double { course?.distanceMeters ?? 0 }
+    /// The course's length, worked out once: measuring it goes over every point, and a slider asks at every move.
+    private(set) var length = 0.0
     var segmentMeters: Double { max(end - start, 0) }
     var canSave: Bool { course != nil && !isSaving && segmentMeters > 0 }
 
@@ -44,7 +45,8 @@ final class SegmentCutViewModel: Identifiable {
             }
             self.course = course
             elevation = CourseElevation.make(course: course)
-            end = course.distanceMeters
+            length = course.distanceMeters
+            end = length
             name = "\(course.name) – test segment"
         } catch {
             self.error = "Couldn’t read the course: \(error.localizedDescription)"

@@ -120,6 +120,11 @@ extension MonthCalendarViewModel {
             // The copy may have been undone meanwhile.
             guard let before = try await snapshot(planID: question.planID) else { return nil }
             var plan = before.plan
+            // A route that doesn't pass the copy's own test segment isn't connected to it (TRN-67).
+            if await TestSegmentText.warning(segmentID: plan.testSegmentID, courseID: course.id, model: model) != nil {
+                courses.errorMessage = TestSegmentText.courseRefused
+                return nil
+            }
             plan.courseID = course.id
             try await model.add(plan, asOf: today)
             return PlanChange(

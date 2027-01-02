@@ -40,6 +40,10 @@ struct TestSegmentRow: View {
                     Text("Segment not on this device").tag(selection as UUID?)
                 }
             }
+            // On the picker, not the Group: a modifier on a group in a form runs once for every row.
+            .task(id: [effectiveID, courseID]) {
+                warning = await TestSegmentText.warning(segmentID: effectiveID, courseID: courseID, model: model)
+            }
             if let courseID, courseID != PlannedActivity.noCourseID, model.courses.contains(where: { $0.id == courseID }) {
                 Button("Cut Segment from Course…", systemImage: "scissors") {
                     cut = SegmentCutViewModel(courseID: courseID, model: model) { await onChoose($0) }
@@ -51,9 +55,6 @@ struct TestSegmentRow: View {
                     .appFont(.caption)
                     .foregroundStyle(.orange)
             }
-        }
-        .task(id: [effectiveID, courseID]) {
-            warning = await TestSegmentText.warning(segmentID: effectiveID, courseID: courseID, model: model)
         }
     }
 

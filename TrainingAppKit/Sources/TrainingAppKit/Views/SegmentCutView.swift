@@ -15,12 +15,12 @@ struct SegmentCutView: View {
             Form {
                 if viewModel.course != nil {
                     Section {
-                        if let map, let course = viewModel.course {
+                        if let map {
                             RouteMapView(
                                 viewModel: map, topInset: 0, bottomInset: 0, showsCredit: true, sketchesWithoutMap: true,
                                 highlight: CourseRouteLine.coordinates(
                                     fromDistance: viewModel.start, to: viewModel.end,
-                                    ofCourseLength: course.distanceMeters, on: map.route),
+                                    ofCourseLength: viewModel.length, on: map.route),
                                 showsLabels: false)
                                 .frame(height: 200)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
