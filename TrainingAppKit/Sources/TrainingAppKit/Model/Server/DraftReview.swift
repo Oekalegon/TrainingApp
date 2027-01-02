@@ -43,7 +43,11 @@ struct DraftReview: Equatable {
     ///   - library: The draft's workouts, the committed ones and the new ones.
     ///   - currentPlanName: The active plan's name, if there is one.
     ///   - timeZone: The athlete's, which the days are written in.
-    init(diff: SandboxDiff, library: [StructuredWorkout], currentPlanName: String?, timeZone: TimeZone) {
+    ///   - courseNames: The courses' names by id, for the courses and test segments the draft sets.
+    init(
+        diff: SandboxDiff, library: [StructuredWorkout], currentPlanName: String?, timeZone: TimeZone,
+        courseNames: [UUID: String] = [:]
+    ) {
         revision = diff.revision
         newPlanName = diff.newPlan?.name
         self.currentPlanName = currentPlanName
@@ -55,21 +59,32 @@ struct DraftReview: Equatable {
             made.contains(plan.workoutID) ? byID[plan.workoutID].map { "New workout: \(Self.summary($0))" } : nil
         }
         func load(_ value: Double?) -> String { value.map { "load \(Int($0.rounded()))" } ?? "estimated load" }
+        // `nil` follows the workout's default, and ``PlannedActivity/noCourseID`` is none at all.
+        func course(_ id: UUID?) -> String {
+            guard let id else { return "the workout's default" }
+            return id == PlannedActivity.noCourseID ? "none" : courseNames[id] ?? "an unknown course"
+        }
+        func courses(was old: PlannedActivity?, now new: PlannedActivity) -> [String?] {
+            [("Course", old?.courseID, new.courseID), ("Test segment", old?.testSegmentID, new.testSegmentID)].map {
+                label, before, after in
+                guard before != after else { return nil }
+                return "\(label): \(course(after))" + (old == nil ? "" : " (was \(course(before)))")
+            }
+        }
         func was(_ old: PlannedActivity, _ new: PlannedActivity) -> String? {
             var parts: [String] = []
             if old.date != new.date { parts.append("on \(Self.day(old.date, in: timeZone))") }
             if old.workoutID != new.workoutID { parts.append(name(old)) }
             if old.expectedLoadOverride != new.expectedLoadOverride { parts.append(load(old.expectedLoadOverride)) }
-            if old.courseID != new.courseID { parts.append(old.courseID == nil || old.courseID == PlannedActivity.noCourseID ? "without a course" : "with another course") }
             let text = parts.isEmpty ? nil : "Was \(parts.joined(separator: ", "))"
             let workout = old.workoutID != new.workoutID ? steps(new) : nil
-            return Self.lines([text, workout] + Self.notes(was: old.notes, now: new.notes))
+            return Self.lines([text, workout] + courses(was: old, now: new) + Self.notes(was: old.notes, now: new.notes))
         }
 
         var rows = diff.plans.added.map {
             Row(
                 id: $0.id, date: $0.date, change: .added, title: name($0),
-                detail: Self.lines([steps($0)] + Self.notes(was: nil, now: $0.notes)))
+                detail: Self.lines([steps($0)] + courses(was: nil, now: $0) + Self.notes(was: nil, now: $0.notes)))
         }
         // A workout whose cycle alone differs looks the same to the athlete: new cycles change them all.
         rows += zip(diff.plans.previous, diff.plans.modified).compactMap { old, new in

@@ -45,7 +45,7 @@ final class TrainingServer {
     private let log: ToolCallLog?
     /// The model the app shows; `nil` until the stores are open, and nothing listens before that.
     private var model: ModelProvider?
-    private var racesChanged: @MainActor @Sendable () async -> Void = {}
+    private var storesChanged: @MainActor @Sendable () async -> Void = {}
     private var lastChange: Task<Void, Never>?
 
     private static let logger = Logger(subsystem: "TrainingApp", category: "Server")
@@ -73,10 +73,10 @@ final class TrainingServer {
     ///
     /// - Parameters:
     ///   - model: The model the app shows now, asked at every tool call; `nil` while there is none.
-    ///   - racesChanged: Called after a client saved a race, so that what is shown can be read again.
-    func startIfEnabled(model: @escaping ModelProvider, racesChanged: @escaping @MainActor @Sendable () async -> Void = {}) async {
+    ///   - storesChanged: Called after a client saved a race or a course, so that what is shown can be read again.
+    func startIfEnabled(model: @escaping ModelProvider, storesChanged: @escaping @MainActor @Sendable () async -> Void = {}) async {
         self.model = model
-        self.racesChanged = racesChanged
+        self.storesChanged = storesChanged
         await change { await $0.start() }
     }
 
@@ -154,7 +154,7 @@ final class TrainingServer {
         do {
             let server = Self.mcpServer(model: model, drafts: drafts, log: log, lastPhoneLink: { [defaults] in
                 defaults.object(forKey: MacLinkViewModel.lastLinkedKey) as? Date
-            }, racesChanged: racesChanged)
+            }, storesChanged: storesChanged)
             let handler = MCPHTTPHandler(server: server, token: try token())
             let listener = LocalMCPServer(handler: handler, port: port)
             // Set before starting, so that a failure reported straight away is known to be this listener's.
@@ -205,15 +205,16 @@ final class TrainingServer {
         return token
     }
 
-    /// The read, draft and race tools on the model `model` gives.
+    /// The read, draft, race and course tools on the model `model` gives.
     static func mcpServer(
         model: @escaping @MainActor @Sendable () -> TrainingModel?, drafts: DraftSession = DraftSession(),
         log: ToolCallLog? = nil,
         lastPhoneLink: @escaping @MainActor @Sendable () -> Date? = { nil },
-        racesChanged: @escaping @MainActor @Sendable () async -> Void = {}
+        storesChanged: @escaping @MainActor @Sendable () async -> Void = {}
     ) -> MCPServer {
         var registry = ToolRegistry.trainingTools()
         registry.registerRaceWriteTools()
+        registry.registerCourseWriteTools()
         return MCPServer(
             registry: registry,
             info: .init(
@@ -224,26 +225,34 @@ final class TrainingServer {
                     + "is before judging recent days. A link with the iPhone doesn't prove that everything was sent. "
                     + "You can draft changes to the plan; the plan doesn't change until the athlete approves the draft in "
                     + "the Mac app, so say that it waits there, and never that the plan has changed. The read tools keep "
-                    + "showing the approved plan; diff_sandbox shows the draft. Races are the exception: add_race and "
-                    + "update_race save at once, without approval, and no tool deletes a race. Use them only when the "
-                    + "athlete asks, and say what was saved."
+                    + "showing the approved plan; diff_sandbox shows the draft. Races and courses are the exception: add_race, "
+                    + "update_race, rename_course, cut_course, create_course_from_activity and set_template_course save "
+                    + "at once, without approval, and no tool deletes a race or a course. Use them only when the athlete "
+                    + "asks, and say what was saved. The course and test segment of a planned workout are part of the draft."
             ),
             onCall: { call in
                 await log?.record(call)
                 await drafts.update(on: await model())
+                // A course tool saves through the model, which leaves what the calendar read for itself.
+                if call.succeeded, Self.courseWrites.contains(call.tool) { await storesChanged() }
             },
             context: {
                 try await context(
-                    of: model, drafts: drafts, today: .now, lastPhoneLink: await lastPhoneLink(), racesChanged: racesChanged)
+                    of: model, drafts: drafts, today: .now, lastPhoneLink: await lastPhoneLink(), storesChanged: storesChanged)
             }
         )
     }
+
+    /// The tools that save a course or a template's default course at once.
+    nonisolated private static let courseWrites: Set<String> = [
+        RenameCourseTool.name, CutCourseTool.name, CreateCourseFromActivityTool.name, SetTemplateCourseTool.name,
+    ]
 
     /// What one tool call reads.
     static func context(
         of model: @MainActor @Sendable () -> TrainingModel?, drafts: DraftSession = DraftSession(), today: Date,
         lastPhoneLink: Date? = nil,
-        racesChanged: @escaping @MainActor @Sendable () async -> Void = {}
+        storesChanged: @escaping @MainActor @Sendable () async -> Void = {}
     ) async throws -> ToolContext {
         guard let (model, stores, athlete) = await MainActor.run(body: { model().map { ($0, $0.stores, $0.athlete) } }) else {
             throw Unavailable.stillOpening
@@ -253,9 +262,10 @@ final class TrainingServer {
         var reading = stores
         reading.athleteStore = FixedAthleteStore(athlete: athlete)
         let sandbox = try await drafts.sandbox(on: reading, today: today)
-        reading.raceStore = ModelRaceStore(base: stores.raceStore, model: model, onSave: racesChanged)
+        reading.raceStore = ModelRaceStore(base: stores.raceStore, model: model, onSave: storesChanged)
         return ToolContext(
-            stores: reading, sandbox: sandbox, today: today, athlete: athlete, lastPhoneLink: lastPhoneLink)
+            stores: reading, sandbox: sandbox, today: today, athlete: athlete, lastPhoneLink: lastPhoneLink,
+            courses: model)
     }
 
     enum Unavailable: LocalizedError {

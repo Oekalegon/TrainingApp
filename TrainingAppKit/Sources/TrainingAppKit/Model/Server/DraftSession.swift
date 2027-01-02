@@ -58,7 +58,8 @@ final class DraftSession {
             ? nil
             : DraftReview(
                 diff: diff, library: library, currentPlanName: model.activeTrainingPlan?.name,
-                timeZone: model.athlete.timeZone)
+                timeZone: model.athlete.timeZone,
+                courseNames: Dictionary(model.courses.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }))
     }
 
     /// Writes the draft the athlete reviewed to the stores; the caller then reloads what it shows.
