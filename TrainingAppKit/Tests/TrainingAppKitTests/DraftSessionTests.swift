@@ -143,6 +143,32 @@ struct DraftSessionTests {
         #expect(review.cycles.first?.detail?.hasSuffix("\nNotes: My block.") == true)
     }
 
+    @Test("a course or test segment set on a planned workout is named, with what it replaces (KIT-42)")
+    func courses() async throws {
+        let model = try await model()
+        let workout = StructuredWorkout(name: "Climb test", sport: .running, blocks: [])
+        let today = Date(timeIntervalSince1970: 1_766_232_000)
+        let planned = PlannedActivity(workoutID: workout.id, date: today)
+        let (hill, climb) = (UUID(), UUID())
+        try await model.stores.athleteStore.save(model.athlete)
+        try await model.stores.workoutStore.upsert([workout])
+        try await model.stores.planStore.upsert([planned])
+        let sandbox = try await PlanSandbox(snapshotOf: model.stores, range: today...today, races: [])
+        try await sandbox.edit { draft in
+            draft.plans[0].courseID = hill
+            draft.plans[0].testSegmentID = PlannedActivity.noCourseID
+            draft.plans.append(PlannedActivity(
+                workoutID: workout.id, date: today.addingTimeInterval(86_400), testSegmentID: climb))
+        }
+        let review = DraftReview(
+            diff: await sandbox.diff(), library: [workout], currentPlanName: nil, timeZone: .gmt,
+            courseNames: [hill: "Hill", climb: "Climb"])
+        #expect(review.workouts.map(\.detail) == [
+            "Course: Hill (was the workout's default)\nTest segment: none (was the workout's default)",
+            "Test segment: Climb",
+        ])
+    }
+
     @Test("a workout whose cycle alone differs isn't listed, and a day in another year says so")
     func rows() async throws {
         let model = try await model()
